@@ -5,6 +5,13 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
 ## Next
 
+- Majora's Mask 1.0.18 (beta): no more crash near the end of the Goron race ([issue #56](https://github.com/mr-finster/miyoo64/issues/56)).
+  Near the finish, the race's checkpoint code reads one step past the end of a list (a known slip in the original
+  game). On the N64 that read lands on a harmless number and the race goes on; in the port it landed on unrelated
+  data and sent the game into memory it should not touch. The port now uses the number the N64 reads there. Found
+  from zwillan's log; built, not yet run to the finish line under the emulator (that needs a save from the race).
+
+
 - All fifteen games: the Mini Flip runs at 1500 MHz instead of 1800 ([issue #55](https://github.com/mr-finster/miyoo64/issues/55)).
   The Flip reports itself as a Mini Plus, so the games gave it the Plus's 1800 MHz, and on bomberman30's Flip
   Majora's Mask and Super Mario 64 crashed at random places (two different crashes in Majora's Mask, through
