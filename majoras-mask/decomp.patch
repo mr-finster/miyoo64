@@ -2325,6 +2325,27 @@ index 7d1e4e7..a4d2968 100644
              return true;
          }
      }
+diff --git a/src/overlays/actors/ovl_En_Mt_tag/z_en_mt_tag.c b/src/overlays/actors/ovl_En_Mt_tag/z_en_mt_tag.c
+index c195622..3539b90 100644
+--- a/src/overlays/actors/ovl_En_Mt_tag/z_en_mt_tag.c
++++ b/src/overlays/actors/ovl_En_Mt_tag/z_en_mt_tag.c
+@@ -168,7 +168,16 @@ s32 EnMttag_GetCurrentCheckpoint(Actor* actor, PlayState* play, s32* upcomingChe
+             hasSetCurrentCheckpointOnce = true;
+         }
+         checkpointIterator++;
++#ifdef TARGET_HANDHELD
++    /* the port (issue 56): sceneExitIndex 18 reads one past the end (the @bug above). On the N64 the next word is
++     * sCheckpointPositions[0].x, -105.0f, a negative s32, so the loop stops after one pass; here the arrays are laid
++     * out differently, the word read was large, and the loop ran off the end near the finish line and crashed. */
++    } while (checkpointIterator < ((sceneExitIndex + 1 < (s32)ARRAY_COUNT(sStartingCheckpointPerSceneExitIndex))
++                                       ? sStartingCheckpointPerSceneExitIndex[sceneExitIndex + 1]
++                                       : (s32)0xC2D20000 /* -105.0f's bits, as the N64 reads them */));
++#else
+     } while (checkpointIterator < sStartingCheckpointPerSceneExitIndex[sceneExitIndex + 1]);
++#endif
+ 
+     *upcomingCheckpoint = currentCheckpoint + 1;
+     return currentCheckpoint;
 diff --git a/src/overlays/actors/ovl_player_actor/z_player.c b/src/overlays/actors/ovl_player_actor/z_player.c
 index 817ce0a..a6f8c82 100644
 --- a/src/overlays/actors/ovl_player_actor/z_player.c
