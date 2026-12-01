@@ -5593,12 +5593,27 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
         if (gfx_soft_hud_box < 0) { const char *e = getenv("GE_HUDFILTER"); gfx_soft_hud_box = !(e && e[0] == '0'); }
         /* shrunk 1..3x along S: area-average (see texel_box) */
         const bool boxf = tex && gfx_soft_hud_box && dudx > 1.02f && dudx <= 3.0f;
+#if PAL
+        if (sTextV < 0) { const char *e = getenv("GE_TEXTV"); sTextV = !(e && e[0] == '0'); }
+        /* PAL menu glyphs can be 1:1 across but shrink vertically.  In that
+         * case point sampling drops source rows, including the bar of 'e'. */
+        const bool boxv = tex && gfx_soft_hud_box && sTextV &&
+                          ((dvdy > 1.02f && dvdy <= 3.0f) || (dvdy < -1.02f && dvdy >= -3.0f)) &&
+                          (boxf || (dudx >= 0.999f && dudx <= 1.02f));
+#endif
         const bool texel_is_pixel = tex && rgb_tex && a_tex && !rgb_texa && !sALerp &&
                            ((!rgb_in && !a_in) || (!sTexAdd && !sTexLerp && cr == 255 && cg == 255 && cb2 == 255 && ca == 255));
         if (sBilin2DOn < 0) { const char *e = getenv("GE_2DBILIN"); sBilin2DOn = !(e && e[0] == '0'); }
         const bool mag2 = tex && sBilin2DOn && gfx_soft_2d_bilin && !boxf &&
+#if PAL
+                          !boxv &&
+#endif
                           (fabsf(dudx) < 0.999f || fabsf(dvdy) < 0.999f);
-        const bool plain = !boxf && !mag2 && !t16 && texel_is_pixel;
+        const bool plain = !boxf &&
+#if PAL
+                           !boxv &&
+#endif
+                           !mag2 && !t16 && texel_is_pixel;
         const int tw = tex ? tex->w : 0, th = tex ? tex->h : 0;
         const int mu = tex ? pow2mask(tw) : -1, mv = tex ? pow2mask(th) : -1;
         const int ws2 = tex ? tex->wrap_s : 0, wt2 = tex ? tex->wrap_t : 0; /* pinned: the row[] stores are an aliasing barrier */
@@ -5617,9 +5632,14 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
             }
         }
         /* area filter a row at a time, through the cross-frame row cache */
+#if PAL
+        const bool boxc = (boxf || boxv) && cx1 > cx0 && cx1 - cx0 <= BOX_MAX;
+        const bool boxcv = boxc && boxv;
+#else
         const bool boxc = boxf && cx1 > cx0 && cx1 - cx0 <= BOX_MAX;
         if (sTextV < 0) { const char *e = getenv("GE_TEXTV"); sTextV = !(e && e[0] == '0'); }
         const bool boxcv = boxc && sTextV && ((dvdy > 1.02f && dvdy <= 3.0f) || (dvdy < -1.02f && dvdy >= -3.0f));
+#endif
         if (flipr) {
             /* G_TEXRECTFLIP: T (v) across, S (u) down, area-filtered where the output shrinks
              * the texture 1..3x (texel_box_flip) */
