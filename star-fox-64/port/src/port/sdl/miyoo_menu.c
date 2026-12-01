@@ -202,31 +202,17 @@ static void compose_menu(int cur, int confirm) {
     panel(sDraw, px, py, pw, ph);
     text_centered(sDraw, py + 34, 3, HH_GAME_TITLE, C_TEXT);
     fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
+#if defined(VERSION_EU)
+    int label_scale = 3;
+    for (int i = 0; i < I_COUNT; ++i)
+        while (label_scale > 1 && miyoo_text_w(miyoo_i18n(ITEM[i]), label_scale) > pw - 56) --label_scale;
+#endif
     for (int i = 0; i < I_COUNT; i++) {
 #if defined(VERSION_EU)
         const int cy = py + 90 + i * 31;
-        const int avail = pw - 56, left = px + 28;
         const char *label = miyoo_i18n(ITEM[i]);
-        int width = miyoo_text_w(label, 3), scale = i == cur ? 3 : (width > avail ? 2 : 3);
-        int offset = 0;
-        SDL_Rect oldClip = sDraw->clip_rect;
-        SDL_Rect lane = { (Sint16)left, (Sint16)(cy - 14), (Uint16)avail, 28 };
         if (i == cur) fill(sDraw, px + 20, cy - 15, pw - 40, 30, 0xFF283038u);
-        if (i == cur && width > avail) {
-            uint32_t now = SDL_GetTicks();
-            if (sScrollItem != i) { sScrollItem = i; sScrollSince = now; }
-            if (now - sScrollSince > 500) {
-                int span = width - avail + 24;
-                int phase = (int)((now - sScrollSince - 500) / 35) % (span + 48);
-                offset = phase < span ? phase : span;
-            }
-            SDL_SetClipRect(sDraw, &lane);
-            miyoo_text(sDraw, left - offset, cy - 12, 3, label, C_SEL);
-        } else {
-            SDL_SetClipRect(sDraw, &lane);
-            text_centered(sDraw, cy, scale, label, i == cur ? C_SEL : C_TEXT);
-        }
-        SDL_SetClipRect(sDraw, &oldClip);
+        text_centered(sDraw, cy, label_scale, label, i == cur ? C_SEL : C_TEXT);
 #else
         const int cy = py + 100 + i * 44;
         if (i == cur) fill(sDraw, px + 20, cy - 18, pw - 40, 36, 0xFF283038u);
@@ -242,13 +228,13 @@ static void compose_menu(int cur, int confirm) {
 #if defined(VERSION_EU)
         text_centered(sDraw, info_y + 14, 2, miyoo_i18n(confirm ? MT_SURE : (au || savestate_slot_valid(sSlot)) ? MT_USED : MT_FREE), confirm ? C_SEL : C_DIM);
     } else if (cur == I_RESET && confirm) {
-        text_centered(sDraw, info_y - 10, 2, miyoo_i18n(MT_SURE), C_SEL);
-        text_centered(sDraw, info_y + 13, 1, miyoo_i18n(MT_RESET_WARNING), C_DIM);
+        text_centered(sDraw, info_y - 10, 2, miyoo_i18n(MT_RESET_SURE), C_SEL);
+        text_centered(sDraw, info_y + 13, 2, miyoo_i18n(MT_RESET_CANCEL), C_DIM);
     } else if (cur == I_EXIT && confirm) {
         text_centered(sDraw, info_y, 2, miyoo_i18n(MT_SURE), C_SEL);
     } else {
-        const char *hint = miyoo_i18n(MT_BACK_HINT);
-        text_centered(sDraw, info_y, miyoo_text_w(hint, 2) > pw - 40 ? 1 : 2, hint, C_DIM);
+        text_centered(sDraw, info_y - 10, 2, miyoo_i18n(MT_ACCEPT_HINT), C_DIM);
+        text_centered(sDraw, info_y + 10, 2, miyoo_i18n(MT_NAV_BACK_HINT), C_DIM);
 #else
         text_centered(sDraw, info_y + 14, 2, confirm ? "ARE YOU SURE? (A)" : (au || savestate_slot_valid(sSlot)) ? "USED" : "FREE", confirm ? C_SEL : C_DIM);
     } else if (cur == I_EXIT && confirm) {
