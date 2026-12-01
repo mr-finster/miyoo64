@@ -199,12 +199,17 @@ static void compose_menu(int cur, int confirm) {
     panel(sDraw, px, py, pw, ph);
     text_centered(sDraw, py + 34, 3, HH_GAME_TITLE, C_TEXT);
     fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
+#if OOT_PAL
+    int label_scale = 3;
+    for (int i = 0; i < I_COUNT; ++i)
+        while (label_scale > 1 && miyoo_text_w(miyoo_i18n(ITEM[i]), label_scale) > pw - 40) --label_scale;
+#endif
     for (int i = 0; i < I_COUNT; i++) {
 #if OOT_PAL
         const int cy = py + 90 + i * 34;
         const char *label = miyoo_i18n(ITEM[i]);
         if (i == cur) fill(sDraw, px + 20, cy - 16, pw - 40, 32, 0xFF283038u);
-        text_centered(sDraw, cy, miyoo_text_w(label, 3) <= pw - 40 ? 3 : 2, label, i == cur ? C_SEL : C_TEXT);
+        text_centered(sDraw, cy, label_scale, label, i == cur ? C_SEL : C_TEXT);
 #else
         const int cy = py + 100 + i * 44;
         if (i == cur) fill(sDraw, px + 20, cy - 18, pw - 40, 36, 0xFF283038u);
@@ -224,13 +229,13 @@ static void compose_menu(int cur, int confirm) {
         snprintf(buf, sizeof(buf), "< %s >", names[miyoo_i18n_manual() + 1]);
         text_centered(sDraw, info_y, 2, buf, C_TEXT);
     } else if (cur == I_RESET && confirm) {
-        text_centered(sDraw, info_y - 10, 2, miyoo_i18n(MT_SURE), C_SEL);
-        text_centered(sDraw, info_y + 13, 1, miyoo_i18n(MT_RESET_WARNING), C_DIM);
+        text_centered(sDraw, info_y - 10, 2, miyoo_i18n(MT_RESET_SURE), C_SEL);
+        text_centered(sDraw, info_y + 13, 2, miyoo_i18n(MT_RESET_CANCEL), C_DIM);
     } else if (cur == I_EXIT && confirm) {
         text_centered(sDraw, info_y, 2, miyoo_i18n(MT_SURE), C_SEL);
     } else {
-        const char *hint = miyoo_i18n(MT_BACK_HINT);
-        text_centered(sDraw, info_y, miyoo_text_w(hint, 2) <= pw - 40 ? 2 : 1, hint, C_DIM);
+        text_centered(sDraw, info_y - 10, 2, miyoo_i18n(MT_ACCEPT_HINT), C_DIM);
+        text_centered(sDraw, info_y + 10, 2, miyoo_i18n(MT_NAV_BACK_HINT), C_DIM);
 #else
         text_centered(sDraw, info_y + 14, 2, confirm ? "ARE YOU SURE? (A)" : (au || savestate_slot_valid(sSlot)) ? "USED" : "FREE",
                       confirm ? C_SEL : C_DIM);
