@@ -12,6 +12,10 @@
  * stdio guard folded in; save and load results reach the player (B7).
  */
 #include "savestate.h"
+#include "versions.h"
+#if defined(MIYOO) && OOT_PAL
+#include "miyoo_reset.h"
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -701,6 +705,9 @@ static void clean_state_tmp(void) {
  * build is kept as state_quick.sav.rejected; one that can't be read is left alone. The desktop build has
  * no prompt and never deletes: only an explicit --loadStateFile. */
 void savestate_boot_prompt(void) {
+#if defined(MIYOO) && OOT_PAL
+    if (miyoo_reset_consume_boot()) { sBootPath[0] = 0; return; }
+#endif
     SS_RECOVER(port_save_dir()); /* a sealed .tmp, whole on the card, replaces the state it was saved over */
     clean_state_tmp();
 #if !defined(HANDHELD)

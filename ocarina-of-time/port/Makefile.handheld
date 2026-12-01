@@ -109,6 +109,9 @@ HH_PORT_SOURCES := $(sort $(wildcard src/port/hh/*.c)) src/port/hh/gfx/gfx_pc.c 
 # and the CPU clock.
 HH_KIT_SOURCES := kit/platform/savestate.c kit/platform/hh_priority.c \
                   $(if $(filter miyoo,$(PLAT)),kit/platform/miyoo_menu.c kit/platform/miyoo_remap.c kit/platform/miyoo_options.c kit/platform/miyoo_worker.c kit/platform/miyoo_clock.c kit/platform/miyoo_sleepsave.c)
+ifeq ($(VERSION)-$(PLAT),pal-1.0-miyoo)
+HH_KIT_SOURCES += kit/platform/miyoo_i18n.c
+endif
 HH_PORT_SOURCES += $(HH_KIT_SOURCES)
 
 C_FILES := $(HH_GAME_SOURCES) $(HH_PORT_SOURCES)
