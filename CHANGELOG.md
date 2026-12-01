@@ -5,6 +5,16 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
 ## Next
 
+## 1.5.0 (2026-12-01: Perfect Dark PAL, the Mini Flip at 1500 MHz, sleep saves that survive a flat battery)
+
+New: Perfect Dark in its European (PAL) version, contributed by SunnyBoon, its own app beside the US one
+(`App/PerfectDarkPAL`) and its own download. All fifteen games run the Mini Flip at 1500 MHz instead of the Plus's
+1800, and ten more get the sleep save's seal. Majora's Mask 1.0.18 (beta) no longer crashes in the Goron race and
+Super Smash Bros. 1.1.10 no longer crashes in the credits; GoldenEye 007 and Perfect Dark are faster with both cores.
+Every game is rebuilt, and so are the European versions of Super Mario 64, Ocarina of Time and Diddy Kong Racing (with
+the Flip fix); the All Game Pack holds the fifteen US games. Save states (RESUME) from before may not load (kept aside
+as `.rejected`); in-game saves carry over.
+
 - New: Perfect Dark in its European (PAL) version, contributed by SunnyBoon, its own download and its own app beside
   the US game (`PerfectDarkPAL-miyoo.zip`, `App/PerfectDarkPAL`). It needs Perfect Dark (Europe), and plays in
   English, French, German, Italian or Spanish. It was held out of 1.4.9 for its menu text, which lost rows of
@@ -64,7 +74,7 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
   power-off simulated ([Sleep and wake](docs/SLEEP-AND-WAKE.md#the-seal-149)). In-game saves carry over; save
   states from before may not load (kept aside as `.rejected`). Banjo-Kazooie's part is out: its 1.0.4 came
   on Nov 10 as an update to 1.4.8, below, and Super Mario 64, Ocarina of Time, Majora's Mask and Paper Mario got it
-  on Nov 17. The other ten are not released yet.
+  on Nov 17. The other ten come in this release.
 
 
 - GoldenEye 007 1.1.10 and Perfect Dark 1.0.10: faster with both cores, the same picture. The two cores used to cut
