@@ -1,0 +1,13 @@
+{
+  "id": "sf64pal",
+  "title": "Lylat Wars PAL",
+  "folder": "LylatWarsPAL",
+  "exe": "sf64",
+  "files": ["sf64", "recipes.bin", "embedded.bin", "eu_radio_en.bin", "eu_radio_fr.bin", "eu_radio_de.bin"],
+  "icon": "icon.png",
+  "env": "SF64",
+  "data": ".",
+  "rom": {"name": "Lylat Wars (Europe) (Rev 0)", "sha1": "05b307b8804f992af1a1e2fbafbd588501fdf799", "size": 12582912},
+  "system": "LYLATWARSPAL",
+  "minui_tag": "LWPAL"
+}
