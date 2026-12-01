@@ -38,6 +38,10 @@ int main(void){
  for (int i=0;i<I_COUNT;i++) assert(ITEM[i]!=MT_DIAGNOSTIC);
  miyoo_i18n_choose(MIYOO_DE);
  assert(!strcmp(miyoo_i18n(MT_BACK_HINT),"A: OK  B/MENU: ZURÜCK"));
+ assert(!strcmp(miyoo_i18n(MT_RESET_SURE),"Sicher? (A)"));
+ miyoo_i18n_choose(MIYOO_FR);
+ assert(!strcmp(miyoo_i18n(MT_RESET_SURE),"Sûr ? (A)"));
+ { uint8_t glyph[8], unknown[8]; miyoo_glyph(0xfb, glyph); miyoo_glyph('?', unknown); assert(memcmp(glyph, unknown, 8)); }
  miyoo_i18n_choose(MIYOO_AUTO);
  assert(SDL_Init(SDL_INIT_VIDEO)==0);SDL_Surface *screen=SDL_SetVideoMode(640,480,32,SDL_SWSURFACE);assert(screen);handheld_menu_init(screen);
  run(screen,0,0,0);assert(!muted);

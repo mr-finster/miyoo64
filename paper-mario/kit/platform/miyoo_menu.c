@@ -288,8 +288,8 @@ static void compose_menu(int cur, int confirm) {
 #endif
 #if defined(PM64) && defined(PM64_ROM_REGION_PAL)
     } else if (cur == I_RESET && confirm) {
-        text_centered_fit(sDraw,info_y-14,1,pw-40,miyoo_i18n(MT_SURE),C_SEL);
-        text_centered_fit(sDraw,info_y+7,1,pw-40,miyoo_i18n(MT_RESET_WARNING),C_SEL);
+        text_centered_fit(sDraw,info_y-14,2,pw-40,miyoo_i18n(MT_RESET_SURE),C_SEL);
+        text_centered_fit(sDraw,info_y+10,2,pw-40,miyoo_i18n(MT_RESET_CANCEL),C_DIM);
 #endif
     } else if (cur == I_EXIT && confirm) {
 #if defined(PM64) && defined(PM64_ROM_REGION_PAL)
