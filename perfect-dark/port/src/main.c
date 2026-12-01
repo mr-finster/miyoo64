@@ -98,6 +98,10 @@ static void cleanup(void)
 	crashShutdown();
 	// TODO: actually shut down all subsystems
 }
+#if defined(PLATFORM_MIYOO) && PAL
+/* Preserve the same input/config shutdown as an ordinary process exit. */
+void port_reset_cleanup(void) { cleanup(); }
+#endif
 
 #ifdef PLATFORM_MIYOO
 #include <sys/personality.h>
@@ -118,6 +122,9 @@ int main(int argc, const char **argv)
 	}
 	savestate_set_progname(argv[0]);
 	savestate_parse_args(argc, (char **)argv);
+#if PAL
+	{ extern void port_reset_set_argv(const char **); port_reset_set_argv(argv); }
+#endif
 #endif
 	sysInitArgs(argc, argv);
 
