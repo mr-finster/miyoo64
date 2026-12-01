@@ -45,13 +45,16 @@ extern void gfx_sdl12_set_res_dynamic(int on);
 extern void gfx_sdl12_set_res_pct(int pct);
 extern int gfx_soft_bilinear, gfx_soft_magbilin;
 extern void port_request_exit(void);
+#if defined(VERSION_EU)
+extern void port_request_reset(void);
+#endif
 extern void port_audio_out_set_muted(int muted);
 extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
 extern void controller_handheld_key(int sym, int down) __attribute__((weak));
 
 #if defined(VERSION_EU)
-enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_LANGUAGE, I_EXIT, I_COUNT };
-static const enum miyoo_text_id ITEM[I_COUNT] = { MT_RESUME, MT_SAVE, MT_LOAD, MT_CONTROLS, MT_LANGUAGE, MT_EXIT };
+enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_LANGUAGE, I_RESET, I_EXIT, I_COUNT };
+static const enum miyoo_text_id ITEM[I_COUNT] = { MT_RESUME, MT_SAVE, MT_LOAD, MT_CONTROLS, MT_LANGUAGE, MT_RESET_GAME, MT_EXIT };
 static int sLangChoice SAVESTATE_EXCLUDE;
 static int sScrollItem SAVESTATE_EXCLUDE = -1;
 static uint32_t sScrollSince SAVESTATE_EXCLUDE;
@@ -86,16 +89,17 @@ static void fill(SDL_Surface *s, int x, int y, int w, int h, uint32_t c) {
 void miyoo_text(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t c) {
     const uint32_t px = SDL_MapRGB(s->format, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
     const int bpp = s->format->BytesPerPixel;
-    while (*t) {
 #if defined(VERSION_EU)
+    while (*t) {
         uint8_t glyph[8];
         unsigned ch = miyoo_utf8_next(&t);
         miyoo_glyph(ch, glyph);
         const uint8_t *g = glyph;
         const SDL_Rect clip = s->clip_rect;
 #else
-        const unsigned ch = (unsigned char)*t++;
-        if (ch < 0x20 || ch > 0x7E) { x += 8 * k; continue; }
+    for (; *t; t++, x += 8 * k) {
+        const unsigned ch = (unsigned char)*t;
+        if (ch < 0x20 || ch > 0x7E) continue;
         const uint8_t *g = kMiyooFont[ch - 0x20];
 #endif
         for (int gy = 0; gy < 8; gy++)
@@ -119,7 +123,9 @@ void miyoo_text(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t c) 
                     }
                 }
             }
+#if defined(VERSION_EU)
         x += 8 * k;
+#endif
     }
 }
 int miyoo_text_w(const char *t, int k) {
@@ -198,14 +204,14 @@ static void compose_menu(int cur, int confirm) {
     fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
     for (int i = 0; i < I_COUNT; i++) {
 #if defined(VERSION_EU)
-        const int cy = py + 90 + i * 40;
+        const int cy = py + 90 + i * 31;
         const int avail = pw - 56, left = px + 28;
         const char *label = miyoo_i18n(ITEM[i]);
         int width = miyoo_text_w(label, 3), scale = i == cur ? 3 : (width > avail ? 2 : 3);
         int offset = 0;
         SDL_Rect oldClip = sDraw->clip_rect;
         SDL_Rect lane = { (Sint16)left, (Sint16)(cy - 14), (Uint16)avail, 28 };
-        if (i == cur) fill(sDraw, px + 20, cy - 17, pw - 40, 34, 0xFF283038u);
+        if (i == cur) fill(sDraw, px + 20, cy - 15, pw - 40, 30, 0xFF283038u);
         if (i == cur && width > avail) {
             uint32_t now = SDL_GetTicks();
             if (sScrollItem != i) { sScrollItem = i; sScrollSince = now; }
@@ -235,6 +241,9 @@ static void compose_menu(int cur, int confirm) {
         text_centered(sDraw, info_y - 12, 2, buf, C_TEXT);
 #if defined(VERSION_EU)
         text_centered(sDraw, info_y + 14, 2, miyoo_i18n(confirm ? MT_SURE : (au || savestate_slot_valid(sSlot)) ? MT_USED : MT_FREE), confirm ? C_SEL : C_DIM);
+    } else if (cur == I_RESET && confirm) {
+        text_centered(sDraw, info_y - 10, 2, miyoo_i18n(MT_SURE), C_SEL);
+        text_centered(sDraw, info_y + 13, 1, miyoo_i18n(MT_RESET_WARNING), C_DIM);
     } else if (cur == I_EXIT && confirm) {
         text_centered(sDraw, info_y, 2, miyoo_i18n(MT_SURE), C_SEL);
     } else {
@@ -440,6 +449,11 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                     if (!au && !savestate_slot_valid(sSlot)) break; /* FREE: nothing to load */
                     if (confirm) { savestate_request_load(au ? QUICKSAVE_SLOT : sSlot); running = 0; }
                     else { confirm = 1; dirty = 1; }
+#if defined(VERSION_EU)
+                } else if (cur == I_RESET) {
+                    if (confirm) { port_request_reset(); exiting = 1; running = 0; }
+                    else { confirm = 1; dirty = 1; }
+#endif
                 } else if (cur == I_EXIT) {
                     if (confirm) { savestate_request_exit_save(); exiting = 1; running = 0; }
                     else { confirm = 1; dirty = 1; }
