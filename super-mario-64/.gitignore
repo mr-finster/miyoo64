@@ -14,6 +14,7 @@
 !tools/*.sh
 !tools/*.py
 !tools/aspref.c
+!tools/menu_language_test.c
 # the asset split: packer, recipe derivation/emission, leak scan (numbers only, never data)
 !tools/assets/
 !tools/assets/*.py

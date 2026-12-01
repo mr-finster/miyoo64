@@ -26,6 +26,9 @@
 #include "gfx_window_manager_api.h"
 #include "gfx_rendering_api.h"
 #include "savestate.h"
+#if defined(MIYOO) && defined(VERSION_EU)
+#include "miyoo_reset.h"
+#endif
 #if defined(MIYOO)
 #include "miyoo_clock.h"
 #endif
@@ -66,6 +69,10 @@ s8 gShowDebugText;
 static const char *sProgName SAVESTATE_EXCLUDE; /* argv[0] */
 static volatile int sRunning SAVESTATE_EXCLUDE = 1; /* process lifetime, not game state */
 void port_request_exit(void) { sRunning = 0; }
+#if defined(MIYOO) && defined(VERSION_EU)
+static int sResetRequested SAVESTATE_EXCLUDE;
+void port_request_reset(void) { sResetRequested = 1; sRunning = 0; }
+#endif
 
 /* -------------------------------------------------------------- logging --- */
 /* Excluded from save states: a FILE* is a heap address in THIS process. A state
@@ -895,6 +902,13 @@ static void run_one_iteration(void) {
        * backend), the display list runs inside the game loop (exec_display_list) */
         u32 t = port_time_us();
         gfx_start_frame();
+#if defined(MIYOO) && defined(VERSION_EU)
+        if (sResetRequested) {
+            extern void gfx_miyoo_job_fence(void);
+            gfx_miyoo_job_fence();
+            return;
+        }
+#endif
         const u32 g0 = gPortProfFrame[PROF_GFX];
         const u32 tl = port_time_us();
         gPortProfFrame[PROF_GFX] += tl - t;
@@ -1080,7 +1094,18 @@ int main(int argc, char **argv) {
     { /* SDL down before the launcher comes back (X50, gfx_sdl12.c); the line after it says the shutdown finished
        * rather than hung. */
         extern int gfx_wm_shutdown(void);
+#if defined(MIYOO) && defined(VERSION_EU)
+        int sdl_down = gfx_wm_shutdown();
+        port_log_always(sdl_down ? "exit: SDL shut down\n" : "exit: SDL left up (a flip still running)\n");
+        if (sResetRequested) {
+            if (!sdl_down) { port_log_always("reset: SDL shutdown failed; restart cancelled\n"); return 1; }
+            miyoo_reset_exec(argv);
+            perror("reset: exec");
+            return 1;
+        }
+#else
         port_log_always(gfx_wm_shutdown() ? "exit: SDL shut down\n" : "exit: SDL left up (a flip still running)\n");
+#endif
     }
 #endif
     return 0;
