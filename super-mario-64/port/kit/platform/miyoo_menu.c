@@ -192,6 +192,11 @@ static void compose_menu(int cur, int confirm) {
     panel(sDraw, px, py, pw, ph);
     text_centered(sDraw, py + 34, 3, HH_GAME_TITLE, C_TEXT);
     fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
+#if defined(VERSION_EU)
+    int label_scale = 3;
+    for (int i = 0; i < I_COUNT; ++i)
+        while (label_scale > 1 && miyoo_text_w(SM64_MENU_TR(ITEM[i]), label_scale) > pw - 40) --label_scale;
+#endif
     for (int i = 0; i < I_COUNT; i++) {
         #if defined(VERSION_EU)
         const int cy = py + 91 + i * 31;
@@ -201,7 +206,7 @@ static void compose_menu(int cur, int confirm) {
 #if defined(VERSION_EU)
         if (i == cur) fill(sDraw, px + 20, cy - 15, pw - 40, 30, 0xFF283038u);
         const char *label = SM64_MENU_TR(ITEM[i]);
-        text_centered(sDraw, cy, miyoo_text_w(label, 3) <= pw - 40 ? 3 : 2, label, i == cur ? C_SEL : C_TEXT);
+        text_centered(sDraw, cy, label_scale, label, i == cur ? C_SEL : C_TEXT);
 #else
         if (i == cur) fill(sDraw, px + 20, cy - 18, pw - 40, 36, 0xFF283038u);
         text_centered(sDraw, cy, 3, SM64_MENU_TR(ITEM[i]), i == cur ? C_SEL : C_TEXT);
@@ -222,8 +227,8 @@ static void compose_menu(int cur, int confirm) {
         text_centered(sDraw, info_y - 12, 2, buf, C_TEXT);
         text_centered(sDraw, info_y + 14, 2, SM64_MENU_TR(sLanguageSaveFailed ? "CONFIG SAVE FAILED" : "LEFT/RIGHT: CHANGE"), sLanguageSaveFailed ? C_SEL : C_DIM);
     } else if (cur == I_RESET && confirm) {
-        text_centered(sDraw, info_y - 10, 2, SM64_MENU_TR("ARE YOU SURE? (A)"), C_SEL);
-        text_centered(sDraw, info_y + 13, 1, SM64_MENU_TR("UNSAVED PROGRESS WILL BE LOST"), C_DIM);
+        text_centered(sDraw, info_y - 10, 2, SM64_MENU_TR("Sure? (A)"), C_SEL);
+        text_centered(sDraw, info_y + 13, 2, SM64_MENU_TR("B/MENU: CANCEL"), C_DIM);
 #endif
     } else if (cur == I_EXIT && confirm) {
         text_centered(sDraw, info_y, 2, SM64_MENU_TR("ARE YOU SURE? (A)"), C_SEL);

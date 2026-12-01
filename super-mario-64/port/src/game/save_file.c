@@ -15,6 +15,12 @@
 #define MENU_DATA_MAGIC 0x4849
 #define SAVE_FILE_MAGIC 0x4441
 
+#if defined(MIYOO) && defined(VERSION_EU)
+#include <stdio.h>
+#include <stddef.h>
+extern const char *port_save_path(const char *name);
+#endif
+
 STATIC_ASSERT(sizeof(struct SaveBuffer) == EEPROM_SIZE, "eeprom buffer size must match");
 
 extern struct SaveBuffer gSaveBuffer;
@@ -133,6 +139,28 @@ static s32 verify_save_block_signature(void *buffer, s32 size, u16 magic) {
     }
     return TRUE;
 }
+
+#if defined(MIYOO) && defined(VERSION_EU)
+/* Read exactly the image the handheld EEPROM backend would choose, without
+ * initializing it: that backend may repair files or create a test save. */
+int port_sm64_saved_language(void) {
+    struct SaveBuffer image;
+    const char *names[] = { "eeprom.bin", "eeprom.bin.tmp" };
+    for (unsigned n = 0; n < 2; ++n) {
+        FILE *f = fopen(port_save_path(names[n]), "rb");
+        size_t bytes = 0;
+        if (f) { bytes = fread(&image, 1, sizeof(image), f); fclose(f); }
+        if (bytes != sizeof(image)) continue;
+        for (int i = 0; i < 2; ++i) {
+            struct MainMenuSaveData *menu = &image.menuData[i];
+            if (verify_save_block_signature(menu, sizeof(*menu), MENU_DATA_MAGIC))
+                return menu->language <= 2 ? menu->language : 0;
+        }
+        break; /* The normal backend does not use .tmp for a full invalid image. */
+    }
+    return 0;
+}
+#endif
 
 /**
  * Write a signature at the end of the block to make sure the data is valid

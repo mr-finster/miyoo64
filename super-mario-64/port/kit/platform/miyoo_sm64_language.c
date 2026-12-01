@@ -8,6 +8,7 @@
 #include "miyoo_font.h"
 extern const char *port_save_dir(void);
 extern unsigned short eu_get_language(void);
+extern int port_sm64_saved_language(void);
 static int choice SAVESTATE_EXCLUDE, loaded SAVESTATE_EXCLUDE, ready SAVESTATE_EXCLUDE;
 static const char *const codes[] = { "AUTO", "EN", "DE", "FR" };
 static int path(char *out, size_t n) {
@@ -43,8 +44,8 @@ void sm64_menu_game_ready(void) { ready = 1; }
 static int language(void) {
     int c = sm64_menu_choice();
     int game = MIYOO_MENU_EN;
-    if (!c && ready) {
-        switch (eu_get_language()) {
+    if (!c) {
+        switch (ready ? eu_get_language() : port_sm64_saved_language()) {
         case 1: game = MIYOO_MENU_FR; break;
         case 2: game = MIYOO_MENU_DE; break;
         }
@@ -52,38 +53,40 @@ static int language(void) {
     return miyoo_menu_resolve(c ? c - 1 : MIYOO_MENU_AUTO, game, MIYOO_MENU_EN_DE_FR);
 }
 static const char *const catalog[][3] = {
-    { "RESUME", "FORTSETZEN", "REPRENDRE" },
-    { "SAVE STATE", "STATE SPEICHERN", "SAUVER L'ÉTAT" },
-    { "LOAD STATE", "STATE LADEN", "CHARGER L'ÉTAT" },
-    { "CONTROLS", "STEUERUNG", "COMMANDES" },
-    { "EXIT GAME", "SPIEL BEENDEN", "QUITTER" },
-    { "LANGUAGE", "SPRACHE", "LANGUE" },
+    {MIYOO_RESUME_3},
+    {MIYOO_SAVE_3},
+    {MIYOO_LOAD_3},
+    {MIYOO_CONTROLS_3},
+    {MIYOO_EXIT_3},
+    {MIYOO_LANGUAGE_3},
     { "<  AUTO SAVE  >", "< AUTO-SAVE >", "< SAUVE AUTO >" },
     { "<   SLOT %d   >", "< PLATZ %d >", "< SLOT %d >" },
-    { "ARE YOU SURE? (A)", "SICHER? (A)", "CONFIRMER ? (A)" },
-    { "USED", "BELEGT", "UTILISÉ" },
-    { "FREE", "FREI", "LIBRE" },
+    {MIYOO_SURE_3},
+    {MIYOO_USED_3},
+    {MIYOO_FREE_3},
     { "A: SELECT   B/MENU: BACK", "A: WAHL  B/MENU: ZURÜCK", "A: CHOIX  B/MENU: RETOUR" },
     { MIYOO_RESUME_GAME_3 },
     { MIYOO_NEW_GAME_3 },
     { MIYOO_RESET_GAME_3 },
+ {MIYOO_RESET_SURE_3},
+ {MIYOO_RESET_CANCEL_3},
     { MIYOO_RESET_WARNING_3 },
-    { "SAVING", "SPEICHERN", "SAUVEGARDE" },
-    { "SAVE FAILED", "SPEICHERN FEHLER", "ÉCHEC SAUVEGARDE" },
-    { "LOAD FAILED", "LADEN FEHLER", "ÉCHEC CHARGEMENT" },
-    { "SAVED SLOT %d", "PLATZ %d GESPEICHERT", "SLOT %d SAUVÉ" },
-    { "LOADED SLOT %d", "PLATZ %d GELADEN", "SLOT %d CHARGÉ" },
-    { "LOADED AUTO SAVE", "AUTO-SAVE GELADEN", "SAUVE AUTO CHARGÉE" },
-    { "RESET TO DEFAULT", "STANDARDWERTE", "PAR DÉFAUT" },
-    { "PRESS...", "DRÜCKEN...", "APPUYEZ..." },
-    { "PRESS THE NEW BUTTON  MENU: CANCEL", "TASTE DRÜCKEN  MENU: ABBRUCH", "APPUYEZ  MENU: ANNULER" },
-    { "SWAP WITH", "TAUSCH MIT", "ÉCHANGER AVEC" },
-    { "TAKE FROM", "NEHMEN VON", "PRENDRE À" },
+    {MIYOO_SAVING_3},
+    {MIYOO_SAVE_FAILED_3},
+    {MIYOO_LOAD_FAILED_3},
+    {MIYOO_SAVED_3},
+    {MIYOO_LOADED_3},
+    {MIYOO_LOADED_AUTO_3},
+    {MIYOO_RESET_DEFAULT_3},
+    {MIYOO_PRESS_3},
+    {MIYOO_PRESS_NEW_3},
+    {MIYOO_SWAP_3},
+    {MIYOO_TAKE_3},
     { "%s %.10s? A: YES  B: NO", "%s %.10s? A: JA B: NEIN", "%s %.10s? A: OUI B: NON" },
-    { "RESET ALL? A: YES  B: NO", "ALLES RESET? A: JA B: NEIN", "TOUT RESET ? A: OUI B: NON" },
-    { "A: RESET   B: BACK", "A: RESET  B: ZURÜCK", "A: RESET  B: RETOUR" },
-    { "FIXED   B: BACK", "FEST  B: ZURÜCK", "FIXE  B: RETOUR" },
-    { "A: CHANGE   B: BACK", "A: ÄNDERN  B: ZURÜCK", "A: MODIFIER  B: RETOUR" },
+    {MIYOO_RESET_ALL_3},
+    {MIYOO_RESET_HINT_3},
+    {MIYOO_FIXED_3},
+    {MIYOO_CHANGE_3},
     { "JUMP", "SPRINGEN", "SAUTER" },
     { "PUNCH, KICK", "SCHLAG, TRITT", "FRAPPER" },
     { "CROUCH, POUND", "DUCKEN, STOSS", "BAISSER, CHARGE" },
@@ -144,6 +147,7 @@ void miyoo_glyph(unsigned cp, uint8_t out[8]) {
     case 0x00C2:case 0x00E2: base=cp==0x00C2?'A':'a';mark=4;break;
     case 0x00CE:case 0x00EE: base=cp==0x00CE?'I':'i';mark=4;break;
     case 0x00D4:case 0x00F4: base=cp==0x00D4?'O':'o';mark=4;break;
+    case 0x00DB:case 0x00FB: base=cp==0x00DB?'U':'u';mark=4;break;
     case 0x00D9:case 0x00F9: base=cp==0x00D9?'U':'u';mark=3;break;
     case 0x00D1:case 0x00F1: base=cp==0x00D1?'N':'n';mark=1;break;
     case 0x00CD:case 0x00ED: base=cp==0x00CD?'I':'i';mark=2;break;

@@ -6,9 +6,11 @@
 #include <string.h>
 #include "sm64_menu_language.h"
 static unsigned short game_language;
+static int saved_language;
 static const char *directory;
 const char *port_save_dir(void) { return directory; }
 unsigned short eu_get_language(void) { return game_language; }
+int port_sm64_saved_language(void) { return saved_language; }
 int main(int argc, char **argv) {
     assert(argc == 3); directory = argv[1];
     if (!strcmp(argv[2], "read")) {
@@ -18,6 +20,11 @@ int main(int argc, char **argv) {
     }
     game_language = 2;
     assert(!strcmp(sm64_menu_tr("CONTROLS"), "CONTROLS"));
+    saved_language = 2;
+    assert(!strcmp(sm64_menu_tr("CONTROLS"), "STEUERUNG"));
+    saved_language = 1;
+    assert(!strcmp(sm64_menu_tr("CONTROLS"), "COMMANDES"));
+    saved_language = 0;
     assert(sm64_menu_set(3));
     assert(!strcmp(sm64_menu_tr("CONTROLS"), "COMMANDES"));
     assert(sm64_menu_set(0));
