@@ -5,6 +5,21 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
 ## Next
 
+- New: Perfect Dark in its European (PAL) version, contributed by SunnyBoon, its own download and its own app beside
+  the US game (`PerfectDarkPAL-miyoo.zip`, `App/PerfectDarkPAL`). It needs Perfect Dark (Europe), and plays in
+  English, French, German, Italian or Spanish. It was held out of 1.4.9 for its menu text, which lost rows of
+  pixels where the PAL picture is squeezed ("Deutsch" read "Dcutsch",
+  [issue #53](https://github.com/mr-finster/miyoo64/issues/53)); SunnyBoon fixed it in
+  [PR #57](https://github.com/mr-finster/miyoo64/pull/57), and the language screen is whole under the emulator
+  and on his Mini Plus.
+
+
+- Perfect Dark 1.0.10: menu titles drawn on their side (PERFECT DARK beside the file list, the side titles of the
+  options dialogs) have all their rows. One row at the start of each letter was skipped and an empty one drawn
+  instead, so letters lost strokes (PERFECT read PEHFEL). From SunnyBoon's
+  [PR #57](https://github.com/mr-finster/miyoo64/pull/57); compared before and after under the emulator.
+
+
 - Majora's Mask 1.0.18 (beta): no more crash near the end of the Goron race ([issue #56](https://github.com/mr-finster/miyoo64/issues/56)).
   Near the finish, the race's checkpoint code reads one step past the end of a list (a known slip in the original
   game). On the N64 that read lands on a harmless number and the race goes on; in the port it landed on unrelated
@@ -19,7 +34,10 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
   without one. The games now tell the Flip from the Plus by its 752x560 screen (the Plus's is 640x480; the Mini v4
   has the Flip's screen but is a Mini, already at 1500). `cpuclock=` (or `<GAME>_CPUCLOCK` in launch.sh) still sets
   any clock. Checked with the clock code run under the emulator for a Plus, a Flip (either way round), a Mini v4
-  and an override.
+  and an override, and with the release builds themselves: told they are on a Flip, Super Mario 64 and Majora's
+  Mask from 1.4.9 set 1800 MHz and the new ones 1500; told they are on a Plus, the new ones still set 1800. Every
+  game gets a new version for it: Super Mario 64 1.1.9, Ocarina of Time 1.1.14, Paper Mario 1.1.10, Banjo-Kazooie
+  1.0.6 (beta) and the European versions, as well as the ten games whose seal comes in this release (below).
 
 
 - Super Smash Bros. 1.1.10: no more crash in the credits after beating Master Hand (issue 17). The highlight that
