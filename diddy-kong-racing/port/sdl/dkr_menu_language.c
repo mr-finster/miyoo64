@@ -2,6 +2,8 @@
 #if defined(MIYOO) && defined(VERSION_pal_v80)
 #include "miyoo_common_text.h"
 #include "miyoo_language.h"
+#include "miyoo_font.h"
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -74,38 +76,40 @@ int dkr_menu_language(int game_ready) {
 #if defined(MIYOO) && defined(VERSION_pal_v80)
 /* ASCII for the handheld bitmap font. Each format string keeps its arguments. */
 static const char *const catalog[][3] = {
- {"RESUME", "WEITER", "REPRENDRE"},
- {"SAVE STATE", "SPEICHERN", "SAUVEGARDER"},
- {"LOAD STATE", "LADEN", "CHARGER"},
- {"CONTROLS", "STEUERUNG", "COMMANDES"},
- {"EXIT GAME", "BEENDEN", "QUITTER"},
- {"LANGUAGE", "SPRACHE", "LANGUE"},
+ {MIYOO_RESUME_3},
+ {MIYOO_SAVE_3},
+ {MIYOO_LOAD_3},
+ {MIYOO_CONTROLS_3},
+ {MIYOO_EXIT_3},
+ {MIYOO_LANGUAGE_3},
  {"<  AUTO SAVE  >", "< AUTOSAVE >", "< SAUVE AUTO >"},
  {"<   SLOT %d   >", "< PLATZ %d >", "< SLOT %d >"},
- {"ARE YOU SURE? (A)", "SICHER? (A)", "CONFIRMER? (A)"},
- {"USED", "BELEGT", "UTILISE"}, {"FREE", "FREI", "LIBRE"},
+ {MIYOO_SURE_3},
+ {MIYOO_USED_3}, {MIYOO_FREE_3},
  {"A: SELECT   B/MENU: BACK", "A: WAHL  B/MENU: ZURUECK", "A: CHOIX  B/MENU: RETOUR"},
  {MIYOO_RESUME_GAME_3},
  {MIYOO_NEW_GAME_3},
- {"RESET GAME", "SPIEL ZURUECKSETZEN", "REINITIALISER JEU"},
+ {MIYOO_RESET_GAME_3},
+ {MIYOO_RESET_SURE_3},
+ {MIYOO_RESET_CANCEL_3},
  {"UNSAVED PROGRESS WILL BE LOST", "UNGESPEICHERTER FORTSCHRITT GEHT VERLOREN", "PROGRESSION NON SAUVEGARDEE PERDUE"},
- {"SAVING", "SPEICHERN", "SAUVEGARDE"},
- {"SAVE FAILED", "SPEICHERN FEHLER", "ECHEC SAUVEGARDE"},
- {"GAME SAVE FAILED", "SPIELSTAND FEHLER", "ECHEC SAUVE JEU"},
- {"LOAD FAILED", "LADEN FEHLER", "ECHEC CHARGEMENT"},
- {"SAVED SLOT %d", "PLATZ %d GESPEICHERT", "SLOT %d SAUVE"},
- {"LOADED SLOT %d", "PLATZ %d GELADEN", "SLOT %d CHARGE"},
- {"LOADED AUTO SAVE", "AUTOSAVE GELADEN", "SAUVE AUTO CHARGEE"},
- {"RESET TO DEFAULT", "STANDARD", "PAR DEFAUT"},
- {"PRESS...", "DRUECKEN...", "APPUYEZ..."},
- {"PRESS THE NEW BUTTON  MENU: CANCEL", "TASTE DRUECKEN  MENU: ABBRUCH", "APPUYEZ  MENU: ANNULER"},
- {"SWAP WITH", "TAUSCH MIT", "ECHANGER"},
- {"TAKE FROM", "NEHMEN VON", "PRENDRE A"},
+ {MIYOO_SAVING_3},
+ {MIYOO_SAVE_FAILED_3},
+ {MIYOO_GAME_SAVE_FAILED_3},
+ {MIYOO_LOAD_FAILED_3},
+ {MIYOO_SAVED_3},
+ {MIYOO_LOADED_3},
+ {MIYOO_LOADED_AUTO_3},
+ {MIYOO_RESET_DEFAULT_3},
+ {MIYOO_PRESS_3},
+ {MIYOO_PRESS_NEW_3},
+ {MIYOO_SWAP_3},
+ {MIYOO_TAKE_3},
  {"%s %.10s? A: YES  B: NO", "%s %.10s? A: JA B: NEIN", "%s %.10s? A: OUI B: NON"},
- {"RESET ALL? A: YES  B: NO", "ALLES RESET? A: JA B: NEIN", "TOUT RESET? A: OUI B: NON"},
- {"A: RESET   B: BACK", "A: RESET  B: ZURUECK", "A: RESET  B: RETOUR"},
- {"FIXED   B: BACK", "FEST  B: ZURUECK", "FIXE  B: RETOUR"},
- {"A: CHANGE   B: BACK", "A: AENDERN  B: ZURUECK", "A: MODIFIER  B: RETOUR"},
+ {MIYOO_RESET_ALL_3},
+ {MIYOO_RESET_HINT_3},
+ {MIYOO_FIXED_3},
+ {MIYOO_CHANGE_3},
  {"ACCELERATE", "GAS", "ACCELERER"}, {"BRAKE", "BREMSE", "FREIN"},
  {"FIRE ITEM", "ITEM", "OBJET"}, {"HOP, POWERSLIDE", "SPRUNG, DRIFT", "SAUT, DERAPAGE"},
  {"PAUSE", "PAUSE", "PAUSE"}, {"CAMERA", "KAMERA", "CAMERA"}, {"STEER", "LENKEN", "DIRIGER"},
@@ -118,4 +122,43 @@ const char *dkr_menu_tr(const char *text, int game_ready) {
         if (!strcmp(text, catalog[i][0])) return catalog[i][language];
     return text;
 }
+#endif
+
+#if defined(MIYOO) && defined(VERSION_pal_v80)
+void miyoo_glyph(unsigned cp, uint8_t out[8]) {
+    unsigned base='?'; int mark=0;
+    switch(cp) {
+    case 0x00C4:case 0x00E4: base=cp==0x00C4?'A':'a';mark=1;break;
+    case 0x00D6:case 0x00F6: base=cp==0x00D6?'O':'o';mark=1;break;
+    case 0x00DC:
+        memcpy(out,kMiyooFont['U'-0x20],8);
+        out[0]=0x24; out[1]=0x18; out[2]=0x33;
+        return;
+    case 0x00FC: base='u';mark=1;break;
+    case 0x00DF: memcpy(out,kMiyooFont['B'-0x20],8);out[0]=0;out[1]=0x3E;out[2]=0x63;out[3]=0x3E;out[4]=0x63;out[5]=0x63;out[6]=0x3E;out[7]=0;return;
+    case 0x00C9:case 0x00E9: base=cp==0x00C9?'E':'e';mark=2;break;
+    case 0x00C1:case 0x00E1: base=cp==0x00C1?'A':'a';mark=2;break;
+    case 0x00C8:case 0x00E8: base=cp==0x00C8?'E':'e';mark=3;break;
+    case 0x00CA:case 0x00EA: base=cp==0x00CA?'E':'e';mark=4;break;
+    case 0x00C0:case 0x00E0: base=cp==0x00C0?'A':'a';mark=3;break;
+    case 0x00C2:case 0x00E2: base=cp==0x00C2?'A':'a';mark=4;break;
+    case 0x00CE:case 0x00EE: base=cp==0x00CE?'I':'i';mark=4;break;
+    case 0x00D4:case 0x00F4: base=cp==0x00D4?'O':'o';mark=4;break;
+    case 0x00DB:case 0x00FB: base=cp==0x00DB?'U':'u';mark=4;break;
+    case 0x00D9:case 0x00F9: base=cp==0x00D9?'U':'u';mark=3;break;
+    case 0x00D1:case 0x00F1: base=cp==0x00D1?'N':'n';mark=1;break;
+    case 0x00CD:case 0x00ED: base=cp==0x00CD?'I':'i';mark=2;break;
+    case 0x00DA:case 0x00FA: base=cp==0x00DA?'U':'u';mark=2;break;
+    case 0x00C7:case 0x00E7: base=cp==0x00C7?'C':'c';mark=5;break;
+    case 0x00BF:case 0x00A1: base='?';mark=0;memcpy(out,kMiyooFont['?'-0x20],8);out[0]=cp==0x00BF?0x18:0;out[1]=cp==0x00BF?0x18:0;out[6]=cp==0x00A1?0x18:0;out[7]=cp==0x00A1?0x18:0;return;
+    default: memcpy(out,kMiyooFont[(cp>=0x20&&cp<=0x7E?cp:'?')-0x20],8);return;
+    }
+    memcpy(out,kMiyooFont[base-0x20],8);
+    if(mark==1){out[0]=0x24;out[1]=0x18;}
+    else if(mark==2){out[0]=0x18;out[1]=0x30;}
+    else if(mark==3){out[0]=0x30;out[1]=0x18;}
+    else if(mark==4){out[0]=0x18;out[1]=0x24;}
+    else if(mark==5){out[6]=0x0C;out[7]=0x18;}
+}
+
 #endif

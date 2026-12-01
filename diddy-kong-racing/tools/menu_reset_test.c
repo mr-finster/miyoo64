@@ -1,6 +1,7 @@
 /* Host dummy-SDL test of the actual PAL menu's reset confirmation. */
 #include <assert.h>
 #include <stdlib.h>
+#include <string.h>
 #include <SDL/SDL.h>
 #include "miyoo_menu.c"
 static int resets, exits, saves, loads;
@@ -29,6 +30,11 @@ static void key(int k) { SDL_Event e = {0}; e.type=SDL_KEYDOWN; e.key.keysym.sym
 int main(void) {
     setenv("SDL_VIDEODRIVER", "dummy", 1); assert(!SDL_Init(SDL_INIT_VIDEO));
     SDL_Surface *s=SDL_SetVideoMode(640,480,32,SDL_SWSURFACE); assert(s); handheld_menu_init(s);
+    { uint8_t umlaut[8], unknown[8];
+      assert(miyoo_text_w("ZURÜCK", 2) == 6 * 16);
+      miyoo_glyph(0x00dc, umlaut); miyoo_glyph('?', unknown);
+      assert(memcmp(umlaut, unknown, sizeof umlaut));
+      assert(!strcmp(TR("Sure? (A)"), "Sure? (A)")); }
     for (int i=0;i<5;i++) key(SDLK_DOWN); key(SDLK_SPACE); key(SDLK_LCTRL); key(SDLK_ESCAPE);
     handheld_menu_run(s); assert(!resets && !exits && !saves && !loads);
     for (int i=0;i<5;i++) key(SDLK_DOWN); key(SDLK_SPACE); key(SDLK_SPACE);

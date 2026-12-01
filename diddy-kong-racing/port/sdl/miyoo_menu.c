@@ -30,6 +30,8 @@
 #include "miyoo_remap.h"
 #include "dkr_menu_language.h"
 #if defined(VERSION_pal_v80)
+#include "miyoo_utf8.h"
+extern void miyoo_glyph(unsigned cp, uint8_t out[8]);
 #define TR(s) dkr_menu_tr((s), 1)
 #define START_TR(s) dkr_menu_tr((s), 0)
 #else
@@ -96,10 +98,17 @@ static void fill(SDL_Surface *s, int x, int y, int w, int h, uint32_t c) {
 void miyoo_text(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t c) {
     const uint32_t px = SDL_MapRGB(s->format, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
     const int bpp = s->format->BytesPerPixel;
+#if defined(VERSION_pal_v80)
+    while (*t) {
+        uint8_t glyph[8];
+        miyoo_glyph(miyoo_utf8_next(&t), glyph);
+        const uint8_t *g = glyph;
+#else
     for (; *t; t++, x += 8 * k) {
         const unsigned ch = (unsigned char)*t;
         if (ch < 0x20 || ch > 0x7E) continue;
         const uint8_t *g = kMiyooFont[ch - 0x20];
+#endif
         for (int gy = 0; gy < 8; gy++)
             for (int gx = 0; gx < 8; gx++) {
                 if (!(g[gy] & (1u << gx))) continue;
@@ -115,9 +124,16 @@ void miyoo_text(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t c) 
                     }
                 }
             }
+#if defined(VERSION_pal_v80)
+        x += 8 * k;
+#endif
     }
 }
+#if defined(VERSION_pal_v80)
+int miyoo_text_w(const char *t, int k) { return miyoo_utf8_width(t, k); }
+#else
 int miyoo_text_w(const char *t, int k) { return (int)strlen(t) * 8 * k; }
+#endif
 static void text_centered(SDL_Surface *s, int cy, int k, const char *t, uint32_t c) {
     miyoo_text(s, (s->w - miyoo_text_w(t, k)) / 2, cy - 4 * k, k, t, c);
 }
@@ -185,6 +201,11 @@ static void compose_menu(int cur, int confirm) {
     panel(sDraw, px, py, pw, ph);
     text_centered(sDraw, py + 34, 3, GAME_TITLE, C_TEXT);
     fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
+#if defined(VERSION_pal_v80)
+    int label_scale = 3;
+    for (int i = 0; i < I_COUNT; ++i)
+        while (label_scale > 1 && miyoo_text_w(TR(ITEM[i]), label_scale) > pw - 40) --label_scale;
+#endif
     for (int i = 0; i < I_COUNT; i++) {
         #if defined(VERSION_pal_v80)
         const int cy = py + 91 + i * 31;
@@ -194,7 +215,7 @@ static void compose_menu(int cur, int confirm) {
 #if defined(VERSION_pal_v80)
         if (i == cur) fill(sDraw, px + 20, cy - 15, pw - 40, 30, 0xFF283038u);
         const char *label = TR(ITEM[i]);
-        text_centered(sDraw, cy, (int)strlen(label) * 24 <= pw - 40 ? 3 : 2, label, i == cur ? C_SEL : C_TEXT);
+        text_centered(sDraw, cy, label_scale, label, i == cur ? C_SEL : C_TEXT);
 #else
         if (i == cur) fill(sDraw, px + 20, cy - 18, pw - 40, 36, 0xFF283038u);
         text_centered(sDraw, cy, 3, TR(ITEM[i]), i == cur ? C_SEL : C_TEXT);
@@ -215,8 +236,8 @@ static void compose_menu(int cur, int confirm) {
         text_centered(sDraw, info_y - 10, 2, buf, C_TEXT);
         text_centered(sDraw, info_y + 13, 1, TR(sLanguageSaveFailed ? "CONFIG SAVE FAILED" : "LEFT/RIGHT: CHANGE"), sLanguageSaveFailed ? C_SEL : C_DIM);
     } else if (cur == I_RESET && confirm) {
-        text_centered(sDraw, info_y - 10, 2, TR("ARE YOU SURE? (A)"), C_SEL);
-        text_centered(sDraw, info_y + 13, 1, TR("UNSAVED PROGRESS WILL BE LOST"), C_DIM);
+        text_centered(sDraw, info_y - 10, 2, TR("Sure? (A)"), C_SEL);
+        text_centered(sDraw, info_y + 13, 2, TR("B/MENU: CANCEL"), C_DIM);
 #endif
     } else if (cur == I_EXIT && confirm) {
         text_centered(sDraw, info_y, 2, TR("ARE YOU SURE? (A)"), C_SEL);
