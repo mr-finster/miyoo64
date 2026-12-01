@@ -78,6 +78,9 @@
 
 u8 Load_SceneSetup(u8 sceneId, u8 sceneSetup);
 void Load_InitDmaAndMsg(void);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+void Load_SetTextLanguage(void);
+#endif
 
 typedef struct {
     /* 0x0 */ void* start;

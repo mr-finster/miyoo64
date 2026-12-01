@@ -1,8 +1,16 @@
 #include "global.h"
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+#include "sf64/eu_radio.h"
+#endif
 
 u16* Message_PtrFromId(u16 msgId) {
     s32 i;
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    MsgLookup* lookup = eu_radio_lookup(gSaveFile.save.data.textLanguage);
+    if (lookup == NULL) return NULL;
+#else
     MsgLookup* lookup = gMsgLookup;
+#endif
 
     while (lookup->msgId != -1) {
         if (lookup->msgId == msgId) {
@@ -15,7 +23,12 @@ u16* Message_PtrFromId(u16 msgId) {
 
 u16 Message_IdFromPtr(u16* msgPtr) {
     s32 i;
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    MsgLookup* lookup = eu_radio_lookup(gSaveFile.save.data.textLanguage);
+    if (lookup == NULL) return (u16)-1;
+#else
     MsgLookup* lookup = gMsgLookup;
+#endif
 
     while (lookup->msgPtr != NULL) {
         if (lookup->msgPtr == msgPtr) {

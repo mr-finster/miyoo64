@@ -1,0 +1,382 @@
+# EU HUD title tables D_800D2964, D_800D2E74 and D_800D2E8C; shared tail verified wordwise.
+:config:
+  segments:
+  - - 6
+    - 10756768
+  header:
+    code:
+    - '#include "assets/ast_venom_2.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+    - '#include "sf64level.h"'
+    - '#include "sf64event.h"'
+    - '#include "sf64player.h"'
+    - '#include "sf64audio_external.h"'
+aVe2TitleCardJPTex1:
+  type: TEXTURE
+  format: IA8
+  width: 128
+  height: 28
+  offset: 100663296
+  ctype: u8
+  symbol: aVe2TitleCardJPTex1
+aVe2TitleCardJPTex2:
+  type: TEXTURE
+  format: IA8
+  width: 120
+  height: 19
+  offset: 100666880
+  ctype: u8
+  symbol: aVe2TitleCardJPTex2
+aVe2StatusTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  width: 128
+  height: 28
+  offset: 100669168
+  ctype: u8
+  symbol: aVe2StatusTitleCardTex
+aVe2TitleCardTex:
+  type: TEXTURE
+  format: IA8
+  width: 104
+  height: 19
+  offset: 100672752
+  ctype: u8
+  symbol: aVe2TitleCardTex
+aVe2EntranceRadarMarkTex:
+  type: TEXTURE
+  format: IA8
+  width: 16
+  height: 16
+  offset: 100679136
+  ctype: u8
+  symbol: aVe2EntranceRadarMarkTex
+aAndPathExitDL:
+  type: GFX
+  offset: 100679392
+  symbol: aAndPathExitDL
+aAndPathIntersectionDL:
+  type: GFX
+  offset: 100681040
+  symbol: aAndPathIntersectionDL
+aVe2AndBrainBackdropDL:
+  type: GFX
+  offset: 100683312
+  symbol: aVe2AndBrainBackdropDL
+aVe2AndBrainBackdropTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100683456
+  ctype: u16
+  symbol: aVe2AndBrainBackdropTex
+aAndPathEntranceDL:
+  type: GFX
+  offset: 100685504
+  symbol: aAndPathEntranceDL
+aVe2GenTex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100687320
+  ctype: u16
+  symbol: aVe2GenTex1
+aVe2GenTex2:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100689368
+  ctype: u16
+  symbol: aVe2GenTex2
+aVe2GenTex3:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100691416
+  ctype: u16
+  symbol: aVe2GenTex3
+aVe2GenTex4:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100693464
+  ctype: u16
+  symbol: aVe2GenTex4
+aVe2GenTex5:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100681256
+  ctype: u16
+  symbol: aVe2GenTex5
+aAndPathWallsDL:
+  type: GFX
+  offset: 100695520
+  symbol: aAndPathWallsDL
+aVe2PathDividerDL:
+  type: GFX
+  offset: 100696944
+  symbol: aVe2PathDividerDL
+  comment: unused
+aVe2AndrossGateSkelLimb13DL:
+  type: GFX
+  offset: 100699040
+  symbol: aVe2AndrossGateSkelLimb13DL
+aAndLaserEmitterDL:
+  type: GFX
+  offset: 100701040
+  symbol: aAndLaserEmitterDL
+aVe2GenTex6:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100701888
+  ctype: u16
+  symbol: aVe2GenTex6
+aVe2TowerDL:
+  type: GFX
+  offset: 100702400
+  symbol: aVe2TowerDL
+aVe2TowerTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100704328
+  ctype: u16
+  symbol: aVe2TowerTex
+aAndBrainWasteDL:
+  type: GFX
+  offset: 100706384
+  symbol: aAndBrainWasteDL
+aAndBrainWasteTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100706528
+  ctype: u16
+  symbol: aAndBrainWasteTex
+aVe2AndBrainSkelLimb2DL:
+  type: GFX
+  offset: 100708576
+  symbol: aVe2AndBrainSkelLimb2DL
+aVe2AndBrainSkelLimb2Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100709328
+  ctype: u16
+  symbol: aVe2AndBrainSkelLimb2Tex
+aVe2AndBrainSkelLimb1DL:
+  type: GFX
+  offset: 100711376
+  symbol: aVe2AndBrainSkelLimb1DL
+aVe2AndBrainSkelLimb1Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100715608
+  ctype: u16
+  symbol: aVe2AndBrainSkelLimb1Tex
+aVe2AndBrainThrobAnim:
+  type: SF64:ANIM
+  offset: 100717960
+  symbol: aVe2AndBrainThrobAnim
+aVe2AndBrainSkel:
+  type: SF64:SKELETON
+  offset: 100718068
+  symbol: aVe2AndBrainSkel
+aAndBrainEyeAnim:
+  type: SF64:ANIM
+  offset: 100718416
+  symbol: aAndBrainEyeAnim
+aAndBrainEyeSkel:
+  type: SF64:SKELETON
+  offset: 100718588
+  symbol: aAndBrainEyeSkel
+aVe2AndBrainTentacleTipDL:
+  type: GFX
+  offset: 100718624
+  symbol: aVe2AndBrainTentacleTipDL
+aVe2AndBrainTentacleTipTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100718768
+  ctype: u16
+  symbol: aVe2AndBrainTentacleTipTex
+aVe2AndBrainTentacleDL:
+  type: GFX
+  offset: 100719280
+  symbol: aVe2AndBrainTentacleDL
+aVe2AndBrainTentacleTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100719424
+  ctype: u16
+  symbol: aVe2AndBrainTentacleTex
+aAndBrainEyeSkelLimb1DL:
+  type: GFX
+  offset: 100719936
+  symbol: aAndBrainEyeSkelLimb1DL
+aAndBrainEyeSkelLimb2DL:
+  type: GFX
+  offset: 100720192
+  symbol: aAndBrainEyeSkelLimb2DL
+aAndBrainEyeSkelLimb3DL:
+  type: GFX
+  offset: 100720544
+  symbol: aAndBrainEyeSkelLimb3DL
+aAndBrainEyeSkelLimb4DL:
+  type: GFX
+  offset: 100720896
+  symbol: aAndBrainEyeSkelLimb4DL
+aAndBrainEyeSkelLimbTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100724032
+  ctype: u16
+  symbol: aAndBrainEyeSkelLimbTex
+aVe2AndrossGateSkelLimb2DL:
+  type: GFX
+  offset: 100726080
+  symbol: aVe2AndrossGateSkelLimb2DL
+aVe2AndrossGateSkelLimb1DL:
+  type: GFX
+  offset: 100727088
+  symbol: aVe2AndrossGateSkelLimb1DL
+aVe2AndrossGateSkelLimb6DL:
+  type: GFX
+  offset: 100728016
+  symbol: aVe2AndrossGateSkelLimb6DL
+aVe2AndrossGateSkelLimb5DL:
+  type: GFX
+  offset: 100728976
+  symbol: aVe2AndrossGateSkelLimb5DL
+aVe2AndrossGateSkelLimb4DL:
+  type: GFX
+  offset: 100729920
+  symbol: aVe2AndrossGateSkelLimb4DL
+aVe2AndrossGateSkelLimb3DL:
+  type: GFX
+  offset: 100730848
+  symbol: aVe2AndrossGateSkelLimb3DL
+aVe2BackdropDL:
+  type: GFX
+  offset: 100731840
+  symbol: aVe2BackdropDL
+aVe2BackdropTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100731984
+  ctype: u16
+  symbol: aVe2BackdropTex
+aVe2GroundDL:
+  type: GFX
+  offset: 100736080
+  symbol: aVe2GroundDL
+aVe2MountainDL:
+  type: GFX
+  offset: 100736688
+  symbol: aVe2MountainDL
+aVe2MountainTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100737520
+  ctype: u16
+  symbol: aVe2MountainTex
+aVe2GroundTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100739568
+  ctype: u16
+  symbol: aVe2GroundTex
+aVe2BaseSkelLimb5Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100749384
+  ctype: u16
+  symbol: aVe2BaseSkelLimb5Tex
+aVe2AndrossGateAnim:
+  type: SF64:ANIM
+  offset: 100752296
+  symbol: aVe2AndrossGateAnim
+aVe2AndrossGateSkel:
+  type: SF64:SKELETON
+  offset: 100752788
+  symbol: aVe2AndrossGateSkel
+aVe2BaseAnim:
+  type: SF64:ANIM
+  offset: 100752980
+  symbol: aVe2BaseAnim
+aVe2BaseSkel:
+  type: SF64:SKELETON
+  offset: 100753184
+  symbol: aVe2BaseSkel
+aVe2EnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 100754080
+  symbol: aVe2EnvSetup
+aVe2LevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100754148
+  symbol: aVe2LevelObjects
+aVe2ColPoly:
+  type: SF64:COLPOLY
+  count: 250
+  offset: 100754748
+  symbol: aVe2ColPoly
+  mesh_symbol: aVe2ColPolyMesh
+aVe2TowerHitbox:
+  type: SF64:HITBOX
+  offset: 100760540
+  symbol: aVe2TowerHitbox
+aVe2BaseHitbox:
+  type: SF64:HITBOX
+  offset: 100760644
+  symbol: aVe2BaseHitbox
+aVe2MountainHitbox:
+  type: SF64:HITBOX
+  offset: 100760676
+  symbol: aVe2MountainHitbox
+aVenom2EuStatusTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 128
+  height: 25
+  offset: 100674736
+  symbol: aVenom2EuStatusTex
+aVenom2EuIntroTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 120
+  height: 10
+  offset: 100677936
+  symbol: aVenom2EuIntroTex

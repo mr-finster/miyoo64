@@ -170,6 +170,20 @@ void Training_Enemy_Update(ActorAllRange* this) {
     }
 }
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+/* EU D_i1_8019E8B0: message IDs are resolved at use in the active language. */
+typedef struct TrainingMessage {
+    u16 msgId;
+    u16 msgTimer;
+} TrainingMessage;
+TrainingMessage sTrainingMessages[] = {
+    { 23028, 224 }, { 23029, 160 }, { 23030, 224 }, { 23031, 256 },
+    { 23016, 160 }, { 23024, 160 }, { 23019, 256 }, { 23015, 160 },
+    { 23017, 160 }, { 23025, 160 }, { 23002, 160 }, { 23004, 160 },
+    { 23005, 160 }, { 23023, 160 }, { 23006, 160 }, { 23007, 256 },
+    { 20330, 0 },   { 23026, 256 }, { 23032, 256 }, { 0, 0xFFFF },
+};
+#else
 typedef struct TrainingMessage {
     /* 0x00 */ u16* msg;
     /* 0x04 */ u16 msgTimer;
@@ -182,6 +196,8 @@ TrainingMessage sTrainingMessages[] = {
     { gMsg_ID_23005, 160 }, { gMsg_ID_23023, 160 }, { gMsg_ID_23006, 160 }, { gMsg_ID_23007, 256 },
     { gMsg_ID_20330, 0 },   { gMsg_ID_23026, 256 }, { gMsg_ID_23032, 256 }, { NULL, -1 },
 };
+
+#endif
 
 void Training_SpawnEnemies(void) {
     s32 i;
@@ -241,11 +257,19 @@ void Training_SpawnEnemies(void) {
     }
 
     if (gTraining360MsgTimer == 0) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+        if (sTrainingMessages[gTraining360MsgIndex].msgId == 0) {
+#else
         if (sTrainingMessages[gTraining360MsgIndex].msg == NULL) {
+#endif
             gTraining360MsgIndex = 1;
         }
         if (sTrainingMessages[gTraining360MsgIndex].msgTimer != 0) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            Radio_PlayMessage(Message_PtrFromId(sTrainingMessages[gTraining360MsgIndex].msgId), RCID_TR);
+#else
             Radio_PlayMessage(sTrainingMessages[gTraining360MsgIndex].msg, RCID_TR);
+#endif
             gTraining360MsgTimer = sTrainingMessages[gTraining360MsgIndex].msgTimer;
         } else {
             gCallTimer = 80;
@@ -258,6 +282,6 @@ void Training_SpawnEnemies(void) {
         Audio_SetUnkVoiceParam(0);
         gCallVoiceParam = 0;
         gCallTimer = 0;
-        Radio_PlayMessage(gMsg_ID_20329, RCID_ROB64);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(20329), RCID_ROB64);
     }
 }

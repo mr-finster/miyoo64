@@ -11,6 +11,13 @@ typedef struct {
 
 u16* Message_PtrFromId(u16 msgId);
 u16 Message_IdFromPtr(u16*);
+/* The EU radio tables hold per-language messages; resolve IDs at call time.
+ * US keeps its original linked message objects. */
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+#define RADIO_MESSAGE_ID(id) Message_PtrFromId(id)
+#else
+#define RADIO_MESSAGE_ID(id) gMsg_ID_##id
+#endif
 s32 Message_GetWidth(u16* msgPtr);
 s32 Message_GetCharCount(u16* msgPtr);
 void Message_DisplayChar(Gfx** gfxPtr, u16 msgChar, s32 xpos, s32 ypos);

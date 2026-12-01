@@ -1,0 +1,347 @@
+# EU title graphics from D_800D2964; remaining data wordwise compared with relocated segment pointers.
+:config:
+  segments:
+  - - 6
+    - 11714592
+  header:
+    code:
+    - '#include "assets/ast_katina.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+    - '#include "sf64level.h"'
+    - '#include "sf64event.h"'
+    - '#include "sf64player.h"'
+    - '#include "sf64audio_external.h"'
+aKaTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  width: 168
+  height: 28
+  offset: 100663296
+  ctype: u8
+  symbol: aKaTitleCardTex
+aKaFLBaseRadarMarkTex:
+  type: TEXTURE
+  format: IA8
+  width: 8
+  height: 8
+  offset: 100677408
+  ctype: u8
+  symbol: aKaFLBaseRadarMarkTex
+aKaDestroyedHatchDL:
+  type: GFX
+  offset: 100677472
+  symbol: aKaDestroyedHatchDL
+aKaEnemyDL:
+  type: GFX
+  offset: 100678128
+  symbol: aKaEnemyDL
+aKaGenTex2:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100679208
+  ctype: u16
+  symbol: aKaGenTex2
+aKaSaucererBodyDL:
+  type: GFX
+  offset: 100681264
+  symbol: aKaSaucererBodyDL
+aKaSaucererTex2:
+  type: TEXTURE
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 100689208
+  ctype: u16
+  symbol: aKaSaucererTex2
+aKaGenTex6:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100689336
+  ctype: u16
+  symbol: aKaGenTex6
+aKaGenTex5:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100691384
+  ctype: u16
+  symbol: aKaGenTex5
+aKaGenTex4:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100693432
+  ctype: u16
+  symbol: aKaGenTex4
+aKaSaucererTex4:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100693944
+  ctype: u16
+  symbol: aKaSaucererTex4
+aKaSaucererTex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100695992
+  ctype: u16
+  symbol: aKaSaucererTex1
+aKaGenTex3:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100698040
+  ctype: u16
+  symbol: aKaGenTex3
+aKaSaucererTex3:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100700088
+  ctype: u16
+  symbol: aKaSaucererTex3
+aKaDestroyedKaSaucererDL:
+  type: GFX
+  offset: 100702144
+  symbol: aKaDestroyedKaSaucererDL
+aKaGroundDL:
+  type: GFX
+  offset: 100710160
+  symbol: aKaGroundDL
+aKaGroundTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100710760
+  ctype: u16
+  symbol: aKaGroundTex
+aKaBillPortrait1Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100712816
+  ctype: u16
+  symbol: aKaBillPortrait1Tex
+aKaBillPortrait2Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100716688
+  ctype: u16
+  symbol: aKaBillPortrait2Tex
+aKaFLBaseDL:
+  type: GFX
+  offset: 100720560
+  symbol: aKaFLBaseDL
+aKaFLBaseTex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100721264
+  ctype: u16
+  symbol: aKaFLBaseTex1
+aKaSaucererLaserTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100722584
+  ctype: u16
+  symbol: aKaSaucererLaserTex
+aKaFLBaseDestroyedDL:
+  type: GFX
+  offset: 100723104
+  symbol: aKaFLBaseDestroyedDL
+aKaFLBaseTex3:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100723744
+  ctype: u16
+  symbol: aKaFLBaseTex3
+aKaFLBaseTex2:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100724256
+  ctype: u16
+  symbol: aKaFLBaseTex2
+aKaSaucererCoreDL:
+  type: GFX
+  offset: 100724768
+  symbol: aKaSaucererCoreDL
+aKaSaucererLaserDL:
+  type: GFX
+  offset: 100721776
+  symbol: aKaSaucererLaserDL
+aKaDestroyedHatch2DL:
+  type: GFX
+  offset: 100725376
+  symbol: aKaDestroyedHatch2DL
+aKaDestroyedCoreDL:
+  type: GFX
+  offset: 100726096
+  symbol: aKaDestroyedCoreDL
+aKaDestroyedHatch4DL:
+  type: GFX
+  offset: 100726608
+  symbol: aKaDestroyedHatch4DL
+aKaDestroyedHatch3DL:
+  type: GFX
+  offset: 100727200
+  symbol: aKaDestroyedHatch3DL
+aKaCornerianFighterShadowDL:
+  type: GFX
+  offset: 100727792
+  symbol: aKaCornerianFighterShadowDL
+aKaCornerianFighterShadowTex:
+  type: TEXTURE
+  format: IA8
+  width: 32
+  height: 32
+  offset: 100727928
+  ctype: u8
+  symbol: aKaCornerianFighterShadowTex
+aKaEnemyShadowDL:
+  type: GFX
+  offset: 100728960
+  symbol: aKaEnemyShadowDL
+aKaEnemyShadowTex:
+  type: TEXTURE
+  format: IA8
+  width: 32
+  height: 32
+  offset: 100729096
+  ctype: u8
+  symbol: aKaEnemyShadowTex
+aKaCornerianFighterDL:
+  type: GFX
+  offset: 100730128
+  symbol: aKaCornerianFighterDL
+aKaCornerianFighterTex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100732072
+  ctype: u16
+  symbol: aKaCornerianFighterTex1
+aKaCornerianFighterTex2:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100732584
+  ctype: u16
+  symbol: aKaCornerianFighterTex2
+aKaCornerianFighterTex3:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100733096
+  ctype: u16
+  symbol: aKaCornerianFighterTex3
+aKaGenTex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100733608
+  ctype: u16
+  symbol: aKaGenTex1
+aKaEnemyLowPolyDL:
+  type: GFX
+  offset: 100734128
+  symbol: aKaEnemyLowPolyDL
+aKaBackdropDL:
+  type: GFX
+  offset: 100734608
+  symbol: aKaBackdropDL
+aKaBackdropTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100734752
+  ctype: u16
+  symbol: aKaBackdropTex
+aKaSaucererHatch1DL:
+  type: GFX
+  offset: 100738848
+  symbol: aKaSaucererHatch1DL
+aKaSaucererAnim:
+  type: SF64:ANIM
+  offset: 100739736
+  symbol: aKaSaucererAnim
+aKaSaucererHatch3DL:
+  type: GFX
+  offset: 100740896
+  symbol: aKaSaucererHatch3DL
+aKaSaucererHatch2DL:
+  type: GFX
+  offset: 100741600
+  symbol: aKaSaucererHatch2DL
+aKaSaucererSkel:
+  type: SF64:SKELETON
+  offset: 100740100
+  symbol: aKaSaucererSkel
+aKaSaucererHatch4DL:
+  type: GFX
+  offset: 100740160
+  symbol: aKaSaucererHatch4DL
+aKaEnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 100742336
+  symbol: aKaEnvSetup
+aKaLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100742404
+  symbol: aKaLevelObjects
+aKaSaucererHitbox:
+  type: SF64:HITBOX
+  offset: 100742424
+  symbol: aKaSaucererHitbox
+aKaFrontlineBaseHitbox:
+  type: SF64:HITBOX
+  offset: 100742684
+  symbol: aKaFrontlineBaseHitbox
+aKaUnusedHitbox:
+  type: SF64:HITBOX
+  offset: 100742808
+  symbol: aKaUnusedHitbox
+aKatinaEuTitleATex:
+  type: TEXTURE
+  format: IA8
+  offset: 100668000
+  width: 168
+  height: 28
+  ctype: u8
+  symbol: aKatinaEuTitleATex
+aKatinaEuTitleBTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100672704
+  width: 168
+  height: 28
+  ctype: u8
+  symbol: aKatinaEuTitleBTex

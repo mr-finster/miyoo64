@@ -1,0 +1,318 @@
+# EU title graphics from D_800D2964; remaining US layout compared wordwise with validated +0x10e0 segment relocations.
+:config:
+  segments:
+  - - 6
+    - 10210672
+  header:
+    code:
+    - '#include "assets/ast_sector_z.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+    - '#include "sf64level.h"'
+    - '#include "sf64event.h"'
+    - '#include "sf64player.h"'
+    - '#include "sf64audio_external.h"'
+    - '#include "sf64mesg.h"'
+aSzTitleCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 176
+  height: 12
+  offset: 100663296
+  symbol: aSzTitleCardTex
+aSzBossTitleTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 104
+  height: 26
+  offset: 100669728
+  symbol: aSzBossTitleTex
+aSzGreatFoxRadarMark:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 9
+  offset: 100672432
+  symbol: aSzGreatFoxRadarMark
+aSzSpaceJunk1DL:
+  type: GFX
+  offset: 100672576
+  symbol: aSzSpaceJunk1DL
+aSzSpaceJunk2DL:
+  type: GFX
+  offset: 100674288
+  symbol: aSzSpaceJunk2DL
+aSzSpaceJunk2Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100674912
+  symbol: aSzSpaceJunk2Tex
+  tlut: 100675168
+aSzSpaceJunk2TexTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100675168
+  symbol: aSzSpaceJunk2TexTLUT
+aSzSpaceJunk3DL:
+  type: GFX
+  offset: 100675200
+  symbol: aSzSpaceJunk3DL
+aSzSpaceJunkTex1:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 100677328
+  symbol: aSzSpaceJunkTex1
+  tlut: 100678352
+aSzSpaceJunkTex1TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 240
+  offset: 100678352
+  symbol: aSzSpaceJunkTex1TLUT
+aSzSpaceJunkTex3:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 8
+  height: 8
+  offset: 100678832
+  symbol: aSzSpaceJunkTex3
+  tlut: 100678896
+aSzSpaceJunkTex3TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100678896
+  symbol: aSzSpaceJunkTex3TLUT
+aSzSpaceJunkTex4:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100678928
+  symbol: aSzSpaceJunkTex4
+  tlut: 100679184
+aSzSpaceJunkTex4TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 88
+  offset: 100679184
+  symbol: aSzSpaceJunkTex4TLUT
+aSzSpaceJunkTex2:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100679360
+  symbol: aSzSpaceJunkTex2
+  tlut: 100679616
+aSzSpaceJunkTex2TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 80
+  offset: 100679616
+  symbol: aSzSpaceJunkTex2TLUT
+aSzBackgroundDL:
+  type: GFX
+  offset: 100679776
+  symbol: aSzBackgroundDL
+aSzBackgroundTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100679920
+  symbol: aSzBackgroundTex
+aSzMissileTex1:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100684504
+  symbol: aSzMissileTex1
+  tlut: 100684760
+aSzMissileTex1TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 24
+  offset: 100684760
+  symbol: aSzMissileTex1TLUT
+aSzMissileMarkDL:
+  type: GFX
+  offset: 100684816
+  symbol: aSzMissileMarkDL
+aSzMissileMarkTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 8
+  offset: 100685112
+  symbol: aSzMissileMarkTex
+  tlut: 100685368
+aSzMissileMarkTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 8
+  offset: 100685368
+  symbol: aSzMissileMarkTLUT
+aSzMissileRadarMarkDL:
+  type: GFX
+  offset: 100685392
+  symbol: aSzMissileRadarMarkDL
+aSzSpaceJunk4DL:
+  type: GFX
+  offset: 100685504
+  symbol: aSzSpaceJunk4DL
+aSzSpaceJunk4Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100686016
+  symbol: aSzSpaceJunk4Tex
+aSzInvaderIIIDL:
+  type: GFX
+  offset: 100688064
+  symbol: aSzInvaderIIIDL
+aSzInvaderIIITex2:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 100689344
+  symbol: aSzInvaderIIITex2
+  tlut: 100690368
+aSzInvaderIIITex2TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 240
+  offset: 100690368
+  symbol: aSzInvaderIIITex2TLUT
+aSzInvaderIIITex1:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100690848
+  symbol: aSzInvaderIIITex1
+  tlut: 100691104
+aSzInvaderIIITex1TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 24
+  offset: 100691104
+  symbol: aSzInvaderIIITex1TLUT
+aSzMissileTex2:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 100692336
+  symbol: aSzMissileTex2
+  tlut: 100693360
+aSzMissileTex2TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 232
+  offset: 100693360
+  symbol: aSzMissileTex2TLUT
+aSzMissileTex3:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100695224
+  symbol: aSzMissileTex3
+  tlut: 100695480
+aSzMissileTex3TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100695480
+  symbol: aSzMissileTex3TLUT
+aSzMissileAnim:
+  type: SF64:ANIM
+  offset: 100695620
+  symbol: aSzMissileAnim
+aSzMissileSkel:
+  type: SF64:SKELETON
+  offset: 100695856
+  symbol: aSzMissileSkel
+aSzEnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 100695888
+  symbol: aSzEnvSetup
+aSzLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100695956
+  symbol: aSzLevelObjects
+aSzColPoly:
+  type: SF64:COLPOLY
+  count: 316
+  offset: 100697656
+  symbol: aSzColPoly
+  mesh_symbol: aSzColPolyMesh
+aSZMissileHitbox:
+  type: SF64:HITBOX
+  offset: 100705040
+  symbol: aSZMissileHitbox
+aSzSpaceJunk3Hitbox:
+  type: SF64:HITBOX
+  offset: 100705068
+  symbol: aSzSpaceJunk3Hitbox
+aSzSpaceJunk1Hitbox:
+  type: SF64:HITBOX
+  offset: 100705224
+  symbol: aSzSpaceJunk1Hitbox
+aSzGreatFoxHitbox:
+  type: SF64:HITBOX
+  offset: 100705384
+  symbol: aSzGreatFoxHitbox
+aSectorZEuTitleATex:
+  type: TEXTURE
+  format: IA8
+  offset: 100665408
+  width: 176
+  height: 12
+  ctype: u8
+  symbol: aSectorZEuTitleATex
+aSectorZEuTitleBTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100667520
+  width: 184
+  height: 12
+  ctype: u8
+  symbol: aSectorZEuTitleBTex

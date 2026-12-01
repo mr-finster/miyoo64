@@ -344,20 +344,20 @@ void SectorY_80198ABC(SyShogun* this) {
     switch (D_ctx_80177A10[8]) {
         case 0:
             if (gTeamShields[TEAM_ID_FALCO] > 0) {
-                AllRange_PlayMessage(gMsg_ID_14200, RCID_FALCO);
+                AllRange_PlayMessage(RADIO_MESSAGE_ID(14200), RCID_FALCO);
             }
             break;
 
         case 1:
             if ((gBosses[1].obj.status == OBJ_FREE) && (gBosses[2].obj.status == OBJ_FREE)) {
-                AllRange_PlayMessage(gMsg_ID_14320, RCID_BOSS_SECTORY);
+                AllRange_PlayMessage(RADIO_MESSAGE_ID(14320), RCID_BOSS_SECTORY);
             }
             break;
 
         case 2:
             if ((gTeamShields[TEAM_ID_SLIPPY] > 0) && (gBosses[1].obj.status != OBJ_FREE) &&
                 (gBosses[2].obj.status != OBJ_FREE)) {
-                AllRange_PlayMessage(gMsg_ID_14220, RCID_SLIPPY);
+                AllRange_PlayMessage(RADIO_MESSAGE_ID(14220), RCID_SLIPPY);
             }
             break;
     }
@@ -510,7 +510,7 @@ void SectorY_80198F5C(SyShogun* this) {
         }
 
         if ((gBosses[1].obj.status == OBJ_FREE) && (gBosses[2].obj.status == OBJ_FREE)) {
-            AllRange_PlayMessage(gMsg_ID_14350, RCID_BOSS_SECTORY);
+            AllRange_PlayMessage(RADIO_MESSAGE_ID(14350), RCID_BOSS_SECTORY);
         }
     }
 }
@@ -529,7 +529,7 @@ void SectorY_80199438(SyShogun* this) {
                 this->fwork[0] = 0.0f;
             }
             if (gCsFrameCount == 61) {
-                Radio_PlayMessage(gMsg_ID_14360, RCID_BOSS_SECTORY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(14360), RCID_BOSS_SECTORY);
             }
             if (gCsFrameCount >= 80) {
                 this->fwork[0] = 1.0f;
@@ -548,7 +548,7 @@ void SectorY_80199438(SyShogun* this) {
             gCsCamEyeZ = this->obj.pos.z + sp68.z;
 
             if ((this->timer_058 == 40) && (gBosses[1].obj.status == OBJ_FREE) && (gBosses[2].obj.status == OBJ_FREE)) {
-                Radio_PlayMessage(gMsg_ID_14360, RCID_BOSS_SECTORY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(14360), RCID_BOSS_SECTORY);
             }
             if (this->timer_058 > 85) {
                 this->fwork[0] = 0.0f;
@@ -635,7 +635,7 @@ void SectorY_80199438(SyShogun* this) {
                     Camera_UpdateArwing360(&gPlayer[0], true);
                     gPlayer[0].unk_014 = 0.0f;
                     if (gTeamShields[TEAM_ID_PEPPY] > 0) {
-                        AllRange_PlayMessage(gMsg_ID_14230, RCID_PEPPY);
+                        AllRange_PlayMessage(RADIO_MESSAGE_ID(14230), RCID_PEPPY);
                     }
                 }
             }
@@ -832,9 +832,9 @@ void SectorY_8019A66C(SyShogun* this) {
         AUDIO_PLAY_SFX(NA_SE_EN_MS_DASH, this->sfxSource, 4);
         this->fwork[34] = 4.5f;
         if (Rand_ZeroOne() > 0.5f) {
-            AllRange_PlayMessage(gMsg_ID_14330, RCID_BOSS_SECTORY);
+            AllRange_PlayMessage(RADIO_MESSAGE_ID(14330), RCID_BOSS_SECTORY);
         } else {
-            AllRange_PlayMessage(gMsg_ID_14320, RCID_BOSS_SECTORY);
+            AllRange_PlayMessage(RADIO_MESSAGE_ID(14320), RCID_BOSS_SECTORY);
         }
     }
 
@@ -858,7 +858,7 @@ void SectorY_8019A82C(SyShogun* this) {
     this->fwork[9] = 0.0f;
     this->timer_050 = RAND_INT(150.0f) + 340;
     this->timer_056 = 0;
-    AllRange_PlayMessage(gMsg_ID_14340, RCID_BOSS_SECTORY);
+    AllRange_PlayMessage(RADIO_MESSAGE_ID(14340), RCID_BOSS_SECTORY);
 }
 
 void SectorY_8019A898(SyShogun* this) {
@@ -900,7 +900,7 @@ void SectorY_8019AA08(SyShogun* this) {
     }
 
     if ((gBosses[1].obj.status == OBJ_FREE) && (gBosses[2].obj.status == OBJ_FREE)) {
-        AllRange_PlayMessage(gMsg_ID_14330, RCID_BOSS_SECTORY);
+        AllRange_PlayMessage(RADIO_MESSAGE_ID(14330), RCID_BOSS_SECTORY);
     }
 
     if (Rand_ZeroOne() >= 0.5f) {
@@ -1020,7 +1020,7 @@ void SectorY_8019AEEC(SyShogun* this) {
                 gPlayer[0].cam.at.y = 300.0f;
                 gPlayer[0].cam.at.z = this->obj.pos.z;
                 gPlayer[0].camRoll = 0.0f;
-                Radio_PlayMessage(gMsg_ID_14300, RCID_BOSS_SECTORY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(14300), RCID_BOSS_SECTORY);
                 SectorY_ActorCs_Setup(&gActors[59], 7);
                 gActors[59].obj.pos.y = this->obj.pos.y - 202.0f;
                 gActors[59].obj.pos.x = this->obj.pos.x;
@@ -1100,7 +1100,7 @@ void SectorY_8019AEEC(SyShogun* this) {
             Camera_UpdateArwing360(&gPlayer[0], true);
             gPlayer[0].unk_014 = 0.0f;
             this->swork[34]++;
-            Radio_PlayMessage(gMsg_ID_14310, RCID_BOSS_SECTORY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(14310), RCID_BOSS_SECTORY);
             gBossFrameCount = 0;
         }
     }
@@ -1300,20 +1300,20 @@ void SectorY_8019C194(SyShogun* this, f32 zSpeed, f32 xSpeed) {
         switch (D_ctx_80177A10[8]) {
             case 0:
                 if (gTeamShields[TEAM_ID_FALCO] > 0) {
-                    AllRange_PlayMessage(gMsg_ID_14200, RCID_FALCO);
+                    AllRange_PlayMessage(RADIO_MESSAGE_ID(14200), RCID_FALCO);
                 }
                 break;
 
             case 1:
                 if (gTeamShields[TEAM_ID_PEPPY] > 0) {
-                    AllRange_PlayMessage(gMsg_ID_14210, RCID_PEPPY);
+                    AllRange_PlayMessage(RADIO_MESSAGE_ID(14210), RCID_PEPPY);
                 }
                 break;
 
             case 2:
                 if ((gTeamShields[TEAM_ID_SLIPPY] > 0) && (gBosses[1].obj.status != OBJ_FREE) &&
                     (gBosses[2].obj.status != OBJ_FREE)) {
-                    AllRange_PlayMessage(gMsg_ID_14220, RCID_SLIPPY);
+                    AllRange_PlayMessage(RADIO_MESSAGE_ID(14220), RCID_SLIPPY);
                 }
                 break;
         }
@@ -1690,7 +1690,7 @@ void SectorY_SyShogun_Update(SyShogun* this) {
             }
         }
         if ((gBossFrameCount == 250) && (gTeamShields[TEAM_ID_SLIPPY] != 0) && (this->swork[34] == 0)) {
-            Radio_PlayMessage(gMsg_ID_2225, RCID_SLIPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(2225), RCID_SLIPPY);
         }
         if ((gBossFrameCount == 620) && (this->swork[34] == 0)) {
             gShowBossHealth = true;
@@ -1708,7 +1708,7 @@ void SectorY_SyShogun_Update(SyShogun* this) {
             if (this->swork[30] > 300 && ((ABS(D_edisplay_801615D0.z) + ABS(D_edisplay_801615D0.x)) < 3500.0f) &&
                 (gRadioState == 0)) {
                 if (gTeamShields[TEAM_ID_PEPPY] > 0) {
-                    Radio_PlayMessage(gMsg_ID_2282, RCID_PEPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(2282), RCID_PEPPY);
                 }
                 this->swork[30] = 150;
             }
@@ -1716,7 +1716,7 @@ void SectorY_SyShogun_Update(SyShogun* this) {
             if (this->swork[30] > 100) {
                 if ((((ABS(D_edisplay_801615D0.z) + ABS(D_edisplay_801615D0.x)) < 500.0f) &&
                      gTeamShields[TEAM_ID_FALCO] > 0)) {
-                    Radio_PlayMessage(gMsg_ID_2233, RCID_FALCO);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(2233), RCID_FALCO);
                 }
             }
 
@@ -2282,25 +2282,25 @@ void SectorY_LevelComplete(Player* player) {
 
         case 580:
             if (gHitCount >= 100) {
-                Radio_PlayMessage(gMsg_ID_14370, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(14370), RCID_FOX);
             } else {
-                Radio_PlayMessage(gMsg_ID_20010, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20010), RCID_FOX);
             }
             break;
 
         case 725:
             switch (gTeamShields[TEAM_ID_SLIPPY]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20345, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20345), RCID_ROB64);
                     break;
 
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20333, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20333), RCID_ROB64);
                     break;
 
                 default:
                     if (gHitCount >= 100) {
-                        Radio_PlayMessage(gMsg_ID_2305, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(2305), RCID_SLIPPY);
                     } else {
                         Cutscene_AllAircraftReport(TEAM_ID_SLIPPY);
                     }
@@ -2311,16 +2311,16 @@ void SectorY_LevelComplete(Player* player) {
         case 872:
             switch (gTeamShields[TEAM_ID_PEPPY]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20344, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20344), RCID_ROB64);
                     break;
 
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20332, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20332), RCID_ROB64);
                     break;
 
                 default:
                     if (gHitCount >= 100) {
-                        Radio_PlayMessage(gMsg_ID_20261, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20261), RCID_PEPPY);
                     } else {
                         Cutscene_AllAircraftReport(TEAM_ID_PEPPY);
                     }
@@ -2331,16 +2331,16 @@ void SectorY_LevelComplete(Player* player) {
         case 1018:
             switch (gTeamShields[TEAM_ID_FALCO]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20340, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20340), RCID_ROB64);
                     break;
 
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20331, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20331), RCID_ROB64);
                     break;
 
                 default:
                     if (gHitCount >= 100) {
-                        Radio_PlayMessage(gMsg_ID_20262, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20262), RCID_FALCO);
                     } else {
                         Cutscene_AllAircraftReport(TEAM_ID_FALCO);
                     }

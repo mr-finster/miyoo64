@@ -1,0 +1,1713 @@
+# EU title graphics from D_800D2964; remaining data wordwise compared with relocated segment pointers.
+:config:
+  segments:
+  - - 6
+    - 11794144
+  header:
+    code:
+    - '#include "assets/ast_macbeth.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+    - '#include "sf64level.h"'
+    - '#include "sf64event.h"'
+    - '#include "sf64player.h"'
+    - '#include "sf64audio_external.h"'
+    - '#include "sf64mesg.h"'
+aMaTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 168
+  height: 28
+  offset: 100663296
+  symbol: aMaTitleCardTex
+aMaTrainTrack2DL:
+  type: GFX
+  offset: 100677184
+  symbol: aMaTrainTrack2DL
+D_MA_60012A0:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100677472
+  symbol: D_MA_60012A0
+  tlut: 100677728
+D_MA_60013A0:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 128
+  offset: 100677728
+  symbol: D_MA_60013A0
+aMaTrainTrack1DL:
+  type: GFX
+  offset: 100677984
+  symbol: aMaTrainTrack1DL
+D_MA_6001578:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100678200
+  symbol: D_MA_6001578
+  tlut: 100679224
+D_MA_6001978:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 112
+  offset: 100679224
+  symbol: D_MA_6001978
+D_MA_6001A60:
+  type: GFX
+  offset: 100679456
+  symbol: D_MA_6001A60
+D_MA_6001B38:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100679672
+  symbol: D_MA_6001B38
+  tlut: 100679928
+D_MA_6001C38:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 32
+  offset: 100679928
+  symbol: D_MA_6001C38
+D_MA_6001C78:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100679992
+  symbol: D_MA_6001C78
+  tlut: 100681016
+D_MA_6002078:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 80
+  offset: 100681016
+  symbol: D_MA_6002078
+D_MA_6002118:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100681176
+  symbol: D_MA_6002118
+  tlut: 100682200
+D_MA_6002518:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 240
+  offset: 100682200
+  symbol: D_MA_6002518
+D_MA_60026F8:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100682680
+  symbol: D_MA_60026F8
+  tlut: 100682936
+D_MA_60027F8:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 72
+  offset: 100682936
+  symbol: D_MA_60027F8
+aMaGuillotine2DL:
+  type: GFX
+  offset: 100683088
+  symbol: aMaGuillotine2DL
+D_MA_6002C20:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 16
+  offset: 100684000
+  symbol: D_MA_6002C20
+  tlut: 100684512
+D_MA_6002E20:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 32
+  offset: 100684512
+  symbol: D_MA_6002E20
+D_MA_6002E60:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100684576
+  symbol: D_MA_6002E60
+  tlut: 100684832
+D_MA_6002F60:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 72
+  offset: 100684832
+  symbol: D_MA_6002F60
+D_MA_6002FF0:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 8
+  height: 8
+  offset: 100684976
+  symbol: D_MA_6002FF0
+  tlut: 100685040
+D_MA_6003030:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 32
+  offset: 100685040
+  symbol: D_MA_6003030
+aMaRailroadSwitch3DL:
+  type: GFX
+  offset: 100685104
+  symbol: aMaRailroadSwitch3DL
+D_MA_6003138:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100685304
+  symbol: D_MA_6003138
+  tlut: 100685560
+D_MA_6003238:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 152
+  offset: 100685560
+  symbol: D_MA_6003238
+D_MA_6003370:
+  type: GFX
+  offset: 100685872
+  symbol: D_MA_6003370
+D_MA_6003B58:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100687896
+  symbol: D_MA_6003B58
+  tlut: 100688920
+D_MA_6003F58:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 56
+  offset: 100688920
+  symbol: D_MA_6003F58
+D_MA_6003FC8:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100689032
+  symbol: D_MA_6003FC8
+  tlut: 100690056
+D_MA_60043C8:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 56
+  offset: 100690056
+  symbol: D_MA_60043C8
+aMaContainerBoxDL:
+  type: GFX
+  offset: 100690176
+  symbol: aMaContainerBoxDL
+D_MA_6004640:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100690688
+  symbol: D_MA_6004640
+  tlut: 100691712
+D_MA_6004A40:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 256
+  offset: 100691712
+  symbol: D_MA_6004A40
+D_MA_60050F8:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100693432
+  symbol: D_MA_60050F8
+  tlut: 100693688
+D_MA_60051F8:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 32
+  offset: 100693688
+  symbol: D_MA_60051F8
+D_MA_6005238:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100693752
+  symbol: D_MA_6005238
+  tlut: 100694776
+D_MA_6005638:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 248
+  offset: 100694776
+  symbol: D_MA_6005638
+D_MA_6005828:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 32
+  height: 32
+  offset: 100695272
+  symbol: D_MA_6005828
+D_MA_6006030:
+  type: GFX
+  offset: 100697328
+  symbol: D_MA_6006030
+aMaIndicatorSignDL:
+  type: GFX
+  offset: 100698976
+  symbol: aMaIndicatorSignDL
+D_MA_60069A8:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100699752
+  symbol: D_MA_60069A8
+  tlut: 100700008
+D_MA_6006AA8:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 160
+  offset: 100700008
+  symbol: D_MA_6006AA8
+D_MA_6006BE8:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100700328
+  symbol: D_MA_6006BE8
+  tlut: 100701352
+D_MA_6006FE8:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 232
+  offset: 100701352
+  symbol: D_MA_6006FE8
+aMaDistanceSign4DL:
+  type: GFX
+  offset: 100701824
+  symbol: aMaDistanceSign4DL
+aMaDistanceSign3DL:
+  type: GFX
+  offset: 100702032
+  symbol: aMaDistanceSign3DL
+aMaDistanceSign2DL:
+  type: GFX
+  offset: 100702240
+  symbol: aMaDistanceSign2DL
+aMaDistanceSign1DL:
+  type: GFX
+  offset: 100702448
+  symbol: aMaDistanceSign1DL
+aMaDistanceSign5DL:
+  type: GFX
+  offset: 100702656
+  symbol: aMaDistanceSign5DL
+aMaWeaponsFactoryDL:
+  type: GFX
+  offset: 100702864
+  symbol: aMaWeaponsFactoryDL
+D_MA_60092E0:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 32
+  height: 32
+  offset: 100710304
+  symbol: D_MA_60092E0
+D_MA_6009AE0:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100712352
+  symbol: D_MA_6009AE0
+  tlut: 100712608
+D_MA_6009BE0:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 56
+  offset: 100712608
+  symbol: D_MA_6009BE0
+aMaRailroadSwitch8DL:
+  type: GFX
+  offset: 100712720
+  symbol: aMaRailroadSwitch8DL
+D_MA_6009D18:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100712920
+  symbol: D_MA_6009D18
+  tlut: 100713176
+D_MA_6009E18:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 120
+  offset: 100713176
+  symbol: D_MA_6009E18
+aMaRailroadSwitch7DL:
+  type: GFX
+  offset: 100713424
+  symbol: aMaRailroadSwitch7DL
+D_MA_6009FD8:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100713624
+  symbol: D_MA_6009FD8
+  tlut: 100713880
+D_MA_600A0D8:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 136
+  offset: 100713880
+  symbol: D_MA_600A0D8
+aMaRailroadSwitch6DL:
+  type: GFX
+  offset: 100714160
+  symbol: aMaRailroadSwitch6DL
+D_MA_600A2B8:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100714360
+  symbol: D_MA_600A2B8
+  tlut: 100714616
+D_MA_600A3B8:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 136
+  offset: 100714616
+  symbol: D_MA_600A3B8
+aMaRailroadSwitch5DL:
+  type: GFX
+  offset: 100714896
+  symbol: aMaRailroadSwitch5DL
+D_MA_600A598:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100715096
+  symbol: D_MA_600A598
+  tlut: 100715352
+D_MA_600A698:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 152
+  offset: 100715352
+  symbol: D_MA_600A698
+aMaRailroadSwitch4DL:
+  type: GFX
+  offset: 100715664
+  symbol: aMaRailroadSwitch4DL
+D_MA_600A898:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100715864
+  symbol: D_MA_600A898
+  tlut: 100716120
+D_MA_600A998:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 104
+  offset: 100716120
+  symbol: D_MA_600A998
+aMaRailroadSwitch2DL:
+  type: GFX
+  offset: 100716336
+  symbol: aMaRailroadSwitch2DL
+D_MA_600AB38:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100716536
+  symbol: D_MA_600AB38
+  tlut: 100716792
+D_MA_600AC38:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 136
+  offset: 100716792
+  symbol: D_MA_600AC38
+aMaRailroadSwitch1DL:
+  type: GFX
+  offset: 100717072
+  symbol: aMaRailroadSwitch1DL
+D_MA_600AE18:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 8
+  height: 16
+  offset: 100717272
+  symbol: D_MA_600AE18
+  tlut: 100717400
+D_MA_600AE98:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 80
+  offset: 100717400
+  symbol: D_MA_600AE98
+aMaGuillotine1DL:
+  type: GFX
+  offset: 100717568
+  symbol: aMaGuillotine1DL
+D_MA_600B2E0:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 32
+  height: 64
+  offset: 100718496
+  symbol: D_MA_600B2E0
+D_MA_600C2E0:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100722592
+  symbol: D_MA_600C2E0
+  tlut: 100722848
+D_MA_600C3E0:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 40
+  offset: 100722848
+  symbol: D_MA_600C3E0
+aMaTrainStopBlockAnim:
+  type: SF64:ANIM
+  offset: 100723088
+  symbol: aMaTrainStopBlockAnim
+aMaTrainStopBlockSkel:
+  type: SF64:SKELETON
+  offset: 100723484
+  symbol: aMaTrainStopBlockSkel
+D_MA_600CD18:
+  type: SF64:ANIM
+  offset: 100725208
+  symbol: D_MA_600CD18
+aMaMechbethSkel:
+  type: SF64:SKELETON
+  offset: 100726436
+  symbol: aMaMechbethSkel
+D_MA_600D280:
+  type: TEXTURE
+  format: IA16
+  ctype: u16
+  width: 16
+  height: 16
+  offset: 100726592
+  symbol: D_MA_600D280
+aMaSpearDL:
+  type: GFX
+  offset: 100727104
+  symbol: aMaSpearDL
+D_MA_600D878:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100728120
+  symbol: D_MA_600D878
+  tlut: 100728376
+D_MA_600D978:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 72
+  offset: 100728376
+  symbol: D_MA_600D978
+aMaLaserTurretDL:
+  type: GFX
+  offset: 100728528
+  symbol: aMaLaserTurretDL
+D_MA_600DF60:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100729888
+  symbol: D_MA_600DF60
+  tlut: 100730912
+D_MA_600E360:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 128
+  offset: 100730912
+  symbol: D_MA_600E360
+D_MA_600E460:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 4
+  height: 4
+  offset: 100731168
+  symbol: D_MA_600E460
+D_MA_600E480:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100731200
+  symbol: D_MA_600E480
+  tlut: 100732224
+D_MA_600E880:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 232
+  offset: 100732224
+  symbol: D_MA_600E880
+D_MA_600EE38:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100733688
+  symbol: D_MA_600EE38
+  tlut: 100733944
+D_MA_600EF38:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 48
+  offset: 100733944
+  symbol: D_MA_600EF38
+D_MA_600EF98:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100734040
+  symbol: D_MA_600EF98
+  tlut: 100734168
+D_MA_600F018:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 8
+  offset: 100734168
+  symbol: D_MA_600F018
+D_MA_600F028:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100734184
+  symbol: D_MA_600F028
+  tlut: 100734440
+D_MA_600F128:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 24
+  offset: 100734440
+  symbol: D_MA_600F128
+D_MA_600F160:
+  type: GFX
+  offset: 100734496
+  symbol: D_MA_600F160
+D_MA_600F2F0:
+  type: GFX
+  offset: 100734896
+  symbol: D_MA_600F2F0
+D_MA_600F3D0:
+  type: GFX
+  offset: 100735120
+  symbol: D_MA_600F3D0
+D_MA_600F6C0:
+  type: GFX
+  offset: 100735872
+  symbol: D_MA_600F6C0
+D_MA_600F9B0:
+  type: GFX
+  offset: 100736624
+  symbol: D_MA_600F9B0
+D_MA_600FEC4:
+  type: SF64:ANIM
+  offset: 100737924
+  symbol: D_MA_600FEC4
+D_MA_6010144:
+  type: SF64:ANIM
+  offset: 100738564
+  symbol: D_MA_6010144
+D_MA_6010220:
+  type: SF64:ANIM
+  offset: 100738784
+  symbol: D_MA_6010220
+aMaLocomotiveSkel:
+  type: SF64:SKELETON
+  offset: 100739308
+  symbol: aMaLocomotiveSkel
+D_MA_6010470:
+  type: GFX
+  offset: 100739376
+  symbol: D_MA_6010470
+aMaProximityLightSidesDL:
+  type: GFX
+  offset: 100740032
+  symbol: aMaProximityLightSidesDL
+D_MA_6010C20:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 44
+  height: 44
+  offset: 100741344
+  symbol: D_MA_6010C20
+D_MA_6011B40:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 44
+  height: 44
+  offset: 100745216
+  symbol: D_MA_6011B40
+aMechbethBeamDL:
+  type: GFX
+  offset: 100749088
+  symbol: aMechbethBeamDL
+D_MA_6012BC0:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 8
+  height: 8
+  offset: 100749440
+  symbol: D_MA_6012BC0
+D_MA_6012C00:
+  type: GFX
+  offset: 100749504
+  symbol: D_MA_6012C00
+D_MA_6012C98:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 4
+  height: 8
+  offset: 100749656
+  symbol: D_MA_6012C98
+aMaShockBoxLightDL:
+  type: GFX
+  offset: 100750352
+  symbol: aMaShockBoxLightDL
+D_MA_6012FE0:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 16
+  height: 8
+  offset: 100750496
+  symbol: D_MA_6012FE0
+D_MA_6013060:
+  type: GFX
+  offset: 100750624
+  symbol: D_MA_6013060
+D_MA_6013158:
+  type: TEXTURE
+  format: IA16
+  ctype: u16
+  width: 32
+  height: 32
+  offset: 100750872
+  symbol: D_MA_6013158
+aMaGuillotineHousingDL:
+  type: GFX
+  offset: 100752928
+  symbol: aMaGuillotineHousingDL
+D_MA_6013F58:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100754456
+  symbol: D_MA_6013F58
+  tlut: 100754712
+D_MA_6014058:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 88
+  offset: 100754712
+  symbol: D_MA_6014058
+D_MA_6014458:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 64
+  height: 32
+  offset: 100755736
+  symbol: D_MA_6014458
+D_MA_6015494:
+  type: SF64:ANIM
+  offset: 100759892
+  symbol: D_MA_6015494
+D_MA_6015500:
+  type: SF64:SKELETON
+  offset: 100760000
+  symbol: D_MA_6015500
+aMaShockBoxDL:
+  type: GFX
+  offset: 100760016
+  symbol: aMaShockBoxDL
+D_MA_6015C24:
+  type: SF64:ANIM
+  offset: 100761828
+  symbol: D_MA_6015C24
+D_MA_6016040:
+  type: SF64:ANIM
+  offset: 100762880
+  symbol: D_MA_6016040
+D_MA_60163F0:
+  type: SF64:ANIM
+  offset: 100763824
+  symbol: D_MA_60163F0
+D_MA_6016B2C:
+  type: SF64:ANIM
+  offset: 100765676
+  symbol: D_MA_6016B2C
+D_MA_6017714:
+  type: SF64:ANIM
+  offset: 100768724
+  symbol: D_MA_6017714
+aMaCopperheadMissileDL:
+  type: GFX
+  offset: 100768736
+  symbol: aMaCopperheadMissileDL
+D_MA_6017EB8:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 32
+  height: 32
+  offset: 100770680
+  symbol: D_MA_6017EB8
+D_MA_60186B8:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100772728
+  symbol: D_MA_60186B8
+  tlut: 100773752
+D_MA_6018AB8:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 232
+  offset: 100773752
+  symbol: D_MA_6018AB8
+D_MA_6019028:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100775144
+  symbol: D_MA_6019028
+  tlut: 100775400
+D_MA_6019128:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 120
+  offset: 100775400
+  symbol: D_MA_6019128
+aMaBackdropDL:
+  type: GFX
+  offset: 100775648
+  symbol: aMaBackdropDL
+aMaBackdropTex:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 64
+  height: 32
+  offset: 100775792
+  symbol: aMaBackdropTex
+aMaBoulderDL:
+  type: GFX
+  offset: 100779888
+  symbol: aMaBoulderDL
+D_MA_601A5E8:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100780712
+  symbol: D_MA_601A5E8
+  tlut: 100780968
+D_MA_601A6E8:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 88
+  offset: 100780968
+  symbol: D_MA_601A6E8
+D_MA_601A7A0:
+  type: GFX
+  offset: 100781152
+  symbol: D_MA_601A7A0
+D_MA_601A840:
+  type: GFX
+  offset: 100781312
+  symbol: D_MA_601A840
+D_MA_601A8C8:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 32
+  height: 32
+  offset: 100781448
+  symbol: D_MA_601A8C8
+aMaFloor6DL:
+  type: GFX
+  offset: 100783504
+  symbol: aMaFloor6DL
+aMaWall4DL:
+  type: GFX
+  offset: 100785280
+  symbol: aMaWall4DL
+D_MA_601BB78:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100786232
+  symbol: D_MA_601BB78
+  tlut: 100786488
+D_MA_601BC78:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 72
+  offset: 100786488
+  symbol: D_MA_601BC78
+D_MA_601BD08:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100786632
+  symbol: D_MA_601BD08
+  tlut: 100786888
+D_MA_601BE08:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 64
+  offset: 100786888
+  symbol: D_MA_601BE08
+D_MA_601BE90:
+  type: GFX
+  offset: 100787024
+  symbol: D_MA_601BE90
+aMaTowerTopDL:
+  type: GFX
+  offset: 100787392
+  symbol: aMaTowerTopDL
+D_MA_601C170:
+  type: GFX
+  offset: 100787760
+  symbol: D_MA_601C170
+aMaRailroadCartDL:
+  type: GFX
+  offset: 100788704
+  symbol: aMaRailroadCartDL
+D_MA_601D188:
+  type: SF64:ANIM
+  offset: 100791880
+  symbol: D_MA_601D188
+D_MA_601EA28:
+  type: SF64:ANIM
+  offset: 100798184
+  symbol: D_MA_601EA28
+aMaTenderCarAnim:
+  type: SF64:ANIM
+  offset: 100798320
+  symbol: aMaTenderCarAnim
+aMaTenderCarSkel:
+  type: SF64:SKELETON
+  offset: 100798588
+  symbol: aMaTenderCarSkel
+aMaWall2DL:
+  type: GFX
+  offset: 100800144
+  symbol: aMaWall2DL
+aMaProximityLightTopDL:
+  type: GFX
+  offset: 100800304
+  symbol: aMaProximityLightTopDL
+D_MA_6020A30:
+  type: GFX
+  offset: 100806384
+  symbol: D_MA_6020A30
+D_MA_60200E0:
+  type: GFX
+  offset: 100804000
+  symbol: D_MA_60200E0
+D_MA_6020E600:
+  type: GFX
+  offset: 100807456
+  symbol: D_MA_6020E60
+aMaContainerBoxDestroyedDL:
+  type: GFX
+  offset: 100812480
+  symbol: aMaContainerBoxDestroyedDL
+D_MA_60223C0:
+  type: GFX
+  offset: 100812928
+  symbol: D_MA_60223C0
+D_MA_6022450:
+  type: GFX
+  offset: 100813072
+  symbol: D_MA_6022450
+D_MA_6022530:
+  type: GFX
+  offset: 100813296
+  symbol: D_MA_6022530
+D_MA_6022610:
+  type: GFX
+  offset: 100813520
+  symbol: D_MA_6022610
+D_MA_60227F0:
+  type: GFX
+  offset: 100814000
+  symbol: D_MA_60227F0
+D_MA_6022B68:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100814888
+  symbol: D_MA_6022B68
+  tlut: 100815912
+D_MA_6022F68:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 176
+  offset: 100815912
+  symbol: D_MA_6022F68
+D_MA_60230C8:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100816264
+  symbol: D_MA_60230C8
+  tlut: 100816520
+D_MA_60231C8:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 48
+  offset: 100816520
+  symbol: D_MA_60231C8
+D_MA_6023228:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 100816616
+  symbol: D_MA_6023228
+  tlut: 100816872
+D_MA_6023328:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 48
+  offset: 100816872
+  symbol: D_MA_6023328
+D_MA_6023388:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100816968
+  symbol: D_MA_6023388
+  tlut: 100817992
+D_MA_6023788:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 176
+  offset: 100817992
+  symbol: D_MA_6023788
+aMaWall3DL:
+  type: GFX
+  offset: 100818352
+  symbol: aMaWall3DL
+D_MA_60239D0:
+  type: GFX
+  offset: 100818576
+  symbol: D_MA_60239D0
+aMaBuilding1DL:
+  type: GFX
+  offset: 100820176
+  symbol: aMaBuilding1DL
+D_MA_6024230:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100820720
+  symbol: D_MA_6024230
+  tlut: 100821744
+D_MA_6024630:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 32
+  offset: 100821744
+  symbol: D_MA_6024630
+aMaTankCarDL:
+  type: GFX
+  offset: 100821808
+  symbol: aMaTankCarDL
+aMaHorizontalLockBarDL:
+  type: GFX
+  offset: 100824672
+  symbol: aMaHorizontalLockBarDL
+aMaTowerBottomDL:
+  type: GFX
+  offset: 100825248
+  symbol: aMaTowerBottomDL
+aMaBarrierDL:
+  type: GFX
+  offset: 100826224
+  symbol: aMaBarrierDL
+aMaVerticalLockBarDL:
+  type: GFX
+  offset: 100826384
+  symbol: aMaVerticalLockBarDL
+D_MA_6025A70:
+  type: GFX
+  offset: 100826928
+  symbol: D_MA_6025A70
+D_MA_6025B50:
+  type: GFX
+  offset: 100827152
+  symbol: D_MA_6025B50
+aMaSwitchTrackAnim:
+  type: SF64:ANIM
+  offset: 100827488
+  symbol: aMaSwitchTrackAnim
+aMaSwitchTrackSkel:
+  type: SF64:SKELETON
+  offset: 100827756
+  symbol: aMaSwitchTrackSkel
+D_MA_6026860:
+  type: GFX
+  offset: 100830496
+  symbol: D_MA_6026860
+aMaMissileCarDL:
+  type: GFX
+  offset: 100830880
+  symbol: aMaMissileCarDL
+D_MA_6026C00:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 32
+  height: 32
+  offset: 100831424
+  symbol: D_MA_6026C00
+  tlut: 100832448
+D_MA_6027000:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 112
+  offset: 100832448
+  symbol: D_MA_6027000
+aMaWall1DL:
+  type: GFX
+  offset: 100832672
+  symbol: aMaWall1DL
+aMaBuilding2DL:
+  type: GFX
+  offset: 100832832
+  symbol: aMaBuilding2DL
+aMaCannonAnim:
+  type: SF64:ANIM
+  offset: 100833248
+  symbol: aMaCannonAnim
+aMaCannonSkel:
+  type: SF64:SKELETON
+  offset: 100833516
+  symbol: aMaCannonSkel
+aMaFloor2DL:
+  type: GFX
+  offset: 100834752
+  symbol: aMaFloor2DL
+D_MA_6027A04:
+  type: SF64:ANIM
+  offset: 100835012
+  symbol: D_MA_6027A04
+D_MA_6027AF0:
+  type: SF64:SKELETON
+  offset: 100835248
+  symbol: D_MA_6027AF0
+D_MA_6027BF0:
+  type: GFX
+  offset: 100835504
+  symbol: D_MA_6027BF0
+D_MA_6027D40:
+  type: GFX
+  offset: 100835840
+  symbol: D_MA_6027D40
+aMaBoulderCarEmptyDL:
+  type: GFX
+  offset: 100836208
+  symbol: aMaBoulderCarEmptyDL
+aMaBoulderCarFullDL:
+  type: GFX
+  offset: 100838752
+  symbol: aMaBoulderCarFullDL
+aMaRobotDL:
+  type: GFX
+  offset: 100842832
+  symbol: aMaRobotDL
+D_MA_VTX_602A0D0:
+  type: VTX
+  count: 395
+  offset: 100844944
+  symbol: D_MA_VTX_602A0D0
+D_MA_602B980:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 16
+  height: 16
+  offset: 100851264
+  symbol: D_MA_602B980
+D_MA_602BB80:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 32
+  height: 32
+  offset: 100851776
+  symbol: D_MA_602BB80
+D_MA_602C380:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 32
+  height: 32
+  offset: 100853824
+  symbol: D_MA_602C380
+D_MA_602CB80:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 32
+  height: 32
+  offset: 100855872
+  symbol: D_MA_602CB80
+D_MA_602D380:
+  type: GFX
+  offset: 100857920
+  symbol: D_MA_602D380
+aMaFloor1DL:
+  type: GFX
+  offset: 100859808
+  symbol: aMaFloor1DL
+aMaFloor3DL:
+  type: GFX
+  offset: 100859968
+  symbol: aMaFloor3DL
+aMaFloor5DL:
+  type: GFX
+  offset: 100860128
+  symbol: aMaFloor5DL
+aMaGroundTex:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 32
+  height: 32
+  offset: 100860280
+  symbol: aMaGroundTex
+D_MA_602EA0C:
+  type: SF64:ANIM
+  offset: 100863692
+  symbol: D_MA_602EA0C
+D_MA_602EBB8:
+  type: SF64:SKELETON
+  offset: 100864120
+  symbol: D_MA_602EBB8
+aMaRailwaySignalBaseAnim:
+  type: SF64:ANIM
+  offset: 100865368
+  symbol: aMaRailwaySignalBaseAnim
+aMaRailwaySignalBaseSkel:
+  type: SF64:SKELETON
+  offset: 100865828
+  symbol: aMaRailwaySignalBaseSkel
+aMaRailwaySignalLeverAnim:
+  type: SF64:ANIM
+  offset: 100865952
+  symbol: aMaRailwaySignalLeverAnim
+aMaRailwaySignalLeverSkel:
+  type: SF64:SKELETON
+  offset: 100866092
+  symbol: aMaRailwaySignalLeverSkel
+D_MA_602F380:
+  type: GFX
+  offset: 100866112
+  symbol: D_MA_602F380
+D_MA_602FBF0:
+  type: GFX
+  offset: 100868272
+  symbol: D_MA_602FBF0
+D_MA_602FEB4:
+  type: SF64:ANIM
+  offset: 100868980
+  symbol: D_MA_602FEB4
+D_MA_602FFA0:
+  type: SF64:SKELETON
+  offset: 100869216
+  symbol: D_MA_602FFA0
+D_MA_602FFC0:
+  type: GFX
+  offset: 100869248
+  symbol: D_MA_602FFC0
+aMaTerrainBumpDL:
+  type: GFX
+  offset: 100870592
+  symbol: aMaTerrainBumpDL
+aMaFloor4DL:
+  type: GFX
+  offset: 100870896
+  symbol: aMaFloor4DL
+aMaGroundDL:
+  type: GFX
+  offset: 100871056
+  symbol: aMaGroundDL
+D_MA_6030750:
+  type: GFX
+  offset: 100871184
+  symbol: D_MA_6030750
+D_MA_60309D0:
+  type: GFX
+  offset: 100871824
+  symbol: D_MA_60309D0
+D_MA_6030C50:
+  type: GFX
+  offset: 100872464
+  symbol: D_MA_6030C50
+aMaEnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 100872944
+  symbol: aMaEnvSetup
+D_MA_6030E74:
+  type: SF64:TRIANGLE
+  count: 2
+  offset: 100873012
+  symbol: D_MA_6030E74
+  mesh_symbol: D_MA_OFFSET
+D_MA_6030EB0:
+  type: SF64:TRIANGLE
+  count: 2
+  offset: 100873072
+  symbol: D_MA_6030EB0
+  mesh_symbol: D_MA_OFFSET
+D_MA_6030EEC:
+  type: SF64:TRIANGLE
+  count: 2
+  offset: 100873132
+  symbol: D_MA_6030EEC
+  mesh_symbol: D_MA_OFFSET
+D_MA_6030F28:
+  type: SF64:TRIANGLE
+  count: 2
+  offset: 100873192
+  symbol: D_MA_6030F28
+  mesh_symbol: D_MA_OFFSET
+D_MA_6030F64:
+  type: SF64:TRIANGLE
+  count: 4
+  offset: 100873252
+  symbol: D_MA_6030F64
+  mesh_symbol: D_MA_OFFSET
+D_MA_6030FC4:
+  type: SF64:TRIANGLE
+  count: 2
+  offset: 100873348
+  symbol: D_MA_6030FC4
+  mesh_symbol: D_MA_OFFSET
+aMaLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100873408
+  symbol: aMaLevelObjects
+aMaCsLongTrainObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100891448
+  symbol: aMaCsLongTrainObjects
+aMaLongTrainObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100891788
+  symbol: aMaLongTrainObjects
+aMaShortTrainObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100892128
+  symbol: aMaShortTrainObjects
+D_MA_60359AC:
+  type: SF64:HITBOX
+  offset: 100892268
+  symbol: D_MA_60359AC
+aMaLocomotiveHitbox:
+  type: SF64:HITBOX
+  offset: 100892296
+  symbol: aMaLocomotiveHitbox
+aMaMissileCarHitbox:
+  type: SF64:HITBOX
+  offset: 100892372
+  symbol: aMaMissileCarHitbox
+aMaTenderCarHitbox:
+  type: SF64:HITBOX
+  offset: 100892424
+  symbol: aMaTenderCarHitbox
+D_MA_6035A94:
+  type: SF64:HITBOX
+  offset: 100892500
+  symbol: D_MA_6035A94
+aMaRobotHitbox:
+  type: SF64:HITBOX
+  offset: 100892576
+  symbol: aMaRobotHitbox
+D_MA_6035B44:
+  type: SF64:HITBOX
+  offset: 100892676
+  symbol: D_MA_6035B44
+D_MA_6035BA8:
+  type: SF64:HITBOX
+  offset: 100892776
+  symbol: D_MA_6035BA8
+D_MA_6035C0C:
+  type: SF64:HITBOX
+  offset: 100892876
+  symbol: D_MA_6035C0C
+D_MA_6035C70:
+  type: SF64:HITBOX
+  offset: 100892976
+  symbol: D_MA_6035C70
+D_MA_6035CD4:
+  type: SF64:HITBOX
+  offset: 100893076
+  symbol: D_MA_6035CD4
+D_MA_6035D38:
+  type: SF64:HITBOX
+  offset: 100893176
+  symbol: D_MA_6035D38
+aMaBoulderCarHitbox:
+  type: SF64:HITBOX
+  offset: 100893276
+  symbol: aMaBoulderCarHitbox
+D_MA_6035DD0:
+  type: SF64:HITBOX
+  offset: 100893328
+  symbol: D_MA_6035DD0
+aMaContainerBoxHitbox:
+  type: SF64:HITBOX
+  offset: 100893380
+  symbol: aMaContainerBoxHitbox
+D_MA_6035E68:
+  type: SF64:HITBOX
+  offset: 100893480
+  symbol: D_MA_6035E68
+D_MA_6035ECC:
+  type: SF64:HITBOX
+  offset: 100893580
+  symbol: D_MA_6035ECC
+D_MA_6035F30:
+  type: SF64:HITBOX
+  offset: 100893680
+  symbol: D_MA_6035F30
+D_MA_6035F94:
+  type: SF64:HITBOX
+  offset: 100893780
+  symbol: D_MA_6035F94
+D_MA_6035FF8:
+  type: SF64:HITBOX
+  offset: 100893880
+  symbol: D_MA_6035FF8
+D_MA_603605C:
+  type: SF64:HITBOX
+  offset: 100893980
+  symbol: D_MA_603605C
+aMaCannonCarHitbox:
+  type: SF64:HITBOX
+  offset: 100894080
+  symbol: aMaCannonCarHitbox
+aMaTankCarHitbox:
+  type: SF64:HITBOX
+  offset: 100894228
+  symbol: aMaTankCarHitbox
+D_MA_6036188:
+  type: SF64:HITBOX
+  offset: 100894280
+  symbol: D_MA_6036188
+aMaTrainTrack13Hitbox:
+  type: SF64:HITBOX
+  offset: 100894404
+  symbol: aMaTrainTrack13Hitbox
+D_MA_6036250:
+  type: SF64:HITBOX
+  offset: 100894480
+  symbol: D_MA_6036250
+aMaBuilding1Hitbox:
+  type: SF64:HITBOX
+  offset: 100894508
+  symbol: aMaBuilding1Hitbox
+aMaBuilding2Hitbox:
+  type: SF64:HITBOX
+  offset: 100894536
+  symbol: aMaBuilding2Hitbox
+aMaTowerHitbox:
+  type: SF64:HITBOX
+  offset: 100894564
+  symbol: aMaTowerHitbox
+aMaWall2Hitbox:
+  type: SF64:HITBOX
+  offset: 100894616
+  symbol: aMaWall2Hitbox
+aMaWall4Hitbox:
+  type: SF64:HITBOX
+  offset: 100894644
+  symbol: aMaWall4Hitbox
+aMaWall3Hitbox:
+  type: SF64:HITBOX
+  offset: 100894696
+  symbol: aMaWall3Hitbox
+aMaIndicatorSignHitbox:
+  type: SF64:HITBOX
+  offset: 100894724
+  symbol: aMaIndicatorSignHitbox
+aMaTerrainBumpHitbox:
+  type: SF64:HITBOX
+  offset: 100894768
+  symbol: aMaTerrainBumpHitbox
+aMaFloor1Hitbox:
+  type: SF64:HITBOX
+  offset: 100894796
+  symbol: aMaFloor1Hitbox
+aMaFloor2Hitbox:
+  type: SF64:HITBOX
+  offset: 100894840
+  symbol: aMaFloor2Hitbox
+aMaFloor3Hitbox:
+  type: SF64:HITBOX
+  offset: 100894884
+  symbol: aMaFloor3Hitbox
+aMaFloor4Hitbox:
+  type: SF64:HITBOX
+  offset: 100894928
+  symbol: aMaFloor4Hitbox
+aMaFloor5Hitbox:
+  type: SF64:HITBOX
+  offset: 100894972
+  symbol: aMaFloor5Hitbox
+aMaMaRailroadSwitchHitbox:
+  type: SF64:HITBOX
+  offset: 100895000
+  symbol: aMaMaRailroadSwitchHitbox
+D_MA_603648C:
+  type: SF64:HITBOX
+  offset: 100895052
+  symbol: D_MA_603648C
+aMaBoulderHitbox:
+  type: SF64:HITBOX
+  offset: 100895104
+  symbol: aMaBoulderHitbox
+aMaRailwaySignalHitbox:
+  type: SF64:HITBOX
+  offset: 100895132
+  symbol: aMaRailwaySignalHitbox
+D_MA_6036520:
+  type: SF64:HITBOX
+  offset: 100895200
+  symbol: D_MA_6036520
+aMaSwitchTrackHitbox:
+  type: SF64:HITBOX
+  offset: 100895316
+  symbol: aMaSwitchTrackHitbox
+D_MA_6036668:
+  type: SF64:HITBOX
+  offset: 100895528
+  symbol: D_MA_6036668
+aMaHorizontalLockBarHitbox:
+  type: SF64:HITBOX
+  offset: 100895660
+  symbol: aMaHorizontalLockBarHitbox
+aMaVerticalLockBarHitbox:
+  type: SF64:HITBOX
+  offset: 100895688
+  symbol: aMaVerticalLockBarHitbox
+aMaProximityLightHitbox:
+  type: SF64:HITBOX
+  offset: 100895716
+  symbol: aMaProximityLightHitbox
+aMaBarrierHitbox:
+  type: SF64:HITBOX
+  offset: 100895720
+  symbol: aMaBarrierHitbox
+aMaFallingBoulderHitbox:
+  type: SF64:HITBOX
+  offset: 100895748
+  symbol: aMaFallingBoulderHitbox
+aMaFloor6Hitbox:
+  type: SF64:HITBOX
+  offset: 100895776
+  symbol: aMaFloor6Hitbox
+aMaMechbethHitbox:
+  type: SF64:HITBOX
+  offset: 100895804
+  symbol: aMaMechbethHitbox
+D_MA_6036818:
+  type: SF64:HITBOX
+  offset: 100895960
+  symbol: D_MA_6036818
+aMaGuillotineHousingHitbox:
+  type: SF64:HITBOX
+  offset: 100896084
+  symbol: aMaGuillotineHousingHitbox
+aMaGuillotineHitbox:
+  type: SF64:HITBOX
+  offset: 100896160
+  symbol: aMaGuillotineHitbox
+aMaRailroadCartHitbox:
+  type: SF64:HITBOX
+  offset: 100896188
+  symbol: aMaRailroadCartHitbox
+aMaBombDropHitbox:
+  type: SF64:HITBOX
+  offset: 100896240
+  symbol: aMaBombDropHitbox
+aMaSpearHitbox:
+  type: SF64:HITBOX
+  offset: 100896268
+  symbol: aMaSpearHitbox
+aMaShockBoxHitbox:
+  type: SF64:HITBOX
+  offset: 100896296
+  symbol: aMaShockBoxHitbox
+aMaEventScript:
+  type: SF64:SCRIPT
+  offset: 100902552
+  symbol: aMaEventScript
+aMacbethEuTitleATex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 160
+  height: 28
+  offset: 100668000
+  symbol: aMacbethEuTitleATex
+aMacbethEuTitleBTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 168
+  height: 28
+  offset: 100672480
+  symbol: aMacbethEuTitleBTex

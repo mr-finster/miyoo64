@@ -20,8 +20,8 @@ void func_8001676C(s32 arg0);
 void func_80009B1C(s32 updateIndex);
 void func_80008130(s32 sampleCount, s32 itemIndex, s32 reverbIndex);
 Acmd* func_8000A2CC(s16* aiBuf, s32 aiBufLen, Acmd* aList, s32 updateIndex);
-s32 func_800096EC(s32 length, s16* ramAddr, UnkStruct_800097A8* arg2);
-void func_80009574(s16* arg0, UnkStruct_800097A8* arg1);
+s32 func_800096EC(s32 length, s16* ramAddr, DCTF_Sample* arg2);
+void func_80009574(s16* arg0, DCTF_Sample* arg1);
 void func_800087F0(f32*, s32, f32*);
 
 void func_80008130(s32 sampleCount, s32 itemIndex, s32 reverbIndex) {
@@ -146,18 +146,18 @@ void func_800083D4(f32* buffer0, f32* buffer1, s32 length, f32* buffer2) {
 
 #pragma GLOBAL_ASM("asm/eu/rev0/nonmatchings/audio/audio_synthesis/func_80009194.s")
 
-void func_80009574(s16* arg0, UnkStruct_800097A8* arg1) {
+void func_80009574(s16* arg0, DCTF_Sample* arg1) {
     s32 i;
 
-    if (arg1->unk_0 != NULL) {
-        arg1->unk_C = arg1->unk_0;
-        arg1->unk_0 = 0;
+    if (arg1->sampleAddr != NULL) {
+        arg1->sampleBlockAddr = arg1->sampleAddr;
+        arg1->sampleAddr = 0;
     }
 
-    arg1->unk18 += D_8014E324;
-    while (arg1->unk18 > 0x1000) {
-        func_80009194(&arg1->unk_C);
-        arg1->unk18 -= 0x1000;
+    arg1->freqBlockAcc += D_8014E324;
+    while (arg1->freqBlockAcc > 0x1000) {
+        func_80009194(&arg1->sampleBlockAddr);
+        arg1->freqBlockAcc -= 0x1000;
     }
 
     func_800083D4(D_80147EB8, D_801482B8, 8, D_801486B8);
@@ -176,47 +176,47 @@ void func_80009574(s16* arg0, UnkStruct_800097A8* arg1) {
     }
 }
 
-s32 func_800096EC(s32 length, s16* ramAddr, UnkStruct_800097A8* arg2) {
+s32 func_800096EC(s32 length, s16* ramAddr, DCTF_Sample* arg2) {
     s32 pad;
     s32 temp_t0;
     s32 i;
     s32 var_s1;
-    s16* temp_t7 = (s16*) arg2->unk_14->ramAddr;
+    s16* temp_t7 = (s16*) arg2->dmaInQueue->ramAddr;
 
-    for (i = 0; i < arg2->unk_4; i++) {
+    for (i = 0; i < arg2->numSampleBlocks; i++) {
         ramAddr[i] = temp_t7[i];
     }
 
-    var_s1 = arg2->unk_4;
-    temp_t0 = (length - arg2->unk_4 + 0xFF) / 256;
-    arg2->unk_4 = (temp_t0 * 256) + arg2->unk_4 - length;
+    var_s1 = arg2->numSampleBlocks;
+    temp_t0 = (length - arg2->numSampleBlocks + 0xFF) / 256;
+    arg2->numSampleBlocks = (temp_t0 * 256) + arg2->numSampleBlocks - length;
 
     for (i = 0; i < temp_t0; i++) {
         func_80009574(&ramAddr[var_s1], arg2);
         var_s1 += 0x100;
     }
 
-    for (i = 0; i < arg2->unk_4; i++) {
+    for (i = 0; i < arg2->numSampleBlocks; i++) {
         temp_t7[i] = ramAddr[length + i];
     }
     return temp_t0;
 }
 
-u8* func_80009818(Sample* sample, s32 length, u32 flags, UnkStruct_800097A8* arg3) {
+u8* func_80009818(Sample* sample, s32 length, u32 flags, DCTF_Sample* arg3) {
     s32 pad1;
     SampleDma* pad2;
     SampleDma* sp1C;
 
     if (flags == 1) {
-        arg3->unk_0 = (s16*) sample->sampleAddr;
-        arg3->unk_4 = 0;
-        arg3->unk_8 = 0;
-        arg3->unk18 = 0;
+        arg3->sampleAddr = (s16*) sample->sampleAddr;
+        arg3->numSampleBlocks = 0;
+        arg3->maxSampleBlocks = 0;
+        arg3->freqBlockAcc = 0;
 
         if (gSampleDmaReuseQueue1RdPos != gSampleDmaReuseQueue1WrPos) {
-            arg3->unk_14 = &gSampleDmas[gSampleDmaReuseQueue1[gSampleDmaReuseQueue1RdPos++]];
-            arg3->unk_14->devAddr = -1;
-            arg3->unk_14->sizeUnused = 0;
+            arg3->dmaInQueue = &gSampleDmas[gSampleDmaReuseQueue1[gSampleDmaReuseQueue1RdPos++]];
+            arg3->dmaInQueue->devAddr = -1;
+            arg3->dmaInQueue->sizeUnused = 0;
         }
     }
 
@@ -229,9 +229,9 @@ u8* func_80009818(Sample* sample, s32 length, u32 flags, UnkStruct_800097A8* arg
     sp1C->ttl = 2;
     sp1C->devAddr = sample->sampleAddr;
     sp1C->sizeUnused = length * 2;
-    pad2 = arg3->unk_14;
+    pad2 = arg3->dmaInQueue;
     pad2->ttl = 2;
-    arg3->unk_8 += func_800096EC(length, (s16*) sp1C->ramAddr, arg3);
+    arg3->maxSampleBlocks += func_800096EC(length, (s16*) sp1C->ramAddr, arg3);
     return sp1C->ramAddr;
 }
 

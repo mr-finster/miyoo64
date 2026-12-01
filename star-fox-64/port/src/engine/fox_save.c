@@ -1,4 +1,7 @@
 #include "global.h"
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+#include "savestate.h"
+#endif
 
 SaveFile gSaveFile;
 
@@ -199,6 +202,36 @@ s32 Save_Read(void) {
     }
 }
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+static int sPalBootPrompt SAVESTATE_EXCLUDE;
+static int sPalBootText SAVESTATE_EXCLUDE;
+
+/* The resume prompt precedes the game's first EEPROM read. Inspect a copy
+ * using the same primary/backup checksum policy as Save_Read; never alter the
+ * game save or the EEPROM shim. */
+void port_pal_boot_begin(void) {
+    SaveFile card;
+    extern int port_eeprom_boot_snapshot(SaveFile* out);
+    sPalBootText = 0;
+    sPalBootPrompt = 1;
+    if (port_eeprom_boot_snapshot(&card)) {
+        Save* save = &card.save;
+        if (save->checksum != Save_Checksum(save)) save = &card.backup;
+        if (save->checksum == Save_Checksum(save)) sPalBootText = save->data.textLanguage;
+    }
+}
+void port_pal_boot_end(void) { sPalBootPrompt = 0; }
+
+/* Miyoo catalog order EN, DE, FR differs from the EU game order EN, FR, DE. */
+int port_pal_language(void) {
+    switch (sPalBootPrompt ? sPalBootText : gSaveFile.save.data.textLanguage) {
+        case 1: return 2;
+        case 2: return 1;
+        default: return 0;
+    }
+}
+#endif
+
 #if defined(TARGET_HANDHELD)
 /* statefix A (handheld-kit k1.8; ultra_shim.c hh_game_save_reapply calls this after a load that happened, mixer
  * parked, mix lock held, when eeprom.bin differs from the state's EEPROM image). card: eeprom.bin, the whole
@@ -251,6 +284,20 @@ s32 Save_PortReapply(const SaveFile* card) {
 
     gSaveFile.save = fromCard;
     gSaveFile.backup = img.backup; /* as Save_Read leaves it; Save_Write copies the first over it */
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    /* The card wins after a state load. Keep the active voice sequence in
+     * step with the independently restored EU voice setting. Text lookups
+     * already select gSaveFile.save.data.textLanguage on every access. */
+    if (state.data.voiceLanguage != gSaveFile.save.data.voiceLanguage) {
+        Audio_SetVoiceLanguage(gSaveFile.save.data.voiceLanguage);
+    }
+    if ((gGameState == GSTATE_MENU) &&
+        ((state.data.textLanguage != gSaveFile.save.data.textLanguage) ||
+         (state.data.voiceLanguage != gSaveFile.save.data.voiceLanguage))) {
+        extern void Option_EuLanguageReapply(void);
+        Option_EuLanguageReapply();
+    }
+#endif
     for (i = 0; i < 4; i++) {
         if (stateSet[i] != prevSet[i]) { /* the sound screen's unwritten pick */
             *set[i] = stateSet[i];

@@ -3,8 +3,8 @@
  *
  * The game folder carries no game data. On the first start (or after an update whose
  * recipes changed) this:
- *   1. finds a Star Fox 64 ROM (any byte order: z64/v64/n64) whose SHA-1 is
- *      US 1.1's (09f0d105...): first next to the game, where a personal zip
+ *   1. finds the configured US or EU ROM (any byte order: z64/v64/n64),
+ *      checking its full SHA-1: first next to the game, where a personal zip
  *      puts the player's ROM as rom.z64 (only read), then on the SD card;
  *      every candidate is hashed, so another version, or the old image
  *      (sf64.rom keeps the cartridge header), is skipped rather than stopping
@@ -35,18 +35,34 @@
 #include "port.h"
 #include "savestate.h" /* SAVESTATE_EXCLUDE: nothing here is game state */
 #include "miyoo_romfind.h"
+#if defined(VERSION_EU)
+#include "eu_radio.h"
+#endif
 
 #define IMAGE_NAME   "sf64.rom"
 #define RECIPE_NAME  "recipes.bin"
 #define EMBEDDED_NAME "embedded.bin"
 #define PKG_ROM_NAME "rom.z64" /* the ROM in the game folder, next to the executable */
 #define SD_CARD      "/mnt/"
-#define DMA_TABLE_US11 0xDE480u /* the cartridge's file table (comptool.py file_table_dict, US 1.1) */
-#define ROM_SIZE_US11 0xC00000u
+#if defined(VERSION_EU)
+/* EU rev 0: file table identified by comptool.py and the local PAL ROM. */
+#define DMA_TABLE_ROM 0xE0570u
+#define ROM_REGION 'P'
+#define ROM_VERSION_NAME "EU 1.0"
+#define ROM_GAME_TITLE "LYLAT WARS"
+#define ROM_SHA1_TEXT "05b307b8804f992af1a1e2fbafbd588501fdf799"
+#else
+#define DMA_TABLE_ROM 0xDE480u
+#define ROM_REGION 'E'
+#define ROM_VERSION_NAME "US 1.1"
+#define ROM_GAME_TITLE "STAR FOX 64"
+#define ROM_SHA1_TEXT "09f0d105f476b00efa5303a3ebc42e60a7753b7a"
+#endif
+#define ROM_SIZE 0xC00000u
 /* One source of truth: the hex text (also shown on the error screen and in
  * the log); the check compares against the same text, so a hand-typed byte
  * array can't drift from it (round 1: one did). */
-#define SHA1_US11_TEXT "09f0d105f476b00efa5303a3ebc42e60a7753b7a"
+
 
 /* Trailer after the image bytes: the image is only used by the build whose
  * recipes produced it (port_rom.c checks it). */
@@ -217,7 +233,10 @@ static int rom_header_ok(const char* path, char* err, size_t errlen) {
               h[0x3E] == 'P' ? "It is the European (PAL) version." :
               h[0x3E] == 'J' ? "It is the Japanese version." :
               h[0x3E] == 'U' ? "It is the Australian (PAL) version." : "It is not the US version.";
-    if (h[0x3E] != 'E') { snprintf(err, errlen, "not the US (NTSC) version (region '%c')", h[0x3E]); return -1; }
+    if (h[0x3E] != ROM_REGION) { snprintf(err, errlen, "not the %s version (region '%c')", ROM_VERSION_NAME, h[0x3E]); return -1; }
+#if defined(VERSION_EU)
+    sHdrVer = NULL;
+#endif
     return 1;
 }
 
@@ -230,7 +249,7 @@ static u32 sRomLen SAVESTATE_EXCLUDE;
 /* A Star Fox 64 dump was seen but was not usable: "No usable", not "not found". */
 static int sStarFoxSeen SAVESTATE_EXCLUDE;
 
-/* Is `path` the US 1.1 ROM? Header first, then the whole file's SHA-1, so a wrong
+/* Is `path` the configured ROM? Header first, then the whole file's SHA-1, so a wrong
  * version is skipped and the search goes on (as the DKR and SSB64 ports do). */
 static int rom_candidate(const char* path, char* err, size_t errlen) {
     u8 digest[20], *data;
@@ -248,8 +267,8 @@ static int rom_candidate(const char* path, char* err, size_t errlen) {
     if (data == NULL) return 0;
     sha1_screen(data, len, digest, 5, 10);
     for (i = 0; i < 20; i++) snprintf(got + i * 2, 3, "%02x", digest[i]);
-    if (len != ROM_SIZE_US11 || strcmp(got, SHA1_US11_TEXT) != 0) {
-        snprintf(err, errlen, "SHA-1 %s, want %s (US 1.1)", got, SHA1_US11_TEXT);
+    if (len != ROM_SIZE || strcmp(got, ROM_SHA1_TEXT) != 0) {
+        snprintf(err, errlen, "SHA-1 %s, want %s (%s)", got, ROM_SHA1_TEXT, ROM_VERSION_NAME);
         if (sHdrVer) sStarFoxVer = sHdrVer;
         free(data);
         return 0;
@@ -343,7 +362,7 @@ static void ui_show(void) {
 static void ui_draw(const char* l1, const char* l2, const char* l3, int pct, const char* foot) {
     if (!sScr) return;
     memset(sUiPix, 0, sizeof(sUiPix));
-    ui_text(22, "STAR FOX 64", 2, 255);
+    ui_text(22, ROM_GAME_TITLE, 2, 255);
     ui_text(52, sSub, 1, 150);
     ui_text(88, l1, 1, 230);
     ui_text(106, l2, 1, 230);
@@ -540,6 +559,30 @@ static int apply_radio(const u8* r, u32 rlen, char* err, size_t errlen) {
 
 /* Every start, after port_rom_open(): fill the message bank from the image. */
 void port_radio_fill(const char* argv0) {
+#if defined(VERSION_EU)
+    static const char *const names[3] = { "eu_radio_en.bin", "eu_radio_fr.bin", "eu_radio_de.bin" };
+    extern const u8 *port_rom_view(size_t *length);
+    size_t image_len;
+    const u8 *image = port_rom_view(&image_len);
+    char exe_dir[512], path[600];
+    unsigned language;
+    exe_dir_of(argv0, exe_dir, sizeof(exe_dir));
+    if (!image) fail_screen("Cannot set up the game text:", "ROM image is not open.", NULL);
+    if (!eu_radio_load_font(image, image_len))
+        fail_screen("Cannot set up the game text:", "EU font data is missing.", NULL);
+    for (language = 0; language < 3; ++language) {
+        u32 rlen;
+        u8 *recipe;
+        snprintf(path, sizeof(path), "%s%s", exe_dir, names[language]);
+        recipe = file_load(path, &rlen);
+        if (!recipe) fail_screen("Missing EU text recipe:", names[language], NULL);
+        if (!eu_radio_prepare(language, image, image_len, recipe, rlen)) {
+            free(recipe);
+            fail_screen("Invalid EU text recipe:", names[language], NULL);
+        }
+        free(recipe);
+    }
+#else
     char exe_dir[512], rpath[600], err[160];
     u8* r;
     u32 rlen;
@@ -552,6 +595,7 @@ void port_radio_fill(const char* argv0) {
         fail_screen("Cannot set up the game text:", err, NULL);
     }
     free(r);
+#endif
 }
 
 /* The game data compiled into the decomp's C sources (.hhasset, NOLOAD in the
@@ -675,7 +719,7 @@ static u8* decompress_rom(const u8* rom, u32 rom_len, u32* out_len, char* err, s
     /* the image size: the furthest virtual end of any file (compressed files
      * read their decoded size from the MIO0 header) */
     for (i = 0;; i++) {
-        const u32 e = DMA_TABLE_US11 + i * 16;
+        const u32 e = DMA_TABLE_ROM + i * 16;
         u32 v, ps, pe, flag, sz;
         if (e + 16 > rom_len) { snprintf(err, errlen, "DMA table runs off the ROM"); return NULL; }
         v = be32(rom + e); ps = be32(rom + e + 4); pe = be32(rom + e + 8); flag = be32(rom + e + 12);
@@ -689,7 +733,7 @@ static u8* decompress_rom(const u8* rom, u32 rom_len, u32* out_len, char* err, s
     out = calloc(1, cap);
     if (out == NULL) { snprintf(err, errlen, "out of memory (%u bytes)", cap); return NULL; }
     for (i = 0;; i++) {
-        const u32 e = DMA_TABLE_US11 + i * 16;
+        const u32 e = DMA_TABLE_ROM + i * 16;
         const u32 v = be32(rom + e), ps = be32(rom + e + 4), pe = be32(rom + e + 8), flag = be32(rom + e + 12);
         if (v == 0 && pe == 0) break;
         if (v > len) memset(out + len, 0, v - len); /* truncate() semantics: zero-extend... */
@@ -709,7 +753,7 @@ static u8* decompress_rom(const u8* rom, u32 rom_len, u32* out_len, char* err, s
            * past the current end zero-fills up to it, and a later file's
            * truncate() cuts it (entries 0 and 1 are lost that way when the
            * table file itself is laid down -- reproduced, not "fixed"). */
-            const u32 fe = DMA_TABLE_US11 + i * 16 + 4, vend = len;
+            const u32 fe = DMA_TABLE_ROM + i * 16 + 4, vend = len;
             if (fe + 12 > cap) { free(out); snprintf(err, errlen, "DMA entry %u outside the image", i); return NULL; }
             if (fe > len) memset(out + len, 0, fe - len);
             put_be32(out + fe, v);
@@ -784,8 +828,8 @@ static int write_image(const char* path, const u8* img, u32 len, u32 recipe_crc,
     return 1;
 }
 
-/* An existing image made from these recipes (trailer check only: the full
- * CRC is verified when the image is built). */
+/* An existing image made from these recipes. EU also checks its payload CRC:
+ * the DMA table subsequently used by the game comes from this image. */
 static int image_current(const char* path, u32 recipe_crc) {
     ImageTrailer t;
     FILE* f = fopen(path, "rb");
@@ -796,6 +840,21 @@ static int image_current(const char* path, u32 recipe_crc) {
          fseek(f, n - (long) sizeof(t), SEEK_SET) == 0 && fread(&t, 1, sizeof(t), f) == sizeof(t) &&
          memcmp(t.magic, "SF64IMG1", 8) == 0 && t.recipe_crc == recipe_crc &&
          (long) t.image_size + (long) sizeof(t) == n;
+#if defined(VERSION_EU)
+    if (ok) {
+        u8 buf[8192];
+        u32 left = t.image_size, crc = 0;
+        if (fseek(f, 0, SEEK_SET) != 0) ok = 0;
+        while (ok && left) {
+            size_t take = left < sizeof(buf) ? left : sizeof(buf);
+            if (fread(buf, 1, take, f) != take) { ok = 0; break; }
+            crc = crc32_update(crc, buf, take);
+            left -= (u32)take;
+        }
+        if (ok && crc != t.image_crc) ok = 0;
+        if (!ok) port_log_always("romimage: cached image CRC failed; rebuilding from ROM\n");
+    }
+#endif
     fclose(f);
     return ok;
 }
@@ -863,9 +922,9 @@ int port_romimage_ensure(const char* argv0) {
     progress("Looking for your ROM", 0);
     if (!find_rom(exe_dir, rom, sizeof(rom), why, sizeof(why))) {
         if (why[0]) port_log_always("romimage: rejected: %s\n", why);
-        if (sStarFoxVer) fail_screen("No usable Star Fox 64 ROM.", sStarFoxVer, "It must be the US (NTSC) 1.1 cart.");
-        if (sStarFoxSeen) fail_screen("No usable Star Fox 64 ROM.", why, "It must be the USA 1.1 cart's dump.");
-        fail_screen("No Star Fox 64 ROM found.", "Put your USA 1.1 ROM (.z64/.v64/.n64)", MRF_NOT_FOUND_2);
+        if (sStarFoxVer) fail_screen("No usable ROM.", sStarFoxVer, "It must be " ROM_VERSION_NAME ".");
+        if (sStarFoxSeen) fail_screen("No usable ROM.", why, "It must be " ROM_VERSION_NAME ".");
+        fail_screen("No game ROM found.", "Put your " ROM_VERSION_NAME " ROM on the card", MRF_NOT_FOUND_2);
     }
     { /* which ROM, in the line every port logs */
         char pkg_rom[600];

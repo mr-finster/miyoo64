@@ -2369,13 +2369,13 @@ void PlayerShot_UpdateShot(PlayerShot* shot, s32 index) {
                         } while (gTeamShields[teamId] <= 0);
                         switch (teamId) {
                             case TEAM_ID_FALCO:
-                                Radio_PlayMessage(gMsg_ID_7100, RCID_FALCO);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(7100), RCID_FALCO);
                                 break;
                             case TEAM_ID_SLIPPY:
-                                Radio_PlayMessage(gMsg_ID_15252, RCID_SLIPPY);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(15252), RCID_SLIPPY);
                                 break;
                             case TEAM_ID_PEPPY:
-                                Radio_PlayMessage(gMsg_ID_17160, RCID_PEPPY);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(17160), RCID_PEPPY);
                                 break;
                         }
                     }

@@ -1,0 +1,647 @@
+# EU title graphics from D_800D2964; remaining US layout compared wordwise with validated +0x10e0 segment relocations.
+:config:
+  segments:
+  - - 6
+    - 11157600
+  header:
+    code:
+    - '#include "assets/ast_sector_y.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+    - '#include "sf64level.h"'
+    - '#include "sf64event.h"'
+    - '#include "sf64player.h"'
+    - '#include "sf64audio_external.h"'
+    - '#include "sf64mesg.h"'
+    - '#include "sf64mesg.h"'
+aSyTitleCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 176
+  height: 12
+  offset: 100663296
+  symbol: aSyTitleCardTex
+aSySaruzinRadarMark:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 64
+  height: 64
+  offset: 100669728
+  symbol: aSySaruzinRadarMark
+aSyBackdropDL:
+  type: GFX
+  offset: 100673824
+  symbol: aSyBackdropDL
+aSyBackdropTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100673968
+  symbol: aSyBackdropTex
+aSyShogunAnim4:
+  type: SF64:ANIM
+  offset: 100680744
+  symbol: aSyShogunAnim4
+aSyShogunAnim9:
+  type: SF64:ANIM
+  offset: 100681124
+  symbol: aSyShogunAnim9
+aSyShipWindowsDL:
+  type: GFX
+  offset: 100681136
+  symbol: aSyShipWindowsDL
+aSyShip3DestroyedDL:
+  type: GFX
+  offset: 100681600
+  symbol: aSyShip3DestroyedDL
+aSyShipDebrisTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100686392
+  symbol: aSyShipDebrisTex1
+aSyShipTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100688440
+  symbol: aSyShipTex1
+aSyShip4DL:
+  type: GFX
+  offset: 100688960
+  symbol: aSyShip4DL
+aSyShipTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 100691136
+  symbol: aSyShipTex2
+aSyShipTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100695232
+  symbol: aSyShipTex3
+aSyShipTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 100697280
+  symbol: aSyShipTex4
+aSyShipTex5:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100701376
+  symbol: aSyShipTex5
+aSyGenericTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 16
+  offset: 100703424
+  symbol: aSyGenericTex1
+aSyShip4Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100704448
+  symbol: aSyShip4Tex
+aSyShip1DL:
+  type: GFX
+  offset: 100706496
+  symbol: aSyShip1DL
+aSyShipTex6:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 100711328
+  symbol: aSyShipTex6
+aSyShipTex7:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 100715424
+  symbol: aSyShipTex7
+aSyShipTex8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100719520
+  symbol: aSyShipTex8
+aSyShipTex9:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100723616
+  symbol: aSyShipTex9
+aSyShipTex10:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100725664
+  symbol: aSyShipTex10
+aSyShipTex11:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100727712
+  symbol: aSyShipTex11
+aSyShip1Tex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 32
+  offset: 100729760
+  symbol: aSyShip1Tex1
+aSyShip4DestroyedDL:
+  type: GFX
+  offset: 100730784
+  symbol: aSyShip4DestroyedDL
+aSyShip3DL:
+  type: GFX
+  offset: 100733856
+  symbol: aSyShip3DL
+aSyShip3Tex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 100739128
+  symbol: aSyShip3Tex1
+aSyShip3Tex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100739256
+  symbol: aSyShip3Tex2
+aSyRobot4Tex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100739768
+  symbol: aSyRobot4Tex1
+aSyShogunPlatformDL:
+  type: GFX
+  offset: 100746112
+  symbol: aSyShogunPlatformDL
+aSyRobot4DL:
+  type: GFX
+  offset: 100757056
+  symbol: aSyRobot4DL
+aSySaruzinDL:
+  type: GFX
+  offset: 100795568
+  symbol: aSySaruzinDL
+aSyRobotDebris4DL:
+  type: GFX
+  offset: 100741824
+  symbol: aSyRobotDebris4DL
+aSyRobot4Tex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100743552
+  symbol: aSyRobot4Tex2
+aSyRobot4Tex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100745600
+  symbol: aSyRobot4Tex3
+aSyShogunShieldDL:
+  type: GFX
+  offset: 100746976
+  symbol: aSyShogunShieldDL
+aSyRobotTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100747552
+  symbol: aSyRobotTex4
+aSyRobotTex5:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100749600
+  symbol: aSyRobotTex5
+aSyRobotTex6:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100750112
+  symbol: aSyRobotTex6
+aSyRobotLaserDL:
+  type: GFX
+  offset: 100752160
+  symbol: aSyRobotLaserDL
+aSyRobotLaserTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 100752424
+  symbol: aSyRobotLaserTex
+aSyShogunHeadDL:
+  type: GFX
+  offset: 100752560
+  symbol: aSyShogunHeadDL
+aSyShogunHeadTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100756032
+  symbol: aSyShogunHeadTex1
+aSyShogunTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100756544
+  symbol: aSyShogunTex1
+aSyShipMissileDL:
+  type: GFX
+  offset: 100768176
+  symbol: aSyShipMissileDL
+aSyRobotDebris3DL:
+  type: GFX
+  offset: 100766864
+  symbol: aSyRobotDebris3DL
+aSyShogunPortrait1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100769808
+  symbol: aSyShogunPortrait1Tex
+aSyShogunPortrait2Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100773680
+  symbol: aSyShogunPortrait2Tex
+aSyDebrisDL:
+  type: GFX
+  offset: 100777552
+  symbol: aSyDebrisDL
+aSyDebrisTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100777704
+  symbol: aSyDebrisTex
+aSyShip2SpriteDL:
+  type: GFX
+  offset: 100779760
+  symbol: aSyShip2SpriteDL
+aSyShip2SpriteTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100779904
+  symbol: aSyShip2SpriteTex
+aSyShip3SpriteDL:
+  type: GFX
+  offset: 100784000
+  symbol: aSyShip3SpriteDL
+aSyShip3SpriteTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100784144
+  symbol: aSyShip3SpriteTex
+aSyShip2DL:
+  type: GFX
+  offset: 100788240
+  symbol: aSyShip2DL
+aSyShogunAnim12:
+  type: SF64:ANIM
+  offset: 100795544
+  symbol: aSyShogunAnim12
+aSyLaserTurretDL:
+  type: GFX
+  offset: 100800176
+  symbol: aSyLaserTurretDL
+aSyRobotSpriteFrontDL:
+  type: GFX
+  offset: 100801232
+  symbol: aSyRobotSpriteFrontDL
+aSyRobotSpriteFrontTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100801512
+  symbol: aSyRobotSpriteFrontTex1
+aSyRobotSpriteFrontTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100805608
+  symbol: aSyRobotSpriteFrontTex2
+aSyRobotSpriteSideDL:
+  type: GFX
+  offset: 100809712
+  symbol: aSyRobotSpriteSideDL
+aSyRobotSpriteSideTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100809992
+  symbol: aSyRobotSpriteSideTex1
+aSyRobotSpriteSideTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100814088
+  symbol: aSyRobotSpriteSideTex2
+aSyShogunAnim8:
+  type: SF64:ANIM
+  offset: 100821376
+  symbol: aSyShogunAnim8
+aSyShogunAnim6:
+  type: SF64:ANIM
+  offset: 100824380
+  symbol: aSyShogunAnim6
+aSyShogunAnim1:
+  type: SF64:ANIM
+  offset: 100824724
+  symbol: aSyShogunAnim1
+aSyShogunAnim5:
+  type: SF64:ANIM
+  offset: 100828268
+  symbol: aSyShogunAnim5
+aSyRobotDebris2DL:
+  type: GFX
+  offset: 100828288
+  symbol: aSyRobotDebris2DL
+aSyRobotDebris1DL:
+  type: GFX
+  offset: 100829760
+  symbol: aSyRobotDebris1DL
+aSyRobotTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100833096
+  symbol: aSyRobotTex1
+aSyRobotDebris9DL:
+  type: GFX
+  offset: 100835152
+  symbol: aSyRobotDebris9DL
+aSyShogunAnim2:
+  type: SF64:ANIM
+  offset: 100838440
+  symbol: aSyShogunAnim2
+aSyShogunAnim10:
+  type: SF64:ANIM
+  offset: 100840364
+  symbol: aSyShogunAnim10
+aSyRobotDebris5DL:
+  type: GFX
+  offset: 100840384
+  symbol: aSyRobotDebris5DL
+aSyRobotDebris6DL:
+  type: GFX
+  offset: 100841472
+  symbol: aSyRobotDebris6DL
+aSyRobotDebris8DL:
+  type: GFX
+  offset: 100841888
+  symbol: aSyRobotDebris8DL
+aSyRobotTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100843736
+  symbol: aSyRobotTex2
+aSyShogunAnim0:
+  type: SF64:ANIM
+  offset: 100845656
+  symbol: aSyShogunAnim0
+aSyShogunAnim3:
+  type: SF64:ANIM
+  offset: 100846012
+  symbol: aSyShogunAnim3
+aSyRobotDebris7DL:
+  type: GFX
+  offset: 100846032
+  symbol: aSyRobotDebris7DL
+aSyShogunAnim11:
+  type: SF64:ANIM
+  offset: 100851604
+  symbol: aSyShogunAnim11
+aSyRobotDebris14DL:
+  type: GFX
+  offset: 100852768
+  symbol: aSyRobotDebris14DL
+aSyRobotDebris13DL:
+  type: GFX
+  offset: 100854032
+  symbol: aSyRobotDebris13DL
+aSyRobotDebris12DL:
+  type: GFX
+  offset: 100855072
+  symbol: aSyRobotDebris12DL
+aSyRobotDebris11DL:
+  type: GFX
+  offset: 100855632
+  symbol: aSyRobotDebris11DL
+aSyRobotDebris10DL:
+  type: GFX
+  offset: 100856192
+  symbol: aSyRobotDebris10DL
+aSyRobotSkel:
+  type: SF64:SKELETON
+  offset: 100852256
+  symbol: aSyRobotSkel
+aSyUnused1DL:
+  type: GFX
+  offset: 100852352
+  symbol: aSyUnused1DL
+aSyUnused1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 16
+  offset: 100852504
+  symbol: aSyUnused1Tex
+aSyEnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 100857232
+  symbol: aSyEnvSetup
+aSyOnRailsLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100857300
+  symbol: aSyOnRailsLevelObjects
+aSyAllRangeLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100867060
+  symbol: aSyAllRangeLevelObjects
+aSyEventScript:
+  type: SF64:SCRIPT
+  offset: 100876024
+  symbol: aSyEventScript
+aSyColPoly:
+  type: SF64:COLPOLY
+  count: 174
+  offset: 100876624
+  symbol: aSyColPoly
+  mesh_symbol: aSyColPolyMesh
+aSyRobotHitbox:
+  type: SF64:HITBOX
+  offset: 100880700
+  symbol: aSyRobotHitbox
+aSyRobotUnkHitbox3:
+  type: SF64:HITBOX
+  offset: 100880800
+  symbol: aSyRobotUnkHitbox3
+aSyRobot4Hitbox:
+  type: SF64:HITBOX
+  offset: 100880900
+  symbol: aSyRobot4Hitbox
+aSyRobotUnkHitbox2:
+  type: SF64:HITBOX
+  offset: 100881032
+  symbol: aSyRobotUnkHitbox2
+aSyRobotUnkHitbox1:
+  type: SF64:HITBOX
+  offset: 100881148
+  symbol: aSyRobotUnkHitbox1
+aSyRobotUnkHitbox4:
+  type: SF64:HITBOX
+  offset: 100881280
+  symbol: aSyRobotUnkHitbox4
+aSyRobotUnkHitbox5:
+  type: SF64:HITBOX
+  offset: 100881380
+  symbol: aSyRobotUnkHitbox5
+aSyScenery156Hitbox:
+  type: SF64:HITBOX
+  offset: 100881480
+  symbol: aSyScenery156Hitbox
+aSyLaserTurretHitbox:
+  type: SF64:HITBOX
+  offset: 100881724
+  symbol: aSyLaserTurretHitbox
+aSyShip1Hitbox:
+  type: SF64:HITBOX
+  offset: 100881752
+  symbol: aSyShip1Hitbox
+aSyShip2Hitbox:
+  type: SF64:HITBOX
+  offset: 100881900
+  symbol: aSyShip2Hitbox
+aSyShip3Hitbox:
+  type: SF64:HITBOX
+  offset: 100882024
+  symbol: aSyShip3Hitbox
+aSyShip3DestroyedHitbox:
+  type: SF64:HITBOX
+  offset: 100882244
+  symbol: aSyShip3DestroyedHitbox
+aSyShip4Hitbox:
+  type: SF64:HITBOX
+  offset: 100882512
+  symbol: aSyShip4Hitbox
+aSyShipWindowsHitbox:
+  type: SF64:HITBOX
+  offset: 100882612
+  symbol: aSyShipWindowsHitbox
+aSyShip4DestroyedHitbox:
+  type: SF64:HITBOX
+  offset: 100882640
+  symbol: aSyShip4DestroyedHitbox
+aSyShipMissileHitbox:
+  type: SF64:HITBOX
+  offset: 100882764
+  symbol: aSyShipMissileHitbox
+aSectorYEuTitleATex:
+  type: TEXTURE
+  format: IA8
+  offset: 100665408
+  width: 176
+  height: 12
+  ctype: u8
+  symbol: aSectorYEuTitleATex
+aSectorYEuTitleBTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100667520
+  width: 184
+  height: 12
+  ctype: u8
+  symbol: aSectorYEuTitleBTex

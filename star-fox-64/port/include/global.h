@@ -28,7 +28,11 @@ typedef enum OverlayCalls {
 #include "variables.h"
 #include "context.h"
 #include "sf64mesg.h"
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+#include "sf64/eu_radio.h"
+#else
 #include "assets/ast_radio.h"
+#endif
 #include "sf64object.h"
 #include "sf64level.h"
 #include "sf64event.h"

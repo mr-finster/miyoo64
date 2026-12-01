@@ -336,11 +336,19 @@ void Game_SetScene(void) {
             break;
         case GSTATE_MENU:
             gSceneId = SCENE_MENU;
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            gSceneSetup = gSaveFile.save.data.textLanguage < 3 ? gSaveFile.save.data.textLanguage : 0;
+#else
             gSceneSetup = 0;
+#endif
             break;
         case GSTATE_MAP:
             gSceneId = SCENE_MAP;
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            gSceneSetup = gSaveFile.save.data.textLanguage < 3 ? gSaveFile.save.data.textLanguage : 0;
+#else
             gSceneSetup = 0;
+#endif
             return;
         case GSTATE_VS_INIT:
             gSceneId = SCENE_VERSUS;
@@ -417,6 +425,13 @@ void Game_Update(void) {
 #endif
                     Save_Write();
                 }
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+                /* EU Game_Update validates the two saved language fields independently. */
+                if (gSaveFile.save.data.voiceLanguage > 1) gSaveFile.save.data.voiceLanguage = 0;
+                if (gSaveFile.save.data.textLanguage > 2) gSaveFile.save.data.textLanguage = 0;
+                Load_SetTextLanguage();
+                Audio_SetVoiceLanguage(gSaveFile.save.data.voiceLanguage);
+#endif
                 gGameState++;
                 Timer_CreateTask(MSEC_TO_CYCLES(1000), Timer_Increment, (s32*) &gGameState, 1);
                 /* fallthrough */

@@ -66,7 +66,7 @@ ifeq ($(PLAT),miyoo)
   # no SDL_ttf/SDL_image: the Miyoo menu and first-start screens draw with a built-in font
   SDL_LIBS   := -L$(MM_SYSROOT)/usr/lib -Wl,-rpath-link,$(MM_SYSROOT)/usr/lib -lSDL
   PLAT_DEFINES := TARGET_HANDHELD=1 HANDHELD=1 TARGET_MIYOO=1 MIYOO=1
-  PLAT_SRC := src/port/sdl/gfx_sdl12.c src/port/sdl/miyoo_panel.c src/port/sdl/miyoo_menu.c src/port/sdl/miyoo_remap.c \
+  PLAT_SRC := src/port/sdl/gfx_sdl12.c src/port/sdl/miyoo_panel.c src/port/sdl/miyoo_menu.c $(if $(filter VERSION_EU=1,$(DEFINES)),src/port/sdl/miyoo_i18n.c) src/port/sdl/miyoo_remap.c \
               src/port/sdl/miyoo_worker.c src/port/sdl/miyoo_clock.c src/port/sdl/miyoo_sleepsave.c
 else
   CC      := gcc
@@ -96,6 +96,11 @@ GAME_C := $(wildcard src/engine/*.c) $(wildcard src/sys/*.c) $(wildcard src/audi
           src/buffers.c src/dmatable.c src/libc_math64.c \
           src/libultra/gu/lookat.c src/libultra/gu/mtxutil.c src/libultra/gu/ortho.c \
           src/libultra/gu/perspective.c src/libultra/gu/sinf.c src/libultra/gu/cosf.c src/libultra/gu/sqrtf.c
+# EU has eleven additional language-specific DMA segments. Keep their actual
+# decomp order and capacity; the US table cannot address those EU banks.
+ifneq ($(filter VERSION_EU=1,$(DEFINES)),)
+GAME_C := $(filter-out src/dmatable.c,$(GAME_C)) srceu/dmatable.c
+endif
 # Included by other files (fox_load_inits.c by fox_load.c, *_data by their owner):
 GAME_C := $(filter-out src/engine/fox_load_inits.c src/engine/fox_edata_info.c src/engine/fox_rcp_setup.c \
             src/engine/fox_colheaders.c src/overlays/ovl_ending/fox_end2_data.c %object_ram_info.c,$(GAME_C))
@@ -177,8 +182,16 @@ endef
 $(foreach b,$(BANKS),$(eval $(call BANK_O_RULE,$(b))))
 -include $(wildcard $(BANK_DIR)/*.d)
 # Linked at the bank's segment base: every symbol lands at the N64 address.
-$(BANK_DIR)/%.elf: $(BANK_DIR)/%.o $(GEN)/banks.mk $(GEN)/n64_asset_syms.ld
-	$(V)$(HH)ld -EL -e 0 --section-start=.data=$(BANK_VRAM_$*) -o $@ $< $(GEN)/n64_asset_syms.ld
+ifneq ($(filter VERSION_EU=1,$(DEFINES)),)
+EU_SHARED_SYMS := $(GEN)/eu_shared_asset_syms.ld
+EU_SHARED_BANKS := ast_7_ti_2 ast_8_ti ast_9_ti ast_A_ti
+$(EU_SHARED_SYMS): tools/handheld/eu_shared_syms.py $(BASEROM_U) \
+                   yamls/eu/rev0/assets.yaml $(addprefix bin/eu/rev0/assets/,$(addsuffix .bin,$(EU_SHARED_BANKS))) \
+                   $(addprefix assets/yaml/eu/rev0/,$(addsuffix .yaml,$(EU_SHARED_BANKS)))
+	$(V)python3 tools/handheld/eu_shared_syms.py $@
+endif
+$(BANK_DIR)/%.elf: $(BANK_DIR)/%.o $(GEN)/banks.mk $(GEN)/n64_asset_syms.ld $(EU_SHARED_SYMS)
+	$(V)$(HH)ld -EL -e 0 --section-start=.data=$(BANK_VRAM_$*) -o $@ $< $(GEN)/n64_asset_syms.ld $(EU_SHARED_SYMS)
 # Exactly the N64 bank's size, or the ROM layout (and every offset) breaks.
 $(BANK_DIR)/%.bin: $(BANK_DIR)/%.elf
 	$(V)$(HH)objcopy -O binary --only-section=.data $< $@
@@ -199,6 +212,11 @@ $(BUILD_DIR)/sf64.rom: $(BANK_BINS) $(GEN)/banks.mk tools/handheld/make_portrom.
 #==============================================================================#
 # Every array aligned to 4 like IDO (align_radio.py), so each symbol sits at
 # the N64's offset and the bank can be rebuilt from the ROM at boot.
+# EU messages are rebuilt into stable language banks by eu_radio.c, not the
+# US Torch ast_radio object. The three numeric EU recipes are loaded at boot.
+ifneq ($(filter VERSION_EU=1,$(DEFINES)),)
+RADIO_O :=
+else
 RADIO_C := $(BUILD_DIR)/radio/ast_radio.c
 RADIO_O := $(BUILD_DIR)/ast_radio.o
 $(RADIO_C): src/assets/ast_radio/ast_radio.c tools/handheld/align_radio.py
@@ -207,6 +225,7 @@ $(RADIO_C): src/assets/ast_radio/ast_radio.c tools/handheld/align_radio.py
 $(RADIO_O): $(RADIO_C)
 	$(V)$(CC) -c $(filter-out -fdata-sections,$(CFLAGS)) -w $(if $(findstring -flto,$(EXTRA_CFLAGS)),-fno-lto) -o $@ $<
 	$(V)$(OBJCOPY) --rename-section .data=.ast_radio.data --rename-section .bss=.ast_radio.bss $@
+endif
 
 #==============================================================================#
 # Overlay sections                                                             #
@@ -301,11 +320,25 @@ $(RADIO_BIN): $(RADIO_O) $(ELF)
 	  $(OBJCOPY) -O binary --only-section=.ast_radio.data $(BUILD_DIR)/radio/ast_radio.elf $@
 
 RECIPES := $(BUILD_DIR)/recipes.bin
+ifneq ($(filter VERSION_EU=1,$(DEFINES)),)
+# EU radio has three separately validated recipes; do not append the US bank.
+$(RECIPES): $(BANK_BINS) $(GEN)/banks.mk tools/handheld/derive_recipes.py $(BASEROM_U)
+	$(V)python3 tools/handheld/derive_recipes.py $(BASEROM_U) $(N64_ELF) $(BANK_DIR) $(GEN)/banks.mk $@
+else
 $(RECIPES): $(BANK_BINS) $(RADIO_BIN) $(GEN)/banks.mk tools/handheld/derive_recipes.py $(BASEROM_U)
 	$(V)python3 tools/handheld/derive_recipes.py $(BASEROM_U) $(N64_ELF) $(BANK_DIR) $(GEN)/banks.mk $@ \
 	  --radio $(RADIO_BIN) $$(nm $(ELF) | awk '$$3 == "ast_radio_VRAM" {print "0x" $$1}')
+endif
 
-all: $(ELF) $(BUILD_DIR)/sf64.rom $(RECIPES) $(EMBEDDED)
+ifneq ($(filter VERSION_EU=1,$(DEFINES)),)
+EU_RADIO_RECIPES := $(addprefix $(BUILD_DIR)/eu_radio_,en.bin fr.bin de.bin)
+$(BUILD_DIR)/eu-radio.stamp: tools/handheld/eu_radio_recipes.py $(BASEROM_U)
+	$(V)python3 tools/handheld/eu_radio_recipes.py
+	$(V)touch $@
+$(BUILD_DIR)/eu_radio_%.bin: $(BUILD_DIR)/eu-radio.stamp
+	$(V)cp build/eu-radio/eu_radio_$*.bin $@
+endif
+all: $(ELF) $(BUILD_DIR)/sf64.rom $(RECIPES) $(EMBEDDED) $(EU_RADIO_RECIPES)
 
 # Every source whose bytes end up in the executable (release gate 1 checks
 # each is tracked in git; the message bank is NOLOAD and not listed, the

@@ -1,0 +1,247 @@
+# EU shared versus bank: checked image offsets and complete shared tail.
+:config:
+  segments:
+  - - 7
+    - 13270176
+  header:
+    code:
+    - '#include "assets/ast_vs_menu.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aVsPlayerNum1Tex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 13
+  offset: 117440512
+  symbol: aVsPlayerNum1Tex
+aVsPlayerNum2Tex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 24
+  height: 13
+  offset: 117440720
+  symbol: aVsPlayerNum2Tex
+aVsPlayerNum3Tex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 24
+  height: 13
+  offset: 117441040
+  symbol: aVsPlayerNum3Tex
+aVsPlayerNum4Tex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 24
+  height: 13
+  offset: 117441360
+  symbol: aVsPlayerNum4Tex
+aVsTextContTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 40
+  height: 7
+  offset: 117441680
+  symbol: aVsTextContTex
+aVsHandicapLvl1Tex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 40
+  height: 12
+  offset: 117441968
+  symbol: aVsHandicapLvl1Tex
+aVsHandicapLvl2Tex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 40
+  height: 12
+  offset: 117442448
+  symbol: aVsHandicapLvl2Tex
+aVsHandicapLvl3Tex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 40
+  height: 12
+  offset: 117442928
+  symbol: aVsHandicapLvl3Tex
+D_VS_MENU_7003650:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 40
+  height: 12
+  offset: 117443408
+  symbol: D_VS_MENU_7003650
+D_VS_MENU_7004010:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 117443888
+  symbol: D_VS_MENU_7004010
+aVsCorneriaTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 48
+  height: 38
+  offset: 117443952
+  symbol: aVsCorneriaTex
+  tlut: 117445776
+aVsCorneriaTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 248
+  offset: 117445776
+  symbol: aVsCorneriaTLUT
+aVsSectorZTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 48
+  height: 38
+  offset: 117446272
+  symbol: aVsSectorZTex
+  tlut: 117448096
+aVsSectorZTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 168
+  offset: 117448096
+  symbol: aVsSectorZTLUT
+aVsKatinaTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 48
+  height: 38
+  offset: 117448432
+  symbol: aVsKatinaTex
+  tlut: 117450256
+aVsKatinaTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 256
+  offset: 117450256
+  symbol: aVsKatinaTLUT
+aVsFalcoFaceTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 117450768
+  symbol: aVsFalcoFaceTex
+D_VS_MENU_7007FC0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 117454640
+  symbol: D_VS_MENU_7007FC0
+aVsFoxFaceTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 117458512
+  symbol: aVsFoxFaceTex
+D_VS_MENU_7009E00:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 117462384
+  symbol: D_VS_MENU_7009E00
+aVsPeppyFaceTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 117466256
+  symbol: aVsPeppyFaceTex
+D_VS_MENU_700BC40:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 117470128
+  symbol: D_VS_MENU_700BC40
+aVsSlippyFaceTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 117474000
+  symbol: aVsSlippyFaceTex
+D_VS_MENU_700DA80:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 117477872
+  symbol: D_VS_MENU_700DA80
+aVsN64ConsoleTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 144
+  height: 42
+  offset: 117481744
+  symbol: aVsN64ConsoleTex
+aVsHandicapFrameTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 80
+  height: 71
+  offset: 117493840
+  symbol: aVsHandicapFrameTex
+  tlut: 117496680
+aVsHandicapFrameTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 5
+  offset: 117496680
+  symbol: aVsHandicapFrameTLUT
+D_VS_MENU_7012410:
+  type: GFX
+  offset: 117496704
+  symbol: D_VS_MENU_7012410
+D_VS_MENU_70124E8:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 8
+  height: 16
+  offset: 117496920
+  symbol: D_VS_MENU_70124E8
+  tlut: 117497048
+D_VS_MENU_7012568:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 24
+  offset: 117497048
+  symbol: D_VS_MENU_7012568

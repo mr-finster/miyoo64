@@ -4,6 +4,10 @@
 #include "audiothread_cmd.h"
 #include "audioseq_cmd.h"
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+static u8 sEuVoiceLanguage;
+#endif
+
 static const char devstr1[] = "preload start (%d): ";
 static const char devstr2[] = "%d ";
 static const char devstr3[] = "\n";
@@ -520,6 +524,11 @@ void Audio_SetSfxProperties(u8 bankId, u8 entryIndex, u8 channelId) {
             }
             break;
         case SFX_BANK_SYSTEM:
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            if (entry->state == 2) {
+                AUDIOCMD_CHANNEL_SET_IO(SEQ_PLAYER_SFX, channelId, 1, sEuVoiceLanguage);
+            }
+#endif
             if (sSfxLayout == SFX_LAYOUT_VS) {
                 if (entry->token != 4) {
                     pan = (entry->token & 1) * 127;
@@ -2690,6 +2699,13 @@ void Audio_KillAllSfx(void) {
     }
 }
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+void Audio_SetVoiceLanguage(u8 language) {
+    sEuVoiceLanguage = language < 2 ? language : 0;
+    Audio_StartSequence(SEQ_PLAYER_VOICE, sEuVoiceLanguage ? NA_BGM_VO_LYLAT : NA_BGM_VO, -1, 1);
+}
+#endif
+
 void Audio_SetAudioSpec(u8 unused, u16 specParam) {
     u8 sfxChannelLayout = ((specParam & 0xFF00) >> 8);
     u8 specId = specParam & 0xFF;
@@ -2707,6 +2723,9 @@ void Audio_InitSounds(void) {
     Audio_ResetSfxChannelState();
     Audio_ResetActiveSequencesAndVolume();
     Audio_ResetSfx();
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    AUDIOCMD_GLOBAL_SYNC_LOAD_SEQ_PARTS(NA_BGM_VO_LYLAT, 0);
+#endif
     Audio_StartSequence(SEQ_PLAYER_VOICE, NA_BGM_VO, -1, 1);
     Audio_StartSequence(SEQ_PLAYER_SFX, NA_BGM_SE, -1, 10);
 }
@@ -2716,7 +2735,11 @@ void Audio_RestartSeqPlayers(void) {
     s32 pad2;
     u16 fadeIn = 1;
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Audio_StartSequence(SEQ_PLAYER_VOICE, sEuVoiceLanguage ? NA_BGM_VO_LYLAT : NA_BGM_VO, -1, 1);
+#else
     Audio_StartSequence(SEQ_PLAYER_VOICE, NA_BGM_VO, -1, 1);
+#endif
     if (sAudioSpecId == AUDIOSPEC_AQ) {
         fadeIn = 360;
     } else if (sAudioSpecId < AUDIOSPEC_TITLE) {

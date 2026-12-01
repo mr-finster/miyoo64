@@ -4832,7 +4832,7 @@ void Titania_80193DF0(TiGoras* this) {
                     }
 
                     if ((pad != 4) && (gTeamShields[TEAM_ID_PEPPY] > 0)) {
-                        Radio_PlayMessage(gMsg_ID_4095, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(4095), RCID_PEPPY);
                     }
                     this->swork[37] &= ~2;
                 }
@@ -4841,7 +4841,7 @@ void Titania_80193DF0(TiGoras* this) {
             case 9:
                 if (this->swork[37] & 1) {
                     if ((this->swork[29] != 0) && (gTeamShields[TEAM_ID_FALCO] > 0)) {
-                        Radio_PlayMessage(gMsg_ID_4099, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(4099), RCID_FALCO);
                     }
                     this->swork[37] &= ~1;
                 }
@@ -4978,7 +4978,7 @@ void Titania_TiGoras_Update(Boss* boss) {
 
     if (boss->swork[28] == 2) {
         if (gTeamShields[TEAM_ID_PEPPY] > 0) {
-            Radio_PlayMessage(gMsg_ID_4091, RCID_PEPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(4091), RCID_PEPPY);
         }
         D_i5_801BBEF0[42] = 1;
     }
@@ -4989,11 +4989,11 @@ void Titania_TiGoras_Update(Boss* boss) {
 
     if (boss->swork[30] == 4) {
         if ((boss->swork[37] & 8) && (D_i5_801BBEF0[44] == 0)) {
-            Radio_PlayMessage(gMsg_ID_4110, RCID_SLIPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(4110), RCID_SLIPPY);
             boss->swork[37] &= ~8;
         }
         if ((boss->swork[37] & 0x10) && (D_i5_801BBEF0[44] >= 2) && (gRadioState == 0)) {
-            Radio_PlayMessage(gMsg_ID_4092, RCID_SLIPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(4092), RCID_SLIPPY);
             boss->swork[37] &= ~0x10;
             D_i5_801BBEF0[45] = 101;
         }
@@ -5034,16 +5034,16 @@ void Titania_TiGoras_Update(Boss* boss) {
         case 0:
             switch (boss->swork[31]) {
                 case 1:
-                    Radio_PlayMessage(gMsg_ID_20266, RCID_FOX);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20266), RCID_FOX);
                     break;
                 case 80:
                     gTeamShields[TEAM_ID_SLIPPY] = 1;
-                    Radio_PlayMessage(gMsg_ID_4112, RCID_SLIPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(4112), RCID_SLIPPY);
                     gTeamShields[TEAM_ID_SLIPPY] = -2;
                     break;
                 case 240:
                     gTeamShields[TEAM_ID_SLIPPY] = 1;
-                    Radio_PlayMessage(gMsg_ID_4093, RCID_SLIPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(4093), RCID_SLIPPY);
                     gTeamShields[TEAM_ID_SLIPPY] = -2;
                     break;
             }
@@ -5059,7 +5059,7 @@ void Titania_TiGoras_Update(Boss* boss) {
         case 2:
             if (boss->swork[31] == 11) {
                 gTeamShields[TEAM_ID_SLIPPY] = 1;
-                Radio_PlayMessage(gMsg_ID_4111, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(4111), RCID_SLIPPY);
                 gTeamShields[TEAM_ID_SLIPPY] = -2;
             }
             break;
@@ -5070,7 +5070,7 @@ void Titania_TiGoras_Update(Boss* boss) {
                     break;
                 case 50:
                     if (gTeamShields[TEAM_ID_FALCO] > 0) {
-                        Radio_PlayMessage(gMsg_ID_4094, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(4094), RCID_FALCO);
                     }
                 default:
                     break;
@@ -5083,14 +5083,14 @@ void Titania_TiGoras_Update(Boss* boss) {
                     switch (boss->swork[4]) {
                         case 1:
                             if (gTeamShields[TEAM_ID_PEPPY] > 0) {
-                                Radio_PlayMessage(gMsg_ID_4095, RCID_PEPPY);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(4095), RCID_PEPPY);
                             }
                             D_i5_801BBEF0[42] = 1;
                             break;
 
                         case 3:
                             if ((D_i5_801BBEF0[8] == 0) && (gTeamShields[TEAM_ID_FALCO] > 0)) {
-                                Radio_PlayMessage(gMsg_ID_4097, RCID_FALCO);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(4097), RCID_FALCO);
                             }
                             D_i5_801BBEF0[42] = 1;
                             break;
@@ -5103,7 +5103,7 @@ void Titania_TiGoras_Update(Boss* boss) {
                         if ((gTeamShields[TEAM_ID_FALCO] > 0) && (D_i5_801BBEF0[8] == 0) && (gRadioState == 0) &&
                             (boss->swork[10] >= 2)) {
                             gTeamShields[TEAM_ID_SLIPPY] = 1;
-                            Radio_PlayMessage(gMsg_ID_4098, RCID_SLIPPY);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(4098), RCID_SLIPPY);
                             gTeamShields[TEAM_ID_SLIPPY] = -2;
                             D_i5_801BBEF0[46] |= 1;
                         }
@@ -5117,12 +5117,12 @@ void Titania_TiGoras_Update(Boss* boss) {
                 switch (D_i5_801BBEF0[43]) {
                     case 1:
                         gTeamShields[TEAM_ID_SLIPPY] = 1;
-                        Radio_PlayMessage(gMsg_ID_20190, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20190), RCID_SLIPPY);
                         gTeamShields[TEAM_ID_SLIPPY] = -2;
                         break;
                     case 80:
                         if (gTeamShields[TEAM_ID_FALCO] > 0) {
-                            Radio_PlayMessage(gMsg_ID_4096, RCID_FALCO);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(4096), RCID_FALCO);
                         }
                         boss->swork[37] &= ~4;
                         break;

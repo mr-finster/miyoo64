@@ -1,0 +1,18 @@
+# EU rev 0: Splat segment 0xD1DCF0..0xD226F0, segment 0x0F.
+# Game_Update references the IA8 logo at 0x0F002500 in five strips
+# (four 128x16, one 128x10). The first 0x2500 bytes are preserved as
+# opaque data until their own format and usage have been established.
+:config:
+  segments:
+    - [0x0F, 0xD1DCF0]
+  header:
+    code:
+      - '#include "assets/ast_logo.h"'
+    header:
+      - '#include "gfx.h"'
+      - '#include "sf64object.h"'
+
+aEuLogoPrefix:
+  { type: BLOB, offset: 0x0F000000, size: 0x2500, symbol: aEuLogoPrefix }
+aNintendoLogoTex:
+  { type: TEXTURE, offset: 0x0F002500, format: IA8, width: 128, height: 74, ctype: u8, symbol: aNintendoLogoTex }

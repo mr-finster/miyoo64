@@ -1,0 +1,429 @@
+# EU HUD title table and wordwise-verified common US/EU data with relocated segment pointers.
+:config:
+  segments:
+  - - 6
+    - 11377104
+  header:
+    code:
+    - '#include "assets/ast_solar.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+    - '#include "sf64level.h"'
+    - '#include "sf64event.h"'
+    - '#include "sf64player.h"'
+    - '#include "sf64audio_external.h"'
+    - '#include "sf64mesg.h"'
+aSoTitleCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 112
+  height: 13
+  offset: 100663296
+  symbol: aSoTitleCardTex
+aSoLava1DL:
+  type: GFX
+  offset: 100667664
+  symbol: aSoLava1DL
+aSoDynaFloorVTX1:
+  type: VTX
+  count: 289
+  offset: 100673456
+  symbol: aSoDynaFloorVTX1
+aSoLava2DL:
+  type: GFX
+  offset: 100678080
+  symbol: aSoLava2DL
+aSoDynaFloorVTX2:
+  type: VTX
+  count: 289
+  offset: 100683872
+  symbol: aSoDynaFloorVTX2
+aSoLavaTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100688496
+  symbol: aSoLavaTex
+aSoGoreAnim:
+  type: SF64:ANIM
+  offset: 100691660
+  symbol: aSoGoreAnim
+aSoGoreSkel:
+  type: SF64:SKELETON
+  offset: 100692152
+  symbol: aSoGoreSkel
+aSoGoreTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100694328
+  symbol: aSoGoreTex1
+aSoFireSmokeFrame6DL:
+  type: GFX
+  offset: 100698016
+  symbol: aSoFireSmokeFrame6DL
+aSoFireSmokeFrame6Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100698144
+  symbol: aSoFireSmokeFrame6Tex
+aSoFireSmokeFrame4DL:
+  type: GFX
+  offset: 100700192
+  symbol: aSoFireSmokeFrame4DL
+aSoFireSmokeFrame4Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100700320
+  symbol: aSoFireSmokeFrame4Tex
+aSoFireSmokeFrame5DL:
+  type: GFX
+  offset: 100702368
+  symbol: aSoFireSmokeFrame5DL
+aSoFireSmokeFrame5Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100702496
+  symbol: aSoFireSmokeFrame5Tex
+aSoVulkainAnim7:
+  type: SF64:ANIM
+  offset: 100706448
+  symbol: aSoVulkainAnim7
+aSoVulkainAnim6:
+  type: SF64:ANIM
+  offset: 100711700
+  symbol: aSoVulkainAnim6
+aSoVulkainAnim4:
+  type: SF64:ANIM
+  offset: 100715708
+  symbol: aSoVulkainAnim4
+aSoVulkainAnim1:
+  type: SF64:ANIM
+  offset: 100720444
+  symbol: aSoVulkainAnim1
+aSoVulkainAnim2:
+  type: SF64:ANIM
+  offset: 100724260
+  symbol: aSoVulkainAnim2
+aSoVulkainSkel:
+  type: SF64:SKELETON
+  offset: 100724688
+  symbol: aSoVulkainSkel
+aSoVulkainAnim3:
+  type: SF64:ANIM
+  offset: 100729508
+  symbol: aSoVulkainAnim3
+aSoVulkainDebris8DL:
+  type: GFX
+  offset: 100729520
+  symbol: aSoVulkainDebris8DL
+aSoVulkainSkinDestTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100732152
+  symbol: aSoVulkainSkinDestTex
+aSoVulkainDebris8Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100734200
+  symbol: aSoVulkainDebris8Tex
+aSoVulkainDebrisTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100736248
+  symbol: aSoVulkainDebrisTex1
+aSoVulkainDebrisTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100736760
+  symbol: aSoVulkainDebrisTex2
+aSoVulkainAnim589:
+  type: SF64:ANIM
+  offset: 100743008
+  symbol: aSoVulkainAnim589
+aSoVulkainAnim0:
+  type: SF64:ANIM
+  offset: 100746220
+  symbol: aSoVulkainAnim0
+aSoVulkainDebris6DL:
+  type: GFX
+  offset: 100746240
+  symbol: aSoVulkainDebris6DL
+aSoVulkainDebris9Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100747216
+  symbol: aSoVulkainDebris9Tex
+aSoVulkainDebris4DL:
+  type: GFX
+  offset: 100749264
+  symbol: aSoVulkainDebris4DL
+aSoVulkainDebris2DL:
+  type: GFX
+  offset: 100749872
+  symbol: aSoVulkainDebris2DL
+aSoVulkainDebris5DL:
+  type: GFX
+  offset: 100750480
+  symbol: aSoVulkainDebris5DL
+aSoVulkainDebris3DL:
+  type: GFX
+  offset: 100751072
+  symbol: aSoVulkainDebris3DL
+aSoVulkainDebris1DL:
+  type: GFX
+  offset: 100751632
+  symbol: aSoVulkainDebris1DL
+aSoVulkainDebris7DL:
+  type: GFX
+  offset: 100752640
+  symbol: aSoVulkainDebris7DL
+aSoVulkainDebris9DL:
+  type: GFX
+  offset: 100754288
+  symbol: aSoVulkainDebris9DL
+aSoRock3DL:
+  type: GFX
+  offset: 100759632
+  symbol: aSoRock3DL
+aSoRock3Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100760168
+  symbol: aSoRock3Tex
+aSoRock3TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 64
+  offset: 100760424
+  symbol: aSoRock3TLUT
+aSoRock2DL:
+  type: GFX
+  offset: 100760560
+  symbol: aSoRock2DL
+aSoRock2Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100760928
+  symbol: aSoRock2Tex
+aSoRock2TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 56
+  offset: 100761184
+  symbol: aSoRock2TLUT
+aSoRock1DL:
+  type: GFX
+  offset: 100761296
+  symbol: aSoRock1DL
+aSoRock1Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 8
+  height: 8
+  offset: 100761664
+  symbol: aSoRock1Tex
+aSoRock1TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 24
+  offset: 100761728
+  symbol: aSoRock1TLUT
+sSoFlareS12Frame6DL:
+  type: GFX
+  offset: 100761776
+  symbol: sSoFlareS12Frame6DL
+sSoFlareS12Frame6Tex:
+  type: TEXTURE
+  ctype: u32
+  format: RGBA32
+  width: 32
+  height: 32
+  offset: 100761912
+  symbol: sSoFlareS12Frame6Tex
+sSoFlareS12Frame5DL:
+  type: GFX
+  offset: 100766016
+  symbol: sSoFlareS12Frame5DL
+sSoFlareS12Frame5Tex:
+  type: TEXTURE
+  ctype: u32
+  format: RGBA32
+  width: 32
+  height: 32
+  offset: 100766152
+  symbol: sSoFlareS12Frame5Tex
+sSoFlareS12Frame4DL:
+  type: GFX
+  offset: 100770256
+  symbol: sSoFlareS12Frame4DL
+sSoFlareS12Frame4Tex:
+  type: TEXTURE
+  ctype: u32
+  format: RGBA32
+  width: 32
+  height: 32
+  offset: 100770392
+  symbol: sSoFlareS12Frame4Tex
+sSoFlareS12Frame3DL:
+  type: GFX
+  offset: 100774496
+  symbol: sSoFlareS12Frame3DL
+sSoFlareS12Frame3Tex:
+  type: TEXTURE
+  ctype: u32
+  format: RGBA32
+  width: 32
+  height: 32
+  offset: 100774632
+  symbol: sSoFlareS12Frame3Tex
+sSoFlareS12Frame1DL:
+  type: GFX
+  offset: 100778736
+  symbol: sSoFlareS12Frame1DL
+sSoFlareS12Frame1Tex:
+  type: TEXTURE
+  ctype: u32
+  format: RGBA32
+  width: 32
+  height: 32
+  offset: 100778872
+  symbol: sSoFlareS12Frame1Tex
+aSoFlareS3FrameDL:
+  type: GFX
+  offset: 100782976
+  symbol: aSoFlareS3FrameDL
+aSoFlareS3FrameTex:
+  type: TEXTURE
+  ctype: u32
+  format: RGBA32
+  width: 32
+  height: 32
+  offset: 100783112
+  symbol: aSoFlareS3FrameTex
+aSoUnused1DL:
+  type: GFX
+  offset: 100787216
+  symbol: aSoUnused1DL
+aSoUnused1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: IA16
+  width: 32
+  height: 32
+  offset: 100787368
+  symbol: aSoUnused1Tex
+aSoBackdropDL:
+  type: GFX
+  offset: 100789424
+  symbol: aSoBackdropDL
+aSoBackdropTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 100789576
+  symbol: aSoBackdropTex2
+aSoEnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 100793680
+  symbol: aSoEnvSetup
+aSoLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100793748
+  symbol: aSoLevelObjects
+aSoEventScript:
+  type: SF64:SCRIPT
+  offset: 100800816
+  symbol: aSoEventScript
+aSoBackdropTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 100801216
+  symbol: aSoBackdropTex1
+aSoUnusedLavaTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100805312
+  symbol: aSoUnusedLavaTex
+aSoDynaFloorIndexes:
+  type: ARRAY
+  count: 289
+  array_type: u16
+  offset: 100807360
+  symbol: aSoDynaFloorIndexes
+aSoVulkainSkinSrcTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100807940
+  symbol: aSoVulkainSkinSrcTex
+aSoVulkainDyingHitbox:
+  type: SF64:HITBOX
+  offset: 100809988
+  symbol: aSoVulkainDyingHitbox
+aSolarEuTitleATex:
+  type: TEXTURE
+  format: IA8
+  offset: 100664752
+  width: 112
+  height: 13
+  ctype: u8
+  symbol: aSolarEuTitleATex
+aSolarEuTitleBTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100666208
+  width: 112
+  height: 13
+  ctype: u8
+  symbol: aSolarEuTitleBTex

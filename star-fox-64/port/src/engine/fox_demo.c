@@ -24,18 +24,18 @@ void Cutscene_AllAircraftReport(TeamId teamId) {
 
     if (teamId == TEAM_ID_FALCO) {
         if (gTeamShields[TEAM_ID_FALCO] < 64) {
-            Radio_PlayMessage(gMsg_ID_20303, RCID_FALCO);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(20303), RCID_FALCO);
             return;
         }
         if ((s32) (Play_GetMaxShields() * 0.8f) < gPlayer[0].shields) {
-            Radio_PlayMessage(gMsg_ID_20017, RCID_FALCO);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(20017), RCID_FALCO);
             return;
         }
         if ((s32) (Play_GetMaxShields() * 0.3f) < gPlayer[0].shields) {
-            Radio_PlayMessage(gMsg_ID_20019, RCID_FALCO);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(20019), RCID_FALCO);
             return;
         }
-        Radio_PlayMessage(gMsg_ID_20018, RCID_FALCO);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(20018), RCID_FALCO);
         return;
     }
 
@@ -44,28 +44,28 @@ void Cutscene_AllAircraftReport(TeamId teamId) {
     if (teamShield > 160) {
         switch (teamId) {
             case TEAM_ID_SLIPPY:
-                Radio_PlayMessage(gMsg_ID_20011, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20011), RCID_SLIPPY);
                 break;
             case TEAM_ID_PEPPY:
-                Radio_PlayMessage(gMsg_ID_20012, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20012), RCID_PEPPY);
                 break;
         }
     } else if (teamShield > 64) {
         switch (teamId) {
             case TEAM_ID_SLIPPY:
-                Radio_PlayMessage(gMsg_ID_20013, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20013), RCID_SLIPPY);
                 break;
             case TEAM_ID_PEPPY:
-                Radio_PlayMessage(gMsg_ID_20014, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20014), RCID_PEPPY);
                 break;
         }
     } else {
         switch (teamId) {
             case TEAM_ID_SLIPPY:
-                Radio_PlayMessage(gMsg_ID_20015, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20015), RCID_SLIPPY);
                 break;
             case TEAM_ID_PEPPY:
-                Radio_PlayMessage(gMsg_ID_20016, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20016), RCID_PEPPY);
                 break;
         }
     }
@@ -767,10 +767,10 @@ void Cutscene_AllRangeMode(Player* player) {
     if (gCsFrameCount == 37) {
         gChangeTo360 = true;
         if (gCurrentLevel == LEVEL_VENOM_ANDROSS) {
-            Radio_PlayMessage(gMsg_ID_19466, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(19466), RCID_FOX);
             AUDIO_PLAY_BGM(NA_BGM_ANDROSS_BRAIN);
         } else if (gCurrentLevel != LEVEL_TRAINING) {
-            Radio_PlayMessage(gMsg_ID_20180, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(20180), RCID_FOX);
             if (gCurrentLevel == LEVEL_SECTOR_Y) {
                 Audio_PlaySequence(SEQ_PLAYER_BGM, gBossBgms[gCurrentLevel], 0, 2);
             } else {
@@ -1170,30 +1170,30 @@ void Cutscene_CoComplete2(Player* player) {
                     break;
 
                 case 410:
-                    Radio_PlayMessage(gMsg_ID_2335, RCID_FOX);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(2335), RCID_FOX);
                     break;
 
                 case 550:
                     if ((gTeamShields[TEAM_ID_SLIPPY] == -1) || (gTeamShields[TEAM_ID_SLIPPY] == 0)) {
-                        Radio_PlayMessage(gMsg_ID_20333, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20333), RCID_ROB64);
                     } else {
-                        Radio_PlayMessage(gMsg_ID_2300, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(2300), RCID_SLIPPY);
                     }
                     break;
 
                 case 682:
                     if ((gTeamShields[TEAM_ID_PEPPY] == -1) || (gTeamShields[TEAM_ID_PEPPY] == 0)) {
-                        Radio_PlayMessage(gMsg_ID_20332, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20332), RCID_ROB64);
                     } else {
-                        Radio_PlayMessage(gMsg_ID_2310, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(2310), RCID_PEPPY);
                     }
                     break;
 
                 case 816:
                     if ((gTeamShields[TEAM_ID_FALCO] == -1) || (gTeamShields[TEAM_ID_FALCO] == 0)) {
-                        Radio_PlayMessage(gMsg_ID_20331, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20331), RCID_ROB64);
                     } else {
-                        Radio_PlayMessage(gMsg_ID_2320, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(2320), RCID_FALCO);
                     }
                     break;
             }
@@ -1575,7 +1575,7 @@ void Cutscene_KillPlayer(Player* player) {
 
     if (!gVersusMode) {
         if (gCurrentLevel == LEVEL_VENOM_ANDROSS) {
-            Radio_PlayMessage(gMsg_ID_20318, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(20318), RCID_FOX);
         } else {
             if ((gCurrentLevel != LEVEL_TRAINING) &&
                 ((gTeamShields[TEAM_ID_FALCO] > 0) || (gTeamShields[TEAM_ID_SLIPPY] > 0) ||
@@ -1586,15 +1586,15 @@ void Cutscene_KillPlayer(Player* player) {
 
                 switch (teamId) {
                     case 1:
-                        Radio_PlayMessage(gMsg_ID_20090, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20090), RCID_FALCO);
                         break;
 
                     case 2:
-                        Radio_PlayMessage(gMsg_ID_20092, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20092), RCID_SLIPPY);
                         break;
 
                     case 3:
-                        Radio_PlayMessage(gMsg_ID_20091, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20091), RCID_PEPPY);
                         break;
                 }
             }

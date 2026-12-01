@@ -1175,7 +1175,7 @@ void Solar_LevelStart(Player* player) {
             Math_SmoothStepToF(D_ctx_80177A48, 0.02f, 1.0f, 0.0000003f, 0.0f);
 
             if (gCsFrameCount == 525) {
-                Radio_PlayMessage(gMsg_ID_10010, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(10010), RCID_FOX);
             }
             if (gCsFrameCount == 550) {
                 Object_Kill(&gActors[5].obj, gActors[5].sfxSource);
@@ -1422,7 +1422,7 @@ void Solar_801A1F80(SoVulkain* this) {
     }
 
     if ((gBossFrameCount == 100) && (gTeamShields[TEAM_ID_PEPPY] != 0)) {
-        Radio_PlayMessage(gMsg_ID_10300, RCID_PEPPY);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(10300), RCID_PEPPY);
     }
 }
 
@@ -1773,11 +1773,11 @@ void Solar_801A3128(SoVulkain* this) {
             if ((D_i3_801C2740[2] % 2) != 0) {
                 if ((D_i3_801C2740[2] & 2) != 0) {
                     if (gTeamShields[TEAM_ID_PEPPY] > 0) {
-                        Radio_PlayMessage(gMsg_ID_20317, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20317), RCID_PEPPY);
                     }
                 } else {
                     if (gTeamShields[TEAM_ID_FALCO] > 0) {
-                        Radio_PlayMessage(gMsg_ID_20271, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20271), RCID_FALCO);
                     }
                 }
             }
@@ -1801,7 +1801,7 @@ void Solar_801A3128(SoVulkain* this) {
             this->fwork[SO_FWK_0] = 0.01f;
             if ((Rand_ZeroOne() >= 0.4f) && (gTeamShields[TEAM_ID_PEPPY] > 0) && (this->swork[SO_SWK_2] != 0) &&
                 (this->swork[SO_SWK_3] != 0)) {
-                Radio_PlayMessage(gMsg_ID_10320, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(10320), RCID_PEPPY);
             }
         }
 
@@ -2069,7 +2069,7 @@ void Solar_801A3C4C(SoVulkain* this) {
         }
         this->fwork[SO_FWK_31] = 0.0f;
         this->fwork[SO_FWK_3] = 2400.0f;
-        Radio_PlayMessage(gMsg_ID_15252, RCID_SLIPPY);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(15252), RCID_SLIPPY);
     }
 }
 
@@ -2256,7 +2256,7 @@ void Solar_801A48B8(SoVulkain* this) {
     this->fwork[SO_FWK_0] = 0.01f;
 
     if (((this->swork[SO_SWK_2] > 0) || (this->swork[SO_SWK_3] > 0)) && (gTeamShields[TEAM_ID_SLIPPY] > 0)) {
-        Radio_PlayMessage(gMsg_ID_7086, RCID_SLIPPY);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(7086), RCID_SLIPPY);
     }
 }
 
@@ -2606,13 +2606,13 @@ void Solar_SoVulkain_Update(SoVulkain* this) {
     }
 
     if ((gBossFrameCount == 200) && (gTeamShields[TEAM_ID_FALCO] != 0)) {
-        Radio_PlayMessage(gMsg_ID_10310, RCID_FALCO);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(10310), RCID_FALCO);
     }
     if ((gBossFrameCount == 300) && (gTeamShields[TEAM_ID_SLIPPY] != 0)) {
-        Radio_PlayMessage(gMsg_ID_4092, RCID_SLIPPY);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(4092), RCID_SLIPPY);
     }
     if ((gBossFrameCount == 450) && (gTeamShields[TEAM_ID_PEPPY] != 0)) {
-        Radio_PlayMessage(gMsg_ID_10320, RCID_PEPPY);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(10320), RCID_PEPPY);
     }
 
     if (this->health != 0) {
@@ -3438,16 +3438,16 @@ void Solar_LevelComplete(Player* player) {
             break;
 
         case 640:
-            Radio_PlayMessage(gMsg_ID_20010, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(20010), RCID_FOX);
             break;
 
         case 728:
             switch (gTeamShields[TEAM_ID_SLIPPY]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20345, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20345), RCID_ROB64);
                     break;
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20339, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20339), RCID_ROB64);
                     break;
                 default:
                     Cutscene_AllAircraftReport(TEAM_ID_SLIPPY);
@@ -3458,10 +3458,10 @@ void Solar_LevelComplete(Player* player) {
         case 875:
             switch (gTeamShields[TEAM_ID_PEPPY]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20344, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20344), RCID_ROB64);
                     break;
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20338, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20338), RCID_ROB64);
                     break;
                 default:
                     Cutscene_AllAircraftReport(TEAM_ID_PEPPY);
@@ -3472,10 +3472,10 @@ void Solar_LevelComplete(Player* player) {
         case 1021:
             switch (gTeamShields[TEAM_ID_FALCO]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20343, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20343), RCID_ROB64);
                     break;
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20337, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20337), RCID_ROB64);
                     break;
                 default:
                     Cutscene_AllAircraftReport(TEAM_ID_FALCO);

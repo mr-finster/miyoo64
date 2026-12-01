@@ -1,0 +1,354 @@
+# EU title graphics from D_800D2964; remaining data wordwise compared with relocated segment pointers.
+:config:
+  segments:
+  - - 6
+    - 11082656
+  header:
+    code:
+    - '#include "assets/ast_fortuna.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+    - '#include "sf64level.h"'
+    - '#include "sf64event.h"'
+    - '#include "sf64player.h"'
+    - '#include "sf64audio_external.h"'
+aFoTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  width: 168
+  height: 28
+  offset: 100663296
+  ctype: u8
+  symbol: aFoTitleCardTex
+aFoBaseRadarMarkTex:
+  type: TEXTURE
+  format: IA8
+  width: 16
+  height: 16
+  offset: 100677408
+  ctype: u8
+  symbol: aFoBaseRadarMarkTex
+aFoGroundDL:
+  type: GFX
+  offset: 100677664
+  symbol: aFoGroundDL
+aFoGroundTex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100678992
+  ctype: u16
+  symbol: aFoGroundTex1
+aFoGroundTex2:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100681040
+  ctype: u16
+  symbol: aFoGroundTex2
+aFoGroundTex3:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100683088
+  ctype: u16
+  symbol: aFoGroundTex3
+aFoBaseDL2:
+  type: GFX
+  offset: 100685136
+  symbol: aFoBaseDL2
+aFoGenericTex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100688768
+  ctype: u16
+  symbol: aFoGenericTex1
+aFoGenericTex2:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100690816
+  ctype: u16
+  symbol: aFoGenericTex2
+aFoGenericTex3:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100691328
+  ctype: u16
+  symbol: aFoGenericTex3
+aFoGenericTex4:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 100691840
+  ctype: u16
+  symbol: aFoGenericTex4
+aFoRadarDebris3Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100695936
+  ctype: u16
+  symbol: aFoRadarDebris3Tex
+aFoRadarDebris4DL:
+  type: GFX
+  offset: 100696448
+  symbol: aFoRadarDebris4DL
+aFoGenericTex5:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100697056
+  ctype: u16
+  symbol: aFoGenericTex5
+aFoGenericTex6:
+  type: TEXTURE
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100697568
+  ctype: u8
+  symbol: aFoGenericTex6
+aFoGenericTex6TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 120
+  offset: 100697824
+  ctype: u16
+  symbol: aFoGenericTex6TLUT
+aFoMountain3DL:
+  type: GFX
+  offset: 100698064
+  symbol: aFoMountain3DL
+aFoTowerDL:
+  type: GFX
+  offset: 100699040
+  symbol: aFoTowerDL
+ast_fortuna_seg6_vtx_6898:
+  type: VTX
+  count: 52
+  offset: 100699480
+  symbol: ast_fortuna_seg6_vtx_6898
+aFoInvaderIDL:
+  type: GFX
+  offset: 100700320
+  symbol: aFoInvaderIDL
+aFoInvaderIVTX:
+  type: VTX
+  count: 62
+  offset: 100700608
+  symbol: aFoInvaderIVTX
+aFoInvaderITex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100701600
+  ctype: u16
+  symbol: aFoInvaderITex1
+aFoInvaderITex2:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100702112
+  ctype: u16
+  symbol: aFoInvaderITex2
+aFoRadarDebris1DL:
+  type: GFX
+  offset: 100702624
+  symbol: aFoRadarDebris1DL
+aFoRadarDebris2DL:
+  type: GFX
+  offset: 100702800
+  symbol: aFoRadarDebris2DL
+aFoRadarDebris3DL:
+  type: GFX
+  offset: 100703216
+  symbol: aFoRadarDebris3DL
+aFoRadarAnim:
+  type: SF64:ANIM
+  offset: 100703508
+  symbol: aFoRadarAnim
+aFoRadarSkel:
+  type: SF64:SKELETON
+  offset: 100703808
+  symbol: aFoRadarSkel
+aFoMountain1DL:
+  type: GFX
+  offset: 100703856
+  symbol: aFoMountain1DL
+aFoMountain2DL:
+  type: GFX
+  offset: 100704832
+  symbol: aFoMountain2DL
+aFoUnusedRob64Portrait1Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100705808
+  ctype: u16
+  symbol: aFoUnusedRob64Portrait1Tex
+aFoUnusedRob64Portrait2Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100709680
+  ctype: u16
+  symbol: aFoUnusedRob64Portrait2Tex
+aFoEnemyShadowDL:
+  type: GFX
+  offset: 100713552
+  symbol: aFoEnemyShadowDL
+aFoEnemyShadowTex:
+  type: TEXTURE
+  format: IA8
+  width: 32
+  height: 32
+  offset: 100713688
+  ctype: u8
+  symbol: aFoEnemyShadowTex
+aFoPoleDL:
+  type: GFX
+  offset: 100714720
+  symbol: aFoPoleDL
+aFoPoleTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 100714856
+  ctype: u16
+  symbol: aFoPoleTex
+aFoCorneriaDL:
+  type: GFX
+  offset: 100718960
+  symbol: aFoCorneriaDL
+aFoCorneriaTex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100719232
+  ctype: u16
+  symbol: aFoCorneriaTex1
+aFoCorneriaTex2:
+  type: TEXTURE
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100723328
+  ctype: u16
+  symbol: aFoCorneriaTex2
+aFoBaseDL1:
+  type: GFX
+  offset: 100727424
+  symbol: aFoBaseDL1
+aFoBaseDL1Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100727976
+  ctype: u16
+  symbol: aFoBaseDL1Tex
+aFoBackdropDL:
+  type: GFX
+  offset: 100728496
+  symbol: aFoBackdropDL
+aFoBackdropTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100728648
+  ctype: u16
+  symbol: aFoBackdropTex
+aFoEnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 100732752
+  symbol: aFoEnvSetup
+aFoLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100732820
+  symbol: aFoLevelObjects
+aFoColPoly1:
+  type: SF64:COLPOLY
+  offset: 100734620
+  count: 22
+  symbol: aFoColPoly1
+  mesh_symbol: D_FO_OFFSET
+aFoColPoly2:
+  type: SF64:COLPOLY
+  offset: 100735156
+  count: 22
+  symbol: aFoColPoly2
+  mesh_symbol: D_FO_OFFSET
+aFoColPoly3:
+  type: SF64:COLPOLY
+  offset: 100735692
+  count: 93
+  symbol: aFoColPoly3
+  mesh_symbol: D_FO_OFFSET
+aFoPoleHitbox:
+  type: SF64:HITBOX
+  offset: 100737884
+  symbol: aFoPoleHitbox
+aFoTowerHitbox:
+  type: SF64:HITBOX
+  offset: 100737912
+  symbol: aFoTowerHitbox
+aFoRadarHitbox:
+  type: SF64:HITBOX
+  offset: 100738032
+  symbol: aFoRadarHitbox
+aFoRadarDestroyedHitbox:
+  type: SF64:HITBOX
+  offset: 100738084
+  symbol: aFoRadarDestroyedHitbox
+aFoMountain1Hitbox:
+  type: SF64:HITBOX
+  offset: 100738112
+  symbol: aFoMountain1Hitbox
+aFoMountain2Hitbox:
+  type: SF64:HITBOX
+  offset: 100738144
+  symbol: aFoMountain2Hitbox
+aFoMountain3Hitbox:
+  type: SF64:HITBOX
+  offset: 100738176
+  symbol: aFoMountain3Hitbox
+aFoBaseHitbox:
+  type: SF64:HITBOX
+  offset: 100738208
+  symbol: aFoBaseHitbox
+aFortunaEuTitleATex:
+  type: TEXTURE
+  format: IA8
+  offset: 100668000
+  width: 168
+  height: 28
+  ctype: u8
+  symbol: aFortunaEuTitleATex
+aFortunaEuTitleBTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100672704
+  width: 168
+  height: 28
+  ctype: u8
+  symbol: aFortunaEuTitleBTex

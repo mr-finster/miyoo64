@@ -158,7 +158,12 @@ s32 sRadioUseRedBox;
 
 void Radio_Portrait_Draw(void) {
     static f32 sRadioPortraitScaleNeg = -1.0f;
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    /* State 100 draws RCID_1000 before any portrait has been selected. */
+    u16* radioPortraitTex = NULL;
+#else
     u16* radioPortraitTex;
+#endif
     s32 mirror;
     s32 i;
     f32 sp38;
@@ -485,6 +490,10 @@ void Radio_TextBox_Draw(void) {
                 texture = aMsgWindowBgTex;
                 palette = aMsgWindowBgTLUT;
                 break;
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            default:
+                return;
+#endif
         }
 
         if (sRadioUseRedBox == true) {
@@ -507,7 +516,7 @@ void Radio_TextBox_Draw(void) {
 s32 D_radio_80178748; // set to 1, never used
 s32 sRadioCheckMouthFlag;
 
-#ifdef VERSION_US
+#if defined(VERSION_US) || (defined(VERSION_EU) && defined(TARGET_HANDHELD))
 void Radio_Draw(void) {
     s32 idx;
     RadioCharacterId radioCharId;
@@ -592,7 +601,13 @@ void Radio_Draw(void) {
             if (Audio_GetCurrentVoice() == 0) {
                 gRadioMsgListIndex++;
                 gRadioMsg = gRadioMsgList[gRadioMsgListIndex];
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+                /* EU tracks the voice ID separately from the translated text. */
+                gRadioMsgId = Message_IdFromPtr(gRadioMsg);
+                Audio_PlayVoice(gRadioMsgId);
+#else
                 Audio_PlayVoice(Message_IdFromPtr(gRadioMsg));
+#endif
                 gRadioMsgCharIndex = 0;
                 sRadioCheckMouthFlag = 0;
                 gRadioStateTimer = 80;

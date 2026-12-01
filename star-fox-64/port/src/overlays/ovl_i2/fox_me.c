@@ -410,7 +410,7 @@ void Meteo_MeCrusherShield_Update(MeCrusherShield* this) {
 
                     if (this->swork[1] == 0) {
                         this->swork[1]++;
-                        Radio_PlayMessage(gMsg_ID_3315, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(3315), RCID_PEPPY);
                     }
 
                     this->swork[0] = 0;
@@ -533,7 +533,7 @@ void Meteo_MeCrusher_Init(MeCrusher* this) {
     gBosses[i].obj.pos.z = this->obj.pos.z;
 
     Object_SetInfo(&gBosses[i].info, gBosses[i].obj.id);
-    Radio_PlayMessage(gMsg_ID_3300, RCID_BOSS_METEO);
+    Radio_PlayMessage(RADIO_MESSAGE_ID(3300), RCID_BOSS_METEO);
     AUDIO_PLAY_SFX(NA_SE_EN_BURNER_L, this->sfxSource, 4);
 }
 
@@ -881,13 +881,13 @@ void Meteo_MeCrusher_Update(MeCrusher* this) {
                         Meteo_801892F0(this, this->dmgPart);
                         this->swork[20]++;
                         if (this->swork[20] == 2) {
-                            Radio_PlayMessage(gMsg_ID_17160, RCID_PEPPY);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(17160), RCID_PEPPY);
                         }
                         if (this->swork[20] == 3) {
-                            Radio_PlayMessage(gMsg_ID_3371, RCID_BOSS_METEO);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(3371), RCID_BOSS_METEO);
                         }
                         if (this->swork[20] == 4) {
-                            Radio_PlayMessage(gMsg_ID_3320, RCID_BOSS_METEO);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(3320), RCID_BOSS_METEO);
                         }
                     }
                 } else {
@@ -1132,7 +1132,7 @@ void Meteo_MeCrusher_Update(MeCrusher* this) {
                 this->state = 3;
                 this->timer_050 = 50;
                 this->timer_058 = 100;
-                Radio_PlayMessage(gMsg_ID_3310, RCID_BOSS_METEO);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(3310), RCID_BOSS_METEO);
             }
             break;
 
@@ -1218,7 +1218,7 @@ void Meteo_MeCrusher_Update(MeCrusher* this) {
             }
             this->obj.rot.z += ((0.0f - this->obj.rot.z) * this->fwork[10]);
             if (this->timer_050 == 100) {
-                Radio_PlayMessage(gMsg_ID_3321, RCID_BOSS_METEO);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(3321), RCID_BOSS_METEO);
             }
             if (this->timer_050 == 0) {
                 this->state = 5;
@@ -1307,7 +1307,7 @@ void Meteo_MeCrusher_Update(MeCrusher* this) {
                         this->fwork[22] = 0.0f;
                         this->fwork[23] = 0.0f;
                         gCsFrameCount = 0;
-                        Radio_PlayMessage(gMsg_ID_3322, RCID_BOSS_METEO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(3322), RCID_BOSS_METEO);
                         SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_BGM, 1);
                         SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_FANFARE, 1);
                     } else {
@@ -1321,19 +1321,19 @@ void Meteo_MeCrusher_Update(MeCrusher* this) {
         case 8:
             gCsFrameCount++;
             if (gCsFrameCount == 130) {
-                Radio_PlayMessage(gMsg_ID_3330, RCID_BOSS_METEO);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(3330), RCID_BOSS_METEO);
             }
             if (gCsFrameCount == 300) {
                 PRINTF("msg_03340\n");
-                Radio_PlayMessage(gMsg_ID_3340, RCID_FALCO);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(3340), RCID_FALCO);
             }
 
             if (gCsFrameCount == 400) {
                 AUDIO_PLAY_BGM(NA_BGM_REAL_BOSS);
                 if (gTeamShields[TEAM_ID_FALCO] > 0) {
-                    Radio_PlayMessage(gMsg_ID_3345, RCID_BOSS_METEO);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(3345), RCID_BOSS_METEO);
                 } else {
-                    Radio_PlayMessage(gMsg_ID_3350, RCID_BOSS_METEO);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(3350), RCID_BOSS_METEO);
                 }
             }
 
@@ -1415,10 +1415,10 @@ void Meteo_MeCrusher_Update(MeCrusher* this) {
 
         case 20:
             if (this->timer_052 == 230) {
-                Radio_PlayMessage(gMsg_ID_3370, RCID_BOSS_METEO);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(3370), RCID_BOSS_METEO);
             }
             if (this->timer_052 == 90) {
-                Radio_PlayMessage(gMsg_ID_3360, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(3360), RCID_FOX);
             }
 
             if (((gGameFrameCount % 8) == 0) && (Rand_ZeroOne() < 0.5f)) {
@@ -1483,7 +1483,7 @@ void Meteo_MeCrusher_Update(MeCrusher* this) {
     }
 
     if (gBossFrameCount == 250) {
-        Radio_PlayMessage(gMsg_ID_2225, RCID_SLIPPY);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(2225), RCID_SLIPPY);
     }
     if (gBossFrameCount == 406) {
         gShowBossHealth = true;
@@ -2101,18 +2101,18 @@ void Meteo_LevelStart(Player* player) {
     switch (gCsFrameCount) {
         case 500:
             if ((gTeamShields[TEAM_ID_SLIPPY] > 0) && (gTeamShields[TEAM_ID_PEPPY] > 0)) {
-                Radio_PlayMessage(gMsg_ID_3005, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(3005), RCID_SLIPPY);
             }
             break;
 
         case 600:
             if ((gTeamShields[TEAM_ID_SLIPPY] > 0) && (gTeamShields[TEAM_ID_PEPPY] > 0)) {
-                Radio_PlayMessage(gMsg_ID_3010, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(3010), RCID_PEPPY);
             }
             break;
 
         case 700:
-            Radio_PlayMessage(gMsg_ID_3015, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(3015), RCID_FOX);
             break;
     }
 
@@ -2375,16 +2375,16 @@ void Meteo_LevelComplete(Player* player) {
             break;
 
         case 450:
-            Radio_PlayMessage(gMsg_ID_20010, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(20010), RCID_FOX);
             break;
 
         case 538:
             switch (gTeamShields[TEAM_ID_SLIPPY]) {
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20333, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20333), RCID_ROB64);
                     break;
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20345, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20345), RCID_ROB64);
                     break;
                 default:
                     Cutscene_AllAircraftReport(TEAM_ID_SLIPPY);
@@ -2395,10 +2395,10 @@ void Meteo_LevelComplete(Player* player) {
         case 685:
             switch (gTeamShields[TEAM_ID_PEPPY]) {
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20332, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20332), RCID_ROB64);
                     break;
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20344, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20344), RCID_ROB64);
                     break;
                 default:
                     Cutscene_AllAircraftReport(TEAM_ID_PEPPY);
@@ -2409,10 +2409,10 @@ void Meteo_LevelComplete(Player* player) {
         case 831:
             switch (gTeamShields[TEAM_ID_FALCO]) {
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20331, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20331), RCID_ROB64);
                     break;
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20340, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20340), RCID_ROB64);
                     break;
                 default:
                     Cutscene_AllAircraftReport(TEAM_ID_FALCO);

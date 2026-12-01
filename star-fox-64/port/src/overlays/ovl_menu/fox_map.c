@@ -13,6 +13,11 @@
 #include "prevent_bss_reordering2.h"
 // #include "prevent_bss_reordering3.h"
 #include "assets/ast_map.h"
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+#include "assets/ast_map_en.h"
+#include "assets/ast_map_fr.h"
+#include "assets/ast_map_de.h"
+#endif
 #include "assets/ast_text.h"
 #include "assets/ast_font_3d.h"
 
@@ -203,6 +208,19 @@ f32 D_menu_801CF124;
 
 s32 D_menu_801AF420[2] = { 10, 20 };
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+/* EU D_menu_801B5414: message IDs are resolved in the active language. */
+static const u16 sBriefingMsgIds[15][2] = {
+    { 1220, 1230 }, { 1320, 1330 }, { 1300, 1310 }, { 1420, 1430 },
+    { 1260, 1270 }, { 1440, 1450 }, { 1360, 1370 }, { 1340, 1350 },
+    { 1400, 1410 }, { 1200, 1210 }, { 1240, 1250 }, { 1380, 1390 },
+    { 1280, 1290 }, { 0, 0 }, { 1460, 1470 },
+};
+static u16* Map_BriefingMessage(s32 planet, s32 part) {
+    u16 id = sBriefingMsgIds[planet][part];
+    return id ? Message_PtrFromId(id) : NULL;
+}
+#else
 u16* sBriefingMsg[15][2] = {
     { gMsg_ID_1220, gMsg_ID_1230 }, { gMsg_ID_1320, gMsg_ID_1330 },
     { gMsg_ID_1300, gMsg_ID_1310 }, { gMsg_ID_1420, gMsg_ID_1430 },
@@ -213,6 +231,8 @@ u16* sBriefingMsg[15][2] = {
     { gMsg_ID_1280, gMsg_ID_1290 }, { NULL, NULL },
     { gMsg_ID_1460, gMsg_ID_1470 },
 };
+#define Map_BriefingMessage(planet, part) sBriefingMsg[planet][part]
+#endif
 
 Planet sPlanets[PLANET_MAX] = {
     {
@@ -406,6 +426,115 @@ PlanetId sPlanetList[] = {
 
 Gfx* sExplosionAnimDLs[4] = { aMapExplosion1DL, aMapExplosion2DL, aMapExplosion3DL, aMapExplosion4DL };
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+/* The EU overlay stores one 14-card table per language. */
+static unsigned Map_TextLanguage(void) {
+    unsigned language = gSaveFile.save.data.textLanguage;
+    return language < 3 ? language : 0;
+}
+static const TitleCard sEuPlanetNameCards[3][14] = {
+    {
+        { aMapCoNameCardTex, 128, 28, 95.0f },
+        { aMapMeNameCardTex, 96, 28, 110.0f },
+        { aMapSyNameCardTex, 176, 12, 73.0f },
+        { aMapFoNameCardTex, 168, 28, 77.0f },
+        { aMapKaNameCardTex, 168, 28, 74.0f },
+        { aMapAqNameCardTex, 96, 13, 106.0f },
+        { aMapSxNameCardTex, 176, 12, 75.0f },
+        { aMapSoNameCardTex, 112, 13, 109.0f },
+        { aMapZoNameCardTex, 112, 28, 101.0f },
+        { aMapTiNameCardTex, 96, 28, 108.0f },
+        { aMapMaNameCardTex, 160, 28, 78.0f },
+        { aMapSzNameCardTex, 176, 12, 73.0f },
+        { aMapBoNameCardTex, 168, 19, 72.0f },
+        { aMapA6NameCardTex, 104, 28, 107.0f },
+    },
+    {
+        { aEuMapFrName00, 144, 24, 87.0f },
+        { aEuMapFrName01, 128, 24, 91.0f },
+        { aEuMapFrName02, 184, 12, 66.0f },
+        { aEuMapFrName03, 168, 28, 71.0f },
+        { aEuMapFrName04, 168, 28, 70.0f },
+        { aEuMapFrName05, 112, 13, 97.0f },
+        { aEuMapFrName06, 184, 12, 64.0f },
+        { aEuMapFrName07, 112, 13, 109.0f },
+        { aEuMapFrName08, 128, 28, 97.0f },
+        { aEuMapFrName09, 96, 28, 108.0f },
+        { aEuMapFrName10, 168, 28, 68.0f },
+        { aEuMapFrName11, 184, 12, 65.0f },
+        { aEuMapFrName12, 160, 10, 74.0f },
+        { aEuMapFrName13, 128, 25, 93.0f },
+    },
+    {
+        { aEuMapDeName00, 128, 28, 95.0f },
+        { aEuMapDeName01, 96, 28, 108.0f },
+        { aEuMapDeName02, 176, 12, 74.0f },
+        { aEuMapDeName03, 168, 28, 70.0f },
+        { aEuMapDeName04, 168, 28, 72.0f },
+        { aEuMapDeName05, 96, 13, 105.0f },
+        { aEuMapDeName06, 176, 12, 73.0f },
+        { aEuMapDeName07, 112, 13, 111.0f },
+        { aEuMapDeName08, 128, 28, 93.0f },
+        { aEuMapDeName09, 96, 28, 108.0f },
+        { aEuMapDeName10, 168, 28, 71.0f },
+        { aEuMapDeName11, 176, 12, 71.0f },
+        { aEuMapDeName12, 168, 19, 70.0f },
+        { aEuMapDeName13, 120, 28, 94.0f },
+    },
+};
+static const TitleCard sEuPlanetTitleCards[3][14] = {
+    {
+        { aMapCoTitleCardTex, 232, 19, 46.0f },
+        { aMapMeTitleCardTex, 208, 19, 56.0f },
+        { aMapSyTitleCardTex, 128, 19, 98.0f },
+        { aMapFoTitleCardTex, 168, 19, 77.0f },
+        { aMapKaTitleCardTex, 128, 19, 95.0f },
+        { aMapAqTitleCardTex, 208, 19, 57.0f },
+        { aMapSxTitleCardTex, 256, 19, 40.0f },
+        { aMapSoTitleCardTex, 224, 19, 49.0f },
+        { aMapZoTitleCardTex, 184, 19, 70.0f },
+        { aMapTiTitleCardTex, 200, 18, 61.0f },
+        { aMapMaTitleCardTex, 168, 19, 75.0f },
+        { aMapSzTitleCardTex, 232, 19, 43.0f },
+        { aMapBoTitleCardTex, 160, 19, 81.0f },
+        { aMapA6TitleCardTex, 176, 19, 70.0f },
+    },
+    {
+        { aEuMapFrTitle00, 232, 19, 40.0f },
+        { aEuMapFrTitle01, 248, 15, 46.0f },
+        { aEuMapFrTitle02, 120, 14, 94.0f },
+        { aEuMapFrTitle03, 184, 13, 64.0f },
+        { aEuMapFrTitle04, 120, 14, 93.0f },
+        { aEuMapFrTitle05, 208, 19, 52.0f },
+        { aEuMapFrTitle06, 248, 15, 35.0f },
+        { aEuMapFrTitle07, 224, 19, 75.0f },
+        { aEuMapFrTitle08, 184, 19, 74.0f },
+        { aEuMapFrTitle09, 216, 19, 51.0f },
+        { aEuMapFrTitle10, 168, 19, 84.0f },
+        { aEuMapFrTitle11, 176, 14, 67.0f },
+        { aEuMapFrTitle12, 152, 13, 79.0f },
+        { aEuMapFrTitle13, 200, 19, 60.0f },
+    },
+    {
+        { aEuMapDeTitle00, 232, 19, 40.0f },
+        { aEuMapDeTitle01, 208, 19, 56.0f },
+        { aEuMapDeTitle02, 128, 19, 92.0f },
+        { aEuMapDeTitle03, 168, 19, 75.0f },
+        { aEuMapDeTitle04, 184, 19, 64.0f },
+        { aEuMapDeTitle05, 208, 19, 51.0f },
+        { aEuMapDeTitle06, 272, 19, 25.0f },
+        { aEuMapDeTitle07, 224, 19, 79.0f },
+        { aEuMapDeTitle08, 184, 19, 70.0f },
+        { aEuMapDeTitle09, 208, 19, 52.0f },
+        { aEuMapDeTitle10, 168, 19, 77.0f },
+        { aEuMapDeTitle11, 248, 19, 37.0f },
+        { aEuMapDeTitle12, 160, 19, 78.0f },
+        { aEuMapDeTitle13, 184, 19, 64.0f },
+    },
+};
+#define MAP_NAME_CARD(i) sEuPlanetNameCards[Map_TextLanguage()][i]
+#define MAP_TITLE_CARD(i) sEuPlanetTitleCards[Map_TextLanguage()][i]
+#else
 TitleCard sPlanetNameCards[14] = {
     { aMapCoNameCardTex, 128, 28, 95.0f },  { aMapMeNameCardTex, 96, 28, 110.0f },
     { aMapSyNameCardTex, 176, 12, 73.0f },  { aMapFoNameCardTex, 168, 28, 77.0f },
@@ -425,6 +554,10 @@ TitleCard sPlanetTitleCards[] = {
     { aMapMaTitleCardTex, 168, 19, 75.0f }, { aMapSzTitleCardTex, 232, 19, 43.0f },
     { aMapBoTitleCardTex, 160, 19, 81.0f }, { aMapA6TitleCardTex, 176, 19, 70.0f },
 };
+
+#define MAP_NAME_CARD(i) sPlanetNameCards[i]
+#define MAP_TITLE_CARD(i) sPlanetTitleCards[i]
+#endif
 
 char* sPlanetNames[] = {
     "ME", "A6", "BO", "SZ", "SX", "SY", "KA", "MA", "ZO", "CO", "TI", "AQ", "FO", "VE", "SO",
@@ -2161,8 +2294,8 @@ void Map_Prologue_Draw(void) {
     gDPSetPrimColor(gMasterDisp++, 0, 0, 180, 180, 180, 255);
 
     // Prologue text
-    Message_DisplayScrollingText(&gMasterDisp, gMsg_ID_1, sPrologueTextXpos, sPrologueTextYpos, 218, 70,
-                                 Message_GetCharCount(gMsg_ID_1));
+    Message_DisplayScrollingText(&gMasterDisp, RADIO_MESSAGE_ID(1), sPrologueTextXpos, sPrologueTextYpos, 218, 70,
+                                 Message_GetCharCount(RADIO_MESSAGE_ID(1)));
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_76);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
@@ -2372,12 +2505,30 @@ void Map_LylatCard_Draw(void) {
 
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, (s32) D_menu_801CEA9C);
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    {
+        static u8* const textures[] = { aMapLylatSystemCardTex, aEuMapFrLylat, aEuMapDeLylat };
+        unsigned language = Map_TextLanguage();
+        s32 width = language == 1 ? 184 : 168;
+        s32 height = language == 1 ? 14 : 19;
+        f32 y = language == 1 ? 108.0f : 104.0f;
+        for (i = 0; i < height / 2; i++) {
+            Lib_TextureRect_IA8(&gMasterDisp, textures[language] + width * 2 * i, width, 2,
+                                72.0f, y + 2.0f * i, 1.0f, 1.0f);
+        }
+        if (height & 1) {
+            Lib_TextureRect_IA8(&gMasterDisp, textures[language] + width * (height - 1), width, 1,
+                                72.0f, y + height - 1, 1.0f, 1.0f);
+        }
+    }
+#else
     for (i = 0; i < 4; i++) {
         Lib_TextureRect_IA8(&gMasterDisp, aMapLylatSystemCardTex + (168 * 4 * i), 168, 4, 72.0f, 104.0f + (4.0f * i),
                             1.0f, 1.0f);
     }
     Lib_TextureRect_IA8(&gMasterDisp, aMapLylatSystemCardTex + (168 * 4 * 4), 168, 3, 72.0f, 104.0f + 16.0f, 1.0f,
                         1.0f);
+#endif
 }
 
 void Map_ZoomPlanet_Setup(void) {
@@ -3790,6 +3941,19 @@ void Map_PathChange_DrawOptions(void) {
     s32 g[3];
     s32 b[3];
     static f32 sMapOptionBgTexScales[] = { 3.05f, 4.15f };
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    static u8* const prompts[3][4] = {
+        { aMapRetryCourseGameOverTex, aMapProceedNextCourseTex, aMapRetryCourseLose1UPTex, aMapChangeCourseTex },
+        { aEuMapFrPrompt0, aEuMapFrPrompt1, aEuMapFrPrompt2, aEuMapFrPrompt3 },
+        { aEuMapDePrompt0, aEuMapDePrompt1, aEuMapDePrompt2, aEuMapDePrompt3 },
+    };
+    static const f32 xNext[] = { 11, -1, 8 }, yNext[] = { 3, 3, 1 };
+    static const f32 xChange[] = { 10, -1, 8 }, yChange[] = { 8, 6, 3 };
+    static const f32 xRetry[] = { 9, 4, 8 }, yRetry[] = { 5, 5, 3 };
+    static const f32 xOver[] = { 9, 13, 6 }, yOver[] = { 5, 5, 3 };
+    unsigned language = Map_TextLanguage();
+    s32 hasLives = gLifeCount[gPlayerNum] != 0;
+#endif
 
     x = 101.0f;
     y = 92.0f;
@@ -3813,11 +3977,15 @@ void Map_PathChange_DrawOptions(void) {
         optionBgScaleIdx = 0;
     }
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    texture = prompts[language][hasLives ? 2 : 0];
+#else
     if (gLifeCount[gPlayerNum] != 0) {
         texture = aMapRetryCourseLose1UPTex;
     } else {
         texture = aMapRetryCourseGameOverTex;
     }
+#endif
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_76);
 
@@ -3834,7 +4002,12 @@ void Map_PathChange_DrawOptions(void) {
     if (gGameFrameCount & mask) { // can't be != 0?
         RCP_SetupDL(&gMasterDisp, SETUPDL_83);
         gDPSetPrimColor(gMasterDisp++, 0, 0, r[colorIndex], g[colorIndex], b[colorIndex], 255);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+        Lib_TextureRect_IA8(&gMasterDisp, prompts[language][1], language == 1 ? 112 : 96, 22,
+                            x + xNext[language], y + yNext[language], 1.0f, 1.0f);
+#else
         Lib_TextureRect_IA8(&gMasterDisp, aMapProceedNextCourseTex, 96, 22, x + 11.0f, y + 3.0f, 1.0f, 1.0f);
+#endif
     }
     z = 24.0f;
     colorIndex++;
@@ -3848,7 +4021,12 @@ void Map_PathChange_DrawOptions(void) {
 
         if (gGameFrameCount & mask) { // can't be != 0?
             gDPSetPrimColor(gMasterDisp++, 0, 0, r[colorIndex], g[colorIndex], b[colorIndex], 255);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            Lib_TextureRect_IA8(&gMasterDisp, prompts[language][3], language == 1 ? 112 : 96, 10,
+                                x + xChange[language], y + z + yChange[language], 1.0f, 1.0f);
+#else
             Lib_TextureRect_IA8(&gMasterDisp, aMapChangeCourseTex, 96, 10, x + 10.0f, y + z + 8.0f, 1.0f, 1.0f);
+#endif
         }
         z += 18.0f;
         colorIndex++;
@@ -3862,7 +4040,14 @@ void Map_PathChange_DrawOptions(void) {
 
     if ((gGameFrameCount & mask) != 0) {
         gDPSetPrimColor(gMasterDisp++, 0, 0, r[colorIndex], g[colorIndex], b[colorIndex], 255);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+        Lib_TextureRect_IA8(&gMasterDisp, texture, language == 1 ? (hasLives ? 104 : 80) : 96,
+                            language == 1 ? (hasLives ? 18 : 20) : 22,
+                            x + (hasLives ? xRetry[language] : xOver[language]),
+                            y + z + (hasLives ? yRetry[language] : yOver[language]), 1.0f, 1.0f);
+#else
         Lib_TextureRect_IA8(&gMasterDisp, texture, 96, 22, x + 9.0f, y + z + 5.0f, 1.0f, 1.0f);
+#endif
     }
 }
 
@@ -5290,10 +5475,10 @@ void Map_TitleCards_Draw(void) {
 
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, (s32) sMapPlanetCardAlpha);
 
-    for (i = 0; i < sPlanetNameCards[planetCardIdx].height; i++) {
+    for (i = 0; i < MAP_NAME_CARD(planetCardIdx).height; i++) {
         Lib_TextureRect_IA8(&gMasterDisp,
-                            sPlanetNameCards[planetCardIdx].texture + (sPlanetNameCards[planetCardIdx].width * i),
-                            sPlanetNameCards[planetCardIdx].width, 1, sPlanetNameCards[planetCardIdx].xPos,
+                            MAP_NAME_CARD(planetCardIdx).texture + (MAP_NAME_CARD(planetCardIdx).width * i),
+                            MAP_NAME_CARD(planetCardIdx).width, 1, MAP_NAME_CARD(planetCardIdx).xPos,
                             20.0f + (1.0f * i), 1.0f, 1.0f);
     }
 
@@ -5393,16 +5578,16 @@ void Map_801A9A8C(void) {
     Lib_TextureRect_IA8(&gMasterDisp, aTextMissionNo, 112, 19, sCardXpos[0], sCardYpos[0], 1.0f, 1.0f);
     Lib_TextureRect_IA8(&gMasterDisp, missionNoTex, 16, 15, sCardXpos[1], sCardYpos[1], 1.0f, 1.0f);
 
-    for (i = 0; i < sPlanetNameCards[planetIdx].height; i++) {
-        Lib_TextureRect_IA8(&gMasterDisp, sPlanetNameCards[planetIdx].texture + (sPlanetNameCards[planetIdx].width * i),
-                            sPlanetNameCards[planetIdx].width, 1, sPlanetNameCards[planetIdx].xPos, 94.0f + (1.0f * i),
+    for (i = 0; i < MAP_NAME_CARD(planetIdx).height; i++) {
+        Lib_TextureRect_IA8(&gMasterDisp, MAP_NAME_CARD(planetIdx).texture + (MAP_NAME_CARD(planetIdx).width * i),
+                            MAP_NAME_CARD(planetIdx).width, 1, MAP_NAME_CARD(planetIdx).xPos, 94.0f + (1.0f * i),
                             1.0f, 1.0f);
     }
 
-    for (i = 0; i < sPlanetTitleCards[planetIdx].height; i++) {
+    for (i = 0; i < MAP_TITLE_CARD(planetIdx).height; i++) {
         Lib_TextureRect_IA8(
-            &gMasterDisp, sPlanetTitleCards[planetIdx].texture + (sPlanetTitleCards[planetIdx].width * i),
-            sPlanetTitleCards[planetIdx].width, 1, sPlanetTitleCards[planetIdx].xPos, 140.0f + (1.0f * i), 1.0f, 1.0f);
+            &gMasterDisp, MAP_TITLE_CARD(planetIdx).texture + (MAP_TITLE_CARD(planetIdx).width * i),
+            MAP_TITLE_CARD(planetIdx).width, 1, MAP_TITLE_CARD(planetIdx).xPos, 140.0f + (1.0f * i), 1.0f, 1.0f);
     }
 }
 
@@ -5767,7 +5952,7 @@ void Map_PathPlanetMedal_Draw(f32 x, f32 y, f32 z) {
 
 void Map_BriefingRadio_Setup(void) {
     D_menu_801CD940 = 0;
-    gRadioMsg = sBriefingMsg[sCurrentPlanetId][D_menu_801CD940];
+    gRadioMsg = Map_BriefingMessage(sCurrentPlanetId, D_menu_801CD940);
     gRadioMsgRadioId = D_menu_801AF420[D_menu_801CD940];
     D_menu_801CF018 = 100;
     gRadioPrintPosX = 78;
@@ -5807,7 +5992,7 @@ void Map_BriefingRadio_Update(void) {
             }
 
             D_menu_801CD940 = 1;
-            gRadioMsg = sBriefingMsg[sCurrentPlanetId][D_menu_801CD940];
+            gRadioMsg = Map_BriefingMessage(sCurrentPlanetId, D_menu_801CD940);
 
             Audio_PlayVoice(Message_IdFromPtr(gRadioMsg));
 
@@ -5885,7 +6070,7 @@ void Map_BriefingRadio_Update(void) {
                 break;
             } else {
                 D_menu_801CD940 = 1;
-                gRadioMsg = sBriefingMsg[sCurrentPlanetId][D_menu_801CD940];
+                gRadioMsg = Map_BriefingMessage(sCurrentPlanetId, D_menu_801CD940);
                 Audio_PlayVoice(Message_IdFromPtr(gRadioMsg));
                 gRadioMsgRadioId = D_menu_801AF420[D_menu_801CD940];
                 gCurrentRadioPortrait = gRadioMsgRadioId;

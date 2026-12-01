@@ -1,0 +1,476 @@
+# EU title graphics from D_800D2964; remaining data wordwise compared with relocated segment pointers.
+:config:
+  segments:
+  - - 12
+    - 13507168
+  header:
+    code:
+    - '#include "assets/ast_andross.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+    - '#include "sf64level.h"'
+    - '#include "sf64event.h"'
+    - '#include "sf64player.h"'
+    - '#include "sf64audio_external.h"'
+    - '#include "sf64mesg.h"'
+aAndTitleCardJpTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 128
+  height: 28
+  offset: 201326592
+  symbol: aAndTitleCardJpTex
+aAndTitleCardEnTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 128
+  height: 28
+  offset: 201330176
+  symbol: aAndTitleCardEnTex
+aAndSuctionJunkDL:
+  type: GFX
+  offset: 201336960
+  symbol: aAndSuctionJunkDL
+aAndSuctionJunkTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 201337320
+  symbol: aAndSuctionJunkTex
+aAndRobotIdleAnim:
+  type: SF64:ANIM
+  offset: 201339020
+  symbol: aAndRobotIdleAnim
+aAndEyeHurtAnim:
+  type: SF64:ANIM
+  offset: 201340500
+  symbol: aAndEyeHurtAnim
+  comment: This anim plays when one of Andross's eyes are hurt but no corresponding
+    side hand exists
+aAndLaughAnim:
+  type: SF64:ANIM
+  offset: 201341704
+  symbol: aAndLaughAnim
+aAndRobotUpperMouthDL:
+  type: GFX
+  offset: 201341728
+  symbol: aAndRobotUpperMouthDL
+aAndRobotLowerMouthDL:
+  type: GFX
+  offset: 201342720
+  symbol: aAndRobotLowerMouthDL
+aAndRobotCircuitBoardTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 201343440
+  symbol: aAndRobotCircuitBoardTex1
+aAndRobotCircuitBoardTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 201345488
+  symbol: aAndRobotCircuitBoardTex2
+aAndRobotLowerMouthTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 201347536
+  symbol: aAndRobotLowerMouthTex
+aAndRobotLeftEyeDL:
+  type: GFX
+  offset: 201348048
+  symbol: aAndRobotLeftEyeDL
+aAndRobotLeftEyeTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 201348696
+  symbol: aAndRobotLeftEyeTex
+aAndRobotBodyDL:
+  type: GFX
+  offset: 201349216
+  symbol: aAndRobotBodyDL
+aAndRightEyeHurtAnim:
+  type: SF64:ANIM
+  offset: 201359112
+  symbol: aAndRightEyeHurtAnim
+aAndAndrossHairBearTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 201363392
+  symbol: aAndAndrossHairBearTex
+aAndAndrossSkinTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 201365440
+  symbol: aAndAndrossSkinTex4
+aAndChewAnim:
+  type: SF64:ANIM
+  offset: 201387592
+  symbol: aAndChewAnim
+aAndSmokeExhaustAnim:
+  type: SF64:ANIM
+  offset: 201389464
+  symbol: aAndSmokeExhaustAnim
+aAndAndrossTongueTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 201392392
+  symbol: aAndAndrossTongueTex
+aAndAndrossBlackSquareTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 201396488
+  symbol: aAndAndrossBlackSquareTex
+aAndAndrossToothTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 201396616
+  symbol: aAndAndrossToothTex
+aAndAndrossTeethTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 201398664
+  symbol: aAndAndrossTeethTex
+aAndAndrossSkinTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 201402760
+  symbol: aAndAndrossSkinTex1
+aAndAndrossSkinTex5:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 201404808
+  symbol: aAndAndrossSkinTex5
+aAndAndrossEarTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 201406856
+  symbol: aAndAndrossEarTex
+aAndAndrossSkinTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 201410360
+  symbol: aAndAndrossSkinTex2
+aAndAndrossSkinTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 201412408
+  symbol: aAndAndrossSkinTex3
+aAndAndrossInfraOrbitalTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 201414456
+  symbol: aAndAndrossInfraOrbitalTex
+aAndRobotRightEyeDL:
+  type: GFX
+  offset: 201418560
+  symbol: aAndRobotRightEyeDL
+aAndAndrossEyeTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 201421056
+  symbol: aAndAndrossEyeTex
+aAndDyingAnim:
+  type: SF64:ANIM
+  offset: 201424976
+  symbol: aAndDyingAnim
+aAndBombExplodeAnim:
+  type: SF64:ANIM
+  offset: 201425968
+  symbol: aAndBombExplodeAnim
+  comment: When a bomb explodes inside of him
+aAndLightningAttackDL:
+  type: GFX
+  offset: 201425984
+  symbol: aAndLightningAttackDL
+aAndLightningAttackVtx:
+  type: VTX
+  count: 34
+  offset: 201426328
+  symbol: aAndLightningAttackVtx
+aAndLightningAttackTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 201426872
+  symbol: aAndLightningAttackTex
+aAndLightningAttackAnim:
+  type: SF64:ANIM
+  offset: 201432004
+  symbol: aAndLightningAttackAnim
+aAndCloseUpOpenLeftHandAttackAnim:
+  type: SF64:ANIM
+  offset: 201446544
+  symbol: aAndCloseUpOpenLeftHandAttackAnim
+  comment: Unused
+aAndAndrossSkel:
+  type: SF64:SKELETON
+  offset: 201448508
+  symbol: aAndAndrossSkel
+aAndAndrossSkelTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 201462056
+  symbol: aAndAndrossSkelTex1
+aAndHandWeakPointDL:
+  type: GFX
+  offset: 201471264
+  symbol: aAndHandWeakPointDL
+aAndHandWeakPointTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 201472528
+  symbol: aAndHandWeakPointTex1
+aAndHandWeakPointTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 201472656
+  symbol: aAndHandWeakPointTex2
+aAndEjectAnim:
+  type: SF64:ANIM
+  offset: 201476948
+  symbol: aAndEjectAnim
+aAndSuctionAnim:
+  type: SF64:ANIM
+  offset: 201478352
+  symbol: aAndSuctionAnim
+aAndLeftEyeHurtAnim:
+  type: SF64:ANIM
+  offset: 201485312
+  symbol: aAndLeftEyeHurtAnim
+aAndLeftHandPunchAttackAnim:
+  type: SF64:ANIM
+  offset: 201502580
+  symbol: aAndLeftHandPunchAttackAnim
+aAndLeftHandPalmAttackAnim:
+  type: SF64:ANIM
+  offset: 201520276
+  symbol: aAndLeftHandPalmAttackAnim
+aAndHandCrushAnim:
+  type: SF64:ANIM
+  offset: 201522592
+  symbol: aAndHandCrushAnim
+aAndRiseUpAnim:
+  type: SF64:ANIM
+  offset: 201524788
+  symbol: aAndRiseUpAnim
+  comment: Unused
+aAndRightHandPalmAttackAnim:
+  type: SF64:ANIM
+  offset: 201527876
+  symbol: aAndRightHandPalmAttackAnim
+aAndIdleAnim:
+  type: SF64:ANIM
+  offset: 201541504
+  symbol: aAndIdleAnim
+aAndCloseUpAnim:
+  type: SF64:ANIM
+  offset: 201543064
+  symbol: aAndCloseUpAnim
+aAndEnvSettings:
+  type: SF64:ENVIRONMENT
+  offset: 201548048
+  symbol: aAndEnvSettings
+aVe1AndLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 201548116
+  symbol: aVe1AndLevelObjects
+aVe1AndBossLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 201549476
+  symbol: aVe1AndBossLevelObjects
+aVe2AndLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 201549516
+  symbol: aVe2AndLevelObjects
+aAndEscapePath1:
+  type: SF64:OBJECT_INIT
+  offset: 201552656
+  symbol: aAndEscapePath1
+aAndEscapePath2:
+  type: SF64:OBJECT_INIT
+  offset: 201554796
+  symbol: aAndEscapePath2
+aAndEscapePath3:
+  type: SF64:OBJECT_INIT
+  offset: 201556796
+  symbol: aAndEscapePath3
+aAndEventScript:
+  type: SF64:SCRIPT
+  offset: 201559612
+  symbol: aAndEventScript
+aAndrossGateFrame1Hitbox:
+  type: SF64:HITBOX
+  offset: 201560012
+  symbol: aAndrossGateFrame1Hitbox
+aAndrossGateFrame2Hitbox:
+  type: SF64:HITBOX
+  offset: 201560256
+  symbol: aAndrossGateFrame2Hitbox
+aAndrossGateFrame3Hitbox:
+  type: SF64:HITBOX
+  offset: 201560500
+  symbol: aAndrossGateFrame3Hitbox
+aAndrossGateFrame4Hitbox:
+  type: SF64:HITBOX
+  offset: 201560744
+  symbol: aAndrossGateFrame4Hitbox
+aAndrossGateFrame5Hitbox:
+  type: SF64:HITBOX
+  offset: 201560988
+  symbol: aAndrossGateFrame5Hitbox
+aAndrossGateFrame6Hitbox:
+  type: SF64:HITBOX
+  offset: 201561232
+  symbol: aAndrossGateFrame6Hitbox
+aAndrossGateFrame7Hitbox:
+  type: SF64:HITBOX
+  offset: 201561476
+  symbol: aAndrossGateFrame7Hitbox
+aAndrossGateFrame8Hitbox:
+  type: SF64:HITBOX
+  offset: 201561720
+  symbol: aAndrossGateFrame8Hitbox
+aAndrossGateFrame9Hitbox:
+  type: SF64:HITBOX
+  offset: 201561964
+  symbol: aAndrossGateFrame9Hitbox
+aAndrossGateFrame10Hitbox:
+  type: SF64:HITBOX
+  offset: 201562208
+  symbol: aAndrossGateFrame10Hitbox
+aAndrossGateFrame11Hitbox:
+  type: SF64:HITBOX
+  offset: 201562452
+  symbol: aAndrossGateFrame11Hitbox
+aAndDoorHitbox:
+  type: SF64:HITBOX
+  offset: 201562696
+  symbol: aAndDoorHitbox
+aAndDoorHitbox2:
+  type: SF64:HITBOX
+  offset: 201562820
+  symbol: aAndDoorHitbox2
+  comment: copy of aAndDoorHitbox
+aAndPathHitbox:
+  type: SF64:HITBOX
+  offset: 201562944
+  symbol: aAndPathHitbox
+aAndPathIntersectionHitbox:
+  type: SF64:HITBOX
+  offset: 201563044
+  symbol: aAndPathIntersectionHitbox
+aAndPassageHitbox:
+  type: SF64:HITBOX
+  offset: 201563096
+  symbol: aAndPassageHitbox
+aAndPassageHitbox2:
+  type: SF64:HITBOX
+  offset: 201563340
+  symbol: aAndPassageHitbox2
+aAndAndrossHitbox:
+  type: SF64:HITBOX
+  offset: 201563584
+  symbol: aAndAndrossHitbox
+aAndBrainHitbox:
+  type: SF64:HITBOX
+  offset: 201563940
+  symbol: aAndBrainHitbox
+aAndLightningAttackVtx2:
+  type: VTX
+  count: 34
+  offset: 201564136
+  symbol: aAndLightningAttackVtx2
+aAndBackdropDL:
+  type: GFX
+  offset: 201564680
+  symbol: aAndBackdropDL
+aAndBackdrop1Tex1:
+  type: TEXTURE
+  ctype: u32
+  format: RGBA32
+  width: 32
+  height: 32
+  offset: 201564816
+  symbol: aAndBackdrop1Tex1
+aAndBackdrop1Tex2:
+  type: TEXTURE
+  ctype: u32
+  format: RGBA32
+  width: 32
+  height: 32
+  offset: 201568912
+  symbol: aAndBackdrop1Tex2
+aAndrossEuTitleATex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 128
+  height: 25
+  offset: 201333760
+  symbol: aAndrossEuTitleATex

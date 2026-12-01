@@ -1,0 +1,331 @@
+# EU English options: US-identical full textures plus six IA8 language choices verified from EU draw calls and tables.
+:config:
+  segments:
+  - - 10
+    - 13025136
+  header:
+    code:
+    - '#include "assets/ast_option_en.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aEuOptEn_aOptInvoiceTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 128
+  height: 26
+  offset: 167816096
+  symbol: aEuOptEn_aOptInvoiceTex
+  tlut: 167817760
+aEuOptEn_aOptInvoiceTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 167817760
+  symbol: aEuOptEn_aOptInvoiceTLUT
+aEuOptEn_aOptCornerianArmyAttnTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 256
+  height: 34
+  offset: 167817792
+  symbol: aEuOptEn_aOptCornerianArmyAttnTex
+  tlut: 167822144
+aEuOptEn_aOptCornerianArmyAttnTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 167822144
+  symbol: aEuOptEn_aOptCornerianArmyAttnTLUT
+aEuOptEn_aOptEnemyHitCountTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 256
+  height: 66
+  offset: 167822176
+  symbol: aEuOptEn_aOptEnemyHitCountTex
+  tlut: 167830624
+aEuOptEn_aOptEnemyHitCountTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 167830624
+  symbol: aEuOptEn_aOptEnemyHitCountTLUT
+aEuOptEn_aMainGameCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 72
+  height: 12
+  offset: 167772160
+  symbol: aEuOptEn_aMainGameCardTex
+aEuOptEn_aTrainingCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 80
+  height: 12
+  offset: 167773024
+  symbol: aEuOptEn_aTrainingCardTex
+aEuOptEn_aVsCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 32
+  height: 10
+  offset: 167773984
+  symbol: aEuOptEn_aVsCardTex
+aEuOptEn_aRankingCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 64
+  height: 12
+  offset: 167774304
+  symbol: aEuOptEn_aRankingCardTex
+aEuOptEn_aSoundCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 64
+  height: 10
+  offset: 167775072
+  symbol: aEuOptEn_aSoundCardTex
+aEuOptEn_aDataCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 80
+  height: 10
+  offset: 167775712
+  symbol: aEuOptEn_aDataCardTex
+aEuOptEn_aExpertCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 80
+  height: 12
+  offset: 167776512
+  symbol: aEuOptEn_aExpertCardTex
+aEuOptEn_aVsPointMatchCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 96
+  height: 13
+  offset: 167777472
+  symbol: aEuOptEn_aVsPointMatchCardTex
+aEuOptEn_aVsBattleRoyalCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 96
+  height: 11
+  offset: 167778720
+  symbol: aEuOptEn_aVsBattleRoyalCardTex
+aEuOptEn_aVsTimeTrialCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 96
+  height: 10
+  offset: 167779776
+  symbol: aEuOptEn_aVsTimeTrialCardTex
+aEuOptEn_aOptPressRToTestTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 112
+  height: 13
+  offset: 167780736
+  symbol: aEuOptEn_aOptPressRToTestTex
+aEuOptEn_aOptSoundModeTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 48
+  height: 13
+  offset: 167782192
+  symbol: aEuOptEn_aOptSoundModeTex
+aEuOptEn_aOptMusicVolumeTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 88
+  height: 14
+  offset: 167782816
+  symbol: aEuOptEn_aOptMusicVolumeTex
+aEuOptEn_aOptVoiceVolumeTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 56
+  height: 15
+  offset: 167784048
+  symbol: aEuOptEn_aOptVoiceVolumeTex
+aEuOptEn_aOptSfxVolumeTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 24
+  height: 13
+  offset: 167784896
+  symbol: aEuOptEn_aOptSfxVolumeTex
+aEuOptEn_aBtoCancelTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 96
+  height: 10
+  offset: 167785216
+  symbol: aEuOptEn_aBtoCancelTex
+aEuOptEn_aOptHeadphoneTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 88
+  height: 14
+  offset: 167786176
+  symbol: aEuOptEn_aOptHeadphoneTex
+aEuOptEn_aOptMonoTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 56
+  height: 14
+  offset: 167787408
+  symbol: aEuOptEn_aOptMonoTex
+aEuOptEn_aOptSoundtrackTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 128
+  height: 14
+  offset: 167788192
+  symbol: aEuOptEn_aOptSoundtrackTex
+aEuOptEn_aAtoConfirmTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 96
+  height: 10
+  offset: 167789984
+  symbol: aEuOptEn_aAtoConfirmTex
+aEuOptEn_aOptClearSaveDataTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 176
+  height: 13
+  offset: 167790944
+  symbol: aEuOptEn_aOptClearSaveDataTex
+aEuOptEn_aOptAreYouSureTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 160
+  height: 19
+  offset: 167793232
+  symbol: aEuOptEn_aOptAreYouSureTex
+aEuOptEn_aOptYesTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 32
+  height: 12
+  offset: 167796272
+  symbol: aEuOptEn_aOptYesTex
+aEuOptEn_aOptNoTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 40
+  height: 12
+  offset: 167796656
+  symbol: aEuOptEn_aOptNoTex
+aEuOptEn_aOptAreYouREALLYSureTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 160
+  height: 41
+  offset: 167797136
+  symbol: aEuOptEn_aOptAreYouREALLYSureTex
+aEuOptEn_aOptDataErasedTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 144
+  height: 41
+  offset: 167803696
+  symbol: aEuOptEn_aOptDataErasedTex
+aEuOptEn_aOptStereoTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 56
+  height: 13
+  offset: 167809600
+  symbol: aEuOptEn_aOptStereoTex
+aEuOptEn_aOptSignatureTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 188
+  height: 60
+  offset: 167830656
+  symbol: aEuOptEn_aOptSignatureTex
+aEuOptEnLanguageChoice0Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167810336
+  width: 80
+  height: 12
+  ctype: u8
+  symbol: aEuOptEnLanguageChoice0Tex
+aEuOptEnLanguageChoice1Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167811296
+  width: 80
+  height: 12
+  ctype: u8
+  symbol: aEuOptEnLanguageChoice1Tex
+aEuOptEnLanguageChoice2Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167812256
+  width: 80
+  height: 12
+  ctype: u8
+  symbol: aEuOptEnLanguageChoice2Tex
+aEuOptEnLanguageChoice3Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167813216
+  width: 80
+  height: 12
+  ctype: u8
+  symbol: aEuOptEnLanguageChoice3Tex
+aEuOptEnLanguageChoice4Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167814176
+  width: 80
+  height: 12
+  ctype: u8
+  symbol: aEuOptEnLanguageChoice4Tex
+aEuOptEnLanguageChoice5Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167815136
+  width: 80
+  height: 12
+  ctype: u8
+  symbol: aEuOptEnLanguageChoice5Tex

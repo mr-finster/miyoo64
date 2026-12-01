@@ -11,6 +11,34 @@
 #include "assets/ast_title.h"
 #include "assets/ast_text.h"
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+/* The EU overlay tables are ordered English, French, German. */
+static unsigned Title_EuLanguage(void) {
+    unsigned language = gSaveFile.save.data.textLanguage;
+    return language < 3 ? language : 0;
+}
+static u8* const sEuPressStart[] = { aEuPressStartEn, aEuPressStartFr, aEuPressStartDe };
+static u8* const sEuNoController[] = { aEuNoControllerEn, aEuNoControllerFr, aEuNoControllerDe };
+static const s32 sEuPressStartWidth[] = { 120, 168, 128 };
+static const f32 sEuPressStartX[] = { 101.0f, 76.0f, 94.0f };
+static u8* const sEuTeamCards[][3] = {
+    { aEuSlippyCardEn, aEuSlippyCardFr, aEuSlippyCardDe },
+    { aEuPeppyCardEn, aEuPeppyCardFr, aEuPeppyCardDe },
+    { aEuFalcoCardEn, aEuFalcoCardFr, aEuFalcoCardDe },
+    { aEuFoxCardEn, aEuFoxCardFr, aEuFoxCardDe },
+};
+static u8* const sEuGreatFoxCards[] = { aEuGreatFoxCardEn, aEuGreatFoxCardFr, aEuGreatFoxCardDe };
+static u8* const sEuArwingCards[] = { aEuArwingCardEn, aEuArwingCardFr, aEuArwingCardDe };
+static u8* const sEuIntroLogo[] = { aEuIntroLogoEn, aEuIntroLogoFr, aEuIntroLogoDe };
+static u16* const sEuIntroLogoPalette[] = { aEuIntroLogoPaletteEn, aEuIntroLogoPaletteFr, aEuIntroLogoPaletteDe };
+static u8* const sEuIntroIn[] = { aEuIntroInEn, aEuIntroInFr, aEuIntroInDe };
+static u16* const sEuIntroInPalette[] = { aEuIntroInPaletteEn, aEuIntroInPaletteFr, aEuIntroInPaletteDe };
+static const s16 sEuIntroLogoWidth[] = { 256, 144, 144 }, sEuIntroLogoHeight[] = { 13, 31, 47 };
+static const s16 sEuIntroInWidth[] = { 32, 144, 80 }, sEuIntroInHeight[] = { 13, 16, 14 };
+static const f32 sEuIntroLogoY[] = { 110.0f, 101.0f, 95.0f };
+static const f32 sEuIntroInX[] = { 150.0f, 86.0f, 121.0f }, sEuIntroInY[] = { 110.0f, 111.0f, 119.0f };
+#endif
+
 #if defined(TARGET_HANDHELD)
 /* HUD unsquish (round 23): tagged pieces drawn 1:1 on the panel (fox_hud.c PORT_HUD_ANCHOR, gfx_soft.c) */
 #define PORT_HUD_ANCHOR(n) gDPNoOpTag(gMasterDisp++, 0x48554130 + (n))
@@ -163,9 +191,14 @@ TitleAnimation sTeamAnim[4] = {
     { &aTitleSlippyRunningAnim, &aTitleSlippySpeakAnim, aTitleSlippySkel },
 };
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+/* EU D_menu_801B3320 stores these message IDs rather than US pointers. */
+u16* sGralPepperMsg[5];
+#else
 u16* sGralPepperMsg[5] = {
     gMsg_ID_10, gMsg_ID_20, gMsg_ID_30, gMsg_ID_40, gMsg_ID_50,
 };
+#endif
 
 void Title_Setup(void) {
     gVIsPerFrame = 2;
@@ -444,7 +477,12 @@ void Title_Ranking_Draw(void) {
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
 
     // This Kanji texture was used to draw a white line.
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    /* EU func_menu_8018B7A8 uses the 16x15 hyphen glyph, scaled horizontally. */
+    Lib_TextureRect_IA8(&gMasterDisp, aLargeText_HYPHEN, 16, 15, 2, 25, 21.0f, 1.0f);
+#else
     Lib_TextureRect_IA8(&gMasterDisp, &aTextKanjiCOMPLETE[288], 16, 2, 36, 32, 15.2f, 1.0f);
+#endif
 
     Title_RankingData_Draw();
 }
@@ -1137,10 +1175,16 @@ void Title_CsGreatFoxTraveling_Update(void) {
             if (sTitleMsgFrameCount == 638) {
                 AUDIO_PLAY_SFX(NA_SE_GREATFOX_ENGINE, sTitleGreatFox.sfxSource, 0);
                 AUDIO_PLAY_SFX(NA_SE_GREATFOX_BURNER, sTitleGreatFox.sfxSource, 0);
-                Radio_PlayMessage(gMsg_ID_60, RCID_ROB64_TITLE);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(60), RCID_ROB64_TITLE);
             }
 
             if (sTitleMsgFrameCount == 838) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+                s32 i;
+                for (i = 0; i < 5; i++) {
+                    sGralPepperMsg[i] = Message_PtrFromId((i + 1) * 10);
+                }
+#endif
                 Title_Radio_PlayMessage(sGralPepperMsg, RCID_GEN_PEPPER_TITLE);
             }
 
@@ -2852,10 +2896,17 @@ void Title_StarfoxLogo_Draw(void) {
     RCP_SetupDL(&gMasterDisp, SETUPDL_83);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    for (i = 0; i < 43; i++) {
+        Lib_TextureRect_RGBA16(&gMasterDisp, aEuLylatWarsTitleTex + (216 * i), 216, 1,
+                               sTitleStarfoxLogoXpos, sTitleStarfoxLogoYpos + i, 1.0f, 1.0f);
+    }
+#else
     for (i = 0; i < 30; i++) {
         Lib_TextureRect_RGBA16(&gMasterDisp, aTitleStarfoxLogoTex + (236 * 2 * i), 236, 2, sTitleStarfoxLogoXpos,
                                sTitleStarfoxLogoYpos + (i * 2.0f), 1.0f, 1.0f);
     }
+#endif
 }
 
 void Title_64Logo_Draw(void) {
@@ -2865,14 +2916,22 @@ void Title_64Logo_Draw(void) {
     Matrix_Scale(gGfxMatrix, D_menu_801B9068, D_menu_801B906C, 1.0f, MTXF_APPLY);
     Matrix_RotateX(gGfxMatrix, M_DTOR * 90, MTXF_APPLY);
     Matrix_SetGfxMtx(&gMasterDisp);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    gSPDisplayList(gMasterDisp++, aEuTitleLogoDL);
+#else
     gSPDisplayList(gMasterDisp++, aTitle64LogoDL);
+#endif
     Matrix_Pop(&gGfxMatrix);
 }
 
 void Title_CopyrightSymbol_Draw(void) {
     RCP_SetupDL(&gMasterDisp, SETUPDL_83);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Lib_TextureRect_IA8(&gMasterDisp, aEuCopyright, 32, 10, 224.0f, 19.0f, 1.0f, 1.0f);
+#else
     Lib_TextureRect_IA8(&gMasterDisp, aTitleCopyrightTex, 16, 16, 234.0f, 20.0f, 1.0f, 1.0f);
+#endif
 }
 
 void Title_PressStart_Draw(void) {
@@ -2908,20 +2967,40 @@ void Title_PressStart_Draw(void) {
             RCP_SetupDL(&gMasterDisp, SETUPDL_83);
             gDPSetPrimColor(gMasterDisp++, 0, 0, 255, (s32) sTitleTextPrimCol, (s32) sTitleTextPrimCol, 255);
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            for (i = 0; i < (Title_EuLanguage() == 1 ? 4 : 6); i++) {
+                Lib_TextureRect_IA8(&gMasterDisp, sEuNoController[Title_EuLanguage()] + (176 * 4 * i), 176, 4,
+                                    70.0f, (Title_EuLanguage() == 1 ? 176.0f : 172.0f) + (i * 4.0f), 1.0f, 1.0f);
+            }
+#else
             for (i = 0; i < 6; i++) {
                 Lib_TextureRect_IA8(&gMasterDisp, aTitleNoControllerTex + (176 * 4 * i), 176, 4, D_menu_801AE474,
                                     D_menu_801AE478 + (i * 4.0f), 1.0f, 1.0f);
             }
+#endif
         } else {
             // Press Start
             RCP_SetupDL(&gMasterDisp, SETUPDL_83);
             gDPSetPrimColor(gMasterDisp++, 0, 0, 255, (s32) sTitleTextPrimCol, (s32) sTitleTextPrimCol, 255);
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            {
+                unsigned language = Title_EuLanguage();
+                s32 width = sEuPressStartWidth[language];
+                for (i = 0; i < 2; i++) {
+                    Lib_TextureRect_IA8(&gMasterDisp, sEuPressStart[language] + width * 6 * i, width, 6,
+                                        sEuPressStartX[language], yPos + i * 6.0f, 1.0f, 1.0f);
+                }
+                Lib_TextureRect_IA8(&gMasterDisp, sEuPressStart[language] + width * 12, width, 1,
+                                    sEuPressStartX[language], yPos + 12, 1.0f, 1.0f);
+            }
+#else
             for (i = 0; i < 2; i++) {
                 Lib_TextureRect_IA8(&gMasterDisp, aTitlePressStartTex + (120 * 6 * i), 120, 6, 101.0f,
                                     yPos + (i * 6.0f), 1.0f, 1.0f);
             }
             Lib_TextureRect_IA8(&gMasterDisp, aTitlePressStartTex + 120 * 6 * 2, 120, 1, 101.0f, yPos + 12, 1.0f, 1.0f);
+#endif
         }
     }
 }
@@ -2946,6 +3025,9 @@ void Title_TeamName_Draw(void) {
     s32 var_s0_2;
     f32 temp;
     static f32 D_menu_801AE47C[] = { 90.0f, 100.0f, 75.0f, 75.0f };
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    u8* const card = sEuTeamCards[D_menu_801B8340][Title_EuLanguage()];
+#endif
 
     temp_fs2 = D_menu_801AE47C[D_menu_801B8340];
     temp = 210.0f;
@@ -2956,28 +3038,50 @@ void Title_TeamName_Draw(void) {
 
     switch (D_menu_801B8340) {
         case 0:
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            Lib_TextureRect_IA8(&gMasterDisp, card, 144, 13, temp_fs2, temp, 1.0f, 1.0f);
+#else
             Lib_TextureRect_IA8(&gMasterDisp, aTitleSlippyCard, 144, 13, temp_fs2, temp, 1.0f, 1.0f);
+#endif
             break;
 
         case 1:
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            Lib_TextureRect_IA8(&gMasterDisp, card, 120, 13, temp_fs2, temp, 1.0f, 1.0f);
+#else
             Lib_TextureRect_IA8(&gMasterDisp, aTitlePeppyCard, 120, 13, temp_fs2, temp, 1.0f, 1.0f);
+#endif
             break;
 
         case 2:
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            for (i = 0; i < 3; i++) {
+                Lib_TextureRect_IA8(&gMasterDisp, card + (176 * 4 * i), 176, 4, temp_fs2, temp + i * 4, 1.0f, 1.0f);
+            }
+            Lib_TextureRect_IA8(&gMasterDisp, card + 176 * 12, 176, 1, temp_fs2, temp + 12, 1.0f, 1.0f);
+#else
             for (i = 0; i < 3; i++) {
                 Lib_TextureRect_IA8(&gMasterDisp, aTitleFalcoCard + (176 * 4 * i), 176, 4, temp_fs2, temp + (i * 4),
                                     1.0f, 1.0f);
             }
             Lib_TextureRect_IA8(&gMasterDisp, aTitleFalcoCard + 176 * 4 * 3, 176, 1, temp_fs2, temp + 12.0f, 1.0f,
                                 1.0f);
+#endif
             break;
 
         case 3:
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            for (i = 0; i < 3; i++) {
+                Lib_TextureRect_IA8(&gMasterDisp, card + (176 * 4 * i), 176, 4, temp_fs2, temp + i * 4, 1.0f, 1.0f);
+            }
+            Lib_TextureRect_IA8(&gMasterDisp, card + 176 * 12, 176, 1, temp_fs2, temp + 12, 1.0f, 1.0f);
+#else
             for (i = 0; i < 3; i++) {
                 Lib_TextureRect_IA8(&gMasterDisp, aTitleFoxCard + (176 * 4 * i), 176, 4, temp_fs2, temp + (i * 4), 1.0f,
                                     1.0f);
             }
             Lib_TextureRect_IA8(&gMasterDisp, aTitleFoxCard + 176 * 4 * 3, 176, 1, temp_fs2, temp + 12, 1.0f, 1.0f);
+#endif
             break;
     }
 }
@@ -3136,10 +3240,27 @@ void Title_Logos_Draw(void) {
         case TITLE_LOGO_STARFOX_IN:
             RCP_SetupDL(&gMasterDisp, SETUPDL_85);
             gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, (s32) sStarfoxLogoAlpha);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            {
+                unsigned language = Title_EuLanguage();
+                for (i = 0; i < sEuIntroLogoHeight[language]; i++) {
+                    Lib_TextureRect_CI4(&gMasterDisp, sEuIntroLogo[language] + sEuIntroLogoWidth[language] * i / 2,
+                                        sEuIntroLogoPalette[language], sEuIntroLogoWidth[language], 1,
+                                        90.0f, sEuIntroLogoY[language] + i, 1.0f, 1.0f);
+                }
+                gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, (s32) sInAlpha);
+                for (i = 0; i < sEuIntroInHeight[language]; i++) {
+                    Lib_TextureRect_CI4(&gMasterDisp, sEuIntroIn[language] + sEuIntroInWidth[language] * i / 2,
+                                        sEuIntroInPalette[language], sEuIntroInWidth[language], 1,
+                                        sEuIntroInX[language], sEuIntroInY[language] + i, 1.0f, 1.0f);
+                }
+            }
+#else
             Lib_TextureRect_CI4(&gMasterDisp, aIntroStarfoxLogoTex, aIntroStarfoxLogoTLUT, 256, 13, 90.0f, 110.0f, 1.0f,
                                 1.0f);
             gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, (s32) sInAlpha);
             Lib_TextureRect_CI4(&gMasterDisp, aTitleIntroInTex, aTitleIntroInTLUT, 32, 13, 150.0f, 110.0f, 1.0f, 1.0f);
+#endif
             break;
 
         case TITLE_LOGO_NINTENDO_64:
@@ -3213,20 +3334,34 @@ void Title_TitleCard_Draw(void) {
         case TITLE_CARD_GREAT_FOX:
             RCP_SetupDL(&gMasterDisp, SETUPDL_83);
             gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            Lib_TextureRect_IA8(&gMasterDisp, sEuGreatFoxCards[Title_EuLanguage()], 144, 28, aTitleGreatFoxCardXpos,
+                                aTitleGreatFoxCardYpos, 1.0f, 1.0f);
+#else
             Lib_TextureRect_IA8(&gMasterDisp, aTitleGreatFoxCardTex, 144, 28, aTitleGreatFoxCardXpos,
                                 aTitleGreatFoxCardYpos, 1.0f, 1.0f);
+#endif
             break;
 
         case TITLE_CARD_ARWING:
             RCP_SetupDL(&gMasterDisp, SETUPDL_83);
             gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            for (i = 0; i < 4; i++) {
+                Lib_TextureRect_IA8(&gMasterDisp, sEuArwingCards[Title_EuLanguage()] + (112 * 6 * i), 112, 6,
+                                    sTitleArwingCardXpos, sTitleArwingCardYpos + 6.0f * i, 1.0f, 1.0f);
+            }
+            Lib_TextureRect_IA8(&gMasterDisp, sEuArwingCards[Title_EuLanguage()] + 112 * 24, 112, 2,
+                                sTitleArwingCardXpos, sTitleArwingCardYpos + 24.0f, 1.0f, 1.0f);
+#else
             for (i = 0; i < 4; i++) {
                 Lib_TextureRect_IA8(&gMasterDisp, aTitleArwingCardTex + (112 * 6 * i), 112, 6, sTitleArwingCardXpos,
                                     sTitleArwingCardYpos + (6.0f * i), 1.0f, 1.0f);
             }
             Lib_TextureRect_IA8(&gMasterDisp, aTitleArwingCardTex + (112 * 6 * 4), 112, 2, sTitleArwingCardXpos,
                                 sTitleArwingCardYpos + (6.0f * 4), 1.0f, 1.0f);
+#endif
     }
 }
 
@@ -3543,5 +3678,10 @@ void Title_Radio_PlayMessage(u16** msgList, RadioCharacterId character) {
             break;
     }
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    gRadioMsgId = Message_IdFromPtr(gRadioMsg);
+    Audio_PlayVoice(gRadioMsgId);
+#else
     Audio_PlayVoice(Message_IdFromPtr(gRadioMsg));
+#endif
 }

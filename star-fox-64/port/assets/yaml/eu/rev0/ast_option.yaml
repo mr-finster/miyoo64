@@ -1,0 +1,236 @@
+# EU common option bank: validated regional boundaries and US comparisons.
+:config:
+  segments:
+  - - 8
+    - 13010176
+  header:
+    code:
+    - '#include "assets/ast_option.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aNdTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 10
+  offset: 134222080
+  symbol: aNdTex
+  tlut: 134222160
+aNdTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 134222160
+  symbol: aNdTLUT
+aRdTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 11
+  offset: 134222192
+  symbol: aRdTex
+  tlut: 134222280
+aRdTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 134222280
+  symbol: aRdTLUT
+aSpeakerCenterTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 16
+  offset: 134222320
+  symbol: aSpeakerCenterTex
+  tlut: 134222448
+aSpeakerCenterTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 134222448
+  symbol: aSpeakerCenterTLUT
+aStTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 9
+  offset: 134222480
+  symbol: aStTex
+  tlut: 134222552
+aStTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 134222552
+  symbol: aStTLUT
+aThTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 9
+  offset: 134222592
+  symbol: aThTex
+  tlut: 134222664
+aThTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 134222664
+  symbol: aThTLUT
+aOptArrowTex1:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 16
+  offset: 134217728
+  symbol: aOptArrowTex1
+aOptRankingFadeBandTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 16
+  offset: 134217984
+  symbol: aOptRankingFadeBandTex
+aOptInvoiceSealTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 80
+  height: 48
+  offset: 134218112
+  symbol: aOptInvoiceSealTex
+aOptUnusedTex1:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 134221952
+  symbol: aOptUnusedTex1
+aOptArrowTex2:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 134222016
+  symbol: aOptArrowTex2
+aSliderFrameTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 104
+  height: 10
+  offset: 134222704
+  symbol: aSliderFrameTex
+aSliderTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 134224784
+  symbol: aSliderTex
+aSpeakerTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 134225296
+  symbol: aSpeakerTex
+  tlut: 134226320
+aSpeakerTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 32
+  offset: 134226320
+  symbol: aSpeakerTLUT
+aOptArwingDL:
+  type: GFX
+  offset: 134226384
+  symbol: aOptArwingDL
+aOptArwingVTX:
+  type: VTX
+  count: 124
+  offset: 134227248
+  symbol: aOptArwingVTX
+aOptArwingTex3:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 16
+  offset: 134229232
+  symbol: aOptArwingTex3
+  tlut: 134229360
+aOptArwingTex3TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 134229360
+  symbol: aOptArwingTex3TLUT
+aOptArwingTex2:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 16
+  offset: 134229392
+  symbol: aOptArwingTex2
+  tlut: 134229520
+aOptArwingTex2TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 134229520
+  symbol: aOptArwingTex2TLUT
+aOptArwingTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 16
+  offset: 134229552
+  symbol: aOptArwingTex1
+aOptMenuCardDL:
+  type: GFX
+  offset: 134229808
+  symbol: aOptMenuCardDL
+aOptMenuCardTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 134229960
+  symbol: aOptMenuCardTex
+aLightningDL:
+  type: GFX
+  offset: 134232016
+  symbol: aLightningDL
+aLightningTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 134232168
+  symbol: aLightningTex

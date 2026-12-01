@@ -684,7 +684,7 @@ void Macbeth_8019A728(Actor* this) {
             if ((D_i5_801BA1EC[j - 1].unk_10 == this->iwork[5]) && (this->iwork[1] == 0)) {
                 if (this->obj.id == OBJ_ACTOR_MA_CANNON_CAR) {
                     this->timer_0BC = 30;
-                    Radio_PlayMessage(gMsg_ID_17476, RCID_BOSS_MACBETH);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(17476), RCID_BOSS_MACBETH);
                 }
                 this->iwork[1] = 1;
             }
@@ -961,7 +961,7 @@ void Macbeth_MaLocomotive_Update(MaLocomotive* this) {
                 Math_SmoothStepToF(&this->fwork[2], -60.0f, 0.4f, 10.0f, 0.01f);
                 if (this->timer_0BE == 30) {
                     Macbeth_8019C5B8(this);
-                    Radio_PlayMessage(gMsg_ID_17470, RCID_BOSS_MACBETH);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(17470), RCID_BOSS_MACBETH);
                 }
                 if ((this->fwork[2] < -58.0f) &&
                     ((Macbeth_MaLocomotive_HandleDamage(this) != 0) || (this->timer_0BE <= 0))) {
@@ -1031,7 +1031,7 @@ void Macbeth_MaLocomotive_Update(MaLocomotive* this) {
             }
             if (this->timer_0BC == 160) {
                 gShowBossHealth = false;
-                Radio_PlayMessage(gMsg_ID_17440, RCID_BOSS_MACBETH);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(17440), RCID_BOSS_MACBETH);
                 Effect_BossExplosion_Spawn(this->obj.pos.x + this->fwork[25], this->obj.pos.y, this->obj.pos.z, 40.0f);
                 Macbeth_Boss_HitCountBonus(this);
                 this->vel.z = 0.0f;
@@ -1151,7 +1151,7 @@ void Macbeth_8019D048(Actor* this) {
 
             if (this->fwork[25] == 0.0f) {
                 if (D_i5_801BE320[28] <= 0) {
-                    Radio_PlayMessage(gMsg_ID_17390, RCID_BOSS_MACBETH);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(17390), RCID_BOSS_MACBETH);
                     D_i5_801BE320[28] = 100;
                 }
 
@@ -3337,7 +3337,7 @@ void Macbeth_MaRailwaySignal_Update(MaRailwaySignal* this) {
 
     if ((gPlayer[0].trueZpos - this->obj.pos.z) < -700.0f) {
         if (D_MA_801BE2F0[5] == 0) {
-            Radio_PlayMessage(gMsg_ID_17170, RCID_PEPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(17170), RCID_PEPPY);
         }
         Object_Kill(&this->obj, this->sfxSource);
     }
@@ -3350,7 +3350,7 @@ void Macbeth_MaRailwaySignal_Update(MaRailwaySignal* this) {
                 }
             }
             if (var_s0 >= 8) {
-                Radio_PlayMessage(gMsg_ID_17150, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(17150), RCID_PEPPY);
                 this->state = 1;
             }
             break;
@@ -3416,7 +3416,7 @@ void Macbeth_MaRailwaySignal_Update(MaRailwaySignal* this) {
                 Math_SmoothStepToF(&this->fwork[7], -41.0f, 0.2f, 5.0f, 0.01f);
                 if (this->fwork[7] <= -40.0f) {
                     this->fwork[1] = 150.0f;
-                    Radio_PlayMessage(gMsg_ID_17160, RCID_PEPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(17160), RCID_PEPPY);
                     this->timer_0BC = 30;
                     this->state = 7;
                 }
@@ -4272,7 +4272,7 @@ void Macbeth_MaMechbeth_Update(MaMechbeth* this) {
                 D_i5_801BE320[5] = 1;
                 D_i5_801BE320[7] = 1;
                 if ((this->fwork[5] + 500.0f) <= this->obj.pos.y) {
-                    Radio_PlayMessage(gMsg_ID_17430, RCID_BOSS_MACBETH);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(17430), RCID_BOSS_MACBETH);
                     this->info.hitbox = SEGMENTED_TO_VIRTUAL(aMaMechbethHitbox);
                     this->state = 3;
                 }
@@ -4338,7 +4338,7 @@ void Macbeth_MaMechbeth_Update(MaMechbeth* this) {
                     this->iwork[7] = 0;
                     this->iwork[8] = 0;
                     this->iwork[9] = 0;
-                    Radio_PlayMessage(gMsg_ID_17475, RCID_BOSS_MACBETH);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(17475), RCID_BOSS_MACBETH);
                     this->state = 18;
                     break;
                 }
@@ -4347,7 +4347,7 @@ void Macbeth_MaMechbeth_Update(MaMechbeth* this) {
                     if ((D_i5_801BE320[9] > 0) || (D_i5_801BE320[10] > 0)) {
                         if (this->timer_0C0 == 0) {
                             this->timer_0C0 = 1500;
-                            Radio_PlayMessage(gMsg_ID_17460, RCID_BOSS_MACBETH);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(17460), RCID_BOSS_MACBETH);
                         }
                         if (((D_i5_801BE320[9] > 0) && (Rand_ZeroOne() > 0.5f)) || (D_i5_801BE320[10] <= 0) ||
                             ((D_i5_801BE320[9] > 0) && (D_i5_801BE320[26] == 0))) {
@@ -4528,7 +4528,7 @@ void Macbeth_MaMechbeth_Update(MaMechbeth* this) {
                     SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_FANFARE, 1);
                     gFillScreenRed = gFillScreenGreen = gFillScreenBlue = gFillScreenAlpha = 255;
                     AUDIO_PLAY_SFX(NA_SE_EN_DOWN_IMPACT, this->sfxSource, 4);
-                    Radio_PlayMessage(gMsg_ID_17450, RCID_BOSS_MACBETH);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(17450), RCID_BOSS_MACBETH);
                     Effect_FireSmoke1_Spawn3(this->obj.pos.x, this->obj.pos.y, this->obj.pos.z, 10.0f);
                     Macbeth_Effect357_Spawn1(this->vwork[2].x, this->vwork[2].y, this->vwork[2].z,
                                              RAND_FLOAT_CENTERED(10.0f), RAND_FLOAT(7.0f) + 7.0f, -2.0f,
@@ -5188,7 +5188,7 @@ void Macbeth_MaMechbeth_Update(MaMechbeth* this) {
 
     if ((D_i5_801BE320[16] != 0) && (gPlayer[0].state != PLAYERSTATE_LEVEL_COMPLETE)) {
         if (gBossFrameCount == 0) {
-            Radio_PlayMessage(gMsg_ID_2225, RCID_SLIPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(2225), RCID_SLIPPY);
         } else if (gBossFrameCount > 155) {
             gShowBossHealth = true;
             gBossHealthBar = (s32) ((D_i5_801BE320[29] / 250.f) * 85.0f);
@@ -5465,7 +5465,7 @@ void Macbeth_MaTenderCar_Update(MaTenderCar* this) {
             Macbeth_801A015C(this);
             Macbeth_8019A728(this);
             if (this->iwork[1] != 0) {
-                Radio_PlayMessage(gMsg_ID_17420, RCID_BOSS_MACBETH);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(17420), RCID_BOSS_MACBETH);
                 AUDIO_PLAY_SFX(NA_SE_EN_MABOSS_HATCH, this->sfxSource, 4);
                 this->info.hitbox = SEGMENTED_TO_VIRTUAL(D_MA_6035A94);
                 this->state++;
@@ -7039,11 +7039,11 @@ void Macbeth_LevelComplete2(Player* player) {
             break;
 
         case 340:
-            Radio_PlayMessage(gMsg_ID_17471, RCID_BOSS_MACBETH);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(17471), RCID_BOSS_MACBETH);
             break;
 
         case 520:
-            Radio_PlayMessage(gMsg_ID_17472, RCID_BOSS_MACBETH);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(17472), RCID_BOSS_MACBETH);
             break;
 
         case 710:
@@ -7062,7 +7062,7 @@ void Macbeth_LevelComplete2(Player* player) {
             break;
 
         case 1040:
-            Radio_PlayMessage(gMsg_ID_20010, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(20010), RCID_FOX);
             break;
 
         case 1060:
@@ -7074,13 +7074,13 @@ void Macbeth_LevelComplete2(Player* player) {
         case 1130:
             switch (gTeamShields[TEAM_ID_SLIPPY]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20345, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20345), RCID_ROB64);
                     break;
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20333, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20333), RCID_ROB64);
                     break;
                 default:
-                    Radio_PlayMessage(gMsg_ID_17330, RCID_SLIPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(17330), RCID_SLIPPY);
                     break;
             }
             break;
@@ -7098,13 +7098,13 @@ void Macbeth_LevelComplete2(Player* player) {
         case 1350:
             switch (gTeamShields[TEAM_ID_PEPPY]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20344, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20344), RCID_ROB64);
                     break;
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20332, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20332), RCID_ROB64);
                     break;
                 default:
-                    Radio_PlayMessage(gMsg_ID_17310, RCID_PEPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(17310), RCID_PEPPY);
                     break;
             }
             break;
@@ -7121,7 +7121,7 @@ void Macbeth_LevelComplete2(Player* player) {
 
         case 1500:
             if (gLeveLClearStatus[LEVEL_ZONESS] != 0) {
-                Radio_PlayMessage(gMsg_ID_17300, RCID_KATT);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(17300), RCID_KATT);
             }
             break;
 
@@ -7134,13 +7134,13 @@ void Macbeth_LevelComplete2(Player* player) {
         case 1660:
             switch (gTeamShields[TEAM_ID_FALCO]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20340, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20340), RCID_ROB64);
                     break;
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20331, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20331), RCID_ROB64);
                     break;
                 default:
-                    Radio_PlayMessage(gMsg_ID_17320, RCID_FALCO);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(17320), RCID_FALCO);
                     break;
             }
             break;
@@ -7755,7 +7755,7 @@ void Macbeth_LevelComplete1(Player* player) {
             break;
 
         case 160:
-            Radio_PlayMessage(gMsg_ID_20010, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(20010), RCID_FOX);
             break;
 
         case 230:
@@ -7767,10 +7767,10 @@ void Macbeth_LevelComplete1(Player* player) {
         case 260:
             switch (gTeamShields[TEAM_ID_SLIPPY]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20345, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20345), RCID_ROB64);
                     break;
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20333, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20333), RCID_ROB64);
                     break;
                 default:
                     Cutscene_AllAircraftReport(TEAM_ID_SLIPPY);
@@ -7787,10 +7787,10 @@ void Macbeth_LevelComplete1(Player* player) {
         case 410:
             switch (gTeamShields[TEAM_ID_PEPPY]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20344, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20344), RCID_ROB64);
                     break;
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20332, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20332), RCID_ROB64);
                     break;
                 default:
                     Cutscene_AllAircraftReport(TEAM_ID_PEPPY);
@@ -7807,10 +7807,10 @@ void Macbeth_LevelComplete1(Player* player) {
         case 560:
             switch (gTeamShields[TEAM_ID_FALCO]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20340, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20340), RCID_ROB64);
                     break;
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20331, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20331), RCID_ROB64);
                     break;
                 default:
                     Cutscene_AllAircraftReport(TEAM_ID_FALCO);
@@ -7826,7 +7826,7 @@ void Macbeth_LevelComplete1(Player* player) {
 
         case 1027:
             if (gLeveLClearStatus[LEVEL_ZONESS] != 0) {
-                Radio_PlayMessage(gMsg_ID_17350, RCID_KATT);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(17350), RCID_KATT);
             }
             break;
 
