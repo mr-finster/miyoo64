@@ -12,38 +12,40 @@
 extern int g_LanguageId;
 extern const char *port_save_path(const char *name);
 static const char *const catalog[MT_COUNT][5] = {
-    [MT_RESUME] = {"RESUME", "FORTSETZEN", "REPRENDRE", "CONTINUAR", "RIPRENDI"},
-    [MT_SAVE] = {"SAVE STATE", "STATUS SPEICHERN", "SAUVER ÉTAT", "GUARDAR ESTADO", "SALVA STATO"},
-    [MT_LOAD] = {"LOAD STATE", "STATUS LADEN", "CHARGER ÉTAT", "CARGAR ESTADO", "CARICA STATO"},
-    [MT_CONTROLS] = {"CONTROLS", "STEUERUNG", "COMMANDES", "CONTROLES", "COMANDI"},
-    [MT_LANGUAGE] = {"LANGUAGE", "SPRACHE", "LANGUE", "IDIOMA", "LINGUA"},
-    [MT_EXIT] = {"EXIT GAME", "SPIEL BEENDEN", "QUITTER", "SALIR DEL JUEGO", "ESCI DAL GIOCO"},
+    [MT_RESUME] = {MIYOO_RESUME_5},
+    [MT_SAVE] = {MIYOO_SAVE_5},
+    [MT_LOAD] = {MIYOO_LOAD_5},
+    [MT_CONTROLS] = {MIYOO_CONTROLS_5},
+    [MT_LANGUAGE] = {MIYOO_LANGUAGE_5},
+    [MT_EXIT] = {MIYOO_EXIT_5},
     [MT_SLOT] = {"< SLOT %d >", "< PLATZ %d >", "< EMPLACEMENT %d >", "< RANURA %d >", "< SLOT %d >"},
     [MT_AUTOSAVE] = {"< AUTO SAVE >", "< AUTOSAVE >", "< SAUVEGARDE AUTO >", "< GUARDADO AUTO >", "< SALVATAGGIO AUTO >"},
-    [MT_SURE] = {"ARE YOU SURE? (A)", "SICHER? (A)", "CONFIRMER ? (A)", "¿SEGURO? (A)", "SICURO? (A)"},
-    [MT_USED] = {"USED", "BELEGT", "UTILISÉ", "USADO", "OCCUPATO"},
-    [MT_FREE] = {"FREE", "FREI", "LIBRE", "LIBRE", "LIBERO"},
+    [MT_SURE] = {MIYOO_SURE_5},
+    [MT_USED] = {MIYOO_USED_5},
+    [MT_FREE] = {MIYOO_FREE_5},
     [MT_BACK] = {"A: SELECT  B/MENU: BACK", "A: OK  B/MENU: ZURÜCK", "A: OK  B/MENU: RETOUR", "A: OK  B/MENU: ATRÁS", "A: OK  B/MENU: INDIETRO"},
     [MT_RESUME_GAME] = {MIYOO_RESUME_GAME_5},
     [MT_NEW_GAME] = {MIYOO_NEW_GAME_5},
     [MT_RESET_GAME] = {MIYOO_RESET_GAME_5},
+ [MT_RESET_SURE]={MIYOO_RESET_SURE_5},
+ [MT_RESET_CANCEL]={MIYOO_RESET_CANCEL_5},
     [MT_RESET_WARNING] = {MIYOO_RESET_WARNING_5},
-    [MT_RESET_DEFAULT] = {"RESET TO DEFAULT", "STANDARDWERTE", "PAR DÉFAUT", "VALORES INICIALES", "RIPRISTINA"},
-    [MT_PRESS] = {"PRESS...", "DRÜCKEN...", "APPUYEZ...", "PULSAR...", "PREMI..."},
-    [MT_PRESS_NEW] = {"PRESS BUTTON  MENU: CANCEL", "TASTE DRÜCKEN  MENU: ABBRUCH", "APPUYEZ  MENU: ANNULER", "PULSA  MENU: CANCELAR", "PREMI  MENU: ANNULLA"},
-    [MT_SWAP] = {"SWAP WITH", "TAUSCHEN MIT", "ÉCHANGER AVEC", "CAMBIAR CON", "SCAMBIA CON"},
-    [MT_TAKE] = {"TAKE FROM", "ÜBERNEHMEN VON", "PRENDRE À", "TOMAR DE", "PRENDI DA"},
+    [MT_RESET_DEFAULT] = {MIYOO_RESET_DEFAULT_5},
+    [MT_PRESS] = {MIYOO_PRESS_5},
+    [MT_PRESS_NEW] = {MIYOO_PRESS_NEW_5},
+    [MT_SWAP] = {MIYOO_SWAP_5},
+    [MT_TAKE] = {MIYOO_TAKE_5},
     [MT_YESNO] = {"A: YES B: NO", "A: JA B: NEIN", "A: OUI B: NON", "A: SÍ B: NO", "A: SÌ B: NO"},
-    [MT_RESET_ALL] = {"RESET ALL? A: YES B: NO", "ALLES LÖSCHEN? A: JA B: NEIN", "TOUT RÉINITIALISER ? A: OUI B: NON", "¿REINICIAR TODO? A: SÍ B: NO", "RIPRISTINARE? A: SÌ B: NO"},
-    [MT_RESET_HINT] = {"A: RESET  B: BACK", "A: RESET  B: ZURÜCK", "A: RÉINIT.  B: RETOUR", "A: REINICIAR  B: ATRÁS", "A: RESET  B: INDIETRO"},
-    [MT_FIXED] = {"FIXED  B: BACK", "FEST  B: ZURÜCK", "FIXE  B: RETOUR", "FIJO  B: ATRÁS", "FISSO  B: INDIETRO"},
-    [MT_CHANGE] = {"A: CHANGE  B: BACK", "A: ÄNDERN  B: ZURÜCK", "A: MODIFIER  B: RETOUR", "A: CAMBIAR  B: ATRÁS", "A: CAMBIA  B: INDIETRO"},
-    [MT_SAVED] = {"SAVED SLOT %d", "PLATZ %d GESPEICHERT", "EMPL. %d SAUVÉ", "RANURA %d GUARDADA", "SLOT %d SALVATO"},
-    [MT_LOADED] = {"LOADED SLOT %d", "PLATZ %d GELADEN", "EMPL. %d CHARGÉ", "RANURA %d CARGADA", "SLOT %d CARICATO"},
-    [MT_SAVE_FAILED] = {"SAVE FAILED", "SPEICHERN FEHLER", "ÉCHEC SAUVEGARDE", "ERROR AL GUARDAR", "ERRORE SALVATAGGIO"},
-    [MT_LOAD_FAILED] = {"LOAD FAILED", "LADEN FEHLER", "ÉCHEC CHARGEMENT", "ERROR AL CARGAR", "ERRORE CARICAMENTO"},
-    [MT_SAVING] = {"SAVING", "SPEICHERN", "SAUVEGARDE", "GUARDANDO", "SALVATAGGIO"},
-    [MT_LOADED_AUTO] = {"LOADED AUTO SAVE", "AUTOSAVE GELADEN", "SAUVE AUTO CHARGÉE", "GUARDADO AUTO CARGADO", "SALVATAGGIO AUTO CARICATO"},
+    [MT_RESET_ALL] = {MIYOO_RESET_ALL_5},
+    [MT_RESET_HINT] = {MIYOO_RESET_HINT_5},
+    [MT_FIXED] = {MIYOO_FIXED_5},
+    [MT_CHANGE] = {MIYOO_CHANGE_5},
+    [MT_SAVED] = {MIYOO_SAVED_5},
+    [MT_LOADED] = {MIYOO_LOADED_5},
+    [MT_SAVE_FAILED] = {MIYOO_SAVE_FAILED_5},
+    [MT_LOAD_FAILED] = {MIYOO_LOAD_FAILED_5},
+    [MT_SAVING] = {MIYOO_SAVING_5},
+    [MT_LOADED_AUTO] = {MIYOO_LOADED_AUTO_5},
     [MT_CONFIG_FAILED] = {"SETTING NOT SAVED", "EINSTELLUNG FEHLER", "ERREUR RÉGLAGE", "ERROR AL GUARDAR", "ERRORE IMPOSTAZIONE"},
     [MT_NEXT_WEAPON] = {"NEXT WEAPON", "NÄCHSTE WAFFE", "ARME SUIVANTE", "ARMA SIGUIENTE", "ARMA SUCCESSIVA"},
     [MT_ACTION] = {"ACTION, RELOAD", "AKTION, LADEN", "ACTION, RECHARGER", "ACCIÓN, RECARGAR", "AZIONE, RICARICA"},
@@ -74,12 +76,15 @@ static void load_config(void) {
     fclose(f);
 }
 int menu_language_manual(void) { load_config(); return manual; }
+static int startup_game_language = -1;
+void menu_startup_game_language(int language) { startup_game_language = language; }
 int menu_language(void) {
     load_config();
     /* langGetFileNumOffset uses this value as an index into PAL banks in
      * file.c: P (English), g, f, s, i. The LANGUAGE_PAL_* names describe
      * the selection order, not the language of these file offsets. */
-    int game = g_LanguageId >= 0 && g_LanguageId < MIYOO_MENU_LANGUAGE_COUNT ? g_LanguageId : MIYOO_MENU_EN;
+    int current = startup_game_language >= 0 ? startup_game_language : g_LanguageId;
+    int game = current >= 0 && current < MIYOO_MENU_LANGUAGE_COUNT ? current : MIYOO_MENU_EN;
     int selected = manual == ML_AUTO ? MIYOO_MENU_AUTO : manual - ML_EN;
     return miyoo_menu_resolve(selected, game, MIYOO_MENU_ALL) + ML_EN;
 }
@@ -117,6 +122,7 @@ void miyoo_glyph(unsigned cp, uint8_t out[8]) {
     case 0x00C2:case 0x00E2: base=cp==0x00C2?'A':'a';mark=4;break;
     case 0x00CE:case 0x00EE: base=cp==0x00CE?'I':'i';mark=4;break;
     case 0x00D4:case 0x00F4: base=cp==0x00D4?'O':'o';mark=4;break;
+    case 0x00DB:case 0x00FB: base=cp==0x00DB?'U':'u';mark=4;break;
     case 0x00D9:case 0x00F9: base=cp==0x00D9?'U':'u';mark=3;break;
     case 0x00D1:case 0x00F1: base=cp==0x00D1?'N':'n';mark=6;break;
     case 0x00CD:case 0x00ED: base=cp==0x00CD?'I':'i';mark=2;break;

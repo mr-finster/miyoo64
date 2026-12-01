@@ -181,7 +181,14 @@ int main(int argc, const char **argv)
 	// RESUME GAME / NEW GAME when an auto save exists. After the heap: a state holds it as its third
 	// range (pd_glue.c hh_game_extra_range), and checked before the heap existed every auto save
 	// failed the range check and was removed as "from another build" (TEST11 device logs).
+#if PAL
+	{ extern int port_pd_saved_language(void); extern void menu_startup_game_language(int);
+	  menu_startup_game_language(port_pd_saved_language()); }
+#endif
 	savestate_boot_prompt();
+#if PAL
+	{ extern void menu_startup_game_language(int); menu_startup_game_language(-1); }
+#endif
 #endif
 
 	g_SndDisabled = sysArgCheck("--no-sound");

@@ -223,8 +223,8 @@ static void compose_menu(int cur, int confirm) {
         snprintf(buf, sizeof buf, "< %s >", menu_language_name(menu_language_manual()));
         text_centered(sDraw, info_y, 2, buf, C_SEL);
     } else if (cur == I_RESET && confirm) {
-        text_centered(sDraw, info_y - 10, 2, menu_tr(MT_SURE), C_SEL);
-        text_centered(sDraw, info_y + 13, 1, menu_tr(MT_RESET_WARNING), C_DIM);
+        text_centered(sDraw, info_y - 10, 2, menu_tr(MT_RESET_SURE), C_SEL);
+        text_centered(sDraw, info_y + 13, 2, menu_tr(MT_RESET_CANCEL), C_DIM);
 #else
         text_centered(sDraw, info_y + 14, 2, confirm ? "ARE YOU SURE? (A)" : (au || savestate_slot_valid(sSlot)) ? "USED" : "FREE",
                       confirm ? C_SEL : C_DIM);
