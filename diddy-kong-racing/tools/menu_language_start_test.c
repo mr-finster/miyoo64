@@ -30,6 +30,10 @@ int main(int argc, char **argv) {
     assert(dkr_menu_language(0) == 1);
     assert(!strcmp(dkr_menu_tr("RESUME GAME", 0), "SPIEL FORTSETZEN"));
     assert(!strcmp(dkr_menu_tr("NEW GAME", 0), "NEUES SPIEL"));
+    assert(!strcmp(dkr_menu_tr("<  AUTO SAVE  >", 0), "< AUTOSAVE >"));
+    assert(dkr_menu_language_set(3));
+    assert(!strcmp(dkr_menu_tr("<  AUTO SAVE  >", 0), "< SAUVEGARDE AUTO >"));
+    assert(!strcmp(dkr_menu_tr("CAMERA", 0), "CAMÉRA"));
     assert(dkr_menu_language_set(0));
     data[120] ^= 1; /* invalid EEPROM checksum must fall back to English */
     FILE *f = fopen(path, "wb"); assert(f);

@@ -33,6 +33,9 @@ int main(int argc, char **argv) {
         assert(menu_language() == langs[i]);
         for (int j=0; j<MT_COUNT; j++) assert(menu_tr(j) && *menu_tr(j));
     }
+    g_LanguageId = 2;
+    assert(!strcmp(menu_tr(MT_SLOT), "< SLOT %d >"));
+    assert(!strcmp(menu_tr(MT_CONFIG_FAILED), "ÉCHEC RÉGLAGE"));
     g_LanguageId = -2; assert(menu_language() == ML_EN);
     for (int i=ML_EN; i<ML_COUNT; i++) {
         assert(menu_language_choose(i));

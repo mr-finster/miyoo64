@@ -74,7 +74,7 @@ int dkr_menu_language(int game_ready) {
 }
 #endif
 #if defined(MIYOO) && defined(VERSION_pal_v80)
-/* ASCII for the handheld bitmap font. Each format string keeps its arguments. */
+/* UTF-8 strings for the handheld bitmap font. Each format string keeps its arguments. */
 static const char *const catalog[][3] = {
  {MIYOO_RESUME_3},
  {MIYOO_SAVE_3},
@@ -82,17 +82,17 @@ static const char *const catalog[][3] = {
  {MIYOO_CONTROLS_3},
  {MIYOO_EXIT_3},
  {MIYOO_LANGUAGE_3},
- {"<  AUTO SAVE  >", "< AUTOSAVE >", "< SAUVE AUTO >"},
+ {"<  AUTO SAVE  >", "< AUTOSAVE >", "< SAUVEGARDE AUTO >"},
  {"<   SLOT %d   >", "< PLATZ %d >", "< SLOT %d >"},
  {MIYOO_SURE_3},
  {MIYOO_USED_3}, {MIYOO_FREE_3},
- {"A: SELECT   B/MENU: BACK", "A: WAHL  B/MENU: ZURUECK", "A: CHOIX  B/MENU: RETOUR"},
+ {"A: SELECT   B/MENU: BACK", "A: WAHL  B/MENU: ZURÜCK", "A: CHOIX  B/MENU: RETOUR"},
  {MIYOO_RESUME_GAME_3},
  {MIYOO_NEW_GAME_3},
  {MIYOO_RESET_GAME_3},
  {MIYOO_RESET_SURE_3},
  {MIYOO_RESET_CANCEL_3},
- {"UNSAVED PROGRESS WILL BE LOST", "UNGESPEICHERTER FORTSCHRITT GEHT VERLOREN", "PROGRESSION NON SAUVEGARDEE PERDUE"},
+ {MIYOO_RESET_WARNING_3},
  {MIYOO_SAVING_3},
  {MIYOO_SAVE_FAILED_3},
  {MIYOO_GAME_SAVE_FAILED_3},
@@ -110,11 +110,11 @@ static const char *const catalog[][3] = {
  {MIYOO_RESET_HINT_3},
  {MIYOO_FIXED_3},
  {MIYOO_CHANGE_3},
- {"ACCELERATE", "GAS", "ACCELERER"}, {"BRAKE", "BREMSE", "FREIN"},
- {"FIRE ITEM", "ITEM", "OBJET"}, {"HOP, POWERSLIDE", "SPRUNG, DRIFT", "SAUT, DERAPAGE"},
- {"PAUSE", "PAUSE", "PAUSE"}, {"CAMERA", "KAMERA", "CAMERA"}, {"STEER", "LENKEN", "DIRIGER"},
- {"LEFT/RIGHT: CHANGE", "LINKS/RECHTS: AENDERN", "GAUCHE/DROITE: MODIFIER"},
- {"CONFIG SAVE FAILED", "EINSTELLUNG FEHLER", "ECHEC REGLAGE"}
+ {"ACCELERATE", "GAS", "ACCÉLÉRER"}, {"BRAKE", "BREMSE", "FREIN"},
+ {"FIRE ITEM", "ITEM", "OBJET"}, {"HOP, POWERSLIDE", "SPRUNG, DRIFT", "SAUT, DÉRAPAGE"},
+ {"PAUSE", "PAUSE", "PAUSE"}, {"CAMERA", "KAMERA", "CAMÉRA"}, {"STEER", "LENKEN", "DIRIGER"},
+ {"LEFT/RIGHT: CHANGE", "LINKS/RECHTS: ÄNDERN", "GAUCHE/DROITE: MODIFIER"},
+ {"CONFIG SAVE FAILED", "EINSTELLUNG FEHLER", "ÉCHEC RÉGLAGE"}
 };
 const char *dkr_menu_tr(const char *text, int game_ready) {
     int language = dkr_menu_language(game_ready);

@@ -243,7 +243,11 @@ static int rom_header_ok(const char* path, char* err, size_t errlen) {
               h[0x3E] == 'P' ? "It is the European (PAL) version." :
               h[0x3E] == 'J' ? "It is the Japanese version." :
               h[0x3E] == 'U' ? "It is the Australian (PAL) version." : "It is not the US version.";
+#if defined(VERSION_EU)
     if (h[0x3E] != ROM_REGION) { snprintf(err, errlen, "not the %s version (region '%c')", ROM_VERSION_NAME, h[0x3E]); return -1; }
+#else
+    if (h[0x3E] != 'E') { snprintf(err, errlen, "not the US (NTSC) version (region '%c')", h[0x3E]); return -1; }
+#endif
 #if defined(VERSION_EU)
     sHdrVer = NULL;
 #endif
@@ -278,7 +282,11 @@ static int rom_candidate(const char* path, char* err, size_t errlen) {
     sha1_screen(data, len, digest, 5, 10);
     for (i = 0; i < 20; i++) snprintf(got + i * 2, 3, "%02x", digest[i]);
     if (len != ROM_SIZE || strcmp(got, ROM_SHA1_TEXT) != 0) {
+#if defined(VERSION_EU)
         snprintf(err, errlen, "SHA-1 %s, want %s (%s)", got, ROM_SHA1_TEXT, ROM_VERSION_NAME);
+#else
+        snprintf(err, errlen, "SHA-1 %s, want %s (US 1.1)", got, ROM_SHA1_TEXT);
+#endif
         if (sHdrVer) sStarFoxVer = sHdrVer;
         free(data);
         return 0;

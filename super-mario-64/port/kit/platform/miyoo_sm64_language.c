@@ -59,7 +59,7 @@ static const char *const catalog[][3] = {
     {MIYOO_CONTROLS_3},
     {MIYOO_EXIT_3},
     {MIYOO_LANGUAGE_3},
-    { "<  AUTO SAVE  >", "< AUTO-SAVE >", "< SAUVE AUTO >" },
+    { "<  AUTO SAVE  >", "< AUTOSAVE >", "< SAUVEGARDE AUTO >" },
     { "<   SLOT %d   >", "< PLATZ %d >", "< SLOT %d >" },
     {MIYOO_SURE_3},
     {MIYOO_USED_3},

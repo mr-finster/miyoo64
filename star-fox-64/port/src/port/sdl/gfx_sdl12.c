@@ -381,7 +381,11 @@ void port_test_menu_press(void) {
     memset(&ev, 0, sizeof(ev));
     ev.type = SDL_KEYDOWN;
     ev.key.state = SDL_PRESSED;
+#if defined(VERSION_EU)
     ev.key.keysym.sym = MIYOO_KEY_MENU;
+#else
+    ev.key.keysym.sym = SDLK_q;
+#endif
     SDL_PushEvent(&ev);
 #if defined(VERSION_EU)
     { /* Optional existing headless-menu hook: exercise actual menu key handling. */
