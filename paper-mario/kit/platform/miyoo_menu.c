@@ -299,7 +299,8 @@ static void compose_menu(int cur, int confirm) {
 #endif
     } else {
 #if defined(PM64) && defined(PM64_ROM_REGION_PAL)
-        text_centered_fit(sDraw,info_y,2,pw-40,miyoo_i18n(MT_BACK_HINT),C_DIM);
+        text_centered_fit(sDraw,info_y-14,2,pw-40,miyoo_i18n(MT_ACCEPT_HINT),C_DIM);
+        text_centered_fit(sDraw,info_y+10,2,pw-40,miyoo_i18n(MT_NAV_BACK_HINT),C_DIM);
 #else
         text_centered(sDraw,info_y,2,"A: SELECT   B/MENU: BACK",C_DIM);
 #endif

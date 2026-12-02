@@ -233,7 +233,12 @@ static void compose_menu(int cur, int confirm) {
     } else if (cur == I_EXIT && confirm) {
         text_centered(sDraw, info_y, 2, SM64_MENU_TR("ARE YOU SURE? (A)"), C_SEL);
     } else {
+#if defined(VERSION_EU)
+        text_centered(sDraw, info_y - 10, 2, SM64_MENU_TR("A: SELECT"), C_DIM);
+        text_centered(sDraw, info_y + 13, 2, SM64_MENU_TR("B/MENU: BACK"), C_DIM);
+#else
         text_centered(sDraw, info_y, 2, SM64_MENU_TR("A: SELECT   B/MENU: BACK"), C_DIM);
+#endif
     }
 }
 

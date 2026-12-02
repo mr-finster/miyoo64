@@ -37,7 +37,7 @@ int main(void){
  assert(I_COUNT==7 && ITEM[0]==MT_RESUME && ITEM[1]==MT_SAVE && ITEM[2]==MT_LOAD && ITEM[3]==MT_CONTROLS && ITEM[4]==MT_LANGUAGE && ITEM[5]==MT_RESET_GAME && ITEM[6]==MT_EXIT);
  for (int i=0;i<I_COUNT;i++) assert(ITEM[i]!=MT_DIAGNOSTIC);
  miyoo_i18n_choose(MIYOO_DE);
- assert(!strcmp(miyoo_i18n(MT_BACK_HINT),"A: OK  B/MENU: ZURÜCK"));
+ assert(!strcmp(miyoo_i18n(MT_ACCEPT_HINT),"A: BESTÄTIGEN"));
  assert(!strcmp(miyoo_i18n(MT_RESET_SURE),"Sicher? (A)"));
  miyoo_i18n_choose(MIYOO_FR);
  assert(!strcmp(miyoo_i18n(MT_RESET_SURE),"Sûr ? (A)"));
@@ -71,7 +71,8 @@ int main(void){
  /* Confirm defaults to off: B and MENU both cancel an armed exit. */
  for(int lang=MIYOO_EN;lang<=MIYOO_ES;lang++) {
    miyoo_i18n_preview(lang);
-   assert(miyoo_text_w(miyoo_i18n(MT_BACK_HINT),2)<=380);
+   assert(miyoo_text_w(miyoo_i18n(MT_ACCEPT_HINT),2)<=380);
+   assert(miyoo_text_w(miyoo_i18n(MT_NAV_BACK_HINT),2)<=380);
    assert(miyoo_text_w(miyoo_i18n(MT_SURE),2)<=380);
    for(int cancel=0;cancel<2;cancel++) {
      for(int i=0;i<6;i++) key(SDLK_DOWN);

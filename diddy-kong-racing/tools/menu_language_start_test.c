@@ -34,6 +34,8 @@ int main(int argc, char **argv) {
     assert(dkr_menu_language_set(3));
     assert(!strcmp(dkr_menu_tr("<  AUTO SAVE  >", 0), "< SAUVEGARDE AUTO >"));
     assert(!strcmp(dkr_menu_tr("CAMERA", 0), "CAMÉRA"));
+    assert(!strcmp(dkr_menu_tr("A: SELECT", 0), "A : VALIDER"));
+    assert(!strcmp(dkr_menu_tr("B/MENU: BACK", 0), "B/MENU : RETOUR"));
     assert(dkr_menu_language_set(0));
     data[120] ^= 1; /* invalid EEPROM checksum must fall back to English */
     FILE *f = fopen(path, "wb"); assert(f);

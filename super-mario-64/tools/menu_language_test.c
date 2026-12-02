@@ -39,6 +39,8 @@ int main(int argc, char **argv) {
     assert(sm64_menu_set(1)); assert(!strcmp(sm64_menu_tr("CONTROLS"), "CONTROLS"));
     assert(sm64_menu_set(3)); assert(!strcmp(sm64_menu_tr("CONTROLS"), "COMMANDES"));
     assert(!strcmp(sm64_menu_tr("<  AUTO SAVE  >"), "< SAUVEGARDE AUTO >"));
+    assert(!strcmp(sm64_menu_tr("A: SELECT"), "A : VALIDER"));
+    assert(!strcmp(sm64_menu_tr("B/MENU: BACK"), "B/MENU : RETOUR"));
     assert(!sm64_menu_set(4)); assert(sm64_menu_choice() == 3);
     const char *s = "äöüßéèêàçù"; unsigned cp[] = {0xe4,0xf6,0xfc,0xdf,0xe9,0xe8,0xea,0xe0,0xe7,0xf9};
     assert(miyoo_utf8_width(s, 2) == 160);

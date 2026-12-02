@@ -231,7 +231,7 @@ static void compose_menu(int cur, int confirm) {
                       confirm ? C_SEL : C_DIM);
     #if defined(VERSION_pal_v80)
     } else if (cur == I_LANGUAGE) {
-        static const char *const choices[] = { "AUTO", "DEUTSCH", "ENGLISH", "FRANCAIS" };
+        static const char *const choices[] = { "AUTO", "DEUTSCH", "ENGLISH", "FRANÇAIS" };
         snprintf(buf, sizeof(buf), "< %s >", choices[dkr_menu_language_choice()]);
         text_centered(sDraw, info_y - 10, 2, buf, C_TEXT);
         text_centered(sDraw, info_y + 13, 1, TR(sLanguageSaveFailed ? "CONFIG SAVE FAILED" : "LEFT/RIGHT: CHANGE"), sLanguageSaveFailed ? C_SEL : C_DIM);
@@ -242,7 +242,12 @@ static void compose_menu(int cur, int confirm) {
     } else if (cur == I_EXIT && confirm) {
         text_centered(sDraw, info_y, 2, TR("ARE YOU SURE? (A)"), C_SEL);
     } else {
+#if defined(VERSION_pal_v80)
+        text_centered(sDraw, info_y - 10, 2, TR("A: SELECT"), C_DIM);
+        text_centered(sDraw, info_y + 13, 2, TR("B/MENU: BACK"), C_DIM);
+#else
         text_centered(sDraw, info_y, 2, TR("A: SELECT   B/MENU: BACK"), C_DIM);
+#endif
     }
 }
 
