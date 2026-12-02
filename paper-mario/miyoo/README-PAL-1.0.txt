@@ -5,17 +5,18 @@ The European PAL game supports English, German, French and Spanish.
 
 ROM
 ---
-Supply your own Paper Mario (Europe) PAL ROM in big-endian .z64 format:
-  /mnt/SDCARD/Roms/N64/PaperMarioPAL.z64
-Size: 67108864 bytes
-SHA-1: 2111d39265a317414d359e35a7d971c4dfa5f9e1
+Supply your own Paper Mario (Europe) PAL ROM, Paper Mario (Europe) (En,Fr,De,Es).
+Either dump of the cart works, in .z64, .v64 or .n64 order, under any name:
+  64 MB (67108864 bytes), SHA-1 2111d39265a317414d359e35a7d971c4dfa5f9e1
+  48 MB (50331648 bytes), SHA-1 1273275142b79f7443f55bd35679a19670adfe3a
+Put it in App/PaperMarioPAL/, in Roms/ or one of its folders (for example
+/mnt/SDCARD/Roms/N64/PaperMarioPAL.z64), or up to two folders deep on the card.
 The ROM is not included. The game checks its identity on first discovery.
-Other supported ROM search paths continue to work.
 
 INSTALL AND START
 -----------------
 Back up your saves first. Extract the ZIP to the root of the Onion SD card,
-then place your own ROM at the path above. Start Paper Mario PAL in Apps or
+then place your own ROM on the card as above. Start Paper Mario PAL in Apps or
 Ports. Both launch the same App/PaperMarioPAL installation and save data.
 The first launch builds an asset cache from the ROM and can take longer.
 
@@ -44,9 +45,8 @@ covered Apps and Ports launch, languages, menus, regular save/load,
 savestates and many renderer and gameplay scenes. Texture-edge/coverage artefacts
 and some visual differences in Dry Dry Ruins remain. The overlay runtime host
 test remains blocked by eight unlinked asset symbols; test coverage is not complete.
-The later review fixes and replacement artwork need a new release build and testing.
-Based on the miyoo64 project and Paper Mario decompilation contributors.
-Source: https://github.com/SunnyBoon/miyoo64
+Made by SunnyBoon, on the miyoo64 project and the Paper Mario decompilation.
+Source: https://github.com/mr-finster/miyoo64
 Unofficial community software; Nintendo and Paper Mario belong to their owners.
 
 Paper Mario PAL 1.0 does not include the Universal Guide.

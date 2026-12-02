@@ -52,6 +52,11 @@ def main(argv=None):
     for i, command in enumerate(jobs):
         if i == 3:
             (root/B/'build_stamp.c').write_text('#include <stdint.h>\nconst uint32_t port_build_stamp = 0x'+stamp+';\n')
+            # as tools/port/miyoo.sh: clang 18 makes -Wreturn-type an error (the decomp's sprite.c returns no value in
+            # two places); the game side keeps building with it as a warning
+            cc = [l[len('CC := '):].strip() for l in (root/'build/game/pal/handheld_game.mk').read_text().splitlines() if l.startswith('CC := ')]
+            if cc:
+                command = command + ['CC=' + cc[0] + ' -Wno-error=return-type']
         subprocess.run(command, cwd=root, check=True)
     subprocess.run(['python3', '-B', 'tools/assets/emit_recipes.py', B+'/recipes-derived.json', B+'/assets.bin', '-o', B+'/recipes.bin', '--stamp', stamp], cwd=root, check=True)
     print('New PAL pair built with stamp '+stamp+'. Package and pass all release gates before distribution; no hardware validation is implied.')

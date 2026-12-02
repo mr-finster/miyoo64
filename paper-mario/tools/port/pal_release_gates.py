@@ -103,7 +103,7 @@ def main(argv=None):
         git(root,'ls-files','--error-unmatch',path)
     for pattern in ['game/port/*.c','game/port/*.h','kit/platform/*.c','kit/platform/*.h','bench/kit/*.c','bench/kit/*.h','miyoo/templates/*']:
         for f in root.glob(pattern):git(root,'ls-files','--error-unmatch',str(f.relative_to(root)))
-    for f in ['miyoo/tools/miyoo_pack.py','miyoo/icon.png','miyoo/game-pal.json','tools/port/gen_build.py','tools/port/rom_segments.py','tools/port/pal_build.py','tools/port/pal_release_gates.py']:git(root,'ls-files','--error-unmatch',f)
+    for f in ['miyoo/tools/miyoo_pack.py','miyoo/icon.png','miyoo/game-pal.json','miyoo/game-pal-1.0.json','miyoo/README-PAL-1.0.txt','tools/port/gen_build.py','tools/port/rom_segments.py','tools/port/pal_build.py','tools/port/pal_release_gates.py']:git(root,'ls-files','--error-unmatch',f)
     with tempfile.TemporaryDirectory(prefix='pal-release-gate-') as tmp:
         tmp=Path(tmp);files={}
         with zipfile.ZipFile(a.zip) as z:
