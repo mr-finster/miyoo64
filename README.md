@@ -29,7 +29,7 @@ Miyoo64 is made together with other people who port N64 games to the Mini. mr-fi
 
 Downloads: the [latest release](https://github.com/mr-finster/miyoo64/releases/latest), or https://miyoo-n64.pages.dev. What changed in each release: [Changelog](CHANGELOG.md).
 
-European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong Racing and Perfect Dark, from SunnyBoon, are separate downloads in the release (`SuperMario64PAL-miyoo.zip`, `OcarinaOfTimePAL-miyoo.zip`, `DiddyKongRacingPAL-miyoo.zip`, `PerfectDarkPAL-miyoo.zip`). Each needs its European ROM and installs beside the US game.
+European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong Racing, Perfect Dark and Paper Mario, from SunnyBoon, are separate downloads in the release (`SuperMario64PAL-miyoo.zip`, `OcarinaOfTimePAL-miyoo.zip`, `DiddyKongRacingPAL-miyoo.zip`, `PerfectDarkPAL-miyoo.zip`, `PaperMarioPAL-miyoo.zip`). Each needs its European ROM and installs beside the US game.
 
 ## Status
 
@@ -42,7 +42,7 @@ European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong R
 | GoldenEye 007 | ✅ Playable | Fills the screen, smooth real-time motion, 36–50 fps on Dam; the busiest views (Jungle) are heavier |
 | F-Zero X | ✅ Playable | Fills the screen; full speed with fog, sparks and the energy aura |
 | Star Fox 64 | ✅ Playable | Fills the screen; motion-blur warps, fog and explosions as on the N64 |
-| Paper Mario | ✅ Playable | Fills the screen; battle swirls, title cards and Tidal Wave drawn |
+| Paper Mario | ✅ Playable | Fills the screen; battle swirls, title cards and Tidal Wave drawn; a European (PAL) version too |
 | Super Smash Bros. | ✅ Playable | Hit flashes, shields and costume colours as on the N64 |
 | Super Mario 64 | ✅ Playable | Metal Mario, coloured fog and the castle window fixed, both cores drawing; a European (PAL) version too |
 | Majora's Mask | 🧪 Beta (1.0.18) | New: the whole game, compared scene by scene against the N64; 30 fps and modern controls from cacuracaptors; known issues in its [README](majoras-mask/README.md#known-issues) |

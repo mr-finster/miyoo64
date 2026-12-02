@@ -18,6 +18,9 @@ Download `PaperMario-miyoo.zip` from https://miyoo-n64.pages.dev, and install it
 - **Paper Mario (USA)**
 - SHA-1 `3837f44cda784b466c9a2d99df70d77c322b97a0`
 - .z64, .v64 or .n64, renamed to `App/PaperMario/rom.z64` (the game also looks in `Roms/N64/` and anywhere on the card down to two folders deep)
+- The European version (`PaperMarioPAL-miyoo.zip`, `App/PaperMarioPAL/`) needs **Paper Mario (Europe) (En,Fr,De,Es)**,
+  either dump of the cart: 64 MB, SHA-1 `2111d39265a317414d359e35a7d971c4dfa5f9e1`, or 48 MB, SHA-1
+  `1273275142b79f7443f55bd35679a19670adfe3a`, any byte order. It plays in English, German, French or Spanish.
 - The first start builds the game data from your ROM (`App/PaperMario/data/assets.bin`, about 11 MB). The game also reads music, maps and sprites from the ROM while it runs, so keep it on the card.
 
 ## Controls

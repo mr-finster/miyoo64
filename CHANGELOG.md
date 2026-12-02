@@ -5,6 +5,29 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
 ## Next
 
+## 1.5.1 (2026-12-02: Paper Mario PAL)
+
+New: Paper Mario in its European (PAL) version, contributed by SunnyBoon, its own download and its own app beside
+the US game (`PaperMarioPAL-miyoo.zip`, `App/PaperMarioPAL`). Perfect Dark PAL takes a .v64 or .n64 dump. The other
+zips are the 1.5.0 ones.
+
+- New: Paper Mario PAL 1.0.0, Paper Mario (Europe) (En,Fr,De,Es) ROM
+  ([PR #54](https://github.com/mr-finster/miyoo64/pull/54)). The European game in English, German, French or
+  Spanish, picked on the title screen (LANGUAGES) as on the N64; the Mini's menu follows the game's language, or one
+  set by hand (MENU > LANGUAGE). It starts from Onion's Apps or Ports, with its own data folder
+  (`App/PaperMarioPAL/data`), apart from the US game's. Either dump of the cart works: the 64 MB one (SHA-1
+  `2111d392...`) or the 48 MB one (`12732751...`, the same cart without the chip's mirror of its last 16 MB, which
+  is read from the mirror's source instead), in any byte order; from the 48 MB dump the first start builds the same
+  game data byte for byte and the same pictures. Leaf and foliage edges are drawn harder in the PAL game, without the
+  blue fringe; some texture edges, and seams in Dry Dry Ruins, still differ from the N64. Tested on a Mini Plus by
+  SunnyBoon; this zip checked under the emulator from a fresh card (first start, the language menu, Goomba Village,
+  the menu in all four languages).
+- Perfect Dark PAL: a .v64 or .n64 dump anywhere on the card is accepted and copied in .z64 order, as the US game
+  does; 1.5.0 asked for a .z64. Only a ROM the game reads where it is (`App/PerfectDarkPAL/rom.z64`,
+  `Roms/N64/PerfectDarkPAL.z64`) must be a .z64, and the screen says so. Found reviewing Benman's notes on
+  [issue #36](https://github.com/mr-finster/miyoo64/issues/36); checked under the emulator (a .v64 in a Roms folder
+  refused by 1.5.0 and accepted now, a .v64 as rom.z64 refused with the message, a .z64 as rom.z64 as before).
+
 ## 1.5.0 (2026-12-01: Perfect Dark PAL, the Mini Flip at 1500 MHz, sleep saves that survive a flat battery)
 
 New: Perfect Dark in its European (PAL) version, contributed by SunnyBoon, its own app beside the US one
