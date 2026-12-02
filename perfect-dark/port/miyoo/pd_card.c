@@ -332,9 +332,17 @@ static int card_check(const char *path, const char *where, const char *out, cons
         return 0;
     }
 #if PAL
-    if (hdr[0x3E] != 'P' || order != ORDER_Z64) {
-        *why = "not a PAL z64 ROM";
-        *say = "Use the European PAL ROM in z64 byte order.";
+    if (hdr[0x3E] != 'P') {
+        *why = "not the PAL (Europe) dump";
+        *say = hdr[0x3E] == 'E' ? "It is the USA version." :
+               hdr[0x3E] == 'J' ? "It is the Japanese version." : "It is not the European (PAL) version.";
+        return 0;
+    }
+    /* A dump found on the card is copied in z64 order (any order works); one in the game's folder or at
+     * Roms/N64/PerfectDarkPAL.z64 is read where it is (out == NULL), so it must already be z64. */
+    if (out == NULL && order != ORDER_Z64) {
+        *why = "not in z64 byte order (read in place)";
+        *say = "Here it must be a .z64. Put a .v64 or .n64 elsewhere on the card.";
         return 0;
     }
 #else
