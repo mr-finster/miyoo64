@@ -52,6 +52,18 @@ uint32_t port_rom_size(void) { return sRomSize; }
 
 void port_rom_read(uint32_t rom_addr, void *dst, uint32_t size) {
     if (!sRom || size == 0) return;
+#if defined(PM64_ROM_MIRROR_FROM)
+    /* a 48 MB dump of the PAL cart (port_rom_identity.h): what lies past 48 MB on the 64 MB dump is the mirror */
+    if (sRomSize == PM64_ROM_MIRROR_FROM && rom_addr + size > PM64_ROM_MIRROR_FROM) {
+        if (rom_addr < PM64_ROM_MIRROR_FROM) {
+            const uint32_t k = PM64_ROM_MIRROR_FROM - rom_addr;
+            port_rom_read(rom_addr, dst, k);
+            port_rom_read(PM64_ROM_MIRROR_FROM, (uint8_t *) dst + k, size - k);
+            return;
+        }
+        rom_addr -= PM64_ROM_MIRROR_BACK;
+    }
+#endif
     if (rom_addr >= sRomSize || size > sRomSize - rom_addr) {
         port_log("rom: read of %u bytes at 0x%08X is past the end (0x%X)\n", size, rom_addr, sRomSize);
         abort();

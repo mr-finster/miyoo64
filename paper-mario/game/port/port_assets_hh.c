@@ -94,6 +94,16 @@ static void fix_order(u8* b, u32 n) {
 
 /* Read `len` bytes at ROM offset `off` (any alignment) in big-endian order. */
 static int rom_read(u32 off, u8* dst, u32 len) {
+#if defined(PM64_ROM_MIRROR_FROM)
+    if (off < PM64_ROM_MIRROR_FROM && off + len > PM64_ROM_MIRROR_FROM) { /* across the 48 MB line: two reads */
+        const u32 k = PM64_ROM_MIRROR_FROM - off;
+        return rom_read(off, dst, k) && rom_read(PM64_ROM_MIRROR_FROM, dst + k, len - k);
+    }
+    if (off >= PM64_ROM_MIRROR_FROM && sRom) {
+        long end;
+        if (fseek(sRom, 0, SEEK_END) == 0 && (end = ftell(sRom)) >= 0 && (u32) end <= PM64_ROM_MIRROR_FROM) off -= PM64_ROM_MIRROR_BACK;
+    }
+#endif
     u32 a = off & ~3u, e = (off + len + 3) & ~3u;
     static u8 tmp[4096];
     u32 pos = a;
@@ -621,7 +631,11 @@ static int rom_try(const char* path, void* ctx) {
         port_log_always("assets: skipping %s: can't be read whole\n", path);
         return 0;
     }
-    if (strcmp(hex, PM64_ROM_SHA1) != 0) {
+    if (strcmp(hex, PM64_ROM_SHA1) != 0
+#if defined(PM64_ROM_SHA1_48MB)
+        && strcmp(hex, PM64_ROM_SHA1_48MB) != 0
+#endif
+        ) {
         snprintf(t->why, t->whylen, "%s: SHA-1 %.12s..., damaged or modified", mrf_base(path), hex);
         port_log_always("assets: skipping %s: a Paper Mario ROM, but SHA-1 %s (want %s)\n", path, hex, PM64_ROM_SHA1);
         return 0;
