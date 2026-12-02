@@ -342,7 +342,7 @@ static int card_check(const char *path, const char *where, const char *out, cons
      * Roms/N64/PerfectDarkPAL.z64 is read where it is (out == NULL), so it must already be z64. */
     if (out == NULL && order != ORDER_Z64) {
         *why = "not in z64 byte order (read in place)";
-        *say = "Here it must be a .z64. Put a .v64 or .n64 elsewhere on the card.";
+        *say = "In this folder it must be a .z64 file.";
         return 0;
     }
 #else
