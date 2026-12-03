@@ -43,13 +43,15 @@ int port_pd_saved_language(void)
 				image + offset + sizeof(header), sum);
 		if (header.headersum[0] != sum[0] || header.headersum[1] != sum[1] ||
 				!header.writecompleted || header.version || header.filelen < sizeof(header) ||
-				header.filelen > sizeof(image) - offset ||
 				header.filelen % pakGetBlockSize(SAVEDEVICE_GAMEPAK)) return LANGUAGE_PAL_EN;
+		/* The real filesystem's terminator may describe free space beyond the
+		 * EEPROM end. Its header ends the scan; its body is never read. */
+		if (header.filetype == PAKFILETYPE_TERMINATOR) { terminated = 1; break; }
+		if (header.filelen > sizeof(image) - offset) return LANGUAGE_PAL_EN;
 		if (!have_found && (header.filetype & PAKFILETYPE_BOSS) && header.occupied) {
 			found = header; found_offset = offset; have_found = 1;
 		}
 		offset += header.filelen;
-		if (header.filetype == PAKFILETYPE_TERMINATOR) { terminated = 1; break; }
 	}
 	if (terminated && have_found && found.bodylen >= 4 &&
 			found.bodylen <= found.filelen - sizeof(found)) {

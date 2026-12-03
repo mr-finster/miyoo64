@@ -31,6 +31,15 @@ int main(void) {
     assert(getenv("SF64_TEST_DIR")); setenv("SDL_VIDEODRIVER", "dummy", 1); assert(!SDL_Init(SDL_INIT_VIDEO));
     SDL_Surface *s=SDL_SetVideoMode(640,480,32,SDL_SWSURFACE); assert(s); handheld_menu_init(s);
     assert(!strcmp(miyoo_i18n(MT_RESET_GAME), "SPIEL ZURÜCKSETZEN"));
+    assert(!strcmp(miyoo_i18n(MT_SAVE), "SPIELSTAND SPEICHERN"));
+    assert(!strcmp(miyoo_i18n(MT_BACK_HINT), "A: OK  B/MENU: ZURÜCK"));
+    assert(miyoo_text_w(miyoo_i18n(MT_SAVE), 3) > 364);
+    sScrollItem = -1; compose_menu(I_SAVE, 0); assert(sScrollItem == I_SAVE);
+    size_t bytes = (size_t)sDraw->pitch * sDraw->h;
+    void *first = malloc(bytes); assert(first); memcpy(first, sDraw->pixels, bytes);
+    sScrollSince = SDL_GetTicks() - 1500; compose_menu(I_SAVE, 0);
+    assert(memcmp(first, sDraw->pixels, bytes)); free(first);
+    sScrollItem = -1; compose_menu(I_LOAD, 0); assert(sScrollItem == I_LOAD);
     for (int i=0;i<5;i++) key(SDLK_DOWN); key(SDLK_SPACE); key(SDLK_LCTRL); key(SDLK_ESCAPE);
     handheld_menu_run(s); assert(!resets && !exits && !saves && !loads);
     for (int i=0;i<5;i++) key(SDLK_DOWN); key(SDLK_SPACE); key(SDLK_SPACE);

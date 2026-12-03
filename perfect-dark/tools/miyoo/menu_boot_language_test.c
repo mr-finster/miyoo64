@@ -1,6 +1,7 @@
 /* ARM test against the actual bossfile reader, pak checksum and savebuffer. */
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <ultra64.h>
 #include <PR/os_eeprom.h>
@@ -46,6 +47,16 @@ int main(void) {
     fixture(7); assert(port_pd_saved_language() == LANGUAGE_PAL_EN);
     fixture(2); image[sizeof(struct pakfileheader)] ^= 1; assert(port_pd_saved_language() == LANGUAGE_PAL_EN);
     fixture(2); image[0] ^= 1; assert(port_pd_saved_language() == LANGUAGE_PAL_EN);
+    /* A real EEPROM terminator can extend past the physical end: only its
+     * header is read by the pak filesystem. */
+    fixture(2);
+    { struct pakfileheader end = {0}; end.filetype = PAKFILETYPE_TERMINATOR;
+      end.filelen = sizeof image; end.writecompleted = 1; put_header(32, &end); }
+    assert(port_pd_saved_language() == LANGUAGE_PAL_FR);
+    { const char *path = getenv("PD_REAL_EEPROM"), *want = getenv("PD_REAL_LANGUAGE");
+      if (path && want) { FILE *f = fopen(path, "rb"); assert(f);
+        assert(fread(image, 1, sizeof image, f) == sizeof image); fclose(f);
+        assert(port_pd_saved_language() == atoi(want)); } }
     readable = 0; assert(port_pd_saved_language() == LANGUAGE_PAL_EN);
     puts("PD persisted PAL languages and invalid-image fallbacks: ok");
     return 0;

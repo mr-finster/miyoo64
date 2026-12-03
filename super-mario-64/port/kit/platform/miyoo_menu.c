@@ -105,10 +105,16 @@ void miyoo_text(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t c) 
                 for (int dy = 0; dy < k; dy++) {
                     const int yy = y + gy * k + dy;
                     if (yy < 0 || yy >= s->h) continue;
+#if defined(VERSION_EU)
+                    if (yy < s->clip_rect.y || yy >= s->clip_rect.y + s->clip_rect.h) continue;
+#endif
                     uint8_t *row = (uint8_t *)s->pixels + yy * s->pitch;
                     for (int dx = 0; dx < k; dx++) {
                         const int xx = x + gx * k + dx;
                         if (xx < 0 || xx >= s->w) continue;
+#if defined(VERSION_EU)
+                        if (xx < s->clip_rect.x || xx >= s->clip_rect.x + s->clip_rect.w) continue;
+#endif
                         if (bpp == 4) ((uint32_t *)row)[xx] = px;
                         else if (bpp == 2) ((uint16_t *)row)[xx] = (uint16_t)px;
                     }
@@ -129,6 +135,13 @@ int miyoo_text_w(const char *t, int k) {
 static void text_centered(SDL_Surface *s, int cy, int k, const char *t, uint32_t c) {
     miyoo_text(s, (s->w - miyoo_text_w(t, k)) / 2, cy - 4 * k, k, t, c);
 }
+#if defined(VERSION_EU)
+static void text_centered_fit(SDL_Surface *s, int cy, int k, int max_w, const char *t, uint32_t c) {
+    if (miyoo_text_w(t, k) > max_w && k > 1) k = 1;
+    text_centered(s, cy, k, t, c);
+}
+#endif
+
 
 /* The menu's surfaces at w x h: 640x480, or the panel's size on a filled Mini v4 / Flip. 0: not possible (the old
  * ones kept). */
@@ -186,6 +199,11 @@ static void slot_label(char *buf, size_t n, int item) {
     else snprintf(buf, n, SM64_MENU_TR("<   SLOT %d   >"), sSlot);
 }
 
+#if defined(VERSION_EU)
+static int sScrollItem SAVESTATE_EXCLUDE = -1;
+static uint32_t sScrollSince SAVESTATE_EXCLUDE;
+#endif
+
 static void compose_menu(int cur, int confirm) {
     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
     const int pw = 420, ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2; /* centred (640x480 or the panel) */
@@ -195,18 +213,37 @@ static void compose_menu(int cur, int confirm) {
 #if defined(VERSION_EU)
     int label_scale = 3;
     for (int i = 0; i < I_COUNT; ++i)
-        while (label_scale > 1 && miyoo_text_w(SM64_MENU_TR(ITEM[i]), label_scale) > pw - 40) --label_scale;
+        while (label_scale > 1 && miyoo_text_w(SM64_MENU_TR(ITEM[i]), label_scale) > pw - 56) --label_scale;
 #endif
     for (int i = 0; i < I_COUNT; i++) {
         #if defined(VERSION_EU)
-        const int cy = py + 91 + i * 31;
+        const int cy = py + 92 + i * 31;
 #else
         const int cy = py + 100 + i * 44;
 #endif
 #if defined(VERSION_EU)
-        if (i == cur) fill(sDraw, px + 20, cy - 15, pw - 40, 30, 0xFF283038u);
+        if (i == cur) fill(sDraw, px + 20, cy - 14, pw - 40, 28, 0xFF283038u);
         const char *label = SM64_MENU_TR(ITEM[i]);
-        text_centered(sDraw, cy, label_scale, label, i == cur ? C_SEL : C_TEXT);
+        { /* Paper Mario PAL: selected scale 3, 500 ms pause, 35 ms/pixel marquee. */
+            const int avail = pw - 56, left = px + 28, w = miyoo_text_w(label, 3);
+            const int k = i == cur ? 3 : label_scale;
+            SDL_Rect old_clip = sDraw->clip_rect, lane = { (Sint16)left, (Sint16)(cy - 14), (Uint16)avail, 28 };
+            if (i == cur && w > avail) {
+                uint32_t now = SDL_GetTicks(); int offset = 0;
+                if (sScrollItem != i) { sScrollItem = i; sScrollSince = now; }
+                if ((int32_t)(now - sScrollSince) > 500) {
+                    const int span = w - avail + 24, phase = (int)((now - sScrollSince - 500) / 35) % (span + 48);
+                    offset = phase < span ? phase : phase < span + 48 ? span : span - (phase - span - 48);
+                }
+                fill(sDraw, left, cy - 14, avail, 28, 0xFF283038u);
+                SDL_SetClipRect(sDraw, &lane);
+                miyoo_text(sDraw, left - offset, cy - 12, k, label, C_SEL);
+            } else {
+                SDL_SetClipRect(sDraw, &lane);
+                text_centered(sDraw, cy, k, label, i == cur ? C_SEL : C_TEXT);
+            }
+            SDL_SetClipRect(sDraw, &old_clip);
+        }
 #else
         if (i == cur) fill(sDraw, px + 20, cy - 18, pw - 40, 36, 0xFF283038u);
         text_centered(sDraw, cy, 3, SM64_MENU_TR(ITEM[i]), i == cur ? C_SEL : C_TEXT);
@@ -234,8 +271,7 @@ static void compose_menu(int cur, int confirm) {
         text_centered(sDraw, info_y, 2, SM64_MENU_TR("ARE YOU SURE? (A)"), C_SEL);
     } else {
 #if defined(VERSION_EU)
-        text_centered(sDraw, info_y - 10, 2, SM64_MENU_TR("A: SELECT"), C_DIM);
-        text_centered(sDraw, info_y + 13, 2, SM64_MENU_TR("B/MENU: BACK"), C_DIM);
+        text_centered_fit(sDraw, info_y, 2, pw - 40, SM64_MENU_TR("A: OK  B/MENU: BACK"), C_DIM);
 #else
         text_centered(sDraw, info_y, 2, SM64_MENU_TR("A: SELECT   B/MENU: BACK"), C_DIM);
 #endif
@@ -317,6 +353,9 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
     port_audio_out_set_muted(1);
     snapshot_game_frame();
     int cur = I_RESUME, confirm = 0, running = 1, dirty = 1, exiting = 0;
+#if defined(VERSION_EU)
+    sScrollItem = -1;
+#endif
     while (running) {
         const uint32_t t0 = SDL_GetTicks();
         if (handheld_power_pending()) break; /* SIGTERM: back to the game loop, which exit-saves */
@@ -337,10 +376,18 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                 else running = 0;
                 break;
             case SDLK_DOWN:
-                cur = (cur + 1) % I_COUNT; confirm = 0; dirty = 1;
+                cur = (cur + 1) % I_COUNT;
+#if defined(VERSION_EU)
+                sScrollItem = -1;
+#endif
+                confirm = 0; dirty = 1;
                 break;
             case SDLK_UP:
-                cur = (cur + I_COUNT - 1) % I_COUNT; confirm = 0; dirty = 1;
+                cur = (cur + I_COUNT - 1) % I_COUNT;
+#if defined(VERSION_EU)
+                sScrollItem = -1;
+#endif
+                confirm = 0; dirty = 1;
                 break;
             case SDLK_LEFT:
 #if defined(VERSION_EU)
@@ -391,6 +438,9 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
             }
         }
         if (dirty && running) { compose_menu(cur, confirm); show(screen); dirty = 0; }
+#if defined(VERSION_EU)
+        else if (running && miyoo_text_w(SM64_MENU_TR(ITEM[cur]), 3) > 364) { compose_menu(cur, confirm); show(screen); }
+#endif
         const uint32_t dt = SDL_GetTicks() - t0;
         if (dt < 1000 / FPS_MENU) SDL_Delay(1000 / FPS_MENU - dt);
     }

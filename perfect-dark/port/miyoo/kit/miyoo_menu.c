@@ -103,10 +103,16 @@ static void text_at(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t
                 for (int dy = 0; dy < k; dy++) {
                     const int yy = y + gy * k + dy;
                     if (yy < 0 || yy >= s->h) continue;
+#if PAL
+                    if (yy < s->clip_rect.y || yy >= s->clip_rect.y + s->clip_rect.h) continue;
+#endif
                     uint8_t *row = (uint8_t *)s->pixels + yy * s->pitch;
                     for (int dx = 0; dx < k; dx++) {
                         const int xx = x + gx * k + dx;
                         if (xx < 0 || xx >= s->w) continue;
+#if PAL
+                        if (xx < s->clip_rect.x || xx >= s->clip_rect.x + s->clip_rect.w) continue;
+#endif
                         if (bpp == 4) ((uint32_t *)row)[xx] = px;
                         else if (bpp == 2) ((uint16_t *)row)[xx] = (uint16_t)px;
                     }
@@ -122,6 +128,13 @@ static int text_w(const char *t, int k) { return (int)strlen(t) * 8 * k; }
 static void text_centered(SDL_Surface *s, int cy, int k, const char *t, uint32_t c) {
     text_at(s, (s->w - text_w(t, k)) / 2, cy - 4 * k, k, t, c);
 }
+#if PAL
+static void text_centered_fit(SDL_Surface *s, int cy, int k, int max_w, const char *t, uint32_t c) {
+    if (text_w(t, k) > max_w && k > 1) k = 1;
+    text_centered(s, cy, k, t, c);
+}
+#endif
+
 
 /* The menu's surfaces at w x h: 640x480, or the panel's size on a larger Mini v4 / Flip panel. 0: not possible (the
  * old ones kept). */
@@ -183,30 +196,59 @@ static void slot_label(char *buf, size_t n, int item) {
 #endif
 }
 
+#if PAL
+static int sScrollItem SAVESTATE_EXCLUDE = -1;
+static uint32_t sScrollSince SAVESTATE_EXCLUDE;
+#endif
+
 static void compose_menu(int cur, int confirm) {
     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
 #if PAL
-    const int pw = 480, ph = 410, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
+    const int pw = 420, ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
 #else
     const int pw = 420, ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
 #endif /* centred (640x480 or the panel) */
     panel(sDraw, px, py, pw, ph);
     text_centered(sDraw, py + 34, 3, "PERFECT DARK", C_TEXT);
     fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
+#if PAL
+    int label_scale = 3;
+    for (int i = 0; i < I_COUNT; ++i)
+        while (label_scale > 1 && text_w(menu_tr(ITEM[i]), label_scale) > pw - 56) --label_scale;
+#endif
     for (int i = 0; i < I_COUNT; i++) {
 #if PAL
-        const int cy = py + 92 + i * 34;
+        const int cy = py + 92 + i * 31;
 #else
         const int cy = py + 100 + i * 44;
 #endif
 #if PAL
-        if (i == cur) fill(sDraw, px + 20, cy - 16, pw - 40, 32, 0xFF283038u);
+        if (i == cur) fill(sDraw, px + 20, cy - 14, pw - 40, 28, 0xFF283038u);
 #else
         if (i == cur) fill(sDraw, px + 20, cy - 18, pw - 40, 36, 0xFF283038u);
 #endif
 #if PAL
         const char *label = menu_tr(ITEM[i]);
-        text_centered(sDraw, cy, text_w(label, 3) <= pw - 45 ? 3 : 2, label, i == cur ? C_SEL : C_TEXT);
+        { /* Paper Mario PAL: selected scale 3, 500 ms pause, 35 ms/pixel marquee. */
+            const int avail = pw - 56, left = px + 28, w = text_w(label, 3);
+            const int k = i == cur ? 3 : label_scale;
+            SDL_Rect old_clip = sDraw->clip_rect, lane = { (Sint16)left, (Sint16)(cy - 14), (Uint16)avail, 28 };
+            if (i == cur && w > avail) {
+                uint32_t now = SDL_GetTicks(); int offset = 0;
+                if (sScrollItem != i) { sScrollItem = i; sScrollSince = now; }
+                if ((int32_t)(now - sScrollSince) > 500) {
+                    const int span = w - avail + 24, phase = (int)((now - sScrollSince - 500) / 35) % (span + 48);
+                    offset = phase < span ? phase : phase < span + 48 ? span : span - (phase - span - 48);
+                }
+                fill(sDraw, left, cy - 14, avail, 28, 0xFF283038u);
+                SDL_SetClipRect(sDraw, &lane);
+                text_at(sDraw, left - offset, cy - 12, k, label, C_SEL);
+            } else {
+                SDL_SetClipRect(sDraw, &lane);
+                text_centered(sDraw, cy, k, label, i == cur ? C_SEL : C_TEXT);
+            }
+            SDL_SetClipRect(sDraw, &old_clip);
+        }
 #else
         text_centered(sDraw, cy, 3, ITEM[i], i == cur ? C_SEL : C_TEXT);
 #endif
@@ -237,7 +279,7 @@ static void compose_menu(int cur, int confirm) {
 #endif
     } else {
 #if PAL
-        text_centered(sDraw, info_y, 2, menu_tr(MT_BACK), C_DIM);
+        text_centered_fit(sDraw, info_y, 2, pw - 40, menu_tr(MT_BACK), C_DIM);
 #else
         text_centered(sDraw, info_y, 2, "A: SELECT   B/MENU: BACK", C_DIM);
 #endif
@@ -388,6 +430,9 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
     port_audio_out_set_muted(1);
     snapshot_game_frame();
     int cur = I_RESUME, confirm = 0, running = 1, dirty = 1, exiting = 0;
+#if PAL
+    sScrollItem = -1;
+#endif
     while (running) {
         const uint32_t t0 = SDL_GetTicks();
         if (handheld_power_pending()) break; /* SIGTERM: back to the game loop, which exit-saves */
@@ -408,10 +453,18 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                 else running = 0;
                 break;
             case SDLK_DOWN:
-                cur = (cur + 1) % I_COUNT; confirm = 0; dirty = 1;
+                cur = (cur + 1) % I_COUNT;
+#if PAL
+                sScrollItem = -1;
+#endif
+                confirm = 0; dirty = 1;
                 break;
             case SDLK_UP:
-                cur = (cur + I_COUNT - 1) % I_COUNT; confirm = 0; dirty = 1;
+                cur = (cur + I_COUNT - 1) % I_COUNT;
+#if PAL
+                sScrollItem = -1;
+#endif
+                confirm = 0; dirty = 1;
                 break;
             case SDLK_LEFT:
 #if PAL
@@ -465,6 +518,9 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
             }
         }
         if (dirty && running) { compose_menu(cur, confirm); show(screen); dirty = 0; }
+#if PAL
+        else if (running && text_w(menu_tr(ITEM[cur]), 3) > 364) { compose_menu(cur, confirm); show(screen); }
+#endif
         const uint32_t dt = SDL_GetTicks() - t0;
         if (dt < 1000 / FPS_MENU) SDL_Delay(1000 / FPS_MENU - dt);
     }

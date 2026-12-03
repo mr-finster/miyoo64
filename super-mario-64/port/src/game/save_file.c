@@ -18,7 +18,7 @@
 #if defined(MIYOO) && defined(VERSION_EU)
 #include <stdio.h>
 #include <stddef.h>
-extern const char *port_save_path(const char *name);
+extern const char *port_save_dir(void);
 #endif
 
 STATIC_ASSERT(sizeof(struct SaveBuffer) == EEPROM_SIZE, "eeprom buffer size must match");
@@ -147,7 +147,9 @@ int port_sm64_saved_language(void) {
     struct SaveBuffer image;
     const char *names[] = { "eeprom.bin", "eeprom.bin.tmp" };
     for (unsigned n = 0; n < 2; ++n) {
-        FILE *f = fopen(port_save_path(names[n]), "rb");
+        char path[512];
+        int len = snprintf(path, sizeof(path), "%s/%s", port_save_dir(), names[n]);
+        FILE *f = len >= 0 && (size_t)len < sizeof(path) ? fopen(path, "rb") : NULL;
         size_t bytes = 0;
         if (f) { bytes = fread(&image, 1, sizeof(image), f); fclose(f); }
         if (bytes != sizeof(image)) continue;

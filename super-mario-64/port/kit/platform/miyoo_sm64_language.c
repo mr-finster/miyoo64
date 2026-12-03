@@ -64,7 +64,7 @@ static const char *const catalog[][3] = {
     {MIYOO_SURE_3},
     {MIYOO_USED_3},
     {MIYOO_FREE_3},
-    { "A: SELECT   B/MENU: BACK", "A: BESTÄTIGEN  B/MENU: ZURÜCK", "A : VALIDER  B/MENU : RETOUR" },
+    { "A: OK  B/MENU: BACK", "A: OK  B/MENU: ZURÜCK", "A: OK  B/MENU: RETOUR" },
     {MIYOO_ACCEPT_3},
     {MIYOO_BACK_3},
     { MIYOO_RESUME_GAME_3 },

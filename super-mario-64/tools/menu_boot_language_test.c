@@ -6,6 +6,7 @@
 #include "game/save_file.h"
 extern int port_sm64_saved_language(void);
 static char directory[512];
+const char *port_save_dir(void) { return directory; }
 const char *port_save_path(const char *name) {
     static char path[640];
     snprintf(path, sizeof path, "%s/%s", directory, name);
@@ -41,6 +42,10 @@ int main(void) {
     b.menuData[1].language = 2; sign_menu(&b.menuData[1]); put("eeprom.bin.tmp", &b);
     { FILE *f = fopen(port_save_path("eeprom.bin"), "wb"); assert(f); fclose(f); }
     assert(port_sm64_saved_language() == 2);
+    { const char *path = getenv("SM64_REAL_EEPROM"), *want = getenv("SM64_REAL_LANGUAGE");
+      if (path && want) { FILE *f = fopen(path, "rb"); assert(f);
+        assert(fread(&b, 1, sizeof b, f) == sizeof b); fclose(f);
+        put("eeprom.bin", &b); assert(port_sm64_saved_language() == atoi(want)); } }
     puts("SM64 saved language, backup copies and read-only fallbacks: ok");
     return 0;
 }
