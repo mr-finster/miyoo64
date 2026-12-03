@@ -1,0 +1,13 @@
+{
+  "id": "drm",
+  "title": "Dr. Mario 64",
+  "folder": "DrMario64",
+  "exe": "drmario64",
+  "files": ["drmario64"],
+  "icon": "icon.png",
+  "env": "DRM",
+  "data": "data",
+  "rom": {"name": "Dr. Mario 64 (USA)", "sha1": "a130d3622ce40e0158db2da4247101f6e92206fc", "size": 4194304},
+  "system": "DRMARIO",
+  "minui_tag": "DRM"
+}

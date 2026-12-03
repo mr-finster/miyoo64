@@ -5,6 +5,20 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
 ## Next
 
+- New: Dr. Mario 64 (USA ROM), version 1.0.0, a beta (`DrMario64-miyoo.zip`, `App/DrMario64`). The first game here
+  made without a decompilation: the player's ROM is statically recompiled, as the PC recompilations such as Zelda 64:
+  Recompiled are, by [N64Recomp](https://github.com/N64Recomp/N64Recomp) (MIT), fed by this project's own analysis of
+  the ROM, and runs on the Pilotwings 64 port's handheld layer. The zip holds the recompiled code but none of the
+  ROM's data (the release gates find no 32-byte block of the ROM in it), and the repository holds nothing made from
+  the ROM. Every single-player mode (Classic, Story, Vs. Computer, Flash, Marathon, Score Attack), 2P and the 4-player
+  game with computer players; save states, the game menu with MENU > CONTROLS, the auto save on power-off and before
+  sleep with the sleep save's seal, the Mini v4 / Flip full screen and the Flip at 1500 MHz, sound at 48 kHz, as in
+  the other games. The pictures were compared against an N64 renderer (angrylion) and the sound command by command
+  against a reference and against the real audio microcode's output (in an emulator). Earlier test builds were played
+  on a Mini: the controls at 30 fps, the bass, the countdown and the falling capsules were fixed from those reports.
+  This zip was checked under the emulator from a fresh card (first start, title, Select a Mode, Classic, Vs. Computer,
+  a save state saved and loaded, the 752x560 panel). The title and menus may run at 30 fps on the Mini.
+
 ## 1.5.1 (2026-12-02: Paper Mario PAL)
 
 New: Paper Mario in its European (PAL) version, contributed by SunnyBoon, its own download and its own app beside

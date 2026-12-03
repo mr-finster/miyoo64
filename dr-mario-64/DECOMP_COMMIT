@@ -1,0 +1,2 @@
+none: no decompilation is used. Static recompilation of the player's ROM with N64Recomp
+(github.com/N64Recomp/N64Recomp, MIT) at ffb39cdad1da5de07eaaa48bd1db4a89a7986771, fed by our own analysis (tools/drmrecomp).

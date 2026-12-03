@@ -50,6 +50,7 @@ European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong R
 | Banjo-Kazooie | 🧪 Beta (1.0.6) | New: the whole game, the intro compared scene by scene against the N64; known issues in its [README](banjo-kazooie/README.md#known-issues) |
 | Pilotwings 64 | 🧪 Beta (1.0.3) | New: hang glider, rocket belt, gyrocopter and the bonus games, the title music and flight sounds checked against the N64 |
 | The New Tetris | 🧪 Beta (1.0.2) | New: every single-player mode, vs CPU, the Wonders and their 3D scenes, the music |
+| Dr. Mario 64 | 🧪 Beta (1.0.0) | New: every single-player mode, Vs. Computer and the 4-player game; made by static recompilation of your ROM, no decompilation |
 
 Every game has 9 save-state slots plus an auto save, and picks up where you left off after a power-off, also when the Mini sleeps and then powers itself off ([Sleep and wake](docs/SLEEP-AND-WAKE.md)). Super Smash Bros. can take a save from an emulator or a flash cart ([how](super-smash-bros/README_MIYOO.md#bringing-a-save-from-an-emulator-or-a-flash-cart)).
 
@@ -72,6 +73,7 @@ On the Mini v4 and Mini Flip (752x560 screens) every game fills the whole screen
 | Banjo-Kazooie | [banjo-kazooie](banjo-kazooie/) | [banjo.decomp/banjo-kazooie](https://gitlab.com/banjo.decomp/banjo-kazooie) |
 | Pilotwings 64 | [pilotwings-64](pilotwings-64/) | [n64decomp/pw64](https://github.com/n64decomp/pw64) |
 | The New Tetris | [the-new-tetris](the-new-tetris/) | [chris-gilmore/tnt-splat](https://github.com/chris-gilmore/tnt-splat) |
+| Dr. Mario 64 | [dr-mario-64](dr-mario-64/) | No decompilation: your ROM, statically recompiled by [N64Recomp](https://github.com/N64Recomp/N64Recomp) |
 
 Each folder is one game and builds on its own.
 
@@ -112,6 +114,7 @@ Each game checks the dump and refuses any other version (the screen says which o
 | Banjo-Kazooie | `App/BanjoKazooie/` | Banjo-Kazooie (USA), version 1.0 (not 1.1 / Rev A) | `1fe1632098865f639e22c11b9a81ee8f29c75d7a` |
 | Pilotwings 64 | `App/Pilotwings64/` | Pilotwings 64 (USA) | `ec771aedf54ee1b214c25404fb4ec51cfd43191a` |
 | The New Tetris | `App/NewTetris/` | The New Tetris (USA) | `83fff25e82181a6993f28c91b9eeb8430396838b` |
+| Dr. Mario 64 | `App/DrMario64/` | Dr. Mario 64 (USA) | `a130d3622ce40e0158db2da4247101f6e92206fc` |
 
 The SHA-1 is of the big-endian `.z64` byte order; `.v64` and `.n64` dumps of the same ROM are
 converted. Besides `App/<Game>/rom.z64`, each game also looks in `Roms/N64/` and anywhere on the
@@ -263,6 +266,9 @@ Built on the work of the decompilation communities:
   Paper Mario port's handheld layer
 - Banjo-Kazooie: [banjo.decomp/banjo-kazooie](https://gitlab.com/banjo.decomp/banjo-kazooie) (CC0), on the
   GoldenEye 007 port's handheld layer
+- Dr. Mario 64: no decompilation; the player's ROM is statically recompiled by
+  [N64Recomp](https://github.com/N64Recomp/N64Recomp) (Mr-Wiseguy and contributors, MIT), on the Pilotwings 64 port's
+  handheld layer
 
 The renderers descend from the Super Mario 64 PC port's Fast3D, reworked for software rendering.
 Each folder keeps its upstream licence and notice files (`LICENSE`, `LICENSE.md`, `NOTICE.md`);
