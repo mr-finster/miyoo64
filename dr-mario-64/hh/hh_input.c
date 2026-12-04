@@ -80,16 +80,20 @@ void controller_handheld_key(int sym, int down)
 }
 
 #if defined(TARGET_MIYOO)
-/* MENU > CONTROLS: the layout above. */
+/* MENU > CONTROLS: the layout above. What the game does with each button, from its code (checked on the x86 build):
+ * in play it reads A/B (rotate), d-pad left/right/down and any C button (pressed: the landing guide on and off).
+ * L or R pressed in Marathon brings the next viruses up from the bottom at once (0x800718c8: the step's input & 0x30
+ * ends the wait before the next rise, 0x80066bc0). Z only counts as part of Z+L+R+left held
+ * at a game's end, which shows the game's password (0x800658a8: held & 0x2230), and as "any button" to skip. */
 const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_A, MB_A, 0, 0, "ROTATE, OK" },
     { MR_B, MB_B, 0, 0, "ROTATE BACK, CANCEL" },
     { MR_CUP, MB_X, 0, 0, "LANDING GUIDE" },
     { MR_CDOWN, MB_Y, 0, 0, "LANDING GUIDE" },
-    { MR_Z, MB_L2, 0, 0, "Z BUTTON" },
+    { MR_Z, MB_L2, 0, 0, "PASSWORD (Z+L+R+LEFT)" },
     { MR_CRIGHT, MB_R2, 0, 0, "LANDING GUIDE" },
-    { MR_L, MB_L1, 0, 0, "L BUTTON" },
-    { MR_R, MB_R1, 0, 0, "R BUTTON" },
+    { MR_L, MB_L1, 0, 0, "MARATHON: RAISE VIRUSES" },
+    { MR_R, MB_R1, 0, 0, "MARATHON: RAISE VIRUSES" },
     { MR_START, MB_START, 0, 0, "PAUSE, START" },
     { MR_TEXT, MB_SELECT, 0, 0, "HOLD: D-PAD AS STICK" },
     { MR_DPAD, MB_DPAD, 0, 0, "MOVE CAPSULE, MENUS" },
