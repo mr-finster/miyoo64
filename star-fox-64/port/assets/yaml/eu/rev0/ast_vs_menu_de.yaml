@@ -1,0 +1,171 @@
+# EU German Versus: EU overlay tables and IA8 drawing dimensions; remaining objects match complete EN objects.
+:config:
+  segments:
+  - - 12
+    - 13346784
+  header:
+    code:
+    - '#include "assets/ast_vs_menu_de.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aEuVsDe_D_VS_MENU_7001030:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 64
+  height: 9
+  offset: 201326592
+  symbol: aEuVsDe_D_VS_MENU_7001030
+aEuVsDe_aVsTextCorneriaTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 56
+  height: 10
+  offset: 201328512
+  symbol: aEuVsDe_aVsTextCorneriaTex
+aEuVsDe_aVsTextSectorZTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 56
+  height: 10
+  offset: 201329072
+  symbol: aEuVsDe_aVsTextSectorZTex
+aEuVsDe_aVsTextKatinaTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 48
+  height: 10
+  offset: 201329632
+  symbol: aEuVsDe_aVsTextKatinaTex
+aEuVsDe_aVsFoxNameTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 56
+  height: 8
+  offset: 201335360
+  symbol: aEuVsDe_aVsFoxNameTex
+  tlut: 201335808
+aEuVsDe_aVsFoxNameTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 18
+  offset: 201335808
+  symbol: aEuVsDe_aVsFoxNameTLUT
+aEuVsDe_aVsPeppyNameTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 48
+  height: 10
+  offset: 201335856
+  symbol: aEuVsDe_aVsPeppyNameTex
+  tlut: 201336336
+aEuVsDe_aVsPeppyNameTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 18
+  offset: 201336336
+  symbol: aEuVsDe_aVsPeppyNameTLUT
+aEuVsDe_aVsSlippyNameTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 56
+  height: 10
+  offset: 201336384
+  symbol: aEuVsDe_aVsSlippyNameTex
+  tlut: 201336944
+aEuVsDe_aVsSlippyNameTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 18
+  offset: 201336944
+  symbol: aEuVsDe_aVsSlippyNameTLUT
+aEuVsDe_aVsFalcoNameTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 48
+  height: 8
+  offset: 201336992
+  symbol: aEuVsDe_aVsFalcoNameTex
+  tlut: 201337376
+aEuVsDe_aVsFalcoNameTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 18
+  offset: 201337376
+  symbol: aEuVsDe_aVsFalcoNameTLUT
+aEuVsDePromptTex:
+  type: TEXTURE
+  format: IA8
+  offset: 201327168
+  width: 112
+  height: 12
+  ctype: u8
+  symbol: aEuVsDePromptTex
+aEuVsDeCourseTex:
+  type: TEXTURE
+  format: IA8
+  offset: 201330112
+  width: 96
+  height: 13
+  ctype: u8
+  symbol: aEuVsDeCourseTex
+aEuVsDeModeTex:
+  type: TEXTURE
+  format: IA8
+  offset: 201331360
+  width: 80
+  height: 12
+  ctype: u8
+  symbol: aEuVsDeModeTex
+aEuVsDeChoice0Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 201332320
+  width: 40
+  height: 15
+  ctype: u8
+  symbol: aEuVsDeChoice0Tex
+aEuVsDeChoice1Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 201332928
+  width: 40
+  height: 15
+  ctype: u8
+  symbol: aEuVsDeChoice1Tex
+aEuVsDeChoice2Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 201333536
+  width: 40
+  height: 15
+  ctype: u8
+  symbol: aEuVsDeChoice2Tex
+aEuVsDeChoice3Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 201334144
+  width: 40
+  height: 15
+  ctype: u8
+  symbol: aEuVsDeChoice3Tex
+aEuVsDeChoice4Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 201334752
+  width: 40
+  height: 15
+  ctype: u8
+  symbol: aEuVsDeChoice4Tex

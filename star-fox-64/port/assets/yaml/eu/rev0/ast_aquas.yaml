@@ -1,0 +1,1356 @@
+# EU HUD title table and wordwise-verified common US/EU data with relocated segment pointers.
+:config:
+  segments:
+  - - 6
+    - 10252800
+  header:
+    code:
+    - '#include "assets/ast_aquas.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+    - '#include "sf64level.h"'
+    - '#include "sf64event.h"'
+    - '#include "sf64player.h"'
+    - '#include "sf64audio_external.h"'
+    - '#include "sf64mesg.h"'
+aAqTitleCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 96
+  height: 13
+  offset: 100663296
+  symbol: aAqTitleCardTex
+aAqSquidAnim:
+  type: SF64:ANIM
+  offset: 100668788
+  symbol: aAqSquidAnim
+aAqSquidSkel:
+  type: SF64:SKELETON
+  offset: 100669504
+  symbol: aAqSquidSkel
+aAqShellDL:
+  type: GFX
+  offset: 100669600
+  symbol: aAqShellDL
+aAqShellTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100670400
+  symbol: aAqShellTex
+aAqAnglerFishAnim:
+  type: SF64:ANIM
+  offset: 100675768
+  symbol: aAqAnglerFishAnim
+aAqAnglerFishSkel:
+  type: SF64:SKELETON
+  offset: 100676356
+  symbol: aAqAnglerFishSkel
+aAqOysterDL:
+  type: GFX
+  offset: 100677280
+  symbol: aAqOysterDL
+aAqOysterTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 100677608
+  symbol: aAqOysterTex
+  tlut: 100678632
+aAqOysterTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 248
+  offset: 100678632
+  symbol: aAqOysterTLUT
+aAqGaroaDebris4DL:
+  type: GFX
+  offset: 100679136
+  symbol: aAqGaroaDebris4DL
+aAqOysterLimbTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100679840
+  symbol: aAqOysterLimbTex
+aAqGaroaDebrisTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100683328
+  symbol: aAqGaroaDebrisTex1
+aAqDebrisTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100685376
+  symbol: aAqDebrisTex1
+aAqGaroaDebris1DL:
+  type: GFX
+  offset: 100682624
+  symbol: aAqGaroaDebris1DL
+aAqGaroaDebris7DL:
+  type: GFX
+  offset: 100685888
+  symbol: aAqGaroaDebris7DL
+aAqGaroaDebris10DL:
+  type: GFX
+  offset: 100686720
+  symbol: aAqGaroaDebris10DL
+aAqSculpinAnim:
+  type: SF64:ANIM
+  offset: 100688868
+  symbol: aAqSculpinAnim
+aAqSculpinSkel:
+  type: SF64:SKELETON
+  offset: 100689168
+  symbol: aAqSculpinSkel
+aAqGaroaDebrisTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100690928
+  symbol: aAqGaroaDebrisTex2
+aAqAnglerFishTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100692976
+  symbol: aAqAnglerFishTex1
+aAqAnglerFishDebris8DL:
+  type: GFX
+  offset: 100695024
+  symbol: aAqAnglerFishDebris8DL
+aAqAnglerFishTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100695560
+  symbol: aAqAnglerFishTex2
+aAqOysterLimb2DL:
+  type: GFX
+  offset: 100697616
+  symbol: aAqOysterLimb2DL
+aAqSculpinDebris6DL:
+  type: GFX
+  offset: 100698112
+  symbol: aAqSculpinDebris6DL
+aAqSculpinDebrisTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100698616
+  symbol: aAqSculpinDebrisTex1
+aAqAnglerFishLimb7Tex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 32
+  offset: 100682368
+  symbol: aAqAnglerFishLimb7Tex
+aAqSculpinDebrisTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100699128
+  symbol: aAqSculpinDebrisTex2
+aAqStarfishDL:
+  type: GFX
+  offset: 100701184
+  symbol: aAqStarfishDL
+aAqRedGradientTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100702552
+  symbol: aAqRedGradientTex
+  tlut: 100702808
+aAqRedGradientTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 224
+  offset: 100702808
+  symbol: aAqRedGradientTLUT
+aAqAlgaeTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100703256
+  symbol: aAqAlgaeTex
+aAqSculpinDebris8DL:
+  type: GFX
+  offset: 100705312
+  symbol: aAqSculpinDebris8DL
+aAqOysterInnerTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 100705976
+  symbol: aAqOysterInnerTex
+  tlut: 100707000
+aAqOysterInnerTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 248
+  offset: 100707000
+  symbol: aAqOysterInnerTLUT
+aAqDebrisDL:
+  type: GFX
+  offset: 100707504
+  symbol: aAqDebrisDL
+aAqSculpinDebris3DL:
+  type: GFX
+  offset: 100708112
+  symbol: aAqSculpinDebris3DL
+aAqSculpinDebris7DL:
+  type: GFX
+  offset: 100708272
+  symbol: aAqSculpinDebris7DL
+aAqSculpinDebris4DL:
+  type: GFX
+  offset: 100708784
+  symbol: aAqSculpinDebris4DL
+aAqSculpinDebris2DL:
+  type: GFX
+  offset: 100709072
+  symbol: aAqSculpinDebris2DL
+aAqSculpinDebris1DL:
+  type: GFX
+  offset: 100709232
+  symbol: aAqSculpinDebris1DL
+aAqSculpinDebris5DL:
+  type: GFX
+  offset: 100709376
+  symbol: aAqSculpinDebris5DL
+aAqGroundDL:
+  type: GFX
+  offset: 100709792
+  symbol: aAqGroundDL
+aAqGroundTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100709880
+  symbol: aAqGroundTex
+aAqAnglerFishDebris5DL:
+  type: GFX
+  offset: 100714416
+  symbol: aAqAnglerFishDebris5DL
+aAqFishGroupTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100712360
+  symbol: aAqFishGroupTex
+aAqTunnel2DL:
+  type: GFX
+  offset: 100715024
+  symbol: aAqTunnel2DL
+aAqGenericTex1:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 100716480
+  symbol: aAqGenericTex1
+  tlut: 100717504
+aAqGenericTex2:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 248
+  offset: 100717504
+  symbol: aAqGenericTex2
+aAqWallTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 100718000
+  symbol: aAqWallTex
+  tlut: 100719024
+aAqWallTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 104
+  offset: 100719024
+  symbol: aAqWallTLUT
+aAqAnglerFishDebris4DL:
+  type: GFX
+  offset: 100719232
+  symbol: aAqAnglerFishDebris4DL
+aAqAnglerFishDebris6DL:
+  type: GFX
+  offset: 100720160
+  symbol: aAqAnglerFishDebris6DL
+aAqAnglerFishDebris1DL:
+  type: GFX
+  offset: 100720432
+  symbol: aAqAnglerFishDebris1DL
+aAqAnglerFishDebris2DL:
+  type: GFX
+  offset: 100721072
+  symbol: aAqAnglerFishDebris2DL
+aAqAnglerFishDebris3DL:
+  type: GFX
+  offset: 100721312
+  symbol: aAqAnglerFishDebris3DL
+aAqAnglerFishDebris9DL:
+  type: GFX
+  offset: 100721552
+  symbol: aAqAnglerFishDebris9DL
+aAqBlueMarineTorpedoDL:
+  type: GFX
+  offset: 100722192
+  symbol: aAqBlueMarineTorpedoDL
+aAqBlueMarineTorpedoTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100723160
+  symbol: aAqBlueMarineTorpedoTex
+aAqAnglerFishDebris7DL:
+  type: GFX
+  offset: 100723680
+  symbol: aAqAnglerFishDebris7DL
+aAqFishGroupSkelTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100724216
+  symbol: aAqFishGroupSkelTex1
+aAqWall1DL:
+  type: GFX
+  offset: 100726944
+  symbol: aAqWall1DL
+aAqBump2DL:
+  type: GFX
+  offset: 100727168
+  symbol: aAqBump2DL
+aAqGaroaDebris9DL:
+  type: GFX
+  offset: 100727488
+  symbol: aAqGaroaDebris9DL
+aAqUnusedTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100727856
+  symbol: aAqUnusedTex1
+aAqGaroaDebris1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100729904
+  symbol: aAqGaroaDebris1Tex
+aAqDebrisTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100731952
+  symbol: aAqDebrisTex2
+aAqDebrisTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100734000
+  symbol: aAqDebrisTex3
+aAqSquidDebrisTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100736048
+  symbol: aAqSquidDebrisTex1
+aAqJellyfishCurrentDL:
+  type: GFX
+  offset: 100738096
+  symbol: aAqJellyfishCurrentDL
+aAqJellyfishCurrentDstVTX:
+  type: VTX
+  count: 38
+  offset: 100738312
+  symbol: aAqJellyfishCurrentDstVTX
+aAqJellyfishCurrentTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100738920
+  symbol: aAqJellyfishCurrentTex
+aAqTunnel1DL:
+  type: GFX
+  offset: 100739440
+  symbol: aAqTunnel1DL
+aAqRoofDL:
+  type: GFX
+  offset: 100739968
+  symbol: aAqRoofDL
+aAqStoneColumnTex2:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 64
+  offset: 100741432
+  symbol: aAqStoneColumnTex2
+  tlut: 100742456
+aAqStoneColumnTLUT2:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 248
+  offset: 100742456
+  symbol: aAqStoneColumnTLUT2
+aAqStoneColumnTex3:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100742952
+  symbol: aAqStoneColumnTex3
+  tlut: 100743208
+aAqStoneColumnTLUT3:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 136
+  offset: 100743208
+  symbol: aAqStoneColumnTLUT3
+aAqStoneColumnTex1:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 100743480
+  symbol: aAqStoneColumnTex1
+  tlut: 100744504
+aAqStoneColumnTLUT1:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 240
+  offset: 100744504
+  symbol: aAqStoneColumnTLUT1
+aAqFishGroupAnim:
+  type: SF64:ANIM
+  offset: 100745328
+  symbol: aAqFishGroupAnim
+aAqFishGroupSkel1:
+  type: SF64:SKELETON
+  offset: 100745564
+  symbol: aAqFishGroupSkel1
+aAqFishGroupSkel2:
+  type: SF64:SKELETON
+  offset: 100745820
+  symbol: aAqFishGroupSkel2
+aAqStoneColumnTopDL:
+  type: GFX
+  offset: 100745856
+  symbol: aAqStoneColumnTopDL
+aAqStoneColumnTex4:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 32
+  offset: 100747088
+  symbol: aAqStoneColumnTex4
+  tlut: 100747600
+aAqStoneColumnTLUT4:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 184
+  offset: 100747600
+  symbol: aAqStoneColumnTLUT4
+aAqStoneColumnBottomDL:
+  type: GFX
+  offset: 100747968
+  symbol: aAqStoneColumnBottomDL
+aAqStoneColumnAnim:
+  type: SF64:ANIM
+  offset: 100749000
+  symbol: aAqStoneColumnAnim
+aAqStoneColumnSkel:
+  type: SF64:SKELETON
+  offset: 100749204
+  symbol: aAqStoneColumnSkel
+aAqStoneColumnDL:
+  type: GFX
+  offset: 100749232
+  symbol: aAqStoneColumnDL
+aAqStoneColumnDebrisDL:
+  type: GFX
+  offset: 100750144
+  symbol: aAqStoneColumnDebrisDL
+aAqOysterLimb3DL:
+  type: GFX
+  offset: 100751200
+  symbol: aAqOysterLimb3DL
+aAqOysterLimb5DL:
+  type: GFX
+  offset: 100751584
+  symbol: aAqOysterLimb5DL
+aAqBoulderDL:
+  type: GFX
+  offset: 100751968
+  symbol: aAqBoulderDL
+aAqUnused1DL:
+  type: GFX
+  offset: 100753088
+  symbol: aAqUnused1DL
+aAqUnused1DLTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100753288
+  symbol: aAqUnused1DLTex
+  tlut: 100753544
+aAqUnused1DLTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 152
+  offset: 100753544
+  symbol: aAqUnused1DLTLUT
+aAqArchDL:
+  type: GFX
+  offset: 100753856
+  symbol: aAqArchDL
+aAqSanadaTailDL:
+  type: GFX
+  offset: 100755552
+  symbol: aAqSanadaTailDL
+aAqSanadaHeadDL:
+  type: GFX
+  offset: 100756096
+  symbol: aAqSanadaHeadDL
+aAqBacoonSkelTex1:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100763240
+  symbol: aAqBacoonSkelTex1
+  tlut: 100763496
+aAqBacoonSkelTex2:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 64
+  offset: 100763496
+  symbol: aAqBacoonSkelTex2
+aAqUnusedBacoonMuscleDL:
+  type: GFX
+  offset: 100765904
+  symbol: aAqUnusedBacoonMuscleDL
+aAqBacoonMuscleVTX1:
+  type: VTX
+  count: 64
+  offset: 100766472
+  symbol: aAqBacoonMuscleVTX1
+aAqBacoonMuscleVTX2:
+  type: VTX
+  count: 64
+  offset: 100767496
+  symbol: aAqBacoonMuscleVTX2
+aAqBacoonMuscleVTX3:
+  type: VTX
+  count: 28
+  offset: 100768520
+  symbol: aAqBacoonMuscleVTX3
+aAqBacoonMuscleTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100768968
+  symbol: aAqBacoonMuscleTex
+  tlut: 100769224
+aAqBacoonMuscleTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 200
+  offset: 100769224
+  symbol: aAqBacoonMuscleTLUT
+aAqBarnacle2DL:
+  type: GFX
+  offset: 100769632
+  symbol: aAqBarnacle2DL
+aAqBarnacle3DL:
+  type: GFX
+  offset: 100770576
+  symbol: aAqBarnacle3DL
+aAqBarnacleTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100771512
+  symbol: aAqBarnacleTex
+  tlut: 100771768
+aAqBarnacleTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 168
+  offset: 100771768
+  symbol: aAqBarnacleTLUT
+aAqBarnacle1DL:
+  type: GFX
+  offset: 100772112
+  symbol: aAqBarnacle1DL
+aAqBacoonSkelTex3:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 100773272
+  symbol: aAqBacoonSkelTex3
+  tlut: 100774296
+aAqBacoonSkelTex3TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 248
+  offset: 100774296
+  symbol: aAqBacoonSkelTex3TLUT
+aAqBacoonSkelTex4:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100776192
+  symbol: aAqBacoonSkelTex4
+  tlut: 100776448
+aAqBacoonSkelTex4TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 64
+  offset: 100776448
+  symbol: aAqBacoonSkelTex4TLUT
+aAqBackdropIntroDL:
+  type: GFX
+  offset: 100776576
+  symbol: aAqBackdropIntroDL
+aAqBackdropIntroTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100780960
+  symbol: aAqBackdropTex
+aAqBackdropDL:
+  type: GFX
+  offset: 100780816
+  symbol: aAqBackdropDL
+aAqBackdropTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100776720
+  symbol: aAqBackdropIntroTex
+aAqCoralDebris5DL:
+  type: GFX
+  offset: 100785056
+  symbol: aAqCoralDebris5DL
+aAqSeaweedAnim2:
+  type: SF64:ANIM
+  offset: 100788448
+  symbol: aAqSeaweedAnim2
+aAqCoralReef2DL:
+  type: GFX
+  offset: 100788464
+  symbol: aAqCoralReef2DL
+aAqCoralReef1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100789376
+  symbol: aAqCoralReef1Tex
+aAqOysterLimb1DL:
+  type: GFX
+  offset: 100791424
+  symbol: aAqOysterLimb1DL
+aAqCoralAnim:
+  type: SF64:ANIM
+  offset: 100792056
+  symbol: aAqCoralAnim
+aAqCoralSkel:
+  type: SF64:SKELETON
+  offset: 100792388
+  symbol: aAqCoralSkel
+aAqCoralDebris1DL:
+  type: GFX
+  offset: 100792432
+  symbol: aAqCoralDebris1DL
+aAqCoralDebris2DL:
+  type: GFX
+  offset: 100793728
+  symbol: aAqCoralDebris2DL
+aAqCoralDebris3DL:
+  type: GFX
+  offset: 100795072
+  symbol: aAqCoralDebris3DL
+aAqCoralDebris4DL:
+  type: GFX
+  offset: 100796416
+  symbol: aAqCoralDebris4DL
+aAqSeaweedAnim1:
+  type: SF64:ANIM
+  offset: 100799696
+  symbol: aAqSeaweedAnim1
+aAqSeaweedSkel:
+  type: SF64:SKELETON
+  offset: 100800252
+  symbol: aAqSeaweedSkel
+aAqSeaweedSkelTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100801256
+  symbol: aAqSeaweedSkelTex
+aAqBoulderTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 100803304
+  symbol: aAqBoulderTex
+  tlut: 100804328
+aAqBoulderTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 232
+  offset: 100804328
+  symbol: aAqBoulderTLUT
+aAqOysterAnim:
+  type: SF64:ANIM
+  offset: 100805292
+  symbol: aAqOysterAnim
+aAqOysterSkel:
+  type: SF64:SKELETON
+  offset: 100805496
+  symbol: aAqOysterSkel
+aAqSanadaBodyBallDL:
+  type: GFX
+  offset: 100805536
+  symbol: aAqSanadaBodyBallDL
+aAqSanadaTex1:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 100805672
+  symbol: aAqSanadaTex1
+  tlut: 100806696
+aAqSanadaTex1TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 248
+  offset: 100806696
+  symbol: aAqSanadaTex1TLUT
+aAqSanadaTex2:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100807192
+  symbol: aAqSanadaTex2
+  tlut: 100807448
+aAqSanadaTex2TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 152
+  offset: 100807448
+  symbol: aAqSanadaTex2TLUT
+aAqPearlTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100807752
+  symbol: aAqPearlTex
+aAqCoralReef1DL:
+  type: GFX
+  offset: 100809808
+  symbol: aAqCoralReef1DL
+aAqJellyfishAnim:
+  type: SF64:ANIM
+  offset: 100811280
+  symbol: aAqJellyfishAnim
+aAqJellyfishSkel:
+  type: SF64:SKELETON
+  offset: 100811676
+  symbol: aAqJellyfishSkel
+aAqJellyfishDebris1DL:
+  type: GFX
+  offset: 100811728
+  symbol: aAqJellyfishDebris1DL
+aAqJellyfishDebris5DL:
+  type: GFX
+  offset: 100812304
+  symbol: aAqJellyfishDebris5DL
+aAqJellyfishDebris2DL:
+  type: GFX
+  offset: 100812800
+  symbol: aAqJellyfishDebris2DL
+aAqJellyfishDebris4DL:
+  type: GFX
+  offset: 100813120
+  symbol: aAqJellyfishDebris4DL
+aAqSanadaBodyBallTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100813256
+  symbol: aAqSanadaBodyBallTex
+aAqJellyfishDebrisTex:
+  type: TEXTURE
+  ctype: u16
+  format: IA16
+  width: 16
+  height: 16
+  offset: 100815304
+  symbol: aAqJellyfishDebrisTex
+aAqUnusedTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 100815816
+  symbol: aAqUnusedTex2
+aAqJellyfishDebris3DL:
+  type: GFX
+  offset: 100815952
+  symbol: aAqJellyfishDebris3DL
+aAqPearlDL:
+  type: GFX
+  offset: 100816096
+  symbol: aAqPearlDL
+aAqGaroaGuardAnim:
+  type: SF64:ANIM
+  offset: 100817424
+  symbol: aAqGaroaGuardAnim
+aAqGaroaSkel:
+  type: SF64:SKELETON
+  offset: 100817852
+  symbol: aAqGaroaSkel
+aAqSpindlyFishAnim:
+  type: SF64:ANIM
+  offset: 100821884
+  symbol: aAqSpindlyFishAnim
+aAqSpindlyFishSkel:
+  type: SF64:SKELETON
+  offset: 100822664
+  symbol: aAqSpindlyFishSkel
+aAqSpindlyFishDebris1DL:
+  type: GFX
+  offset: 100822768
+  symbol: aAqSpindlyFishDebris1DL
+aAqSpindlyFishDebris2DL:
+  type: GFX
+  offset: 100823360
+  symbol: aAqSpindlyFishDebris2DL
+aAqSpindlyFishDebris3DL:
+  type: GFX
+  offset: 100824032
+  symbol: aAqSpindlyFishDebris3DL
+aAqSpindlyFishDebris13DL:
+  type: GFX
+  offset: 100824704
+  symbol: aAqSpindlyFishDebris13DL
+aAqSpindlyFishDebris12DL:
+  type: GFX
+  offset: 100824848
+  symbol: aAqSpindlyFishDebris12DL
+aAqSpindlyFishDebris11DL:
+  type: GFX
+  offset: 100824992
+  symbol: aAqSpindlyFishDebris11DL
+aAqSpindlyFishDebris10DL:
+  type: GFX
+  offset: 100825136
+  symbol: aAqSpindlyFishDebris10DL
+aAqSpindlyFishDebris8DL:
+  type: GFX
+  offset: 100825280
+  symbol: aAqSpindlyFishDebris8DL
+aAqSpindlyFishDebris9DL:
+  type: GFX
+  offset: 100825424
+  symbol: aAqSpindlyFishDebris9DL
+aAqSpindlyFishDebris15DL:
+  type: GFX
+  offset: 100825584
+  symbol: aAqSpindlyFishDebris15DL
+aAqSpindlyFishDebris6DL:
+  type: GFX
+  offset: 100826560
+  symbol: aAqSpindlyFishDebris6DL
+aAqSpindlyFishDebris7DL:
+  type: GFX
+  offset: 100826704
+  symbol: aAqSpindlyFishDebris7DL
+aAqSpindlyFishDebris14DL:
+  type: GFX
+  offset: 100826864
+  symbol: aAqSpindlyFishDebris14DL
+aAqSpindlyFishDebris4DL:
+  type: GFX
+  offset: 100827520
+  symbol: aAqSpindlyFishDebris4DL
+aAqSpindlyFishDebris5DL:
+  type: GFX
+  offset: 100827808
+  symbol: aAqSpindlyFishDebris5DL
+aAqGaroaDebris8DL:
+  type: GFX
+  offset: 100828096
+  symbol: aAqGaroaDebris8DL
+aAqGaroaDebris2DL:
+  type: GFX
+  offset: 100828960
+  symbol: aAqGaroaDebris2DL
+aAqGaroaDebris3DL:
+  type: GFX
+  offset: 100829744
+  symbol: aAqGaroaDebris3DL
+aAqGaroaDebris5DL:
+  type: GFX
+  offset: 100830416
+  symbol: aAqGaroaDebris5DL
+aAqGaroaDebris6DL:
+  type: GFX
+  offset: 100831200
+  symbol: aAqGaroaDebris6DL
+aAqSquidDebris3DL:
+  type: GFX
+  offset: 100831872
+  symbol: aAqSquidDebris3DL
+aAqSquidDebris13DL:
+  type: GFX
+  offset: 100832160
+  symbol: aAqSquidDebris13DL
+aAqSquidDebris12DL:
+  type: GFX
+  offset: 100832528
+  symbol: aAqSquidDebris12DL
+aAqSquidDebris8DL:
+  type: GFX
+  offset: 100833760
+  symbol: aAqSquidDebris8DL
+aAqSquidDebris9DL:
+  type: GFX
+  offset: 100834128
+  symbol: aAqSquidDebris9DL
+aAqSquidDebris2DL:
+  type: GFX
+  offset: 100834368
+  symbol: aAqSquidDebris2DL
+aAqSquidDebris5DL:
+  type: GFX
+  offset: 100834512
+  symbol: aAqSquidDebris5DL
+aAqSquidDebris4DL:
+  type: GFX
+  offset: 100834752
+  symbol: aAqSquidDebris4DL
+aAqSquidDebris1DL:
+  type: GFX
+  offset: 100835120
+  symbol: aAqSquidDebris1DL
+aAqSquidDebris10DL:
+  type: GFX
+  offset: 100835264
+  symbol: aAqSquidDebris10DL
+aAqSquidDebris11DL:
+  type: GFX
+  offset: 100835632
+  symbol: aAqSquidDebris11DL
+aAqSquidDebris6DL:
+  type: GFX
+  offset: 100835872
+  symbol: aAqSquidDebris6DL
+aAqSquidDebris7DL:
+  type: GFX
+  offset: 100836240
+  symbol: aAqSquidDebris7DL
+aAqGaroaAttackAnim:
+  type: SF64:ANIM
+  offset: 100841144
+  symbol: aAqGaroaAttackAnim
+aAqWaterSurfaceDL:
+  type: GFX
+  offset: 100841168
+  symbol: aAqWaterSurfaceDL
+aAqWaterTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100841296
+  symbol: aAqWaterTex1
+aAqRockDL:
+  type: GFX
+  offset: 100843344
+  symbol: aAqRockDL
+aAqUnusedUnkAnim:
+  type: SF64:ANIM
+  offset: 100844644
+  symbol: aAqUnusedUnkAnim
+aAqBacoonSkel:
+  type: SF64:SKELETON
+  offset: 100845552
+  symbol: aAqBacoonSkel
+aAqBristlenoseAnim:
+  type: SF64:ANIM
+  offset: 100846104
+  symbol: aAqBristlenoseAnim
+aAqBristlenoseSkel:
+  type: SF64:SKELETON
+  offset: 100846244
+  symbol: aAqBristlenoseSkel
+aAqUnusedWater1DL:
+  type: GFX
+  offset: 100846272
+  symbol: aAqUnusedWater1DL
+aAqUnusedWater2DL:
+  type: GFX
+  offset: 100846360
+  symbol: aAqUnusedWater2DL
+aAqUnusedWater1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100846576
+  symbol: aAqUnusedWater1Tex
+aAqUnusedWater2Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100848624
+  symbol: aAqUnusedWater2Tex
+aAqBristlenoseTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100852920
+  symbol: aAqBristlenoseTex2
+aAqBristlenoseTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100853432
+  symbol: aAqBristlenoseTex3
+aAqBristlenoseTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100853944
+  symbol: aAqBristlenoseTex4
+aAqBristlenoseTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100854456
+  symbol: aAqBristlenoseTex1
+aAqEnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 100855760
+  symbol: aAqEnvSetup
+aAqCsEnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 100855828
+  symbol: aAqCsEnvSetup
+aAqLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100855896
+  symbol: aAqLevelObjects
+aAqEventScript:
+  type: SF64:SCRIPT
+  offset: 100864840
+  symbol: aAqEventScript
+aBoss301Hitbox:
+  type: SF64:HITBOX
+  offset: 100865440
+  symbol: aBoss301Hitbox
+aAqShellHitbox:
+  type: SF64:HITBOX
+  offset: 100865444
+  symbol: aAqShellHitbox
+aAqStarfishHitbox:
+  type: SF64:HITBOX
+  offset: 100865472
+  symbol: aAqStarfishHitbox
+aAqOysterEvHitbox:
+  type: SF64:HITBOX
+  offset: 100865500
+  symbol: aAqOysterEvHitbox
+aAqUnusedHitbox1:
+  type: SF64:HITBOX
+  offset: 100865528
+  symbol: aAqUnusedHitbox1
+aAqUnusedHitbox2:
+  type: SF64:HITBOX
+  offset: 100865596
+  symbol: aAqUnusedHitbox2
+aAqActor188Hitbox:
+  type: SF64:HITBOX
+  offset: 100865648
+  symbol: aAqActor188Hitbox
+aAqSanadaHitbox:
+  type: SF64:HITBOX
+  offset: 100865676
+  symbol: aAqSanadaHitbox
+aAqBacoonMuscleHitbox:
+  type: SF64:HITBOX
+  offset: 100865704
+  symbol: aAqBacoonMuscleHitbox
+aAqBacconBarnacleHitbox:
+  type: SF64:HITBOX
+  offset: 100865748
+  symbol: aAqBacconBarnacleHitbox
+aAqCoralReef1Hitbox:
+  type: SF64:HITBOX
+  offset: 100865776
+  symbol: aAqCoralReef1Hitbox
+aAqTunnel1Hitbox:
+  type: SF64:HITBOX
+  offset: 100865804
+  symbol: aAqTunnel1Hitbox
+aAqStoneColumnHitbox:
+  type: SF64:HITBOX
+  offset: 100865968
+  symbol: aAqStoneColumnHitbox
+aAqStoneColumn1Hitbox:
+  type: SF64:HITBOX
+  offset: 100865996
+  symbol: aAqStoneColumn1Hitbox
+aAqStoneColumn2Hitbox:
+  type: SF64:HITBOX
+  offset: 100866024
+  symbol: aAqStoneColumn2Hitbox
+aAqArchHitbox:
+  type: SF64:HITBOX
+  offset: 100866052
+  symbol: aAqArchHitbox
+aAqCoralReef2Hitbox:
+  type: SF64:HITBOX
+  offset: 100866184
+  symbol: aAqCoralReef2Hitbox
+aAqRockHitbox:
+  type: SF64:HITBOX
+  offset: 100866212
+  symbol: aAqRockHitbox
+aAqWall1Hitbox:
+  type: SF64:HITBOX
+  offset: 100866240
+  symbol: aAqWall1Hitbox
+aAqRoofHitbox:
+  type: SF64:HITBOX
+  offset: 100866268
+  symbol: aAqRoofHitbox
+aAqTunnel2Hitbox:
+  type: SF64:HITBOX
+  offset: 100866296
+  symbol: aAqTunnel2Hitbox
+aAqBacoonHitbox:
+  type: SF64:HITBOX
+  offset: 100866564
+  symbol: aAqBacoonHitbox
+aAqAnglerFishHitbox:
+  type: SF64:HITBOX
+  offset: 100867624
+  symbol: aAqAnglerFishHitbox
+aAqGaroaHitbox:
+  type: SF64:HITBOX
+  offset: 100867676
+  symbol: aAqGaroaHitbox
+aAqSculpinHitbox:
+  type: SF64:HITBOX
+  offset: 100867728
+  symbol: aAqSculpinHitbox
+aAqSpindlyFishHitbox:
+  type: SF64:HITBOX
+  offset: 100867804
+  symbol: aAqSpindlyFishHitbox
+aAqSquidRotHitbox:
+  type: SF64:HITBOX
+  offset: 100867856
+  symbol: aAqSquidRotHitbox
+aAqSquidHitbox:
+  type: SF64:HITBOX
+  offset: 100867900
+  symbol: aAqSquidHitbox
+aAqOysterHitbox1:
+  type: SF64:HITBOX
+  offset: 100867928
+  symbol: aAqOysterHitbox1
+aAqOysterHitbox2:
+  type: SF64:HITBOX
+  offset: 100867956
+  symbol: aAqOysterHitbox2
+aAqBoulderHitbox1:
+  type: SF64:HITBOX
+  offset: 100867984
+  symbol: aAqBoulderHitbox1
+aAqBoulderHitbox2:
+  type: SF64:HITBOX
+  offset: 100868012
+  symbol: aAqBoulderHitbox2
+aAqCoralHitbox:
+  type: SF64:HITBOX
+  offset: 100868040
+  symbol: aAqCoralHitbox
+aAqJellyfishHitbox:
+  type: SF64:HITBOX
+  offset: 100868068
+  symbol: aAqJellyfishHitbox
+aAqFishGroupHitbox:
+  type: SF64:HITBOX
+  offset: 100868096
+  symbol: aAqFishGroupHitbox
+aAqWaterTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100868124
+  symbol: aAqWaterTex2
+aAqJellyfishCurrentSrcVTX:
+  type: VTX
+  count: 34
+  offset: 100870176
+  symbol: aAqJellyfishCurrentSrcVTX
+aAqTriangle1:
+  type: SF64:TRIANGLE
+  count: 8
+  offset: 100870720
+  symbol: aAqTriangle1
+  mesh_symbol: D_AQ_OFFSET
+  mesh_count: 2
+aAqTriangle2:
+  type: SF64:TRIANGLE
+  count: 30
+  offset: 100870984
+  symbol: aAqTriangle2
+  mesh_symbol: D_AQ_OFFSET
+aAqTriangle3:
+  type: SF64:TRIANGLE
+  count: 28
+  offset: 100871704
+  symbol: aAqTriangle3
+  mesh_symbol: D_AQ_OFFSET
+aAquasEuTitleATex:
+  type: TEXTURE
+  format: IA8
+  offset: 100664544
+  width: 96
+  height: 13
+  ctype: u8
+  symbol: aAquasEuTitleATex
+aAquasEuTitleBTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100665792
+  width: 112
+  height: 13
+  ctype: u8
+  symbol: aAquasEuTitleBTex

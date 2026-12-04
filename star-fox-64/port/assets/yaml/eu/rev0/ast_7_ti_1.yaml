@@ -1,0 +1,512 @@
+# EU first three title textures match ast_titania; remainder has validated segment-7 relocation by 0x1500.
+:config:
+  segments:
+  - - 7
+    - 9932576
+  header:
+    code:
+    - '#include "assets/ast_7_ti_1.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aTi1TitleCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 96
+  height: 28
+  offset: 117440512
+  symbol: aTi1TitleCardTex
+  tlut: 117450248
+aTi1Pillar2DL:
+  type: GFX
+  offset: 117448576
+  symbol: aTi1Pillar2DL
+aTi1PillarTex1:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 117449224
+  symbol: aTi1PillarTex1
+  tlut: 117450248
+aTi1PillarTex1TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 176
+  offset: 117450248
+  symbol: aTi1PillarTex1TLUT
+aTi1PillarTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 117450600
+  symbol: aTi1PillarTex2
+aTi1Pillar1DL:
+  type: GFX
+  offset: 117454704
+  symbol: aTi1Pillar1DL
+aTi1DesertCrawlerHeadCoverDL:
+  type: GFX
+  offset: 117455248
+  symbol: aTi1DesertCrawlerHeadCoverDL
+aTi1DesertCrawlerTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117455920
+  symbol: aTi1DesertCrawlerTex1
+aTi1DesertCrawlerSkelLimb13DL:
+  type: GFX
+  offset: 117456432
+  symbol: aTi1DesertCrawlerSkelLimb13DL
+aTi1DesertCrawlerTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 117457288
+  symbol: aTi1DesertCrawlerTex3
+aTi1DesertCrawlerTex2:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 117459336
+  symbol: aTi1DesertCrawlerTex2
+  tlut: 117460360
+aTi1DesertCrawlerTex2TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 256
+  offset: 117460360
+  symbol: aTi1DesertCrawlerTex2TLUT
+aTi1DesertCrawlerSkelLimb6DL:
+  type: GFX
+  offset: 117460880
+  symbol: aTi1DesertCrawlerSkelLimb6DL
+aTi1DesertCrawlerSkelLimb2DL:
+  type: GFX
+  offset: 117461328
+  symbol: aTi1DesertCrawlerSkelLimb2DL
+aTi1DesertCrawlerSkelLimb3DL:
+  type: GFX
+  offset: 117461808
+  symbol: aTi1DesertCrawlerSkelLimb3DL
+aTi1DesertCrawlerSkelLimb8DL:
+  type: GFX
+  offset: 117462208
+  symbol: aTi1DesertCrawlerSkelLimb8DL
+aTi1EnemyTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117462640
+  symbol: aTi1EnemyTex4
+aTi1DesertCrawlerSkelLimb4DL:
+  type: GFX
+  offset: 117463152
+  symbol: aTi1DesertCrawlerSkelLimb4DL
+aTi1DesertCrawlerSkelLimb5DL:
+  type: GFX
+  offset: 117463648
+  symbol: aTi1DesertCrawlerSkelLimb5DL
+aTi1DesertRoverSkelLimb1DL:
+  type: GFX
+  offset: 117464192
+  symbol: aTi1DesertRoverSkelLimb1DL
+aTi1DesertRoverTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117464736
+  symbol: aTi1DesertRoverTex3
+aTi1BomberSkelLimb1DL:
+  type: GFX
+  offset: 117465248
+  symbol: aTi1BomberSkelLimb1DL
+aTi1BomberTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117465976
+  symbol: aTi1BomberTex1
+aTi1EnemyTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117466488
+  symbol: aTi1EnemyTex1
+aTi1DesertCrawlerSkelLimb1DL:
+  type: GFX
+  offset: 117467008
+  symbol: aTi1DesertCrawlerSkelLimb1DL
+aTi1DesertCrawlerSkelLimb7DL:
+  type: GFX
+  offset: 117467424
+  symbol: aTi1DesertCrawlerSkelLimb7DL
+aTi1DesertCrawlerAnim3:
+  type: SF64:ANIM
+  offset: 117472452
+  symbol: aTi1DesertCrawlerAnim3
+aTi1DesertCrawlerSkel:
+  type: SF64:SKELETON
+  offset: 117472912
+  symbol: aTi1DesertCrawlerSkel
+aTi1DesertCrawlerAnim5:
+  type: SF64:ANIM
+  offset: 117474420
+  symbol: aTi1DesertCrawlerAnim5
+aTi1DesertCrawlerAnim4:
+  type: SF64:ANIM
+  offset: 117474864
+  symbol: aTi1DesertCrawlerAnim4
+aTi1DesertCrawlerAnim2:
+  type: SF64:ANIM
+  offset: 117475124
+  symbol: aTi1DesertCrawlerAnim2
+aTi1DesertCrawlerAnim1:
+  type: SF64:ANIM
+  offset: 117475388
+  symbol: aTi1DesertCrawlerAnim1
+aTi1SkullDL:
+  type: GFX
+  offset: 117475408
+  symbol: aTi1SkullDL
+aTi1SkullTex1:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 117477296
+  symbol: aTi1SkullTex1
+  tlut: 117478320
+aTi1SkullTex1TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 240
+  offset: 117478320
+  symbol: aTi1SkullTex1TLUT
+aTi1EnemyTex9:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 117478800
+  symbol: aTi1EnemyTex9
+  tlut: 117479824
+aTi1EnemyTex9TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 248
+  offset: 117479824
+  symbol: aTi1EnemyTex9TLUT
+aTi1SkullTex2:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 117480320
+  symbol: aTi1SkullTex2
+  tlut: 117479824
+aTi1SkullTex2TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 216
+  offset: 117480576
+  symbol: aTi1SkullTex2TLUT
+aTi1DelphorHeadDL:
+  type: GFX
+  offset: 117481008
+  symbol: aTi1DelphorHeadDL
+aTi1EnemyTex7:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117482000
+  symbol: aTi1EnemyTex7
+aTi1EnemyTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117482512
+  symbol: aTi1EnemyTex3
+aTiDelphorTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117483024
+  symbol: aTiDelphorTex1
+aTi1EnemyTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117483536
+  symbol: aTi1EnemyTex2
+aTi1DelphorHeadCoverDL:
+  type: GFX
+  offset: 117484048
+  symbol: aTi1DelphorHeadCoverDL
+aTi1EnemyTex6:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117484504
+  symbol: aTi1EnemyTex6
+aTi1DelphorDL:
+  type: GFX
+  offset: 117485024
+  symbol: aTi1DelphorDL
+aTi1DesertRoverTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117485656
+  symbol: aTi1DesertRoverTex1
+aTi1Bomb1DL:
+  type: GFX
+  offset: 117486176
+  symbol: aTi1Bomb1DL
+aTi1EnemyTex5:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 117487248
+  symbol: aTi1EnemyTex5
+aTi1Bomb2DL:
+  type: GFX
+  offset: 117489296
+  symbol: aTi1Bomb2DL
+aTi1BombTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 16
+  offset: 117489624
+  symbol: aTi1BombTex
+  tlut: 117489752
+aTi1BombTexTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 8
+  offset: 117489752
+  symbol: aTi1BombTexTLUT
+aTi1LandmineDL:
+  type: GFX
+  offset: 117489776
+  symbol: aTi1LandmineDL
+aTi1LandmineTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 117490600
+  symbol: aTi1LandmineTex
+aTi1DesertRoverSkelLimb3DL:
+  type: GFX
+  offset: 117490736
+  symbol: aTi1DesertRoverSkelLimb3DL
+aTi1DesertRoverTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117492408
+  symbol: aTi1DesertRoverTex4
+aTi1DesertRoverTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117492920
+  symbol: aTi1DesertRoverTex2
+aTi1FekudaGun1DL:
+  type: GFX
+  offset: 117493440
+  symbol: aTi1FekudaGun1DL
+aTi1RibsDL:
+  type: GFX
+  offset: 117493776
+  symbol: aTi1RibsDL
+aTi1BridgeDL:
+  type: GFX
+  offset: 117494528
+  symbol: aTi1BridgeDL
+aTi1BridgeTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 117494960
+  symbol: aTi1BridgeTex
+  tlut: 117495984
+aTi1BridgeTexTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 128
+  offset: 117495984
+  symbol: aTi1BridgeTexTLUT
+aTi1FekudaDL:
+  type: GFX
+  offset: 117496240
+  symbol: aTi1FekudaDL
+aTi1DesertRoverAnim:
+  type: SF64:ANIM
+  offset: 117497304
+  symbol: aTi1DesertRoverAnim
+aTi1DesertRoverSkel:
+  type: SF64:SKELETON
+  offset: 117497444
+  symbol: aTi1DesertRoverSkel
+aTi1FekudaGun2DL:
+  type: GFX
+  offset: 117497472
+  symbol: aTi1FekudaGun2DL
+aTi1BomberAnim:
+  type: SF64:ANIM
+  offset: 117497844
+  symbol: aTi1BomberAnim
+aTi1BomberSkel:
+  type: SF64:SKELETON
+  offset: 117497952
+  symbol: aTi1BomberSkel
+aTi1RascoAnim:
+  type: SF64:ANIM
+  offset: 117500468
+  symbol: aTi1RascoAnim
+aTi1RascoSkel:
+  type: SF64:SKELETON
+  offset: 117500928
+  symbol: aTi1RascoSkel
+aTi1RascoSkelLimb13DL:
+  type: GFX
+  offset: 117500992
+  symbol: aTi1RascoSkelLimb13DL
+aTi1RascoSkelLimb12DL:
+  type: GFX
+  offset: 117501312
+  symbol: aTi1RascoSkelLimb12DL
+aTi1RascoSkelLimb2DL:
+  type: GFX
+  offset: 117501616
+  symbol: aTi1RascoSkelLimb2DL
+aTi1RascoSkelLimb6DL:
+  type: GFX
+  offset: 117501904
+  symbol: aTi1RascoSkelLimb6DL
+aTi1RascoSkelLimb7DL:
+  type: GFX
+  offset: 117502128
+  symbol: aTi1RascoSkelLimb7DL
+aTi1RascoSkelLimb4DL:
+  type: GFX
+  offset: 117502288
+  symbol: aTi1RascoSkelLimb4DL
+aTi1EnemyTex8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 117502568
+  symbol: aTi1EnemyTex8
+aTi1RascoSkelLimb1DL:
+  type: GFX
+  offset: 117502704
+  symbol: aTi1RascoSkelLimb1DL
+aTi1RascoSkelLimb5DL:
+  type: GFX
+  offset: 117502928
+  symbol: aTi1RascoSkelLimb5DL
+aTi1RascoSkelLimb3DL:
+  type: GFX
+  offset: 117503088
+  symbol: aTi1RascoSkelLimb3DL
+aTi1RascoSkelLimb10DL:
+  type: GFX
+  offset: 117503280
+  symbol: aTi1RascoSkelLimb10DL
+aTi1RascoTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117503720
+  symbol: aTi1RascoTex
+aTi1BoulderDL:
+  type: GFX
+  offset: 117504240
+  symbol: aTi1BoulderDL
+aTi1BoulderTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 117505368
+  symbol: aTi1BoulderTex
+aTi1BomberSkelLimb2DL:
+  type: GFX
+  offset: 117505888
+  symbol: aTi1BomberSkelLimb2DL
+aTi1EuTitleATex:
+  type: TEXTURE
+  format: IA8
+  offset: 117443200
+  width: 96
+  height: 28
+  ctype: u8
+  symbol: aTi1EuTitleATex
+aTi1EuTitleBTex:
+  type: TEXTURE
+  format: IA8
+  offset: 117445888
+  width: 96
+  height: 28
+  ctype: u8
+  symbol: aTi1EuTitleBTex

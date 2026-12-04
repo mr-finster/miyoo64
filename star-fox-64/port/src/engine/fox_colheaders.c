@@ -12,6 +12,13 @@
 #include "assets/ast_versus.h"
 #include "assets/ast_zoness.h"
 
+/* The scene-bank replays verify the EU relocation of these generated vertex names. */
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+#define COLLISION_VERTEX(us, eu) eu
+#else
+#define COLLISION_VERTEX(us, eu) us
+#endif
+
 Vec3f D_800D2920[16] = {
     { 1075.0f, 0.0f, 0.0f },   { 746.0f, 0.0f, -746.0f },    { 202.0f, 361.0f, -202.0f }, { 0.0f, 0.0f, -1075.0f },
     { 291.0f, 558.0f, 0.0f },  { 0.0f, 354.0f, -291.0f },    { 202.0f, 594.0f, 202.0f },  { 772.0f, 0.0f, 622.0f },
@@ -68,28 +75,28 @@ CollisionHeader D_800D2B38[10] = {
         { 1310.0f, 666.0f, 807.0f },
         ARRAY_COUNT(aFoColPoly3),
         aFoColPoly3,
-        D_FO_600FD50,
+        COLLISION_VERTEX(D_FO_600FD50, D_FO_6012210),
     },
     {
         { -951.0f, 0.0f, -1075.0f },
         { 1075.0f, 1014.0f, 1075.0f },
         ARRAY_COUNT(aFoColPoly2),
         aFoColPoly2,
-        D_FO_600F5AC,
+        COLLISION_VERTEX(D_FO_600F5AC, D_FO_6011A6C),
     },
     {
         { -951.0f, 0.0f, -1075.0f },
         { 1075.0f, 384.0f, 1075.0f },
         ARRAY_COUNT(aFoColPoly1),
         aFoColPoly1,
-        D_FO_600F394,
+        COLLISION_VERTEX(D_FO_600F394, D_FO_6011854),
     },
     {
         { -1554.0f, -2.0f, -1401.0f },
         { 1554.0f, 590.0f, 1401.0f },
         ARRAY_COUNT(aBoColPoly),
         aBoColPoly,
-        D_BO_601170C,
+        COLLISION_VERTEX(D_BO_601170C, D_BO_60129CC),
     },
     {
         { -1386.0f, -696.0f, -2274.0f },
@@ -120,14 +127,14 @@ CollisionHeader2 D_800D2CA0[19] = {
         { 1403.0f, 174.0f, 1308.0f },
         ARRAY_COUNT(aCoTriangle1),
         aCoTriangle1,
-        D_CO_603F388,
+        COLLISION_VERTEX(D_CO_603F388, D_CO_6040F08),
     },
     {
         { -1311.0f, 0.0f, -1120.0f },
         { 1266.0f, 1465.0f, 1266.0f },
         ARRAY_COUNT(aCoTriangle2),
         aCoTriangle2,
-        D_CO_603F4E4,
+        COLLISION_VERTEX(D_CO_603F4E4, D_CO_6041064),
     },
     {
         { -435.0f, -10.0f, -435.0f },
@@ -141,104 +148,104 @@ CollisionHeader2 D_800D2CA0[19] = {
         { 498.0f, 705.0f, 498.0f },
         ARRAY_COUNT(D_versus_302EEE8),
         D_versus_302EEE8,
-        D_versus_302EF00,
+        COLLISION_VERTEX(D_versus_302EF00, D_versus_303B3A0),
     },
     {
         { -1494.0f, -30.0f, -1494.0f },
         { 1494.0f, 2115.0f, 1494.0f },
         ARRAY_COUNT(D_versus_302EF6C),
         D_versus_302EF6C,
-        D_versus_302EF84,
+        COLLISION_VERTEX(D_versus_302EF84, D_versus_303B424),
     },
     {
         { -623.0f, -10.0f, -623.0f },
         { 623.0f, 200.0f, 623.0f },
         ARRAY_COUNT(D_versus_302EFF0),
         D_versus_302EFF0,
-        D_versus_302F008,
+        COLLISION_VERTEX(D_versus_302F008, D_versus_303B4A8),
     },
     {
         { -488.0f, 0.0f, -568.0f },
         { 488.0f, 148.0f, 567.0f },
         ARRAY_COUNT(D_ZO_602CACC),
         D_ZO_602CACC,
-        D_ZO_602CB80,
+        COLLISION_VERTEX(D_ZO_602CB80, D_ZO_602E780),
     },
     {
         { -900.0f, -110.0f, -1900.0f },
         { 900.0f, 190.0f, 100.0f },
         ARRAY_COUNT(D_MA_6030E74),
         D_MA_6030E74,
-        D_MA_6030E80,
+        COLLISION_VERTEX(D_MA_6030E80, D_MA_6033340),
     },
     {
         { -900.0f, -100.0f, -1000.0f },
         { 900.0f, 250.0f, 100.0f },
         ARRAY_COUNT(D_MA_6030EB0),
         D_MA_6030EB0,
-        D_MA_6030EBC,
+        COLLISION_VERTEX(D_MA_6030EBC, D_MA_603337C),
     },
     {
         { -900.0f, -190.0f, -1900.0f },
         { 900.0f, 100.0f, 100.0f },
         ARRAY_COUNT(D_MA_6030EEC),
         D_MA_6030EEC,
-        D_MA_6030EF8,
+        COLLISION_VERTEX(D_MA_6030EF8, D_MA_60333B8),
     },
     {
         { -500.0f, -250.0f, -1010.0f },
         { 500.0f, 100.0f, 100.0f },
         ARRAY_COUNT(D_MA_6030F28),
         D_MA_6030F28,
-        D_MA_6030F34,
+        COLLISION_VERTEX(D_MA_6030F34, D_MA_60333F4),
     },
     {
         { -1200.0f, 0.0f, -1800.0f },
         { 0.0f, 900.0f, 1500.0f },
         ARRAY_COUNT(D_MA_6030F64),
         D_MA_6030F64,
-        D_MA_6030F7C,
+        COLLISION_VERTEX(D_MA_6030F7C, D_MA_603343C),
     },
     {
         { -400.0f, 0.0f, -900.0f },
         { 400.0f, 0.0f, 0.0f },
         ARRAY_COUNT(D_MA_6030FC4),
         D_MA_6030FC4,
-        D_MA_6030FD0,
+        COLLISION_VERTEX(D_MA_6030FD0, D_MA_6033490),
     },
     {
         { -74.0f, 0.0f, -84.0f },
         { 74.0f, 125.0f, 84.0f },
         ARRAY_COUNT(aAqTriangle2),
         aAqTriangle2,
-        D_AQ_603216C,
+        COLLISION_VERTEX(D_AQ_603216C, D_AQ_6032BFC),
     },
     {
         { -1200.0f, 0.0f, -1315.0f },
         { 1403.0f, 200.0f, 1308.0f },
         ARRAY_COUNT(aAqTriangle1),
         aAqTriangle1,
-        D_AQ_6031FE0,
+        COLLISION_VERTEX(D_AQ_6031FE0, D_AQ_6032A70),
     },
     {
         { -600.0f, 0.0f, -657.0f },
         { 701.0f, 100.0f, 654.0f },
         ARRAY_COUNT(aAqTriangle1),
         aAqTriangle1,
-        D_AQ_603204C,
+        COLLISION_VERTEX(D_AQ_603204C, D_AQ_6032ADC),
     },
     {
         { -2965.0f, -16.0f, -2965.0f },
         { 2965.0f, 544.0f, 2965.0f },
         ARRAY_COUNT(D_versus_302F044),
         D_versus_302F044,
-        D_versus_302F098,
+        COLLISION_VERTEX(D_versus_302F098, D_versus_303B538),
     },
     {
         { -814.0f, 0.0f, -691.0f },
         { 814.0f, 752.0f, 691.0f },
         ARRAY_COUNT(aAqTriangle3),
         aAqTriangle3,
-        D_AQ_6032430,
+        COLLISION_VERTEX(D_AQ_6032430, D_AQ_6032EC0),
     },
 };

@@ -93,7 +93,7 @@ void Titania_LevelStart(Player* player) {
             gCsCamEyeZ = actor->obj.pos.z - 750.0f;
 
             if (gCsFrameCount == 330) {
-                Radio_PlayMessage(gMsg_ID_4113, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(4113), RCID_FOX);
             }
 
             if (gCsFrameCount == 430) {
@@ -435,25 +435,25 @@ void Titania_LevelComplete(Player* player) {
             break;
 
         case 160:
-            Radio_PlayMessage(gMsg_ID_20010, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(20010), RCID_FOX);
             break;
 
         case 248:
-            Radio_PlayMessage(gMsg_ID_4100, RCID_SLIPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(4100), RCID_SLIPPY);
             break;
 
         case 380:
             switch (gTeamShields[TEAM_ID_FALCO]) {
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20331, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20331), RCID_ROB64);
                     break;
 
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20343, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20343), RCID_ROB64);
                     break;
 
                 default:
-                    Radio_PlayMessage(gMsg_ID_4101, RCID_FALCO);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(4101), RCID_FALCO);
                     break;
             }
 
@@ -462,21 +462,21 @@ void Titania_LevelComplete(Player* player) {
         case 525:
             switch (gTeamShields[TEAM_ID_PEPPY]) {
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20332, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20332), RCID_ROB64);
                     break;
 
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20344, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20344), RCID_ROB64);
                     break;
 
                 default:
-                    Radio_PlayMessage(gMsg_ID_4102, RCID_PEPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(4102), RCID_PEPPY);
                     break;
             }
             break;
 
         case 671:
-            Radio_PlayMessage(gMsg_ID_4103, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(4103), RCID_FOX);
             break;
 
         case 1200:

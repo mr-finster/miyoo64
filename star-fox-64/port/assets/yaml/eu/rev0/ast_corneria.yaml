@@ -1,0 +1,1037 @@
+# EU title graphics from D_800D2964; remaining data wordwise compared with relocated segment pointers.
+:config:
+  segments:
+  - - 6
+    - 9208256
+  header:
+    code:
+    - '#include "assets/ast_corneria.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+    - '#include "sf64level.h"'
+    - '#include "sf64event.h"'
+    - '#include "sf64player.h"'
+    - '#include "sf64audio_external.h"'
+    - '#include "sf64mesg.h"'
+aCoTitleCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 128
+  height: 28
+  offset: 100663296
+  symbol: aCoTitleCardTex
+aCoWaterfallDL:
+  type: GFX
+  offset: 100673920
+  symbol: aCoWaterfallDL
+aCoGenericTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100676728
+  symbol: aCoGenericTex1
+aCoGenericTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100678776
+  symbol: aCoGenericTex2
+aCoGenericTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 100680824
+  symbol: aCoGenericTex3
+aCoWaterfallTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100684920
+  symbol: aCoWaterfallTex2
+aCoWaterfallTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100686968
+  symbol: aCoWaterfallTex1
+aCoEffect375DL:
+  type: GFX
+  offset: 100689024
+  symbol: aCoEffect375DL
+aCoGenericTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 100689264
+  symbol: aCoGenericTex4
+aCoBackdropDL:
+  type: GFX
+  offset: 100693360
+  symbol: aCoBackdropDL
+aCoBackdropTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100693504
+  symbol: aCoBackdropTex
+aCoArch3DL:
+  type: GFX
+  offset: 100697600
+  symbol: aCoArch3DL
+aCoGenericTex5:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100698504
+  symbol: aCoGenericTex5
+aCoGenericTex6:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100707656
+  symbol: aCoGenericTex6
+aCoGrangaSkelTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100709704
+  symbol: aCoGrangaSkelTex1
+aCoGrangaSkelTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100710216
+  symbol: aCoGrangaSkelTex2
+aCoGenericTex7:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100712264
+  symbol: aCoGenericTex7
+aCoGrangaSkelTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100714312
+  symbol: aCoGrangaSkelTex3
+aCoGenericTex8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100716360
+  symbol: aCoGenericTex8
+aCoGenericTex9:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100720472
+  symbol: aCoGenericTex9
+aCoGoodLuckTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100722520
+  symbol: aCoGoodLuckTex
+aCoGenericTex11:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100726616
+  symbol: aCoGenericTex11
+aCoGenericTex12:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100728664
+  symbol: aCoGenericTex12
+aCoGenericTex13:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100730712
+  symbol: aCoGenericTex13
+aCoGenericTex14:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100732760
+  symbol: aCoGenericTex14
+aCoGenericTex15:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100735952
+  symbol: aCoGenericTex15
+aCoGenericTex16:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100736464
+  symbol: aCoGenericTex16
+aCoHighway7DL:
+  type: GFX
+  offset: 100738512
+  symbol: aCoHighway7DL
+aCoHighway5DL:
+  type: GFX
+  offset: 100739456
+  symbol: aCoHighway5DL
+aCoGenericTex17:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100739856
+  symbol: aCoGenericTex17
+aCoHighwayTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100741904
+  symbol: aCoHighwayTex1
+aCoCornerianFighterDL:
+  type: GFX
+  offset: 100743952
+  symbol: aCoCornerianFighterDL
+aCoCornerianFighterTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100745664
+  symbol: aCoCornerianFighterTex1
+aCoCornerianFighterTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100746176
+  symbol: aCoCornerianFighterTex2
+aCoGenericTex18:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100747392
+  symbol: aCoGenericTex18
+aCoHighway1DL:
+  type: GFX
+  offset: 100748848
+  symbol: aCoHighway1DL
+aCoArch2DL:
+  type: GFX
+  offset: 100750128
+  symbol: aCoArch2DL
+aCoRockwallDL:
+  type: GFX
+  offset: 100751056
+  symbol: aCoRockwallDL
+aCoRockwallTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100751200
+  symbol: aCoRockwallTex
+aCoHighway8DL:
+  type: GFX
+  offset: 100753248
+  symbol: aCoHighway8DL
+aCoHighway4DL:
+  type: GFX
+  offset: 100753536
+  symbol: aCoHighway4DL
+aCoHighway6DL:
+  type: GFX
+  offset: 100753904
+  symbol: aCoHighway6DL
+aCoHighway9DL:
+  type: GFX
+  offset: 100754848
+  symbol: aCoHighway9DL
+aCoBuilding3DL:
+  type: GFX
+  offset: 100755152
+  symbol: aCoBuilding3DL
+aGenericTex20:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100756776
+  symbol: aGenericTex20
+aCoTowerDL:
+  type: GFX
+  offset: 100757296
+  symbol: aCoTowerDL
+aCoTowerTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100758144
+  symbol: aCoTowerTex
+aCoStoneArchDL:
+  type: GFX
+  offset: 100760192
+  symbol: aCoStoneArchDL
+aRadarDL:
+  type: GFX
+  offset: 100761072
+  symbol: aRadarDL
+aCoHighway3DL:
+  type: GFX
+  offset: 100761712
+  symbol: aCoHighway3DL
+aCoBuilding4DL:
+  type: GFX
+  offset: 100761856
+  symbol: aCoBuilding4DL
+aCoGarugaDebris10DL:
+  type: GFX
+  offset: 100768400
+  symbol: aCoGarugaDebris10DL
+aCoGarugaDebris7DL:
+  type: GFX
+  offset: 100770400
+  symbol: aCoGarugaDebris7DL
+aCoBuilding7DL:
+  type: GFX
+  offset: 100772352
+  symbol: aCoBuilding7DL
+aCoBuilding7Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100773192
+  symbol: aCoBuilding7Tex
+aCoBuildingOnFireDL:
+  type: GFX
+  offset: 100775248
+  symbol: aCoBuildingOnFireDL
+aCoBuildingTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100775904
+  symbol: aCoBuildingTex1
+aCoGenericTex21:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100776416
+  symbol: aCoGenericTex21
+aGenericTex22:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100801240
+  symbol: aGenericTex22
+aCoBuilding2DL:
+  type: GFX
+  offset: 100778832
+  symbol: aCoBuilding2DL
+aCoBuildingTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100780256
+  symbol: aCoBuildingTex2
+aCoBuilding5DL:
+  type: GFX
+  offset: 100782304
+  symbol: aCoBuilding5DL
+aCoGroundOnRailsDL:
+  type: GFX
+  offset: 100782528
+  symbol: aCoGroundOnRailsDL
+aCoGroundGrassTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100782656
+  symbol: aCoGroundGrassTex
+aCoBump2DL:
+  type: GFX
+  offset: 100784704
+  symbol: aCoBump2DL
+aCoBumpTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100785448
+  symbol: aCoBumpTex
+aCoTreeDL:
+  type: GFX
+  offset: 100787504
+  symbol: aCoTreeDL
+aCoTreeTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 100787744
+  symbol: aCoTreeTex1
+aCoTreeTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 100791840
+  symbol: aCoTreeTex2
+aCoGroundAllRangeDL:
+  type: GFX
+  offset: 100795936
+  symbol: aCoGroundAllRangeDL
+aCoGroundAllRangeTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100796544
+  symbol: aCoGroundAllRangeTex
+aCoRuin2DL:
+  type: GFX
+  offset: 100798592
+  symbol: aCoRuin2DL
+aCoArch1DL:
+  type: GFX
+  offset: 100798752
+  symbol: aCoArch1DL
+aCoBump1AllRangeDL:
+  type: GFX
+  offset: 100803296
+  symbol: aCoBump1AllRangeDL
+aCoRadarDL:
+  type: GFX
+  offset: 100804288
+  symbol: aCoRadarDL
+aCoRadarTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100805896
+  symbol: aCoRadarTex
+aCoCarrierSkelTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100809808
+  symbol: aCoCarrierSkelTex1
+aCoIBeamDL:
+  type: GFX
+  offset: 100816448
+  symbol: aCoIBeamDL
+aCoGenericTex19:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100817256
+  symbol: aCoGenericTex19
+aCoGarugaDebris8DL:
+  type: GFX
+  offset: 100818144
+  symbol: aCoGarugaDebris8DL
+aCoBump4DL:
+  type: GFX
+  offset: 100818976
+  symbol: aCoBump4DL
+aCoCorneriaBoss2Portrait1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100819296
+  symbol: aCoCorneriaBoss2Portrait1Tex
+aCoCorneriaBoss2Portrait2Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100823168
+  symbol: aCoCorneriaBoss2Portrait2Tex
+aCoCorneriaBoss1Portrait1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100827040
+  symbol: aCoCorneriaBoss1Portrait1Tex
+aCoCorneriaBoss1Portrait2Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100830912
+  symbol: aCoCorneriaBoss1Portrait2Tex
+aCoGroundRockTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100834784
+  symbol: aCoGroundRockTex
+aCoWaterTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100836832
+  symbol: aCoWaterTex1
+aCoSkibotAnim:
+  type: SF64:ANIM
+  offset: 100839592
+  symbol: aCoSkibotAnim
+aCoSkibotSkel:
+  type: SF64:SKELETON
+  offset: 100839924
+  symbol: aCoSkibotSkel
+aCoGaruda1Anim:
+  type: SF64:ANIM
+  offset: 100840604
+  symbol: aCoGaruda1Anim
+aCoGarudaSkel:
+  type: SF64:SKELETON
+  offset: 100840904
+  symbol: aCoGarudaSkel
+aCoGaruda3Anim:
+  type: SF64:ANIM
+  offset: 100843680
+  symbol: aCoGaruda3Anim
+aCoGaruga2Anim:
+  type: SF64:ANIM
+  offset: 100844932
+  symbol: aCoGaruga2Anim
+aCoDoorsAnim:
+  type: SF64:ANIM
+  offset: 100845052
+  symbol: aCoDoorsAnim
+aCoDoorsSkel:
+  type: SF64:SKELETON
+  offset: 100845256
+  symbol: aCoDoorsSkel
+aCoGrangaWalkingAnim:
+  type: SF64:ANIM
+  offset: 100849560
+  symbol: aCoGrangaWalkingAnim
+aCoGrangaSkel:
+  type: SF64:SKELETON
+  offset: 100850148
+  symbol: aCoGrangaSkel
+aCoGrangaStationaryAnim:
+  type: SF64:ANIM
+  offset: 100850768
+  symbol: aCoGrangaStationaryAnim
+aCoUnusedAnim:
+  type: SF64:ANIM
+  offset: 100855452
+  symbol: aCoUnusedAnim
+aCoCarrierAnim:
+  type: SF64:ANIM
+  offset: 100855680
+  symbol: aCoCarrierAnim
+aCoCarrierSkel:
+  type: SF64:SKELETON
+  offset: 100856108
+  symbol: aCoCarrierSkel
+aCoBuilding1DL:
+  type: GFX
+  offset: 100856176
+  symbol: aCoBuilding1DL
+aCoBuilding9DL:
+  type: GFX
+  offset: 100857248
+  symbol: aCoBuilding9DL
+aCoRuin1DL:
+  type: GFX
+  offset: 100857888
+  symbol: aCoRuin1DL
+aCoGarugaDebris5DL:
+  type: GFX
+  offset: 100858048
+  symbol: aCoGarugaDebris5DL
+aCoHighway2DL:
+  type: GFX
+  offset: 100858880
+  symbol: aCoHighway2DL
+aCoBump5DL:
+  type: GFX
+  offset: 100860144
+  symbol: aCoBump5DL
+aCoBump3DL:
+  type: GFX
+  offset: 100860704
+  symbol: aCoBump3DL
+aCoBump1DL:
+  type: GFX
+  offset: 100861280
+  symbol: aCoBump1DL
+aCoUnusedDL1:
+  type: GFX
+  offset: 100862000
+  symbol: aCoUnusedDL1
+aCoUnusedDL1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 16
+  offset: 100862160
+  symbol: aCoUnusedDL1Tex
+aCoPoleDL:
+  type: GFX
+  offset: 100864832
+  symbol: aCoPoleDL
+aCoPoleTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 100864968
+  symbol: aCoPoleTex
+aCoGarugaDebris3DL:
+  type: GFX
+  offset: 100869072
+  symbol: aCoGarugaDebris3DL
+aCoGarugaDebris4DL:
+  type: GFX
+  offset: 100870992
+  symbol: aCoGarugaDebris4DL
+aCoGarugaDebris2DL:
+  type: GFX
+  offset: 100871344
+  symbol: aCoGarugaDebris2DL
+aCoGarugaDebris1DL:
+  type: GFX
+  offset: 100871680
+  symbol: aCoGarugaDebris1DL
+aCoGarudaTracksTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100877632
+  symbol: aCoGarudaTracksTex
+CoMoleMissileDL:
+  type: GFX
+  offset: 100878144
+  symbol: CoMoleMissileDL
+aCoGrangaPlasmaShotDL:
+  type: GFX
+  offset: 100879232
+  symbol: aCoGrangaPlasmaShotDL
+aCoGrangaPlasmaShotTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100879368
+  symbol: aCoGrangaPlasmaShotTex
+aCoGarugaDebris9DL:
+  type: GFX
+  offset: 100879888
+  symbol: aCoGarugaDebris9DL
+aCoGarugaDebris6DL:
+  type: GFX
+  offset: 100882032
+  symbol: aCoGarugaDebris6DL
+aCoGrangaSkelTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100884232
+  symbol: aCoGrangaSkelTex4
+aCoShadow1DL:
+  type: GFX
+  offset: 100886288
+  symbol: aCoShadow1DL
+aCoShadow1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100886440
+  symbol: aCoShadow1Tex
+aCoUnusedBuildingDL:
+  type: GFX
+  offset: 100888496
+  symbol: aCoUnusedBuildingDL
+aCoUnused1DL:
+  type: GFX
+  offset: 100888688
+  symbol: aCoUnused1DL
+aCoUnused1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100888864
+  symbol: aCoUnused1Tex
+aCoBuilding10DL:
+  type: GFX
+  offset: 100890912
+  symbol: aCoBuilding10DL
+aCoBuilding8DL:
+  type: GFX
+  offset: 100891280
+  symbol: aCoBuilding8DL
+aCoBuilding6DL:
+  type: GFX
+  offset: 100892016
+  symbol: aCoBuilding6DL
+aCoCarrierUpperBottomShadowDL:
+  type: GFX
+  offset: 100892464
+  symbol: aCoCarrierUpperBottomShadowDL
+aCoCarrierUpperBottomShadowTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 32
+  offset: 100892600
+  symbol: aCoCarrierUpperBottomShadowTex
+aCoCarrierBodyShadowDL:
+  type: GFX
+  offset: 100893632
+  symbol: aCoCarrierBodyShadowDL
+aCoCarrierBodyShadowTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 32
+  offset: 100893768
+  symbol: aCoCarrierBodyShadowTex
+aCoCarrierLeftShadowDL:
+  type: GFX
+  offset: 100894800
+  symbol: aCoCarrierLeftShadowDL
+aCoCarrierLeftShadowTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 32
+  offset: 100894936
+  symbol: aCoCarrierLeftShadowTex
+aCoEnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 100895968
+  symbol: aCoEnvSetup
+aCoOnRailsLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100896036
+  symbol: aCoOnRailsLevelObjects
+aCoAllRangeLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100912116
+  symbol: aCoAllRangeLevelObjects
+aCoEventScript:
+  type: SF64:SCRIPT
+  offset: 100922728
+  symbol: aCoEventScript
+aCoUnusedHitbox1:
+  type: SF64:HITBOX
+  offset: 100923328
+  symbol: aCoUnusedHitbox1
+aCoHighway2Hitbox:
+  type: SF64:HITBOX
+  offset: 100923584
+  symbol: aCoHighway2Hitbox
+aCoBuilding1Hitbox:
+  type: SF64:HITBOX
+  offset: 100923760
+  symbol: aCoBuilding1Hitbox
+aCoHighway1Hitbox:
+  type: SF64:HITBOX
+  offset: 100923428
+  symbol: aCoHighway1Hitbox
+aCoBuilding2Hitbox:
+  type: SF64:HITBOX
+  offset: 100923916
+  symbol: aCoBuilding2Hitbox
+aCoBuilding3Hitbox:
+  type: SF64:HITBOX
+  offset: 100924020
+  symbol: aCoBuilding3Hitbox
+aCoBuilding4Hitbox:
+  type: SF64:HITBOX
+  offset: 100924172
+  symbol: aCoBuilding4Hitbox
+aCoBuilding5Hitbox:
+  type: SF64:HITBOX
+  offset: 100924252
+  symbol: aCoBuilding5Hitbox
+aCoBuilding6Hitbox:
+  type: SF64:HITBOX
+  offset: 100924308
+  symbol: aCoBuilding6Hitbox
+aCoBuilding7Hitbox:
+  type: SF64:HITBOX
+  offset: 100924336
+  symbol: aCoBuilding7Hitbox
+aCoBuilding8Hitbox:
+  type: SF64:HITBOX
+  offset: 100924444
+  symbol: aCoBuilding8Hitbox
+aCoWaterfallHitbox:
+  type: SF64:HITBOX
+  offset: 100924524
+  symbol: aCoWaterfallHitbox
+aCoTowerHitbox:
+  type: SF64:HITBOX
+  offset: 100924568
+  symbol: aCoTowerHitbox
+aCoArch1Hitbox:
+  type: SF64:HITBOX
+  offset: 100924620
+  symbol: aCoArch1Hitbox
+aCoArch2Hitbox:
+  type: SF64:HITBOX
+  offset: 100924724
+  symbol: aCoArch2Hitbox
+aCoArch3Hitbox:
+  type: SF64:HITBOX
+  offset: 100924828
+  symbol: aCoArch3Hitbox
+aCoUnusedHitbox2:
+  type: SF64:HITBOX
+  offset: 100924992
+  symbol: aCoUnusedHitbox2
+aCoUnusedHitbox3:
+  type: SF64:HITBOX
+  offset: 100925044
+  symbol: aCoUnusedHitbox3
+aCoStoneArchHitbox:
+  type: SF64:HITBOX
+  offset: 100925280
+  symbol: aCoStoneArchHitbox
+aCoPoleHitbox:
+  type: SF64:HITBOX
+  offset: 100925416
+  symbol: aCoPoleHitbox
+aCoTreeHitbox:
+  type: SF64:HITBOX
+  offset: 100925444
+  symbol: aCoTreeHitbox
+aCoRadarHitbox:
+  type: SF64:HITBOX
+  offset: 100925472
+  symbol: aCoRadarHitbox
+aCoBuilding9Hitbox:
+  type: SF64:HITBOX
+  offset: 100925476
+  symbol: aCoBuilding9Hitbox
+aCoBuilding10Hitbox:
+  type: SF64:HITBOX
+  offset: 100925532
+  symbol: aCoBuilding10Hitbox
+aCoIBeamHitbox:
+  type: SF64:HITBOX
+  offset: 100925588
+  symbol: aCoIBeamHitbox
+aCoActorSkibotHitbox:
+  type: SF64:HITBOX
+  offset: 100925644
+  symbol: aCoActorSkibotHitbox
+aCoActorRadarHitbox:
+  type: SF64:HITBOX
+  offset: 100925720
+  symbol: aCoActorRadarHitbox
+aCoMoleMissileHitbox:
+  type: SF64:HITBOX
+  offset: 100925748
+  symbol: aCoMoleMissileHitbox
+CoGarudaHitbox:
+  type: SF64:HITBOX
+  offset: 100925776
+  symbol: CoGarudaHitbox
+aCoGarudaDestroyHitbox:
+  type: SF64:HITBOX
+  offset: 100925828
+  symbol: aCoGarudaDestroyHitbox
+aCoGrangaHitbox:
+  type: SF64:HITBOX
+  offset: 100925856
+  symbol: aCoGrangaHitbox
+aCoCarrierLeftHitbox:
+  type: SF64:HITBOX
+  offset: 100926100
+  symbol: aCoCarrierLeftHitbox
+aCoCarrierUpperHitbox:
+  type: SF64:HITBOX
+  offset: 100926152
+  symbol: aCoCarrierUpperHitbox
+aCoCarrierBottomHitbox:
+  type: SF64:HITBOX
+  offset: 100926276
+  symbol: aCoCarrierBottomHitbox
+aCoCarrierHitbox:
+  type: SF64:HITBOX
+  offset: 100926400
+  symbol: aCoCarrierHitbox
+aCoRockwallHitbox:
+  type: SF64:HITBOX
+  offset: 100926476
+  symbol: aCoRockwallHitbox
+aCoDoorsClosedHitbox:
+  type: SF64:HITBOX
+  offset: 100926504
+  symbol: aCoDoorsClosedHitbox
+aCoDoorsOpenHitbox:
+  type: SF64:HITBOX
+  offset: 100926628
+  symbol: aCoDoorsOpenHitbox
+aCoBuildingOnFireHitbox:
+  type: SF64:HITBOX
+  offset: 100926732
+  symbol: aCoBuildingOnFireHitbox
+aCoHighway5Hitbox:
+  type: SF64:HITBOX
+  offset: 100926828
+  symbol: aCoHighway5Hitbox
+aCoHighway6Hitbox:
+  type: SF64:HITBOX
+  offset: 100926856
+  symbol: aCoHighway6Hitbox
+aCoHighway7Hitbox:
+  type: SF64:HITBOX
+  offset: 100926964
+  symbol: aCoHighway7Hitbox
+aCoHighway8Hitbox:
+  type: SF64:HITBOX
+  offset: 100927072
+  symbol: aCoHighway8Hitbox
+aCoHighway9Hitbox:
+  type: SF64:HITBOX
+  offset: 100927116
+  symbol: aCoHighway9Hitbox
+aCoWaterTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100927160
+  symbol: aCoWaterTex2
+aCoTriangle1:
+  type: SF64:TRIANGLE
+  count: 13
+  offset: 100929208
+  symbol: aCoTriangle1
+  mesh_symbol: D_CO_OFFSET
+  mesh_offset: 100929288
+aCoTriangle2:
+  type: SF64:TRIANGLE
+  count: 36
+  offset: 100929420
+  symbol: aCoTriangle2
+  mesh_symbol: D_CO_OFFSET
+aCorneriaEuTitleATex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 128
+  height: 28
+  offset: 100666880
+  symbol: aCorneriaEuTitleATex
+aCorneriaEuTitleBTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 144
+  height: 24
+  offset: 100670464
+  symbol: aCorneriaEuTitleBTex

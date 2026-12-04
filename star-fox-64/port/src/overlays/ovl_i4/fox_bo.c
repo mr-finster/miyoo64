@@ -192,25 +192,25 @@ void Bolse_UpdateEventHandler(ActorEvent* this) {
 
             switch (gAllRangeEventTimer) {
                 case 300:
-                    Radio_PlayMessage(gMsg_ID_11020, RCID_PEPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(11020), RCID_PEPPY);
                     break;
                 case 600:
-                    Radio_PlayMessage(gMsg_ID_11030, RCID_FALCO);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(11030), RCID_FALCO);
                     break;
                 case 900:
-                    Radio_PlayMessage(gMsg_ID_11040, RCID_SLIPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(11040), RCID_SLIPPY);
                     break;
                 case 1500:
-                    Radio_PlayMessage(gMsg_ID_11210, RCID_SLIPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(11210), RCID_SLIPPY);
                     break;
                 case 1800:
-                    Radio_PlayMessage(gMsg_ID_11220, RCID_FALCO);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(11220), RCID_FALCO);
                     break;
                 case 2300:
-                    Radio_PlayMessage(gMsg_ID_11240, RCID_SLIPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(11240), RCID_SLIPPY);
                     break;
                 case 2500:
-                    Radio_PlayMessage(gMsg_ID_11230, RCID_PEPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(11230), RCID_PEPPY);
                     break;
             }
 
@@ -333,7 +333,7 @@ void Bolse_UpdateEventHandler(ActorEvent* this) {
             Math_SmoothStepToF(&player->camRoll, 0.0f, 1.0f, 1000.0f, 0);
 
             if (this->timer_0BC == 130) {
-                Radio_PlayMessage(gMsg_ID_11060, RCID_FALCO);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(11060), RCID_FALCO);
                 gAllRangeCheckpoint = 1;
                 gSavedHitCount = gHitCount;
                 for (i = TEAM_ID_FALCO; i <= TEAM_ID_PEPPY; i++) {
@@ -373,33 +373,33 @@ void Bolse_UpdateEventHandler(ActorEvent* this) {
         switch (gStarWolfMsgTimer) {
             case 860:
                 if (gStarWolfTeamAlive[0] != 0) {
-                    Radio_PlayMessage(gMsg_ID_11100, RCID_WOLF);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(11100), RCID_WOLF);
                 }
                 break;
 
             case 760:
                 if (gStarWolfTeamAlive[1] != 0) {
-                    Radio_PlayMessage(gMsg_ID_11110, RCID_LEON);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(11110), RCID_LEON);
                 }
                 break;
 
             case 660:
                 if (gStarWolfTeamAlive[2] != 0) {
-                    Radio_PlayMessage(gMsg_ID_11120, RCID_PIGMA);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(11120), RCID_PIGMA);
                 }
                 break;
 
             case 550:
                 if (gStarWolfTeamAlive[3] != 0) {
-                    Radio_PlayMessage(gMsg_ID_11130, RCID_ANDREW);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(11130), RCID_ANDREW);
                 }
                 break;
 
             case 390:
                 if (gLeveLClearStatus[LEVEL_FORTUNA] == 0) {
-                    Radio_PlayMessage(gMsg_ID_9285, RCID_FOX);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(9285), RCID_FOX);
                 } else {
-                    Radio_PlayMessage(gMsg_ID_11241, RCID_FOX);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(11241), RCID_FOX);
                 }
                 break;
         }
@@ -1256,7 +1256,7 @@ void Bolse_LevelStart(Player* player) {
                     gAmbientG = 30;
                     gAmbientB = 30;
 
-                    Radio_PlayMessage(gMsg_ID_11010, RCID_FOX);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(11010), RCID_FOX);
             }
             break;
 
@@ -1638,7 +1638,7 @@ void Bolse_LevelComplete(Player* player) {
             break;
 
         case 620:
-            Radio_PlayMessage(gMsg_ID_11200, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(11200), RCID_FOX);
             break;
     }
 
@@ -1852,7 +1852,7 @@ void Bolse_BoBaseCore_Update(BoBaseCore* this) {
         case 1:
             if (((gHitCount - gActors[0].iwork[1]) >= 5) || (D_i4_801A0530 > 8000)) {
                 this->state = 2;
-                Radio_PlayMessage(gMsg_ID_11150, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(11150), RCID_PEPPY);
                 this->timer_050 = 1000;
                 AUDIO_PLAY_SFX(NA_SE_BO_CORE_APPEAR, this->sfxSource, 0);
             }
@@ -1864,7 +1864,7 @@ void Bolse_BoBaseCore_Update(BoBaseCore* this) {
             this->obj.rot.y += 1.0f;
             if (this->timer_050 == 1) {
                 this->timer_050 = 2000;
-                Radio_PlayMessage(gMsg_ID_11160, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(11160), RCID_PEPPY);
                 Audio_KillSfxBySourceAndId(this->sfxSource, NA_SE_BO_CORE_APPEAR);
             }
             break;
@@ -2034,7 +2034,7 @@ void Bolse_BoBaseShield_Update(BoBaseShield* this) {
             if (D_BO_801A03DC == 0) {
                 this->timer_052 = 130;
                 this->state = 1;
-                Radio_PlayMessage(gMsg_ID_11050, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(11050), RCID_FOX);
                 SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_BGM, 1);
                 SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_FANFARE, 1);
             }

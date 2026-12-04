@@ -1,5 +1,6 @@
 #include "sf64dma.h"
 
+#if !defined(TARGET_HANDHELD)
 DmaEntry gDmaTable[101] = {
     DMA_ENTRY(makerom),
     DMA_ENTRY(main),
@@ -77,3 +78,4 @@ DmaEntry gDmaTable[101] = {
     DMA_ENTRY(ast_radio_en),
     DMA_ENTRY(ast_radio_fr),
 };
+#endif

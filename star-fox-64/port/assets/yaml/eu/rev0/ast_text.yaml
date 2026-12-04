@@ -1,0 +1,1087 @@
+# EU rev0 text bank; see M2.10-STATUS.md for regional evidence.
+:config:
+  segments:
+  - - 5
+    - 13357616
+  header:
+    code:
+    - '#include "assets/ast_text.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aSmallText_0:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 8
+  offset: 83886080
+  symbol: aSmallText_0
+aSmallText_1:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 8
+  offset: 83886208
+  symbol: aSmallText_1
+aSmallText_2:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 8
+  offset: 83886336
+  symbol: aSmallText_2
+aSmallText_3:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 8
+  offset: 83886464
+  symbol: aSmallText_3
+aSmallText_4:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 8
+  offset: 83886592
+  symbol: aSmallText_4
+aSmallText_5:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 8
+  offset: 83886720
+  symbol: aSmallText_5
+aSmallText_6:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 8
+  offset: 83886848
+  symbol: aSmallText_6
+aSmallText_7:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 8
+  offset: 83886976
+  symbol: aSmallText_7
+aSmallText_8:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 8
+  offset: 83887104
+  symbol: aSmallText_8
+aSmallText_9:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 8
+  offset: 83887232
+  symbol: aSmallText_9
+aEuTextMissionNoDe:
+  type: TEXTURE
+  format: IA8
+  width: 112
+  height: 19
+  ctype: u8
+  offset: 83887360
+  symbol: aEuTextMissionNoDe
+aEuTextTrainingDe:
+  type: TEXTURE
+  format: IA8
+  width: 80
+  height: 12
+  ctype: u8
+  offset: 83889488
+  symbol: aEuTextTrainingDe
+aEuTextEnemiesDownDe:
+  type: TEXTURE
+  format: IA8
+  width: 64
+  height: 25
+  ctype: u8
+  offset: 83890448
+  symbol: aEuTextEnemiesDownDe
+aEuTextAccumTotalDe:
+  type: TEXTURE
+  format: IA8
+  width: 128
+  height: 10
+  ctype: u8
+  offset: 83892048
+  symbol: aEuTextAccumTotalDe
+aEuTextStatusOfTeamDe:
+  type: TEXTURE
+  format: IA8
+  width: 120
+  height: 12
+  ctype: u8
+  offset: 83893328
+  symbol: aEuTextStatusOfTeamDe
+aEuTextAccomDe:
+  type: TEXTURE
+  format: IA8
+  width: 120
+  height: 23
+  ctype: u8
+  offset: 83894768
+  symbol: aEuTextAccomDe
+aEuTextPlishedDe:
+  type: TEXTURE
+  format: IA8
+  width: 136
+  height: 23
+  ctype: u8
+  offset: 83897536
+  symbol: aEuTextPlishedDe
+aEuTextMissionDe:
+  type: TEXTURE
+  format: IA8
+  width: 128
+  height: 23
+  ctype: u8
+  offset: 83900672
+  symbol: aEuTextMissionDe
+aEuTextCompDe:
+  type: TEXTURE
+  format: IA8
+  width: 96
+  height: 23
+  ctype: u8
+  offset: 83903616
+  symbol: aEuTextCompDe
+aEuTextLeteDe:
+  type: TEXTURE
+  format: IA8
+  width: 80
+  height: 23
+  ctype: u8
+  offset: 83905824
+  symbol: aEuTextLeteDe
+aEuTextEndDeExtra:
+  type: TEXTURE
+  format: IA8
+  width: 32
+  height: 8
+  ctype: u8
+  offset: 83913424
+  symbol: aEuTextEndDeExtra
+aEuTextFalcoDeExtra:
+  type: TEXTURE
+  format: IA8
+  width: 48
+  height: 8
+  ctype: u8
+  offset: 83913680
+  symbol: aEuTextFalcoDeExtra
+aEuTextPeppyDeExtra:
+  type: TEXTURE
+  format: IA8
+  width: 48
+  height: 10
+  ctype: u8
+  offset: 83914064
+  symbol: aEuTextPeppyDeExtra
+aEuTextSlippyDeExtra:
+  type: TEXTURE
+  format: IA8
+  width: 56
+  height: 10
+  ctype: u8
+  offset: 83914544
+  symbol: aEuTextSlippyDeExtra
+aEuTextLargeStarDeExtra:
+  type: TEXTURE
+  format: IA8
+  width: 16
+  height: 18
+  ctype: u8
+  offset: 83915104
+  symbol: aEuTextLargeStarDeExtra
+aEuTextLargePlusDeExtra:
+  type: TEXTURE
+  format: IA8
+  width: 16
+  height: 18
+  ctype: u8
+  offset: 83915392
+  symbol: aEuTextLargePlusDeExtra
+aEuTextSmallPlusDeExtra:
+  type: TEXTURE
+  format: IA8
+  width: 8
+  height: 9
+  ctype: u8
+  offset: 83915680
+  symbol: aEuTextSmallPlusDeExtra
+aTextMissionNo:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 112
+  height: 19
+  offset: 83915760
+  symbol: aTextMissionNo
+aTrTitleCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 80
+  height: 12
+  offset: 83917888
+  symbol: aTrTitleCardTex
+aTextEnemiesDown:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 64
+  height: 25
+  offset: 83918848
+  symbol: aTextEnemiesDown
+aTextAccumTotal:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 128
+  height: 10
+  offset: 83920448
+  symbol: aTextAccumTotal
+aTextStatusOfTeam:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 120
+  height: 12
+  offset: 83921728
+  symbol: aTextStatusOfTeam
+aTextEnd:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 32
+  height: 8
+  offset: 83923168
+  symbol: aTextEnd
+aTextACCOM:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 120
+  height: 23
+  offset: 83923424
+  symbol: aTextACCOM
+aTextPLISHED:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 136
+  height: 23
+  offset: 83926192
+  symbol: aTextPLISHED
+aTextMISSION:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 128
+  height: 23
+  offset: 83929328
+  symbol: aTextMISSION
+aTextCOMP:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 96
+  height: 23
+  offset: 83932272
+  symbol: aTextCOMP
+aTextLETE:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 80
+  height: 21
+  offset: 83934480
+  symbol: aTextLETE
+aText_THE_END:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 192
+  height: 30
+  offset: 83936160
+  symbol: aText_THE_END
+aTextFalco:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 48
+  height: 8
+  offset: 83941920
+  symbol: aTextFalco
+aTextPeppy:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 48
+  height: 10
+  offset: 83942304
+  symbol: aTextPeppy
+aTextSlippy:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 56
+  height: 10
+  offset: 83942784
+  symbol: aTextSlippy
+aEuTextMissionNoFrIntro:
+  type: TEXTURE
+  format: IA8
+  width: 112
+  height: 19
+  ctype: u8
+  offset: 83943344
+  symbol: aEuTextMissionNoFrIntro
+aEuTextTrainingFrIntro:
+  type: TEXTURE
+  format: IA8
+  width: 88
+  height: 12
+  ctype: u8
+  offset: 83945472
+  symbol: aEuTextTrainingFrIntro
+aEuTextEnemiesDownFr:
+  type: TEXTURE
+  format: IA8
+  width: 64
+  height: 25
+  ctype: u8
+  offset: 83948160
+  symbol: aEuTextEnemiesDownFr
+aEuTextAccumTotalFr:
+  type: TEXTURE
+  format: IA8
+  width: 128
+  height: 10
+  ctype: u8
+  offset: 83949760
+  symbol: aEuTextAccumTotalFr
+aEuTextStatusOfTeamFr:
+  type: TEXTURE
+  format: IA8
+  width: 120
+  height: 11
+  ctype: u8
+  offset: 83951040
+  symbol: aEuTextStatusOfTeamFr
+aEuTextAccomFr:
+  type: TEXTURE
+  format: IA8
+  width: 120
+  height: 23
+  ctype: u8
+  offset: 83952368
+  symbol: aEuTextAccomFr
+aEuTextPlishedFr:
+  type: TEXTURE
+  format: IA8
+  width: 136
+  height: 23
+  ctype: u8
+  offset: 83955136
+  symbol: aEuTextPlishedFr
+aEuTextMissionFr:
+  type: TEXTURE
+  format: IA8
+  width: 128
+  height: 23
+  ctype: u8
+  offset: 83958272
+  symbol: aEuTextMissionFr
+aEuTextCompFr:
+  type: TEXTURE
+  format: IA8
+  width: 96
+  height: 23
+  ctype: u8
+  offset: 83961216
+  symbol: aEuTextCompFr
+aEuTextLeteFr:
+  type: TEXTURE
+  format: IA8
+  width: 80
+  height: 23
+  ctype: u8
+  offset: 83963424
+  symbol: aEuTextLeteFr
+aEuTextFalcoFr:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 48
+  height: 8
+  offset: 83971216
+  symbol: aEuTextFalcoFr
+aEuTextPeppyFr:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 48
+  height: 10
+  offset: 83971600
+  symbol: aEuTextPeppyFr
+aEuTextSlippyFr:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 56
+  height: 10
+  offset: 83972080
+  symbol: aEuTextSlippyFr
+aSmallText_A:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83972640
+  symbol: aSmallText_A
+aSmallText_B:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83972704
+  symbol: aSmallText_B
+aSmallTextExclamMark:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83972768
+  symbol: aSmallTextExclamMark
+aSmallText_C:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83972832
+  symbol: aSmallText_C
+aSmallText_D:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83972896
+  symbol: aSmallText_D
+aSmallText_E:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83972960
+  symbol: aSmallText_E
+sLargeText_1997_1:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83973024
+  symbol: sLargeText_1997_1
+sLargeText_1997_7:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83973264
+  symbol: sLargeText_1997_7
+sLargeText_1997_9:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83973504
+  symbol: sLargeText_1997_9
+aSmallText_F:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83973744
+  symbol: aSmallText_F
+aSmallText_G:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83973808
+  symbol: aSmallText_G
+aSmallText_H:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83973872
+  symbol: aSmallText_H
+aSmallText_I:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83973936
+  symbol: aSmallText_I
+aSmallText_J:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83974000
+  symbol: aSmallText_J
+aSmallText_K:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83974064
+  symbol: aSmallText_K
+aSmallText_L:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83974128
+  symbol: aSmallText_L
+aSmallText_M:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83974192
+  symbol: aSmallText_M
+aSmallText_N:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83974256
+  symbol: aSmallText_N
+aLargeText_A:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83974320
+  symbol: aLargeText_A
+aLargeText_B:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83974560
+  symbol: aLargeText_B
+aLargeText_C:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83974800
+  symbol: aLargeText_C
+aLargeText_D:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83975040
+  symbol: aLargeText_D
+aLargeText_E:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83975280
+  symbol: aLargeText_E
+aLargeText_F:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83975520
+  symbol: aLargeText_F
+aLargeText_G:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83975760
+  symbol: aLargeText_G
+aLargeText_H:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83976000
+  symbol: aLargeText_H
+aLargeText_I:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83976240
+  symbol: aLargeText_I
+aLargeText_J:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83976480
+  symbol: aLargeText_J
+aLargeText_K:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83976720
+  symbol: aLargeText_K
+aLargeText_L:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83976960
+  symbol: aLargeText_L
+aLargeText_M:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83977200
+  symbol: aLargeText_M
+aLargeText_N:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83977440
+  symbol: aLargeText_N
+aSmallText_O:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83977680
+  symbol: aSmallText_O
+aLargeText_P:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83977920
+  symbol: aLargeText_P
+aLargeText_Q:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83978160
+  symbol: aLargeText_Q
+aLargeText_R:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83978400
+  symbol: aLargeText_R
+aLargeText_S:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83978640
+  symbol: aLargeText_S
+aLargeText_T:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83978880
+  symbol: aLargeText_T
+aLargeText_U:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83979120
+  symbol: aLargeText_U
+aLargeText_V:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83979360
+  symbol: aLargeText_V
+aLargeText_W:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 32
+  height: 15
+  offset: 83979600
+  symbol: aLargeText_W
+aLargeText_X:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 32
+  height: 15
+  offset: 83980080
+  symbol: aLargeText_X
+aLargeText_Y:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83980560
+  symbol: aLargeText_Y
+aLargeText_HYPHEN:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83980800
+  symbol: aLargeText_HYPHEN
+aLargeText_Z:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83981040
+  symbol: aLargeText_Z
+aLargeText_s_:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83981280
+  symbol: aLargeText_s_
+aLargeText_t_:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83981520
+  symbol: aLargeText_t_
+aSmallText_o_:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83981760
+  symbol: aSmallText_o_
+aSmallText_p:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83981824
+  symbol: aSmallText_p
+aLargeText_DOT:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83981888
+  symbol: aLargeText_DOT
+aSmallText_q:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83982128
+  symbol: aSmallText_q
+aSmallText_r:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83982192
+  symbol: aSmallText_r
+aSmallText_s:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83982256
+  symbol: aSmallText_s
+aLargeText_0:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83982320
+  symbol: aLargeText_0
+aLargeText_1:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83982560
+  symbol: aLargeText_1
+aLargeText_2:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83982800
+  symbol: aLargeText_2
+aLargeText_3:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83983040
+  symbol: aLargeText_3
+aLargeText_4:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83983280
+  symbol: aLargeText_4
+aLargeText_5:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83983520
+  symbol: aLargeText_5
+aLargeText_6:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83983760
+  symbol: aLargeText_6
+aLargeText_7:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83984000
+  symbol: aLargeText_7
+aLargeText_8:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83984240
+  symbol: aLargeText_8
+aLargeText_9:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 15
+  offset: 83984480
+  symbol: aLargeText_9
+aSmallText_T:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83984720
+  symbol: aSmallText_T
+aSmallText_DOT:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83984784
+  symbol: aSmallText_DOT
+aSmallText_COLON:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83984848
+  symbol: aSmallText_COLON
+aSmallText_U:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83984912
+  symbol: aSmallText_U
+aSmallText_V:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83984976
+  symbol: aSmallText_V
+aSmallText_W:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83985040
+  symbol: aSmallText_W
+aSmallText_X:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83985104
+  symbol: aSmallText_X
+aSmallText_Y:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83985168
+  symbol: aSmallText_Y
+aSmallText_HYPHEN:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83985232
+  symbol: aSmallText_HYPHEN
+aSmallText_Z:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 83985296
+  symbol: aSmallText_Z
+aDownWrenchDL:
+  type: GFX
+  offset: 83985360
+  symbol: aDownWrenchDL
+aDownWrenchTexture:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 32
+  offset: 83985720
+  tlut: 83985976
+  symbol: aDownWrenchTexture
+aDownWrenchTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 83985976
+  symbol: aDownWrenchTLUT
+aEuTextEndCardDe:
+  type: TEXTURE
+  format: IA8
+  width: 192
+  height: 30
+  ctype: u8
+  offset: 83907664
+  symbol: aEuTextEndCardDe
+aEuTextWaitFr:
+  type: TEXTURE
+  format: IA8
+  width: 96
+  height: 17
+  ctype: u8
+  offset: 83946528
+  symbol: aEuTextWaitFr
+aEuTextEndCardFr:
+  type: TEXTURE
+  format: IA8
+  width: 192
+  height: 30
+  ctype: u8
+  offset: 83965264
+  symbol: aEuTextEndCardFr
+aEuTextEndFr:
+  type: TEXTURE
+  format: IA8
+  width: 24
+  height: 8
+  ctype: u8
+  offset: 83971024
+  symbol: aEuTextEndFr

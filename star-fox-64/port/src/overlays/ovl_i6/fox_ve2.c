@@ -99,7 +99,7 @@ void Venom2_UpdateEvents(ActorAllRange* this) {
                 }
             }
             if (gAllRangeEventTimer == 80) {
-                Radio_PlayMessage(gMsg_ID_19010, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(19010), RCID_FOX);
             }
             break;
 
@@ -159,22 +159,22 @@ void Venom2_UpdateEvents(ActorAllRange* this) {
 
         switch (gStarWolfMsgTimer) {
             case 860:
-                Radio_PlayMessage(gMsg_ID_19200, RCID_WOLF);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(19200), RCID_WOLF);
                 break;
             case 760:
-                Radio_PlayMessage(gMsg_ID_19210, RCID_LEON);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(19210), RCID_LEON);
                 break;
             case 620:
-                Radio_PlayMessage(gMsg_ID_19220, RCID_PIGMA);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(19220), RCID_PIGMA);
                 break;
             case 480:
-                Radio_PlayMessage(gMsg_ID_19230, RCID_ANDREW);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(19230), RCID_ANDREW);
                 break;
             case 350:
-                Radio_PlayMessage(gMsg_ID_19240, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(19240), RCID_FOX);
                 break;
             case 220:
-                Radio_PlayMessage(gMsg_ID_19250, RCID_FALCO);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(19250), RCID_FALCO);
                 break;
         }
     }
@@ -465,17 +465,17 @@ void Venom2_LevelComplete(Player* player) {
     }
 
     if (player->csEventTimer == 150) {
-        Radio_PlayMessage(gMsg_ID_8215, RCID_FOX);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(8215), RCID_FOX);
         AUDIO_PLAY_BGM(NA_BGM_DASH_INTO_BASE);
     }
     if (player->csEventTimer == 1) {
         if ((gTeamShields[TEAM_ID_SLIPPY] > 0) || (gTeamShields[TEAM_ID_FALCO] > 0) ||
             (gTeamShields[TEAM_ID_PEPPY] > 0)) {
-            Radio_PlayMessage(gMsg_ID_8230, RCID_FALCO);
-            Radio_PlayMessage(gMsg_ID_8220, RCID_PEPPY);
-            Radio_PlayMessage(gMsg_ID_8240, RCID_SLIPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(8230), RCID_FALCO);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(8220), RCID_PEPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(8240), RCID_SLIPPY);
         } else {
-            Radio_PlayMessage(gMsg_ID_8205, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(8205), RCID_FOX);
         }
     }
     gCsCamAtX = player->pos.x;

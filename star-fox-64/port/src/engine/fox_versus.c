@@ -84,10 +84,81 @@ void Versus_Exit(void) {
 }
 
 void func_versus_800BC88C(f32 xPos, f32 yPos, f32 scale) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    /* EU func_800BCC2C selects a label and offset from the text language. */
+    static u8* const labels[3] = { aEuVsLabelEnTex, aEuVsLabelFrTex, aEuVsLabelDeTex };
+    unsigned language = gSaveFile.save.data.textLanguage;
+    if (language >= 3) {
+        language = 0;
+    }
+    Lib_TextureRect_IA8(&gMasterDisp, labels[language], language == 1 ? 88 : 64, language == 1 ? 14 : 17,
+                        xPos - (language == 1 ? 12.0f : 0.0f), yPos + (language == 1 ? 1.0f : 0.0f), scale, scale);
+#else
     Lib_TextureRect_IA8(&gMasterDisp, D_VS_MENU_7003830, 64, 17, xPos, yPos, scale, scale);
+#endif
 }
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+typedef struct {
+    u8* texture;
+    u16* palette;
+    u16 width;
+    u16 height;
+} EuVsPanel;
+
+/* EU func_800BCCF0/800BD044/800BD3C8/800BD508 select by text language. */
+static void Vs_EuDrawPanel(s32 panel, f32 x, f32 y, f32 xScale, f32 yScale) {
+    static const EuVsPanel panels[4][3] = {
+        { { D_versus_300A470, D_versus_300B218, 152, 23 },
+          { aEuVsPanelAFrTex, aEuVsPanelAFrTLUT, 112, 30 },
+          { aEuVsPanelADeTex, aEuVsPanelADeTLUT, 144, 23 } },
+        { { D_versus_3006C60, D_versus_3007500, 96, 23 },
+          { aEuVsPanelBFrTex, aEuVsPanelBFrTLUT, 136, 17 },
+          { aEuVsPanelBDeTex, aEuVsPanelBDeTLUT, 112, 23 } },
+        { { D_versus_3001420, D_versus_3003E20, 256, 42 },
+          { aEuVsPanelCFrTex, aEuVsPanelCFrTLUT, 256, 27 },
+          { aEuVsPanelCDeTex, aEuVsPanelCDeTLUT, 256, 42 } },
+        { { D_versus_3004010, D_versus_3004D58, 136, 25 },
+          { aEuVsPanelDFrTex, aEuVsPanelDFrTLUT, 200, 19 },
+          { aEuVsPanelDDeTex, aEuVsPanelDDeTLUT, 152, 25 } },
+    };
+    unsigned language = gSaveFile.save.data.textLanguage;
+    const EuVsPanel* image = &panels[panel][language < 3 ? language : 0];
+    s32 row;
+    for (row = 0; row < image->height; row += 8) {
+        s32 height = image->height - row < 8 ? image->height - row : 8;
+        Lib_TextureRect_CI8(&gMasterDisp, image->texture + row * image->width, image->palette,
+                            image->width, height, x, y + row * yScale, xScale, yScale);
+    }
+}
+
+/* EU D_800D5DF8..D_800D5E40 and func_800BDFCC. */
+static void Vs_EuDrawMatchLabel(s32 index, f32 x, f32 y, f32 xScale, f32 yScale) {
+    static const EuVsPanel labels[4][3] = {
+        { { aEuVsMatchAEnTex, aEuVsMatchAEnTLUT, 64, 10 },
+          { aEuVsMatchAFrTex, aEuVsMatchAFrTLUT, 96, 10 },
+          { aEuVsMatchADeTex, aEuVsMatchADeTLUT, 112, 10 } },
+        { { aEuVsMatchBEnTex, aEuVsMatchBEnTLUT, 80, 10 },
+          { aEuVsMatchBFrTex, aEuVsMatchBFrTLUT, 96, 10 },
+          { aEuVsMatchBDeTex, aEuVsMatchBDeTLUT, 80, 10 } },
+        { { aEuVsMatchCEnTex, aEuVsMatchCEnTLUT, 64, 10 },
+          { aEuVsMatchCFrTex, aEuVsMatchCFrTLUT, 64, 10 },
+          { aEuVsMatchCDeTex, aEuVsMatchCDeTLUT, 64, 10 } },
+        { { aEuVsMatchDEnTex, aEuVsMatchDEnTLUT, 64, 13 },
+          { aEuVsMatchDFrTex, aEuVsMatchDFrTLUT, 64, 13 },
+          { aEuVsMatchDDeTex, aEuVsMatchDDeTLUT, 64, 13 } },
+    };
+    unsigned language = gSaveFile.save.data.textLanguage;
+    const EuVsPanel* label = &labels[index][language < 3 ? language : 0];
+    Lib_TextureRect_CI4(&gMasterDisp, label->texture, label->palette, label->width, label->height,
+                        x, y, xScale, yScale);
+}
+#endif
+
 void func_versus_800BC8D8(f32 xPos, f32 yPos, f32 scale) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Vs_EuDrawPanel(0, xPos, yPos, scale, scale);
+#else
     s32 i;
 
     for (i = 0; i < 2; i++) {
@@ -97,6 +168,7 @@ void func_versus_800BC8D8(f32 xPos, f32 yPos, f32 scale) {
 
     Lib_TextureRect_CI8(&gMasterDisp, D_versus_300A470 + (152 * 8 * i), D_versus_300B218, 152, 7, xPos,
                         yPos + (8 * i * scale), scale, scale);
+#endif
 }
 
 void func_versus_800BC9DC(f32 xPos, f32 yPos, f32 scale, s32 yScale) {
@@ -112,6 +184,9 @@ void func_versus_800BC9DC(f32 xPos, f32 yPos, f32 scale, s32 yScale) {
 }
 
 void func_versus_800BCB44(f32 xPos, f32 yPos, f32 scale) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Vs_EuDrawPanel(1, xPos, yPos, scale, scale);
+#else
     s32 i;
 
     for (i = 0; i < 2; i++) {
@@ -120,6 +195,7 @@ void func_versus_800BCB44(f32 xPos, f32 yPos, f32 scale) {
     }
     Lib_TextureRect_CI8(&gMasterDisp, D_versus_3006C60 + (96 * 8 * i), D_versus_3007500, 96, 7, xPos,
                         yPos + (8 * i * scale), scale, scale);
+#endif
 }
 
 void func_versus_800BCC48(f32 xPos, f32 yPos, f32 xScale, f32 yScale, s32 arg4) {
@@ -137,15 +213,22 @@ void func_versus_800BCC48(f32 xPos, f32 yPos, f32 xScale, f32 yScale, s32 arg4) 
 }
 
 void func_versus_800BCE24(f32 xPos, f32 yPos, f32 xScale, f32 yScale) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Vs_EuDrawPanel(2, xPos, yPos, xScale, yScale);
+#else
     s32 i;
 
     for (i = 0; i < 6; i++) {
         Lib_TextureRect_CI8(&gMasterDisp, D_versus_3001420 + (256 * 7 * i), D_versus_3003E20, 256, 7, xPos,
                             yPos + (7 * i * yScale), xScale, yScale);
     }
+#endif
 }
 
 void func_versus_800BCEF8(f32 xPos, f32 yPos, f32 scale) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Vs_EuDrawPanel(3, xPos, yPos, scale, scale);
+#else
     s32 i;
 
     for (i = 0; i < 12; i++) {
@@ -154,6 +237,7 @@ void func_versus_800BCEF8(f32 xPos, f32 yPos, f32 scale) {
     }
     Lib_TextureRect_CI8(&gMasterDisp, D_versus_3004010 + (136 * 2 * i), D_versus_3004D58, 136, 1, xPos,
                         yPos + (2 * i * scale), scale, scale);
+#endif
 }
 
 void func_versus_800BCFFC(f32 xPos, f32 yPos, f32 xScale, f32 yScale) {
@@ -161,43 +245,89 @@ void func_versus_800BCFFC(f32 xPos, f32 yPos, f32 xScale, f32 yScale) {
 }
 
 void func_versus_800BD05C(f32 xPos, f32 yPos, f32 scale) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Vs_EuDrawMatchLabel(0, xPos, yPos, scale, scale);
+#else
     Lib_TextureRect_CI4(&gMasterDisp, D_versus_30003A0, D_versus_30004E0, 64, 10, xPos, yPos, scale, scale);
+#endif
 }
 
 void func_versus_800BD0B4(f32 xPos, f32 yPos, f32 scale) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Vs_EuDrawMatchLabel(1, xPos, yPos, scale, scale);
+#else
     Lib_TextureRect_CI4(&gMasterDisp, D_versus_3000510, D_versus_30006A0, 80, 10, xPos, yPos, scale, scale);
+#endif
 }
 
 void func_versus_800BD10C(f32 xPos, f32 yPos, f32 scale) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Vs_EuDrawMatchLabel(2, xPos, yPos, scale, scale);
+#else
     Lib_TextureRect_CI4(&gMasterDisp, D_versus_30006D0, D_versus_3000810, 64, 10, xPos, yPos, scale, scale);
+#endif
 }
 
 void func_versus_800BD164(f32 xPos, f32 yPos) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Lib_TextureRect_IA8(&gMasterDisp, aEuVsIcon0Tex, 16, 16, xPos, yPos, 1.0f, 1.0f);
+#else
     Lib_TextureRect_IA8(&gMasterDisp, D_VS_MENU_7003C70, 16, 16, xPos, yPos, 1.0f, 1.0f);
+#endif
 }
 
 void func_versus_800BD1B0(f32 xPos, f32 yPos) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Lib_TextureRect_IA8(&gMasterDisp, aEuVsIcon1Tex, 16, 16, xPos, yPos, 1.0f, 1.0f);
+#else
     Lib_TextureRect_IA8(&gMasterDisp, D_VS_MENU_7003F10, 16, 16, xPos, yPos, 1.0f, 1.0f);
+#endif
 }
 
 void func_versus_800BD1FC(f32 xPos, f32 yPos) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Lib_TextureRect_IA8(&gMasterDisp, aEuVsIcon2Tex, 16, 16, xPos, yPos, 1.0f, 1.0f);
+#else
     Lib_TextureRect_IA8(&gMasterDisp, D_VS_MENU_7003E10, 16, 16, xPos, yPos, 1.0f, 1.0f);
+#endif
 }
 
 void func_versus_800BD248(f32 xPos, f32 yPos) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Lib_TextureRect_CI8(&gMasterDisp, aEuVsItem0Tex, aEuVsItem0TLUT, 16, 16, xPos, yPos, 1.0f, 1.0f);
+#else
     Lib_TextureRect_CI8(&gMasterDisp, D_VS_MENU_7004050, D_VS_MENU_7004150, 16, 16, xPos, yPos, 1.0f, 1.0f);
+#endif
 }
 
 void func_versus_800BD2A0(f32 xPos, f32 yPos) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Lib_TextureRect_CI8(&gMasterDisp, aEuVsItem1Tex, aEuVsItem1TLUT, 16, 16, xPos, yPos, 1.0f, 1.0f);
+#else
     Lib_TextureRect_CI8(&gMasterDisp, D_VS_MENU_70041F0, D_VS_MENU_70042F0, 16, 16, xPos, yPos, 1.0f, 1.0f);
+#endif
 }
 
 void func_versus_800BD2F8(f32 xPos, f32 yPos) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Lib_TextureRect_CI8(&gMasterDisp, aEuVsItem2Tex, aEuVsItem2TLUT, 16, 16, xPos, yPos, 1.0f, 1.0f);
+#else
     Lib_TextureRect_CI8(&gMasterDisp, D_VS_MENU_7004360, D_VS_MENU_7004460, 16, 16, xPos, yPos, 1.0f, 1.0f);
+#endif
 }
 
 void func_versus_800BD350(f32 xPos, f32 yPos) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    static u8* const textures[3] = { aEuVsPromptEnTex, aEuVsPromptFrTex, aEuVsPromptDeTex };
+    static u16* const palettes[3] = { aEuVsPromptEnTLUT, aEuVsPromptFrTLUT, aEuVsPromptDeTLUT };
+    unsigned language = gSaveFile.save.data.textLanguage;
+    if (language >= 3) {
+        language = 0;
+    }
+    Lib_TextureRect_CI8(&gMasterDisp, textures[language], palettes[language], 64, 19, xPos, yPos, 1.0f, 1.0f);
+#else
     Lib_TextureRect_CI8(&gMasterDisp, D_VS_MENU_70044D0, D_VS_MENU_7004990, 64, 19, xPos, yPos, 1.0f, 1.0f);
+#endif
 }
 
 void func_versus_800BD3A8(f32 xPos, f32 yPos) {
@@ -237,7 +367,11 @@ void func_versus_800BD720(f32 xPos, f32 yPos) {
 }
 
 void func_versus_800BD76C(f32 xPos, f32 yPos) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Vs_EuDrawMatchLabel(3, xPos, yPos, 1.0f, 1.0f);
+#else
     Lib_TextureRect_CI4(&gMasterDisp, D_versus_30001E0, D_versus_3000380, 64, 13, xPos, yPos, 1.0f, 1.0f);
+#endif
 }
 
 void func_versus_800BD7C4(f32 xPos, f32 yPos, s32 arg2) {

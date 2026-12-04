@@ -1,0 +1,2313 @@
+# EU rev0 common bank; regional menu textures are drawn by func_800890A4.
+:config:
+  segments:
+  - - 1
+    - 8179424
+  header:
+    code:
+    - '#include "assets/ast_common.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aEuContinueDe:
+  type: TEXTURE
+  format: IA8
+  width: 64
+  height: 10
+  ctype: u8
+  offset: 16777216
+  symbol: aEuContinueDe
+aEuRetryCourseDe:
+  type: TEXTURE
+  format: IA8
+  width: 112
+  height: 10
+  ctype: u8
+  offset: 16777856
+  symbol: aEuRetryCourseDe
+aEuRestartGameDe:
+  type: TEXTURE
+  format: IA8
+  width: 96
+  height: 22
+  ctype: u8
+  offset: 16778976
+  symbol: aEuRestartGameDe
+aEuContinueFr:
+  type: TEXTURE
+  format: IA8
+  width: 64
+  height: 10
+  ctype: u8
+  offset: 16784800
+  symbol: aEuContinueFr
+aEuRetryCourseFr:
+  type: TEXTURE
+  format: IA8
+  width: 96
+  height: 10
+  ctype: u8
+  offset: 16785440
+  symbol: aEuRetryCourseFr
+aEuRestartGameFr:
+  type: TEXTURE
+  format: IA8
+  width: 80
+  height: 20
+  ctype: u8
+  offset: 16786400
+  symbol: aEuRestartGameFr
+aContinueTex:
+  type: TEXTURE
+  format: IA8
+  width: 64
+  height: 10
+  ctype: u8
+  offset: 16781088
+  symbol: aContinueTex
+aRetryCourseTex:
+  type: TEXTURE
+  format: IA8
+  width: 96
+  height: 10
+  ctype: u8
+  offset: 16781728
+  symbol: aRetryCourseTex
+aRestartGameTex:
+  type: TEXTURE
+  format: IA8
+  width: 96
+  height: 22
+  ctype: u8
+  offset: 16782688
+  symbol: aRestartGameTex
+aBoostGaugeFrameTex:
+  type: TEXTURE
+  format: IA8
+  width: 48
+  height: 9
+  ctype: u8
+  offset: 16788000
+  symbol: aBoostGaugeFrameTex
+aUnusedDotTex:
+  type: TEXTURE
+  format: IA8
+  width: 8
+  height: 8
+  ctype: u8
+  offset: 16788432
+  symbol: aUnusedDotTex
+aCommonJPTex1:
+  type: TEXTURE
+  format: IA8
+  width: 104
+  height: 10
+  ctype: u8
+  offset: 16788496
+  symbol: aCommonJPTex1
+aCommonJPTex2:
+  type: TEXTURE
+  format: IA8
+  width: 56
+  height: 12
+  ctype: u8
+  offset: 16789536
+  symbol: aCommonJPTex2
+aUnusedTex1:
+  type: TEXTURE
+  format: IA8
+  width: 40
+  height: 36
+  ctype: u8
+  offset: 16790208
+  symbol: aUnusedTex1
+aUnusedTex2:
+  type: TEXTURE
+  format: IA8
+  width: 64
+  height: 14
+  ctype: u8
+  offset: 16791648
+  symbol: aUnusedTex2
+aBossTextFrameTex:
+  type: TEXTURE
+  format: IA8
+  width: 40
+  height: 12
+  ctype: u8
+  offset: 16792544
+  symbol: aBossTextFrameTex
+aUnusedTex3:
+  type: TEXTURE
+  format: IA8
+  width: 8
+  height: 12
+  ctype: u8
+  offset: 16793024
+  symbol: aUnusedTex3
+aShieldGaugeFrameEdgeTex:
+  type: TEXTURE
+  format: IA8
+  width: 8
+  height: 12
+  ctype: u8
+  offset: 16793120
+  symbol: aShieldGaugeFrameEdgeTex
+aUnusedTex4:
+  type: TEXTURE
+  format: IA8
+  width: 8
+  height: 12
+  ctype: u8
+  offset: 16793216
+  symbol: aUnusedTex4
+aShieldGaugeFrameTex:
+  type: TEXTURE
+  format: IA8
+  width: 8
+  height: 12
+  ctype: u8
+  offset: 16793312
+  symbol: aShieldGaugeFrameTex
+aBonus0DL:
+  type: GFX
+  offset: 16793408
+  symbol: aBonus0DL
+aBonus0Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16793624
+  tlut: 16793752
+  symbol: aBonus0Tex
+aBonus0TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16793752
+  ctype: u16
+  symbol: aBonus0TLUT
+aFalcoPortrait1Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  ctype: u16
+  offset: 16793776
+  symbol: aFalcoPortrait1Tex
+aFalcoPortrait2Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  ctype: u16
+  offset: 16797648
+  symbol: aFalcoPortrait2Tex
+aFoxPortrait1Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  ctype: u16
+  offset: 16801520
+  symbol: aFoxPortrait1Tex
+aFoxPortrait2Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  ctype: u16
+  offset: 16805392
+  symbol: aFoxPortrait2Tex
+aFoxExpertPortrait1Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  ctype: u16
+  offset: 16809264
+  symbol: aFoxExpertPortrait1Tex
+aFoxExpertPortrait2Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  ctype: u16
+  offset: 16813136
+  symbol: aFoxExpertPortrait2Tex
+aRadioStaticPortraitTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  ctype: u16
+  offset: 16817008
+  symbol: aRadioStaticPortraitTex
+aRob64Portrait1Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  ctype: u16
+  offset: 16820880
+  symbol: aRob64Portrait1Tex
+aRob64Portrait2Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  ctype: u16
+  offset: 16824752
+  symbol: aRob64Portrait2Tex
+aPeppyPortrait1Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  ctype: u16
+  offset: 16828624
+  symbol: aPeppyPortrait1Tex
+aPeppyPortrait2Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  ctype: u16
+  offset: 16832496
+  symbol: aPeppyPortrait2Tex
+aSlippyPortrait1Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  ctype: u16
+  offset: 16836368
+  symbol: aSlippyPortrait1Tex
+aSlippyPortrait2Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  ctype: u16
+  offset: 16840240
+  symbol: aSlippyPortrait2Tex
+aUnusedStaticPortraitTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 44
+  height: 44
+  ctype: u16
+  offset: 16844112
+  symbol: aUnusedStaticPortraitTex
+aHudNumber_0:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 8
+  ctype: u8
+  offset: 16847984
+  tlut: 16848048
+  symbol: aHudNumber_0
+aHudNumber_0_TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  offset: 16848048
+  ctype: u16
+  symbol: aHudNumber_0_TLUT
+aHudNumber_1:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 8
+  ctype: u8
+  offset: 16848064
+  tlut: 16848128
+  symbol: aHudNumber_1
+aHudNumber_1_TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  offset: 16848128
+  ctype: u16
+  symbol: aHudNumber_1_TLUT
+aHudNumber_2:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 8
+  ctype: u8
+  offset: 16848144
+  tlut: 16848208
+  symbol: aHudNumber_2
+aHudNumber_2_TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  offset: 16848208
+  ctype: u16
+  symbol: aHudNumber_2_TLUT
+aHudNumber_3:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 8
+  ctype: u8
+  offset: 16848224
+  tlut: 16848288
+  symbol: aHudNumber_3
+aHudNumber_3_TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  offset: 16848288
+  ctype: u16
+  symbol: aHudNumber_3_TLUT
+aHudNumber_4:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 8
+  ctype: u8
+  offset: 16848304
+  tlut: 16848368
+  symbol: aHudNumber_4
+aHudNumber_4_TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  offset: 16848368
+  ctype: u16
+  symbol: aHudNumber_4_TLUT
+aHudNumber_5:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 8
+  ctype: u8
+  offset: 16848384
+  tlut: 16848448
+  symbol: aHudNumber_5
+aHudNumber_5_TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  offset: 16848448
+  ctype: u16
+  symbol: aHudNumber_5_TLUT
+aHudNumber_6:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 8
+  ctype: u8
+  offset: 16848464
+  tlut: 16848528
+  symbol: aHudNumber_6
+aHudNumber_6_TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  offset: 16848528
+  ctype: u16
+  symbol: aHudNumber_6_TLUT
+aHudNumber_7:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 8
+  ctype: u8
+  offset: 16848544
+  tlut: 16848608
+  symbol: aHudNumber_7
+aHudNumber_7_TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  offset: 16848608
+  ctype: u16
+  symbol: aHudNumber_7_TLUT
+aHudNumber_8:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 8
+  ctype: u8
+  offset: 16848624
+  tlut: 16848688
+  symbol: aHudNumber_8
+aHudNumber_8_TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  offset: 16848688
+  ctype: u16
+  symbol: aHudNumber_8_TLUT
+aHudNumber_9:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 8
+  ctype: u8
+  offset: 16848704
+  tlut: 16848768
+  symbol: aHudNumber_9
+aHudNumber_9_TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  offset: 16848768
+  ctype: u16
+  symbol: aHudNumber_9_TLUT
+aUnusedArwingIconTex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16848784
+  tlut: 16848912
+  symbol: aUnusedArwingIconTex
+aUnusedArwingIconTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  ctype: u16
+  offset: 16848912
+  symbol: aUnusedArwingIconTLUT
+aBetaBombTex:
+  type: TEXTURE
+  format: CI4
+  width: 32
+  height: 7
+  ctype: u8
+  offset: 16848928
+  tlut: 16849040
+  symbol: aBetaBombTex
+aBetaBombTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 4
+  ctype: u16
+  offset: 16849040
+  symbol: aBetaBombTLUT
+aBetaChargeTex:
+  type: TEXTURE
+  format: CI4
+  width: 64
+  height: 49
+  ctype: u8
+  offset: 16849056
+  tlut: 16850624
+  symbol: aBetaChargeTex
+aBetaChargeTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 4
+  ctype: u16
+  offset: 16850624
+  symbol: aBetaChargeTLUT
+aBetaFoxStatusTex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 7
+  ctype: u8
+  offset: 16850640
+  tlut: 16850696
+  symbol: aBetaFoxStatusTex
+aBetaFoxStatusTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 6
+  ctype: u16
+  offset: 16850696
+  symbol: aBetaFoxStatusTLUT
+aBetaPeppyStatusTex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 7
+  ctype: u8
+  offset: 16850720
+  tlut: 16850776
+  symbol: aBetaPeppyStatusTex
+aBetaPeppyStatusTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 6
+  ctype: u16
+  offset: 16850776
+  symbol: aBetaPeppyStatusTLUT
+aBetaSlippyStatusTex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 7
+  ctype: u8
+  offset: 16850800
+  tlut: 16850856
+  symbol: aBetaSlippyStatusTex
+aBetaSlippyStatusTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 6
+  ctype: u16
+  offset: 16850856
+  symbol: aBetaSlippyStatusTLUT
+aBetaFalcoStatusTex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 7
+  ctype: u8
+  offset: 16850880
+  tlut: 16850936
+  symbol: aBetaFalcoStatusTex
+aBetaFalcoStatusTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 6
+  ctype: u16
+  offset: 16850936
+  symbol: aBetaFalcoStatusTLUT
+aBetaHitTex:
+  type: TEXTURE
+  format: CI4
+  width: 32
+  height: 7
+  ctype: u8
+  offset: 16850960
+  tlut: 16851072
+  symbol: aBetaHitTex
+aBetaHitTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 6
+  ctype: u16
+  offset: 16851072
+  symbol: aBetaHitTLUT
+aRadarFrameTex:
+  type: TEXTURE
+  format: CI4
+  width: 48
+  height: 44
+  ctype: u8
+  offset: 16851088
+  tlut: 16852144
+  symbol: aRadarFrameTex
+aRadarFrameTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  ctype: u16
+  offset: 16852144
+  symbol: aRadarFrameTLUT
+aVsBombIconTex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16852160
+  tlut: 16852288
+  symbol: aVsBombIconTex
+aVsBombIconTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 15
+  ctype: u16
+  offset: 16852288
+  symbol: aVsBombIconTLUT
+aBetaPauseTex:
+  type: TEXTURE
+  format: CI4
+  width: 80
+  height: 13
+  ctype: u8
+  offset: 16852320
+  tlut: 16852840
+  symbol: aBetaPauseTex
+aBetaPauseTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 16
+  ctype: u16
+  offset: 16852840
+  symbol: aBetaPauseTLUT
+aBetaShieldTextTex:
+  type: TEXTURE
+  format: CI4
+  width: 48
+  height: 7
+  ctype: u8
+  offset: 16852880
+  tlut: 16853048
+  symbol: aBetaShieldTextTex
+aBetaShieldTextTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  ctype: u16
+  offset: 16853048
+  symbol: aBetaShieldTextTLUT
+aBossTextTex:
+  type: TEXTURE
+  format: CI4
+  width: 32
+  height: 7
+  ctype: u8
+  offset: 16853072
+  tlut: 16853184
+  symbol: aBossTextTex
+aBossTextTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  ctype: u16
+  offset: 16853184
+  symbol: aBossTextTLUT
+aIncomingMsgButtonTex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 26
+  ctype: u8
+  offset: 16853200
+  tlut: 16853408
+  symbol: aIncomingMsgButtonTex
+aIncomingMsgButtonTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 15
+  ctype: u16
+  offset: 16853408
+  symbol: aIncomingMsgButtonTLUT
+aIncomingMsgSignal1Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 26
+  ctype: u8
+  offset: 16853440
+  tlut: 16853648
+  symbol: aIncomingMsgSignal1Tex
+aIncomingMsgSignal1TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 15
+  ctype: u16
+  offset: 16853648
+  symbol: aIncomingMsgSignal1TLUT
+aIncomingMsgSignal2Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 26
+  ctype: u8
+  offset: 16853680
+  tlut: 16853888
+  symbol: aIncomingMsgSignal2Tex
+aIncomingMsgSignal2TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 15
+  ctype: u16
+  offset: 16853888
+  symbol: aIncomingMsgSignal2TLUT
+aIncomingMsgSignal3Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 26
+  ctype: u8
+  offset: 16853920
+  tlut: 16854128
+  symbol: aIncomingMsgSignal3Tex
+aIncomingMsgSignal3TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 15
+  ctype: u16
+  offset: 16854128
+  symbol: aIncomingMsgSignal3TLUT
+aColonTex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 8
+  ctype: u8
+  offset: 16854160
+  tlut: 16854224
+  symbol: aColonTex
+aColonTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  ctype: u16
+  offset: 16854224
+  symbol: aColonTLUT
+aXTex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 7
+  ctype: u8
+  offset: 16854240
+  tlut: 16854296
+  symbol: aXTex
+aXTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  ctype: u16
+  offset: 16854296
+  symbol: aXTLUT
+aBonus1UpDL:
+  type: GFX
+  offset: 16854320
+  symbol: aBonus1UpDL
+aBonus1UpTex:
+  type: TEXTURE
+  format: CI4
+  width: 32
+  height: 16
+  ctype: u8
+  offset: 16854544
+  tlut: 16854800
+  symbol: aBonus1UpTex
+aBonus1UpTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  offset: 16854800
+  ctype: u16
+  symbol: aBonus1UpTLUT
+aGoldRingEmptySlotDL:
+  type: GFX
+  offset: 16854816
+  symbol: aGoldRingEmptySlotDL
+aGoldRingEmptySlotTex:
+  type: TEXTURE
+  format: IA8
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16854944
+  symbol: aGoldRingEmptySlotTex
+aBetaBoostMeterTex1:
+  type: TEXTURE
+  format: CI8
+  width: 48
+  height: 22
+  ctype: u8
+  offset: 16855200
+  tlut: 16856256
+  symbol: aBetaBoostMeterTex1
+aBetaBoostMeterTex1TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 32
+  ctype: u16
+  offset: 16856256
+  symbol: aBetaBoostMeterTex1TLUT
+aBetaBoostMeterTex2:
+  type: TEXTURE
+  format: CI8
+  width: 24
+  height: 4
+  ctype: u8
+  offset: 16856320
+  tlut: 16856416
+  symbol: aBetaBoostMeterTex2
+aBetaBoostMeterTex2TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 59
+  ctype: u16
+  offset: 16856416
+  symbol: aBetaBoostMeterTex2TLUT
+aBetaBossHealthBarTex:
+  type: TEXTURE
+  format: CI8
+  width: 48
+  height: 141
+  ctype: u8
+  offset: 16860560
+  tlut: 16867328
+  symbol: aBetaBossHealthBarTex
+aBetaBossHealthBarTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 146
+  ctype: u16
+  offset: 16867328
+  symbol: aBetaBossHealthBarTLUT
+aBoostGaugeCoolTex:
+  type: TEXTURE
+  format: CI8
+  width: 40
+  height: 5
+  ctype: u8
+  offset: 16856544
+  tlut: 16856744
+  symbol: aBoostGaugeCoolTex
+aBoostGaugeCoolTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  ctype: u16
+  offset: 16856744
+  symbol: aBoostGaugeCoolTLUT
+aBoostGaugeOverheatTex:
+  type: TEXTURE
+  format: CI8
+  width: 40
+  height: 5
+  ctype: u8
+  offset: 16856784
+  tlut: 16856984
+  symbol: aBoostGaugeOverheatTex
+aBoostGaugeOverheatTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 28
+  ctype: u16
+  offset: 16856984
+  symbol: aBoostGaugeOverheatTLUT
+aBossHealthBarTex:
+  type: TEXTURE
+  format: CI8
+  width: 16
+  height: 109
+  ctype: u8
+  offset: 16857040
+  tlut: 16858784
+  symbol: aBossHealthBarTex
+aBossHealthBarTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 112
+  ctype: u16
+  offset: 16858784
+  symbol: aBossHealthBarTLUT
+aMsgWindowBgTex:
+  type: TEXTURE
+  format: CI8
+  width: 32
+  height: 32
+  ctype: u8
+  offset: 16859008
+  tlut: 16860032
+  symbol: aMsgWindowBgTex
+aMsgWindowBgTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  ctype: u16
+  offset: 16860032
+  symbol: aMsgWindowBgTLUT
+aShieldGaugeTex:
+  type: TEXTURE
+  format: CI8
+  width: 48
+  height: 8
+  ctype: u8
+  offset: 16860048
+  tlut: 16860432
+  symbol: aShieldGaugeTex
+aShieldGaugeTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 58
+  ctype: u16
+  offset: 16860432
+  symbol: aShieldGaugeTLUT
+aBonus10DL:
+  type: GFX
+  offset: 16867632
+  symbol: aBonus10DL
+aBonus10Tex:
+  type: TEXTURE
+  format: CI4
+  width: 32
+  height: 16
+  ctype: u8
+  offset: 16867848
+  tlut: 16868104
+  symbol: aBonus10Tex
+aBonus10TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16868104
+  ctype: u16
+  symbol: aBonus10TLUT
+aRadarMarkArwingDL:
+  type: GFX
+  offset: 16868128
+  symbol: aRadarMarkArwingDL
+aRadarMarkArwingTex:
+  type: TEXTURE
+  format: IA8
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16868264
+  symbol: aRadarMarkArwingTex
+aBonus7DL:
+  type: GFX
+  offset: 16868528
+  symbol: aBonus7DL
+aBonus7Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16868744
+  tlut: 16868872
+  symbol: aBonus7Tex
+aBonus7TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16868872
+  ctype: u16
+  symbol: aBonus7TLUT
+aBonus1DL:
+  type: GFX
+  offset: 16868896
+  symbol: aBonus1DL
+aBonus1Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16869112
+  tlut: 16869240
+  symbol: aBonus1Tex
+aBonus1TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16869240
+  ctype: u16
+  symbol: aBonus1TLUT
+aBonusHitPlusDL:
+  type: GFX
+  offset: 16869264
+  symbol: aBonusHitPlusDL
+aBonusHitPlusTex:
+  type: TEXTURE
+  format: CI4
+  width: 32
+  height: 16
+  ctype: u8
+  offset: 16869480
+  tlut: 16869736
+  symbol: aBonusHitPlusTex
+aBonusHitPlusTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16869736
+  ctype: u16
+  symbol: aBonusHitPlusTLUT
+aBonus9DL:
+  type: GFX
+  offset: 16869760
+  symbol: aBonus9DL
+aBonus9Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16869976
+  tlut: 16870104
+  symbol: aBonus9Tex
+aBonus9TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16870104
+  ctype: u16
+  symbol: aBonus9TLUT
+aBonus8DL:
+  type: GFX
+  offset: 16870128
+  symbol: aBonus8DL
+aBonus8Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16870344
+  tlut: 16870472
+  symbol: aBonus8Tex
+aBonus8TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16870472
+  ctype: u16
+  symbol: aBonus8TLUT
+aBonus6DL:
+  type: GFX
+  offset: 16870496
+  symbol: aBonus6DL
+aBonus6Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16870712
+  tlut: 16870840
+  symbol: aBonus6Tex
+aBonus6TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16870840
+  ctype: u16
+  symbol: aBonus6TLUT
+aBonus5DL:
+  type: GFX
+  offset: 16870864
+  symbol: aBonus5DL
+aBonus5Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16871080
+  tlut: 16871208
+  symbol: aBonus5Tex
+aBonus5TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16871208
+  ctype: u16
+  symbol: aBonus5TLUT
+aBonus4DL:
+  type: GFX
+  offset: 16871232
+  symbol: aBonus4DL
+aBonus4Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16871448
+  tlut: 16871576
+  symbol: aBonus4Tex
+aBonus4TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16871576
+  ctype: u16
+  symbol: aBonus4TLUT
+aBonus3DL:
+  type: GFX
+  offset: 16871600
+  symbol: aBonus3DL
+aBonus3Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16871816
+  tlut: 16871944
+  symbol: aBonus3Tex
+aBonus3TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16871944
+  ctype: u16
+  symbol: aBonus3TLUT
+aBonus2DL:
+  type: GFX
+  offset: 16871968
+  symbol: aBonus2DL
+aBonus2Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16872184
+  tlut: 16872312
+  symbol: aBonus2Tex
+aBonus2TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16872312
+  ctype: u16
+  symbol: aBonus2TLUT
+aBonusGREATDL:
+  type: GFX
+  offset: 16872336
+  symbol: aBonusGREATDL
+aBonusGREATTex:
+  type: TEXTURE
+  format: CI4
+  width: 64
+  height: 16
+  ctype: u8
+  offset: 16872552
+  tlut: 16873064
+  symbol: aBonusGREATTex
+aBonusGREATTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16873064
+  ctype: u16
+  symbol: aBonusGREATTLUT
+aItemGoldRingDL:
+  type: GFX
+  offset: 16873088
+  symbol: aItemGoldRingDL
+aItemGoldRingTex:
+  type: TEXTURE
+  format: CI8
+  width: 32
+  height: 32
+  ctype: u8
+  offset: 16873944
+  tlut: 16854800
+  symbol: aItemGoldRingTex
+aItemGoldRingTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 256
+  offset: 16874968
+  ctype: u16
+  symbol: aItemGoldRingTLUT
+aBonusX10DL:
+  type: GFX
+  offset: 16875488
+  symbol: aBonusX10DL
+aBonusX10Tex:
+  type: TEXTURE
+  format: CI4
+  width: 32
+  height: 16
+  ctype: u8
+  offset: 16875704
+  tlut: 16875960
+  symbol: aBonusX10Tex
+aBonusX10TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 16
+  offset: 16875960
+  ctype: u16
+  symbol: aBonusX10TLUT
+aBonusX5DL:
+  type: GFX
+  offset: 16876000
+  symbol: aBonusX5DL
+aBonusX5Tex:
+  type: TEXTURE
+  format: CI4
+  width: 32
+  height: 16
+  ctype: u8
+  offset: 16876216
+  tlut: 16876472
+  symbol: aBonusX5Tex
+aBonusX5TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  offset: 16876472
+  ctype: u16
+  symbol: aBonusX5TLUT
+aBonusX2DL:
+  type: GFX
+  offset: 16876496
+  symbol: aBonusX2DL
+aBonusX2Tex:
+  type: TEXTURE
+  format: CI4
+  width: 32
+  height: 16
+  ctype: u8
+  offset: 16876712
+  tlut: 16876968
+  symbol: aBonusX2Tex
+aBonusX2TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 16
+  offset: 16876968
+  ctype: u16
+  symbol: aBonusX2TLUT
+aActorSuppliesDL:
+  type: GFX
+  offset: 16877008
+  symbol: aActorSuppliesDL
+aActorSuppliesTex2:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  ctype: u16
+  offset: 16877640
+  symbol: aActorSuppliesTex2
+aActorSuppliesTex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 8
+  height: 8
+  ctype: u16
+  offset: 16879688
+  symbol: aActorSuppliesTex1
+aEffectBossExplosionDL:
+  type: GFX
+  offset: 16879824
+  symbol: aEffectBossExplosionDL
+aEffectBossExplosionTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 32
+  ctype: u16
+  offset: 16883408
+  symbol: aEffectBossExplosionTex
+aDebris1DL:
+  type: GFX
+  offset: 16884432
+  symbol: aDebris1DL
+aDebris1Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  ctype: u16
+  offset: 16884784
+  symbol: aDebris1Tex
+aItemLaserUpgradeDL:
+  type: GFX
+  offset: 16885296
+  symbol: aItemLaserUpgradeDL
+aItemSilverStarDL:
+  type: GFX
+  offset: 16886448
+  symbol: aItemSilverStarDL
+aItemLaserUpgradeBodyTex:
+  type: TEXTURE
+  format: CI8
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16886016
+  symbol: aItemLaserUpgradeBodyTex
+aItemLaserUpgradeBodyTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 88
+  offset: 16886272
+  ctype: u16
+  symbol: aItemLaserUpgradeBodyTLUT
+aItemHexagonTex:
+  type: TEXTURE
+  format: CI8
+  width: 32
+  height: 32
+  ctype: u8
+  offset: 16887632
+  symbol: aItemHexagonTex
+aItemHexagonTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 24
+  offset: 16888656
+  ctype: u16
+  symbol: aItemHexagonTLUT
+aItemSilverRingDL:
+  type: GFX
+  offset: 16888704
+  symbol: aItemSilverRingDL
+aItemLaserUpgradeLetterDL:
+  type: GFX
+  offset: 16889584
+  symbol: aItemLaserUpgradeLetterDL
+aItemLaserUpgradeLetterTex:
+  type: TEXTURE
+  format: CI4
+  width: 32
+  height: 32
+  ctype: u8
+  offset: 16889800
+  tlut: 16890312
+  symbol: aItemLaserUpgradeLetterTex
+aItemLaserUpgradeLetterTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16890312
+  ctype: u16
+  symbol: aItemLaserUpgradeLetterTLUT
+aLaserShotRedDL:
+  type: GFX
+  offset: 16890336
+  symbol: aLaserShotRedDL
+aLaserShotRedTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 8
+  height: 8
+  ctype: u16
+  offset: 16890536
+  symbol: aLaserShotRedTex
+aLaserShotBlueDL:
+  type: GFX
+  offset: 16890672
+  symbol: aLaserShotBlueDL
+aLaserShotBlueTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 8
+  height: 8
+  ctype: u16
+  offset: 16890968
+  symbol: aLaserShotBlueTex
+aLaserShotGreenDL:
+  type: GFX
+  offset: 16891104
+  symbol: aLaserShotGreenDL
+aLaserShotGreenTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  ctype: u16
+  offset: 16891304
+  symbol: aLaserShotGreenTex
+aGoldRingFrame12DL:
+  type: GFX
+  offset: 16891824
+  symbol: aGoldRingFrame12DL
+aGoldRingFrame12Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16892024
+  tlut: 16892152
+  symbol: aGoldRingFrame12Tex
+aGoldRingFrame12TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  offset: 16892152
+  ctype: u16
+  symbol: aGoldRingFrame12TLUT
+aGoldRingFrame11DL:
+  type: GFX
+  offset: 16892192
+  symbol: aGoldRingFrame11DL
+aGoldRingFrame11Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16892392
+  tlut: 16892520
+  symbol: aGoldRingFrame11Tex
+aGoldRingFrame11TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  offset: 16892520
+  ctype: u16
+  symbol: aGoldRingFrame11TLUT
+aGoldRingFrame10DL:
+  type: GFX
+  offset: 16892560
+  symbol: aGoldRingFrame10DL
+aGoldRingFrame10Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16892760
+  tlut: 16892888
+  symbol: aGoldRingFrame10Tex
+aGoldRingFrame10TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  offset: 16892888
+  ctype: u16
+  symbol: aGoldRingFrame10TLUT
+aGoldRingFrame9DL:
+  type: GFX
+  offset: 16892928
+  symbol: aGoldRingFrame9DL
+aGoldRingFrame9Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16893128
+  tlut: 16893256
+  symbol: aGoldRingFrame9Tex
+aGoldRingFrame9TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  offset: 16893256
+  ctype: u16
+  symbol: aGoldRingFrame9TLUT
+aGoldRingFrame8DL:
+  type: GFX
+  offset: 16893296
+  symbol: aGoldRingFrame8DL
+aGoldRingFrame8Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16893496
+  tlut: 16893624
+  symbol: aGoldRingFrame8Tex
+aGoldRingFrame8TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  offset: 16893624
+  ctype: u16
+  symbol: aGoldRingFrame8TLUT
+aGoldRingFrame7DL:
+  type: GFX
+  offset: 16893664
+  symbol: aGoldRingFrame7DL
+aGoldRingFrame7Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16893864
+  tlut: 16893992
+  symbol: aGoldRingFrame7Tex
+aGoldRingFrame7TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  offset: 16893992
+  ctype: u16
+  symbol: aGoldRingFrame7TLUT
+aGoldRingFrame6DL:
+  type: GFX
+  offset: 16894032
+  symbol: aGoldRingFrame6DL
+aGoldRingFrame6Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16894232
+  tlut: 16894360
+  symbol: aGoldRingFrame6Tex
+aGoldRingFrame6TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  offset: 16894360
+  ctype: u16
+  symbol: aGoldRingFrame6TLUT
+aGoldRingFrame5DL:
+  type: GFX
+  offset: 16894400
+  symbol: aGoldRingFrame5DL
+aGoldRingFrame5Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16894600
+  tlut: 16894728
+  symbol: aGoldRingFrame5Tex
+aGoldRingFrame5TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  offset: 16894728
+  ctype: u16
+  symbol: aGoldRingFrame5TLUT
+aGoldRingFrame4DL:
+  type: GFX
+  offset: 16894768
+  symbol: aGoldRingFrame4DL
+aGoldRingFrame4Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16894968
+  tlut: 16895096
+  symbol: aGoldRingFrame4Tex
+aGoldRingFrame4TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  offset: 16895096
+  ctype: u16
+  symbol: aGoldRingFrame4TLUT
+aGoldRingFrame3DL:
+  type: GFX
+  offset: 16895136
+  symbol: aGoldRingFrame3DL
+aGoldRingFrame3Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16895336
+  tlut: 16895464
+  symbol: aGoldRingFrame3Tex
+aGoldRingFrame3TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  offset: 16895464
+  ctype: u16
+  symbol: aGoldRingFrame3TLUT
+aGoldRingFrame2DL:
+  type: GFX
+  offset: 16895504
+  symbol: aGoldRingFrame2DL
+aGoldRingFrame2Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16895704
+  tlut: 16895832
+  symbol: aGoldRingFrame2Tex
+aGoldRingFrame2TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  offset: 16895832
+  ctype: u16
+  symbol: aGoldRingFrame2TLUT
+aGoldRingFrame1DL:
+  type: GFX
+  offset: 16895872
+  symbol: aGoldRingFrame1DL
+aGoldRingFrame1Tex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16896072
+  tlut: 16896200
+  symbol: aGoldRingFrame1Tex
+aGoldRingFrame1TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  offset: 16896200
+  ctype: u16
+  symbol: aGoldRingFrame1TLUT
+aStarDL:
+  type: GFX
+  offset: 16896240
+  symbol: aStarDL
+aStarTex:
+  type: TEXTURE
+  format: IA8
+  width: 32
+  height: 32
+  ctype: u8
+  colors: 20
+  offset: 16896376
+  symbol: aStarTex
+aUnusedHeartDL:
+  type: GFX
+  offset: 16897408
+  symbol: aUnusedHeartDL
+aUnusedHeartTex:
+  type: TEXTURE
+  format: CI8
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16897840
+  tlut: 16898096
+  symbol: aUnusedHeartTex
+aUnusedHeartTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 96
+  offset: 16898096
+  ctype: u16
+  symbol: aUnusedHeartTLUT
+aCheckpointArrowDL:
+  type: GFX
+  offset: 16898288
+  symbol: aCheckpointArrowDL
+aCheckpointArrowTex:
+  type: TEXTURE
+  format: CI8
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16898512
+  tlut: 16898768
+  symbol: aCheckpointArrowTex
+aCheckpointArrowTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 88
+  offset: 16898768
+  ctype: u16
+  symbol: aCheckpointArrowTLUT
+aUnusedShieldDL:
+  type: GFX
+  offset: 16898944
+  symbol: aUnusedShieldDL
+aUnusedShieldTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  ctype: u16
+  offset: 16899712
+  symbol: aUnusedShieldTex
+aBetaGoldCoinDL:
+  type: GFX
+  offset: 16901760
+  symbol: aBetaGoldCoinDL
+ast_common_seg1_vtx_1D9C8:
+  type: VTX
+  offset: 16902104
+  count: 36
+  symbol: ast_common_seg1_vtx_1D9C8
+aBarrelRollTex1:
+  type: TEXTURE
+  format: IA8
+  width: 128
+  height: 32
+  ctype: u8
+  offset: 16903216
+  symbol: aBarrelRollTex1
+aBarrelRollDL:
+  type: GFX
+  offset: 16902688
+  symbol: aBarrelRollDL
+aBarrelRollTex2:
+  type: TEXTURE
+  format: IA8
+  width: 128
+  height: 32
+  ctype: u8
+  offset: 16907312
+  symbol: aBarrelRollTex2
+aBarrelRollTex3:
+  type: TEXTURE
+  format: IA8
+  width: 128
+  height: 32
+  ctype: u8
+  offset: 16911408
+  symbol: aBarrelRollTex3
+aBarrelRollTex4:
+  type: TEXTURE
+  format: IA8
+  width: 128
+  height: 32
+  ctype: u8
+  offset: 16915504
+  symbol: aBarrelRollTex4
+aMetalDebrisDL:
+  type: GFX
+  offset: 16919600
+  symbol: aMetalDebrisDL
+aMetalDebrisTex:
+  type: TEXTURE
+  format: CI4
+  width: 32
+  height: 32
+  ctype: u8
+  offset: 16919816
+  tlut: 16920328
+  symbol: aMetalDebrisTex
+aMetalDebrisTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  offset: 16920328
+  ctype: u16
+  symbol: aMetalDebrisTLUT
+aItem1UpDL:
+  type: GFX
+  offset: 16920368
+  symbol: aItem1UpDL
+ast_common_seg1_vtx_22480:
+  type: VTX
+  offset: 16921232
+  count: 124
+  symbol: ast_common_seg1_vtx_22480
+aItem1UpTex2:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16923216
+  tlut: 16923344
+  symbol: aItem1UpTex2
+aItem1UpTex2TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 16
+  offset: 16923344
+  ctype: u16
+  symbol: aItem1UpTex2TLUT
+aItem1UpTex3:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16923376
+  tlut: 16923504
+  symbol: aItem1UpTex3
+aItem1UpTex3TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 16
+  offset: 16923504
+  ctype: u16
+  symbol: aItem1UpTex3TLUT
+aItem1UpTex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 8
+  height: 16
+  ctype: u16
+  offset: 16923536
+  symbol: aItem1UpTex1
+aItemBombLetterDL:
+  type: GFX
+  offset: 16923792
+  symbol: aItemBombLetterDL
+aItemBombLetterTex:
+  type: TEXTURE
+  format: CI4
+  width: 32
+  height: 32
+  ctype: u8
+  offset: 16924048
+  tlut: 16924560
+  symbol: aItemBombLetterTex
+aItemBombLetterTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 16
+  offset: 16924560
+  ctype: u16
+  symbol: aItemBombLetterTLUT
+aItemBombDL:
+  type: GFX
+  offset: 16924592
+  symbol: aItemBombDL
+aUnusedTex5:
+  type: TEXTURE
+  format: IA8
+  width: 4
+  height: 5
+  ctype: u8
+  offset: 16925480
+  symbol: aUnusedTex5
+aItemBombTex:
+  type: TEXTURE
+  format: CI8
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16925504
+  tlut: 16925760
+  symbol: aItemBombTex
+aItemBombTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 104
+  offset: 16925760
+  ctype: u16
+  symbol: aItemBombTLUT
+aHelpAlertDL:
+  type: GFX
+  offset: 16925968
+  symbol: aHelpAlertDL
+aSmoke1DL:
+  type: GFX
+  offset: 16926048
+  symbol: aSmoke1DL
+aUnusedSmoke1DL:
+  type: GFX
+  offset: 16926192
+  symbol: aUnusedSmoke1DL
+aSmoke1Tex:
+  type: TEXTURE
+  format: IA8
+  width: 32
+  height: 32
+  ctype: u8
+  offset: 16926344
+  symbol: aSmoke1Tex
+aCheckpointCenterDL:
+  type: GFX
+  offset: 16927376
+  symbol: aCheckpointCenterDL
+aCheckpointTextTex1:
+  type: TEXTURE
+  format: CI4
+  width: 64
+  height: 16
+  ctype: u8
+  offset: 16927776
+  tlut: 16928288
+  symbol: aCheckpointTextTex1
+aCheckpointTextTex1TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  offset: 16928288
+  ctype: u16
+  symbol: aCheckpointTextTex1TLUT
+aCheckpointTextTex2:
+  type: TEXTURE
+  format: CI4
+  width: 64
+  height: 16
+  ctype: u8
+  offset: 16928304
+  tlut: 16928816
+  symbol: aCheckpointTextTex2
+aCheckpointTextTex2TLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 8
+  offset: 16928816
+  ctype: u16
+  symbol: aCheckpointTextTex2TLUT
+aRadarLineDL:
+  type: GFX
+  offset: 16928832
+  symbol: aRadarLineDL
+  comment: used for supplies and missile alarm
+aDebris2DL:
+  type: GFX
+  offset: 16928928
+  symbol: aDebris2DL
+aPeppyMarkDL:
+  type: GFX
+  offset: 16929312
+  symbol: aPeppyMarkDL
+aPeppyMarkTex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16929512
+  tlut: 16929640
+  symbol: aPeppyMarkTex
+aPeppyMarkTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16929640
+  ctype: u16
+  symbol: aPeppyMarkTLUT
+aFalcoMarkDL:
+  type: GFX
+  offset: 16929664
+  symbol: aFalcoMarkDL
+aFalcoMarkTex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16929864
+  tlut: 16929992
+  symbol: aFalcoMarkTex
+aFalcoMarkTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16929992
+  ctype: u16
+  symbol: aFalcoMarkTLUT
+aSlippyMarkDL:
+  type: GFX
+  offset: 16930016
+  symbol: aSlippyMarkDL
+aSlippyMarkTex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16930216
+  tlut: 16930344
+  symbol: aSlippyMarkTex
+aSlippyMarkTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16930344
+  ctype: u16
+  symbol: aSlippyMarkTLUT
+aRadarMarkBossDL:
+  type: GFX
+  offset: 16930368
+  symbol: aRadarMarkBossDL
+aRadarMarkBossTex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 16
+  ctype: u8
+  offset: 16930568
+  tlut: 16930696
+  symbol: aRadarMarkBossTex
+aRadarMarkBossTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 12
+  offset: 16930696
+  ctype: u16
+  symbol: aRadarMarkBossTLUT
+aArrowDL:
+  type: GFX
+  offset: 16930720
+  symbol: aArrowDL
+aArrowTex:
+  type: TEXTURE
+  format: CI4
+  width: 16
+  height: 8
+  ctype: u8
+  offset: 16930920
+  tlut: 16930984
+  symbol: aArrowTex
+aArrowTLUT:
+  type: TEXTURE
+  format: TLUT
+  colors: 20
+  offset: 16930984
+  ctype: u16
+  symbol: aArrowTLUT
+aOrbDL:
+  type: GFX
+  offset: 16931024
+  symbol: aOrbDL
+aOrbTex:
+  type: TEXTURE
+  format: IA8
+  width: 32
+  height: 32
+  ctype: u8
+  offset: 16931176
+  symbol: aOrbTex
+aReticleDL:
+  type: GFX
+  offset: 16932208
+  symbol: aReticleDL
+aReticleTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  ctype: u16
+  offset: 16932360
+  symbol: aReticleTex
+aHitMark2DL:
+  type: GFX
+  offset: 16934416
+  symbol: aHitMark2DL
+aHitMark2Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  ctype: u16
+  offset: 16934552
+  symbol: aHitMark2Tex
+aHitMark1DL:
+  type: GFX
+  offset: 16936608
+  symbol: aHitMark1DL
+aUnusedRadioStaticDL:
+  type: GFX
+  offset: 16936752
+  symbol: aUnusedRadioStaticDL
+aUnusedRadioStaticTex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 64
+  ctype: u16
+  offset: 16937024
+  symbol: aUnusedRadioStaticTex1
+aUnusedRadioStaticTex2:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 64
+  ctype: u16
+  offset: 16941120
+  symbol: aUnusedRadioStaticTex2
+aMissileSeekDL:
+  type: GFX
+  offset: 16945216
+  symbol: aMissileSeekDL
+aMissileSeekTex4:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  ctype: u16
+  offset: 16946920
+  symbol: aMissileSeekTex4
+aMissileSeekTex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 8
+  height: 8
+  ctype: u16
+  offset: 16947432
+  symbol: aMissileSeekTex1
+aMissileSeekTex3:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  ctype: u16
+  offset: 16947560
+  symbol: aMissileSeekTex3
+aMissileSeekTex2:
+  type: TEXTURE
+  format: RGBA16
+  width: 8
+  height: 8
+  ctype: u16
+  offset: 16948072
+  symbol: aMissileSeekTex2
+aUnusedSnowDL:
+  type: GFX
+  offset: 16948208
+  symbol: aUnusedSnowDL
+aUnusedSnowTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 8
+  height: 8
+  ctype: u16
+  offset: 16948344
+  symbol: aUnusedSnowTex
+aUnusedPinkBallDL:
+  type: GFX
+  offset: 16948480
+  symbol: aUnusedPinkBallDL
+aUnusedPinkBallTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  ctype: u16
+  offset: 16948616
+  symbol: aUnusedPinkBallTex
+aEffectExplosionMarkDL:
+  type: GFX
+  offset: 16950672
+  symbol: aEffectExplosionMarkDL
+aEffectExplosionMarkTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  ctype: u16
+  offset: 16950808
+  symbol: aEffectExplosionMarkTex
+aSmoke2DL:
+  type: GFX
+  offset: 16952864
+  symbol: aSmoke2DL
+aSmoke2Tex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  ctype: u16
+  offset: 16953000
+  symbol: aSmoke2Tex
+aBallDL:
+  type: GFX
+  offset: 16955056
+  symbol: aBallDL
+aBallTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  ctype: u16
+  offset: 16955192
+  symbol: aBallTex
+aUnusedFalcoPortrait1DL:
+  type: GFX
+  offset: 16955712
+  symbol: aUnusedFalcoPortrait1DL
+aUnusedFalcoPortrait1Tex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 64
+  ctype: u16
+  offset: 16955984
+  symbol: aUnusedFalcoPortrait1Tex1
+aUnusedFalcoPortrait1Tex2:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 64
+  ctype: u16
+  offset: 16960080
+  symbol: aUnusedFalcoPortrait1Tex2
+aUnusedFalcoPortrait2DL:
+  type: GFX
+  offset: 16964176
+  symbol: aUnusedFalcoPortrait2DL
+aUnusedFalcoPortrait2Tex1:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 64
+  ctype: u16
+  offset: 16964448
+  symbol: aUnusedFalcoPortrait2Tex1
+aUnusedFalcoPortrait2Tex2:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 64
+  ctype: u16
+  offset: 16968544
+  symbol: aUnusedFalcoPortrait2Tex2
+aBlueSphereDL:
+  type: GFX
+  offset: 16972640
+  symbol: aBlueSphereDL
+aBlueSphereTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  ctype: u16
+  offset: 16972776
+  symbol: aBlueSphereTex
+aElectricArcDL:
+  type: GFX
+  offset: 16974832
+  symbol: aElectricArcDL
+aElectricArcTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 32
+  ctype: u16
+  offset: 16974984
+  symbol: aElectricArcTex
+aMeteoWarpDL:
+  type: GFX
+  offset: 16977040
+  symbol: aMeteoWarpDL
+aMeteoWarpTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 8
+  height: 8
+  ctype: u16
+  offset: 16977176
+  symbol: aMeteoWarpTex
+aUnusedSpikyExplosionDL:
+  type: GFX
+  offset: 16977312
+  symbol: aUnusedSpikyExplosionDL
+aUnusedSpikyExplosionTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 32
+  height: 16
+  ctype: u16
+  offset: 16982072
+  symbol: aUnusedSpikyExplosionTex
+aShieldDL:
+  type: GFX
+  offset: 16983104
+  symbol: aShieldDL
+aShieldTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  ctype: u16
+  offset: 16984784
+  symbol: aShieldTex
+aBombExplosionDL:
+  type: GFX
+  offset: 16985296
+  symbol: aBombExplosionDL
+aBombExplosionTex:
+  type: TEXTURE
+  format: RGBA16
+  width: 16
+  height: 16
+  ctype: u16
+  offset: 16987016
+  symbol: aBombExplosionTex
+aArwingShadowDL:
+  type: GFX
+  offset: 16987536
+  symbol: aArwingShadowDL
+aArwingShadowTex:
+  type: TEXTURE
+  format: IA8
+  width: 32
+  height: 32
+  ctype: u8
+  offset: 16987672
+  symbol: aArwingShadowTex

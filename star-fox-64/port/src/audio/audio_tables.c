@@ -3,6 +3,13 @@
 
 // clang-format off
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+/* Space for the EU ROM tables. Populated and validated before audio starts. */
+EuSampleBankTable gSampleBankTableInit;
+EuSequenceTable gSeqTableInit;
+EuSoundFontTable gSoundFontTableInit;
+u8 gSeqFontTableInit[288];
+#else
 AudioTable gSampleBankTableInit = {
     { 4, 0, 0 },
     {
@@ -157,3 +164,5 @@ u8 gSeqFontTableInit[283] = {
 };
 
 // clang-format on
+
+#endif

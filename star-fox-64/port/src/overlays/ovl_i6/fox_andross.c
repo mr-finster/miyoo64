@@ -664,16 +664,16 @@ void Andross_AndRadio_Update(AndRadio* this) {
         this->counter_04E++;
         switch (this->counter_04E) {
             case 200:
-                Radio_PlayMessage(gMsg_ID_8250, RCID_ANDROSS_RED);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(8250), RCID_ANDROSS_RED);
                 return;
             case 400:
-                Radio_PlayMessage(gMsg_ID_8255, RCID_ANDROSS_RED);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(8255), RCID_ANDROSS_RED);
                 return;
             case 600:
-                Radio_PlayMessage(gMsg_ID_8260, RCID_ANDROSS_RED);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(8260), RCID_ANDROSS_RED);
                 return;
             case 800:
-                Radio_PlayMessage(gMsg_ID_19325, RCID_ANDROSS_RED);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(19325), RCID_ANDROSS_RED);
                 break;
         }
     }
@@ -687,7 +687,7 @@ void Andross_AndJamesTrigger_Update(AndJamesTrigger* this) {
         (fabsf(this->obj.pos.x - gPlayer[0].pos.x) < 9000.0f) &&
         (fabsf(this->obj.pos.z - gPlayer[0].trueZpos) < 9000.0f)) {
         gDrawBackdrop = 7;
-        Radio_PlayMessage(gMsg_ID_19370, RCID_JAMES);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(19370), RCID_JAMES);
         SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_BGM, 20);
         SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_FANFARE, 20);
     }
@@ -1039,7 +1039,7 @@ void Andross_AndBrain_Update(AndBrain* this) {
             Math_SmoothStepToF(&gPlayer[0].camRoll, 0.0f, 0.5f, 0.5f, 0.0f);
 
             if (gCsFrameCount == 50) {
-                Radio_PlayMessage(gMsg_ID_19335, RCID_ANDROSS_RED);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(19335), RCID_ANDROSS_RED);
             }
             if (gCsFrameCount == 200) {
                 gBossActive = false;
@@ -1076,16 +1076,16 @@ void Andross_AndBrain_Update(AndBrain* this) {
             switch (gCsFrameCount) {
                 case 30:
                     gRadioState = 0;
-                    Radio_PlayMessage(gMsg_ID_20318, RCID_FOX);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20318), RCID_FOX);
                     gPlayer[0].radioDamageTimer = 200;
                     break;
 
                 case 350:
-                    Radio_PlayMessage(gMsg_ID_19468, RCID_JAMES);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(19468), RCID_JAMES);
                     break;
 
                 case 500:
-                    Radio_PlayMessage(gMsg_ID_19350, RCID_FOX);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(19350), RCID_FOX);
                     gAllRangeCheckpoint = 1;
                     break;
 
@@ -1126,7 +1126,7 @@ void Andross_AndBrain_Update(AndBrain* this) {
                     break;
 
                 case 800:
-                    Radio_PlayMessage(gMsg_ID_19340, RCID_JAMES);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(19340), RCID_JAMES);
                     break;
 
                 case 1000:
@@ -1134,11 +1134,11 @@ void Andross_AndBrain_Update(AndBrain* this) {
                     break;
 
                 case 1300:
-                    Radio_PlayMessage(gMsg_ID_19355, RCID_JAMES);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(19355), RCID_JAMES);
                     break;
 
                 case 1800:
-                    Radio_PlayMessage(gMsg_ID_19360, RCID_JAMES);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(19360), RCID_JAMES);
                     break;
             }
 
@@ -3109,7 +3109,7 @@ void Andross_AndAndross_Update(AndAndross* this) {
                     Object_Kill(&this->obj, this->sfxSource);
                     gDrawBackdrop = 3;
                     Andross_AndBrainEyes_Setup(this);
-                    Radio_PlayMessage(gMsg_ID_19330, RCID_ANDROSS_RED);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(19330), RCID_ANDROSS_RED);
                     break;
             }
             Math_SmoothStepToF(&gAndrossUnkAlpha, 0.0f, 1.0f, 0.3f, 0.0f);
@@ -4331,20 +4331,20 @@ void Andross_LevelComplete(Player* player) {
             if (gVenomHardClear != 0) {
                 switch (gCsFrameCount) {
                     case 400:
-                        Radio_PlayMessage(gMsg_ID_19400, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(19400), RCID_PEPPY);
                         break;
                     case 500:
-                        Radio_PlayMessage(gMsg_ID_19410, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(19410), RCID_SLIPPY);
                         break;
                     case 600:
-                        Radio_PlayMessage(gMsg_ID_19420, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(19420), RCID_FALCO);
                         break;
                     case 800:
-                        Radio_PlayMessage(gMsg_ID_19430, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(19430), RCID_PEPPY);
                         break;
                     case 900:
                         if (gTeamShields[TEAM_ID_PEPPY] > 0) {
-                            Radio_PlayMessage(gMsg_ID_19440, RCID_FOX);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(19440), RCID_FOX);
                         }
                         break;
                     case 1050:
@@ -4364,13 +4364,13 @@ void Andross_LevelComplete(Player* player) {
             } else {
                 switch (gCsFrameCount) {
                     case 400:
-                        Radio_PlayMessage(gMsg_ID_8300, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(8300), RCID_PEPPY);
                         break;
                     case 500:
-                        Radio_PlayMessage(gMsg_ID_8310, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(8310), RCID_SLIPPY);
                         break;
                     case 600:
-                        Radio_PlayMessage(gMsg_ID_8320, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(8320), RCID_FALCO);
                         gCsFrameCount += 230;
                         break;
                     case 1050:

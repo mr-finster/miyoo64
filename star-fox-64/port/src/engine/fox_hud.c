@@ -76,6 +76,9 @@ s32 D_80161900[20];
 #include "assets/ast_text.h"
 #include "assets/ast_corneria.h"
 #include "assets/ast_training.h"
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+#include "sf64/eu_training_hud.h"
+#endif
 #include "assets/ast_area_6.h"
 #include "assets/ast_aquas.h"
 #include "assets/ast_venom_1.h"
@@ -1750,7 +1753,15 @@ void HUD_PauseScreen_Update(void) {
                 }
 
                 if (gCurrentLevel == LEVEL_TRAINING) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+                    Lib_TextureRect_IA8(&gMasterDisp,
+                                        Training_EuQuitTexture(gSaveFile.save.data.textLanguage,
+                                                               aTrQuitTrainingEnTex, aTrQuitTrainingFrTex,
+                                                               aTrQuitTrainingDeTex),
+                                        96, 12, x1, y1, 1.0f, 1.0f);
+#else
                     Lib_TextureRect_IA8(&gMasterDisp, aTrQuitTrainingEnTex, 96, 12, x1, y1, 1.0f, 1.0f);
+#endif
                 } else {
                     if (gLifeCount[gPlayerNum]) {
                         Lib_TextureRect_IA8(&gMasterDisp, aRetryCourseTex, 96, 10, x1, y1, 1.0f, 1.0f);
@@ -4200,15 +4211,15 @@ bool ActorTeamBoss_Retreat(ActorTeamBoss* this) {
 
             switch (this->aiType) {
                 case AI360_FALCO:
-                    Radio_PlayMessage(gMsg_ID_20220, RCID_FALCO);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20220), RCID_FALCO);
                     break;
 
                 case AI360_PEPPY:
-                    Radio_PlayMessage(gMsg_ID_20221, RCID_PEPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20221), RCID_PEPPY);
                     break;
 
                 case AI360_SLIPPY:
-                    Radio_PlayMessage(gMsg_ID_20222, RCID_SLIPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20222), RCID_SLIPPY);
                     break;
             }
             gTeamShields[this->aiType] = -1;
@@ -4493,13 +4504,13 @@ bool ActorTeamBoss_HandleDamage(ActorTeamBoss* this) {
     if ((this->dmgType == DMG_COLLISION) && (this->dmgSource == AI360_FOX + 1)) {
         switch (this->aiType) {
             case AI360_FALCO:
-                Radio_PlayMessage(gMsg_ID_20210, RCID_FALCO);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20210), RCID_FALCO);
                 break;
             case AI360_PEPPY:
-                Radio_PlayMessage(gMsg_ID_20200, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20200), RCID_PEPPY);
                 break;
             case AI360_SLIPPY:
-                Radio_PlayMessage(gMsg_ID_20190, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20190), RCID_SLIPPY);
                 break;
         }
     }
@@ -4507,13 +4518,13 @@ bool ActorTeamBoss_HandleDamage(ActorTeamBoss* this) {
     if ((this->dmgType != DMG_COLLISION) && (this->dmgSource == AI360_FOX + 1)) {
         switch (this->aiType) {
             case AI360_FALCO:
-                Radio_PlayMessage(gMsg_ID_20060, RCID_FALCO);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20060), RCID_FALCO);
                 break;
             case AI360_PEPPY:
-                Radio_PlayMessage(gMsg_ID_20070, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20070), RCID_PEPPY);
                 break;
             case AI360_SLIPPY:
-                Radio_PlayMessage(gMsg_ID_20080, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20080), RCID_SLIPPY);
                 break;
         }
     }
@@ -4521,13 +4532,13 @@ bool ActorTeamBoss_HandleDamage(ActorTeamBoss* this) {
     if ((this->dmgSource == DMG_SRC_2) || (this->dmgSource == DMG_SRC_100)) {
         switch (this->aiType) {
             case AI360_FALCO:
-                Radio_PlayMessage(gMsg_ID_20030, RCID_FALCO);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20030), RCID_FALCO);
                 break;
             case AI360_PEPPY:
-                Radio_PlayMessage(gMsg_ID_20040, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20040), RCID_PEPPY);
                 break;
             case AI360_SLIPPY:
-                Radio_PlayMessage(gMsg_ID_20050, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20050), RCID_SLIPPY);
                 break;
         }
     }
@@ -5994,7 +6005,7 @@ void Aquas_CsLevelComplete(Player* player) {
 
     switch (gCsFrameCount) {
         case 300:
-            Radio_PlayMessage(gMsg_ID_15200, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(15200), RCID_FOX);
             break;
 
         case 400:
@@ -6006,34 +6017,34 @@ void Aquas_CsLevelComplete(Player* player) {
             break;
 
         case 520:
-            Radio_PlayMessage(gMsg_ID_15253, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(15253), RCID_FOX);
             break;
 
         case 600:
             shield = gTeamShields[TEAM_ID_PEPPY];
             gTeamShields[TEAM_ID_PEPPY] = 1;
-            Radio_PlayMessage(gMsg_ID_15210, RCID_PEPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(15210), RCID_PEPPY);
             gTeamShields[TEAM_ID_PEPPY] = shield;
             break;
 
         case 680:
             shield = gTeamShields[TEAM_ID_SLIPPY];
             gTeamShields[TEAM_ID_SLIPPY] = 1;
-            Radio_PlayMessage(gMsg_ID_15220, RCID_SLIPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(15220), RCID_SLIPPY);
             gTeamShields[TEAM_ID_SLIPPY] = shield;
             break;
 
         case 760:
             shield = gTeamShields[TEAM_ID_FALCO];
             gTeamShields[TEAM_ID_FALCO] = 1;
-            Radio_PlayMessage(gMsg_ID_15230, RCID_FALCO);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(15230), RCID_FALCO);
             gTeamShields[TEAM_ID_FALCO] = shield;
             break;
 
         case 840:
             shield = gTeamShields[TEAM_ID_SLIPPY];
             gTeamShields[TEAM_ID_SLIPPY] = 1;
-            Radio_PlayMessage(gMsg_ID_15240, RCID_SLIPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(15240), RCID_SLIPPY);
             gTeamShields[TEAM_ID_SLIPPY] = shield;
             break;
 

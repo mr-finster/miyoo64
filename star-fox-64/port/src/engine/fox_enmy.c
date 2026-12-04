@@ -1764,7 +1764,7 @@ void Actor_Despawn(Actor* this) {
                 switch (gDropHitCountItem) {
                     case 9:
                         if (gCurrentLevel == LEVEL_KATINA) {
-                            Radio_PlayMessage(gMsg_ID_18031, RCID_BILL);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(18031), RCID_BILL);
                         }
                         /* fallthrough */
                     case 4:
@@ -1798,11 +1798,11 @@ void Actor_Despawn(Actor* this) {
                 AUDIO_PLAY_SFX(NA_SE_ITEM_APPEAR, gDefaultSfxSource, 4);
             } else if (this->itemDrop == DROP_TEAM_MESG) {
                 if (gTeamShields[TEAM_ID_PEPPY] > 0) {
-                    Radio_PlayMessage(gMsg_ID_20261, RCID_PEPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20261), RCID_PEPPY);
                 } else if (gTeamShields[TEAM_ID_SLIPPY] > 0) {
-                    Radio_PlayMessage(gMsg_ID_20263, RCID_SLIPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20263), RCID_SLIPPY);
                 } else if (gTeamShields[TEAM_ID_FALCO] > 0) {
-                    Radio_PlayMessage(gMsg_ID_20262, RCID_FALCO);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20262), RCID_FALCO);
                 }
             } else if (Rand_ZeroOne() <= sItemDropRates[this->itemDrop]) {
                 func_enmy_800660F0(this);

@@ -1,0 +1,8 @@
+# Upstream pull requests merged as sent; shared by the release history gates.
+MERGED_AS_SENT='e44336a05b776693f9552f6fd0ad1c0d7669e576
+8f203dbc2ea2c0ced311169e5ee5feb177e6954e
+f8ba3af8a467cb2ce64524c01fb5361f9e1f4bdd
+6cd169f0783403533e751ec7df2396ee997fd4ff
+f760241c258edfcbce182a375e67dafefa385d31
+115a7a49a21a4371ab5f03a2cedcfacbf7737c3c
+8972942dbc69a10ae2ae44f306a00ad7e359741b'

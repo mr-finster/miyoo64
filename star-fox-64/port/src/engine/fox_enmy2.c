@@ -2045,13 +2045,13 @@ bool ActorEvent_RetreatTeammate(ActorEvent* this) {
 
         switch (this->iwork[EVA_TEAM_ID]) {
             case TEAM_ID_FALCO:
-                Radio_PlayMessage(gMsg_ID_20220, RCID_FALCO);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20220), RCID_FALCO);
                 break;
             case TEAM_ID_SLIPPY:
-                Radio_PlayMessage(gMsg_ID_20222, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20222), RCID_SLIPPY);
                 break;
             case TEAM_ID_PEPPY:
-                Radio_PlayMessage(gMsg_ID_20221, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20221), RCID_PEPPY);
                 break;
         }
         gTeamShields[this->iwork[EVA_TEAM_ID]] = -1;
@@ -2225,34 +2225,34 @@ void ActorEvent_ApplyDamage(ActorEvent* this) {
                 switch (this->iwork[EVA_TEAM_ID]) {
                     case TEAM_ID_FALCO:
                         if (this->dmgType == DMG_COLLISION) {
-                            ActorEvent_SetMessage(gMsg_ID_20210, RCID_FALCO);
+                            ActorEvent_SetMessage(RADIO_MESSAGE_ID(20210), RCID_FALCO);
                         } else {
-                            ActorEvent_SetMessage(gMsg_ID_20060, RCID_FALCO);
+                            ActorEvent_SetMessage(RADIO_MESSAGE_ID(20060), RCID_FALCO);
                         }
                         break;
 
                     case TEAM_ID_PEPPY:
                         if (this->dmgType == DMG_COLLISION) {
-                            ActorEvent_SetMessage(gMsg_ID_20200, RCID_PEPPY);
+                            ActorEvent_SetMessage(RADIO_MESSAGE_ID(20200), RCID_PEPPY);
                         } else {
-                            ActorEvent_SetMessage(gMsg_ID_20070, RCID_PEPPY);
+                            ActorEvent_SetMessage(RADIO_MESSAGE_ID(20070), RCID_PEPPY);
                         }
                         break;
 
                     case TEAM_ID_SLIPPY:
                         if (this->dmgType == DMG_COLLISION) {
-                            ActorEvent_SetMessage(gMsg_ID_20190, RCID_SLIPPY);
+                            ActorEvent_SetMessage(RADIO_MESSAGE_ID(20190), RCID_SLIPPY);
                         } else {
-                            ActorEvent_SetMessage(gMsg_ID_20080, RCID_SLIPPY);
+                            ActorEvent_SetMessage(RADIO_MESSAGE_ID(20080), RCID_SLIPPY);
                         }
                         break;
 
                     case TEAM_ID_KATT:
-                        ActorEvent_SetMessage(gMsg_ID_20084, RCID_KATT);
+                        ActorEvent_SetMessage(RADIO_MESSAGE_ID(20084), RCID_KATT);
                         break;
 
                     case TEAM_ID_BILL:
-                        ActorEvent_SetMessage(gMsg_ID_20085, RCID_BILL);
+                        ActorEvent_SetMessage(RADIO_MESSAGE_ID(20085), RCID_BILL);
                         break;
                 }
             }

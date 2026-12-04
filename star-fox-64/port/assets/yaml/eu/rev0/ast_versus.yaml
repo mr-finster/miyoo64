@@ -1,0 +1,1987 @@
+# EU versus bank: independently verified textures and shared tail.
+# Two raw BLOBs preserve exact ROM bytes; their graphical interpretation is not established.
+:config:
+  segments:
+  - - 3
+    - 8663824
+  header:
+    code:
+    - '#include "assets/ast_versus.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+    - '#include "sf64level.h"'
+    - '#include "sf64event.h"'
+    - '#include "sf64player.h"'
+    - '#include "sf64audio_external.h"'
+    - '#include "sf64mesg.h"'
+D_versus_300DE80:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50438944
+  symbol: D_versus_300DE80
+D_versus_300E080:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50439456
+  symbol: D_versus_300E080
+D_versus_300E280:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 16
+  offset: 50439968
+  symbol: D_versus_300E280
+D_versus_300E680:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50440992
+  symbol: D_versus_300E680
+D_versus_300E880:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50441504
+  symbol: D_versus_300E880
+D_versus_300EA80:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50442016
+  symbol: D_versus_300EA80
+D_versus_300EC80:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50442528
+  symbol: D_versus_300EC80
+D_versus_3010690:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50449200
+  symbol: D_versus_3010690
+D_versus_3010890:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50449712
+  symbol: D_versus_3010890
+aVsSectorZBackdropTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 50455408
+  symbol: aVsSectorZBackdropTex
+D_versus_3013F50:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 50463728
+  symbol: D_versus_3013F50
+  tlut: 50464752
+D_versus_3014350:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 224
+  offset: 50464752
+  symbol: D_versus_3014350
+D_versus_3014510:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 8
+  height: 8
+  offset: 50465200
+  symbol: D_versus_3014510
+  tlut: 50465264
+D_versus_3014550:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 32
+  offset: 50465264
+  symbol: D_versus_3014550
+D_versus_3014590:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 50465328
+  symbol: D_versus_3014590
+  tlut: 50465584
+D_versus_3014690:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 50465584
+  symbol: D_versus_3014690
+aVsKatinaBackdropTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 50465760
+  symbol: aVsKatinaBackdropTex
+D_versus_3015898:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50470200
+  symbol: D_versus_3015898
+aVsKatinaGroundTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50472856
+  symbol: aVsKatinaGroundTex
+D_versus_3016DC0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50475616
+  symbol: D_versus_3016DC0
+D_versus_3016FC0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50476128
+  symbol: D_versus_3016FC0
+D_versus_30171C0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50476640
+  symbol: D_versus_30171C0
+D_versus_3017800:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50478240
+  symbol: D_versus_3017800
+D_versus_3018000:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50480288
+  symbol: D_versus_3018000
+aVsCorneriaGroundTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50483712
+  symbol: aVsCorneriaGroundTex4
+aVsCorneriaGroundTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50485760
+  symbol: aVsCorneriaGroundTex1
+aVsCorneriaGroundTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50487808
+  symbol: aVsCorneriaGroundTex2
+aVsCorneriaGroundTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50489856
+  symbol: aVsCorneriaGroundTex3
+D_versus_301ADE8:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 16
+  offset: 50492040
+  symbol: D_versus_301ADE8
+D_versus_301AF78:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 16
+  offset: 50492440
+  symbol: D_versus_301AF78
+D_versus_301B438:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50493656
+  symbol: D_versus_301B438
+D_versus_301B768:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50494472
+  symbol: D_versus_301B768
+D_versus_301C9B0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50499152
+  symbol: D_versus_301C9B0
+D_versus_301E5F8:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 16
+  offset: 50506392
+  symbol: D_versus_301E5F8
+D_versus_301E788:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50506792
+  symbol: D_versus_301E788
+D_versus_301EA18:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50507448
+  symbol: D_versus_301EA18
+D_versus_301ECA8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50508104
+  symbol: D_versus_301ECA8
+D_versus_301EF38:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50508760
+  symbol: D_versus_301EF38
+D_versus_301F368:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50509832
+  symbol: D_versus_301F368
+D_versus_301F5F8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50510488
+  symbol: D_versus_301F5F8
+D_versus_301F888:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50511144
+  symbol: D_versus_301F888
+D_versus_301FB18:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50511800
+  symbol: D_versus_301FB18
+D_versus_301FDA8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50512456
+  symbol: D_versus_301FDA8
+D_versus_3020048:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50513128
+  symbol: D_versus_3020048
+D_versus_30208D8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50515320
+  symbol: D_versus_30208D8
+D_versus_3020B78:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50515992
+  symbol: D_versus_3020B78
+D_versus_3020E18:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50516664
+  symbol: D_versus_3020E18
+D_versus_30216B8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50518872
+  symbol: D_versus_30216B8
+D_versus_3021958:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50519544
+  symbol: D_versus_3021958
+D_versus_30221E8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50521736
+  symbol: D_versus_30221E8
+D_versus_30226D0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50522992
+  symbol: D_versus_30226D0
+D_versus_3022DE0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50524800
+  symbol: D_versus_3022DE0
+D_versus_3022E60:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50524928
+  symbol: D_versus_3022E60
+D_versus_3023238:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50525912
+  symbol: D_versus_3023238
+D_versus_3023F68:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50529288
+  symbol: D_versus_3023F68
+D_versus_30242D0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50530160
+  symbol: D_versus_30242D0
+D_versus_30246E8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50531208
+  symbol: D_versus_30246E8
+D_versus_3024C30:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50532560
+  symbol: D_versus_3024C30
+D_versus_3025138:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50533848
+  symbol: D_versus_3025138
+D_versus_3025938:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50535896
+  symbol: D_versus_3025938
+D_versus_3025C68:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50536712
+  symbol: D_versus_3025C68
+D_versus_30261A0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50538048
+  symbol: D_versus_30261A0
+D_versus_3026A38:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50540248
+  symbol: D_versus_3026A38
+D_versus_3026AB8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50540376
+  symbol: D_versus_3026AB8
+D_versus_3026B38:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50540504
+  symbol: D_versus_3026B38
+D_versus_3026BB8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50540632
+  symbol: D_versus_3026BB8
+D_versus_3026C38:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50540760
+  symbol: D_versus_3026C38
+D_versus_3026CB8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 8
+  offset: 50540888
+  symbol: D_versus_3026CB8
+D_versus_3026DB8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 8
+  offset: 50541144
+  symbol: D_versus_3026DB8
+D_versus_3026EB8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50541400
+  symbol: D_versus_3026EB8
+D_versus_3027268:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50542344
+  symbol: D_versus_3027268
+D_versus_3028130:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 16
+  offset: 50546128
+  symbol: D_versus_3028130
+D_versus_3028230:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 16
+  offset: 50546384
+  symbol: D_versus_3028230
+D_versus_3028C60:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50548992
+  symbol: D_versus_3028C60
+D_versus_3028CE0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50549120
+  symbol: D_versus_3028CE0
+D_versus_3029160:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50550272
+  symbol: D_versus_3029160
+D_versus_3029388:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50550824
+  symbol: D_versus_3029388
+D_versus_302A138:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50554328
+  symbol: D_versus_302A138
+D_versus_302A9C8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50556520
+  symbol: D_versus_302A9C8
+D_versus_302AC68:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50557192
+  symbol: D_versus_302AC68
+D_versus_302B4F8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50559384
+  symbol: D_versus_302B4F8
+D_versus_302B788:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 16
+  offset: 50560040
+  symbol: D_versus_302B788
+D_versus_302B918:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 16
+  offset: 50560440
+  symbol: D_versus_302B918
+D_versus_302BAA8:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 16
+  offset: 50560840
+  symbol: D_versus_302BAA8
+D_versus_302BC38:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 16
+  offset: 50561240
+  symbol: D_versus_302BC38
+D_versus_302BDC8:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 16
+  offset: 50561640
+  symbol: D_versus_302BDC8
+D_versus_302BF88:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 50562088
+  symbol: D_versus_302BF88
+  tlut: 50562344
+D_versus_302C088:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 34
+  offset: 50562344
+  symbol: D_versus_302C088
+D_versus_302C188:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 50562600
+  symbol: D_versus_302C188
+  tlut: 50562856
+D_versus_302C288:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 94
+  offset: 50562856
+  symbol: D_versus_302C288
+D_versus_302C408:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 50563240
+  symbol: D_versus_302C408
+  tlut: 50563496
+D_versus_302C508:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 76
+  offset: 50563496
+  symbol: D_versus_302C508
+D_versus_302C658:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 50563832
+  symbol: D_versus_302C658
+  tlut: 50564088
+D_versus_302C758:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 101
+  offset: 50564088
+  symbol: D_versus_302C758
+D_versus_302C8E8:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 50564488
+  symbol: D_versus_302C8E8
+  tlut: 50564744
+D_versus_302C9E8:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 165
+  offset: 50564744
+  symbol: D_versus_302C9E8
+D_versus_302CBF8:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 50565272
+  symbol: D_versus_302CBF8
+  tlut: 50565528
+D_versus_302CCF8:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 158
+  offset: 50565528
+  symbol: D_versus_302CCF8
+D_versus_302CEF8:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 50566040
+  symbol: D_versus_302CEF8
+  tlut: 50566296
+D_versus_302CFF8:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 146
+  offset: 50566296
+  symbol: D_versus_302CFF8
+D_versus_302D1B8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 50566744
+  symbol: D_versus_302D1B8
+D_versus_302D2C8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 50567016
+  symbol: D_versus_302D2C8
+aVsCorneriaBackdropTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 50567688
+  symbol: aVsCorneriaBackdropTex
+aVsBoostGaugeFrameTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 32
+  height: 5
+  offset: 50427328
+  symbol: aVsBoostGaugeFrameTex
+aVsShieldGaugeFrameTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 80
+  height: 26
+  offset: 50427744
+  symbol: aVsShieldGaugeFrameTex
+aVsStarTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 8
+  height: 8
+  offset: 50430080
+  symbol: aVsStarTex
+aVsBoostGaugeCoolTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 24
+  height: 3
+  offset: 50423152
+  symbol: aVsBoostGaugeCoolTex
+  tlut: 50423224
+aVsBoostGaugeCoolTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 50423224
+  symbol: aVsBoostGaugeCoolTLUT
+aVsBoostGaugeOverheatTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 24
+  height: 3
+  offset: 50423264
+  symbol: aVsBoostGaugeOverheatTex
+  tlut: 50423336
+aVsBoostGaugeOverheatTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 24
+  offset: 50423336
+  symbol: aVsBoostGaugeOverheatTLUT
+aVsShieldGaugeTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 48
+  height: 4
+  offset: 50423392
+  symbol: aVsShieldGaugeTex
+  tlut: 50423584
+aVsShieldGaugeTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 40
+  offset: 50423584
+  symbol: aVsShieldGaugeTLUT
+D_versus_300EE80:
+  type: GFX
+  offset: 50443040
+  symbol: D_versus_300EE80
+aVsLandmasterModelDL:
+  type: GFX
+  offset: 50446368
+  symbol: aVsLandmasterModelDL
+D_versus_3010A90:
+  type: GFX
+  offset: 50450224
+  symbol: D_versus_3010A90
+D_versus_3011470:
+  type: GFX
+  offset: 50452752
+  symbol: D_versus_3011470
+aVsSectorZBackdropDL:
+  type: GFX
+  offset: 50455264
+  symbol: aVsSectorZBackdropDL
+aVsSpaceJunk3DL:
+  type: GFX
+  offset: 50459504
+  symbol: aVsSpaceJunk3DL
+aVsSpaceJunk2DL:
+  type: GFX
+  offset: 50461216
+  symbol: aVsSpaceJunk2DL
+aVsSpaceJunk1DL:
+  type: GFX
+  offset: 50461728
+  symbol: aVsSpaceJunk1DL
+aVsKatinaBackdropDL:
+  type: GFX
+  offset: 50465616
+  symbol: aVsKatinaBackdropDL
+D_versus_3015740:
+  type: GFX
+  offset: 50469856
+  symbol: D_versus_3015740
+aVsKatinaGroundDL:
+  type: GFX
+  offset: 50472256
+  symbol: aVsKatinaGroundDL
+aVsKaFlBaseDL:
+  type: GFX
+  offset: 50474912
+  symbol: aVsKaFlBaseDL
+aVsPyramid1DL:
+  type: GFX
+  offset: 50477152
+  symbol: aVsPyramid1DL
+aVsPyramid2DL:
+  type: GFX
+  offset: 50477440
+  symbol: aVsPyramid2DL
+aVsBuildingDL:
+  type: GFX
+  offset: 50477728
+  symbol: aVsBuildingDL
+aVsCorneriaGroundDL:
+  type: GFX
+  offset: 50482336
+  symbol: aVsCorneriaGroundDL
+D_versus_301AD60:
+  type: GFX
+  offset: 50491904
+  symbol: D_versus_301AD60
+D_versus_301AEF0:
+  type: GFX
+  offset: 50492304
+  symbol: D_versus_301AEF0
+aVsArchDL:
+  type: GFX
+  offset: 50492704
+  symbol: aVsArchDL
+D_versus_301B640:
+  type: GFX
+  offset: 50494176
+  symbol: D_versus_301B640
+aVsLandmasterThrusterDL:
+  type: GFX
+  offset: 50494336
+  symbol: aVsLandmasterThrusterDL
+D_versus_301C0A4:
+  type: SF64:ANIM
+  offset: 50496836
+  symbol: D_versus_301C0A4
+D_versus_301C3A8:
+  type: SF64:ANIM
+  offset: 50497608
+  symbol: D_versus_301C3A8
+aVsOnFootFalcoSkel:
+  type: SF64:SKELETON
+  offset: 50498228
+  symbol: aVsOnFootFalcoSkel
+D_versus_301C79C:
+  type: SF64:ANIM
+  offset: 50498620
+  symbol: D_versus_301C79C
+D_versus_301CCE4:
+  type: SF64:ANIM
+  offset: 50499972
+  symbol: D_versus_301CCE4
+D_versus_301CFEC:
+  type: SF64:ANIM
+  offset: 50500748
+  symbol: D_versus_301CFEC
+aVsOnFootFoxSkel:
+  type: SF64:SKELETON
+  offset: 50501368
+  symbol: aVsOnFootFoxSkel
+D_versus_301D3DC:
+  type: SF64:ANIM
+  offset: 50501756
+  symbol: D_versus_301D3DC
+D_versus_301D568:
+  type: SF64:ANIM
+  offset: 50502152
+  symbol: D_versus_301D568
+D_versus_301D888:
+  type: SF64:ANIM
+  offset: 50502952
+  symbol: D_versus_301D888
+aVsOnFootPeppySkel:
+  type: SF64:SKELETON
+  offset: 50503732
+  symbol: aVsOnFootPeppySkel
+D_versus_301DD6C:
+  type: SF64:ANIM
+  offset: 50504204
+  symbol: D_versus_301DD6C
+D_versus_301DEA4:
+  type: SF64:ANIM
+  offset: 50504516
+  symbol: D_versus_301DEA4
+D_versus_301E19C:
+  type: SF64:ANIM
+  offset: 50505276
+  symbol: D_versus_301E19C
+aVsOnFootSlippySkel:
+  type: SF64:SKELETON
+  offset: 50505864
+  symbol: aVsOnFootSlippySkel
+D_versus_301E560:
+  type: SF64:ANIM
+  offset: 50506240
+  symbol: D_versus_301E560
+D_versus_301E570:
+  type: GFX
+  offset: 50506256
+  symbol: D_versus_301E570
+D_versus_301E700:
+  type: GFX
+  offset: 50506656
+  symbol: D_versus_301E700
+D_versus_301E990:
+  type: GFX
+  offset: 50507312
+  symbol: D_versus_301E990
+D_versus_301EC20:
+  type: GFX
+  offset: 50507968
+  symbol: D_versus_301EC20
+D_versus_301EEB0:
+  type: GFX
+  offset: 50508624
+  symbol: D_versus_301EEB0
+aVsLandmasterCanonDL:
+  type: GFX
+  offset: 50509280
+  symbol: aVsLandmasterCanonDL
+D_versus_301F2E0:
+  type: GFX
+  offset: 50509696
+  symbol: D_versus_301F2E0
+D_versus_301F570:
+  type: GFX
+  offset: 50510352
+  symbol: D_versus_301F570
+D_versus_301F800:
+  type: GFX
+  offset: 50511008
+  symbol: D_versus_301F800
+D_versus_301FA90:
+  type: GFX
+  offset: 50511664
+  symbol: D_versus_301FA90
+D_versus_301FD20:
+  type: GFX
+  offset: 50512320
+  symbol: D_versus_301FD20
+D_versus_301FFB0:
+  type: GFX
+  offset: 50512976
+  symbol: D_versus_301FFB0
+D_versus_3020850:
+  type: GFX
+  offset: 50515184
+  symbol: D_versus_3020850
+D_versus_3020AE0:
+  type: GFX
+  offset: 50515840
+  symbol: D_versus_3020AE0
+D_versus_3020D80:
+  type: GFX
+  offset: 50516512
+  symbol: D_versus_3020D80
+D_versus_3021620:
+  type: GFX
+  offset: 50518720
+  symbol: D_versus_3021620
+D_versus_30218C0:
+  type: GFX
+  offset: 50519392
+  symbol: D_versus_30218C0
+D_versus_3022160:
+  type: GFX
+  offset: 50521600
+  symbol: D_versus_3022160
+D_versus_30223F0:
+  type: GFX
+  offset: 50522256
+  symbol: D_versus_30223F0
+D_versus_302A0A0:
+  type: GFX
+  offset: 50554176
+  symbol: D_versus_302A0A0
+D_versus_302A940:
+  type: GFX
+  offset: 50556384
+  symbol: D_versus_302A940
+D_versus_302ABD0:
+  type: GFX
+  offset: 50557040
+  symbol: D_versus_302ABD0
+D_versus_302B470:
+  type: GFX
+  offset: 50559248
+  symbol: D_versus_302B470
+D_versus_302B700:
+  type: GFX
+  offset: 50559904
+  symbol: D_versus_302B700
+D_versus_302B890:
+  type: GFX
+  offset: 50560304
+  symbol: D_versus_302B890
+D_versus_302BA20:
+  type: GFX
+  offset: 50560704
+  symbol: D_versus_302BA20
+D_versus_302BBB0:
+  type: GFX
+  offset: 50561104
+  symbol: D_versus_302BBB0
+D_versus_302BD40:
+  type: GFX
+  offset: 50561504
+  symbol: D_versus_302BD40
+D_versus_302BED0:
+  type: GFX
+  offset: 50561904
+  symbol: D_versus_302BED0
+D_versus_302C0D0:
+  type: GFX
+  offset: 50562416
+  symbol: D_versus_302C0D0
+D_versus_302C350:
+  type: GFX
+  offset: 50563056
+  symbol: D_versus_302C350
+D_versus_302C5A0:
+  type: GFX
+  offset: 50563648
+  symbol: D_versus_302C5A0
+D_versus_302C830:
+  type: GFX
+  offset: 50564304
+  symbol: D_versus_302C830
+D_versus_302CB40:
+  type: GFX
+  offset: 50565088
+  symbol: D_versus_302CB40
+D_versus_302CE40:
+  type: GFX
+  offset: 50565856
+  symbol: D_versus_302CE40
+aVsLaserShotDL:
+  type: GFX
+  offset: 50566592
+  symbol: aVsLaserShotDL
+D_versus_302D240:
+  type: GFX
+  offset: 50566880
+  symbol: D_versus_302D240
+aVsCorneriaBackdropDL:
+  type: GFX
+  offset: 50567536
+  symbol: aVsCorneriaBackdropDL
+aVsCoEnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 50569744
+  symbol: aVsCoEnvSetup
+aVsKaEnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 50569812
+  symbol: aVsKaEnvSetup
+aVsSzEnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 50569880
+  symbol: aVsSzEnvSetup
+aVsCoLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 50569948
+  symbol: aVsCoLevelObjects
+aVsKaLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 50570628
+  symbol: aVsKaLevelObjects
+aVsSzLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 50570768
+  symbol: aVsSzLevelObjects
+aVsSzMatchLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 50571288
+  symbol: aVsSzMatchLevelObjects
+aVsSpaceJunk1Hitbox:
+  type: SF64:HITBOX
+  offset: 50573804
+  symbol: aVsSpaceJunk1Hitbox
+aVsSpaceJunk2Hitbox:
+  type: SF64:HITBOX
+  offset: 50573880
+  symbol: aVsSpaceJunk2Hitbox
+aVsSpaceJunk3Hitbox:
+  type: SF64:HITBOX
+  offset: 50573908
+  symbol: aVsSpaceJunk3Hitbox
+aVsKaFlBaseHitbox:
+  type: SF64:HITBOX
+  offset: 50573984
+  symbol: aVsKaFlBaseHitbox
+aVsBuilding1Hibox:
+  type: SF64:HITBOX
+  offset: 50574084
+  symbol: aVsBuilding1Hibox
+aVsBuilding2Hibox:
+  type: SF64:HITBOX
+  offset: 50574112
+  symbol: aVsBuilding2Hibox
+aVsArchHitbox:
+  type: SF64:HITBOX
+  offset: 50574140
+  symbol: aVsArchHitbox
+D_versus_302EEE8:
+  type: SF64:TRIANGLE
+  count: 4
+  offset: 50574216
+  symbol: D_versus_302EEE8
+  mesh_symbol: D_versus_OFFSET
+D_versus_302EF6C:
+  type: SF64:TRIANGLE
+  count: 4
+  offset: 50574348
+  symbol: D_versus_302EF6C
+  mesh_symbol: D_versus_OFFSET
+D_versus_302EFF0:
+  type: SF64:TRIANGLE
+  count: 4
+  offset: 50574480
+  symbol: D_versus_302EFF0
+  mesh_symbol: D_versus_OFFSET
+D_versus_302F044:
+  type: SF64:TRIANGLE
+  count: 14
+  offset: 50574564
+  symbol: D_versus_302F044
+  mesh_symbol: D_versus_OFFSET
+D_versus_302E56C:
+  type: VEC3F
+  count: 20
+  offset: 50571788
+  symbol: D_versus_302E56C
+D_versus_302E65C:
+  type: VEC3F
+  count: 20
+  offset: 50572028
+  symbol: D_versus_302E65C
+D_versus_302E74C:
+  type: VEC3F
+  count: 19
+  offset: 50572268
+  symbol: D_versus_302E74C
+D_versus_302E830:
+  type: VEC3F
+  count: 25
+  offset: 50572496
+  symbol: D_versus_302E830
+D_versus_302E95C:
+  type: VEC3F
+  count: 20
+  offset: 50572796
+  symbol: D_versus_302E95C
+D_versus_302EA4C:
+  type: VEC3F
+  count: 20
+  offset: 50573036
+  symbol: D_versus_302EA4C
+D_versus_302EB3C:
+  type: VEC3F
+  count: 19
+  offset: 50573276
+  symbol: D_versus_302EB3C
+D_versus_302EC20:
+  type: VEC3F
+  count: 25
+  offset: 50573504
+  symbol: D_versus_302EC20
+D_versus_300D550:
+  type: GFX
+  offset: 50436592
+  symbol: D_versus_300D550
+aEuVsLabelEnTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 64
+  height: 17
+  offset: 50425984
+  symbol: aEuVsLabelEnTex
+aEuVsLabelFrTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 88
+  height: 14
+  offset: 50424752
+  symbol: aEuVsLabelFrTex
+aEuVsLabelDeTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 64
+  height: 17
+  offset: 50423664
+  symbol: aEuVsLabelDeTex
+aEuVsIcon0Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 50427072
+  symbol: aEuVsIcon0Tex
+aEuVsIcon1Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 50429824
+  symbol: aEuVsIcon1Tex
+aEuVsIcon2Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 50427488
+  symbol: aEuVsIcon2Tex
+aEuVsItem0Tex:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 50331648
+  symbol: aEuVsItem0Tex
+  tlut: 50331904
+aEuVsItem0TLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 76
+  offset: 50331904
+  symbol: aEuVsItem0TLUT
+aEuVsItem1Tex:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 50332064
+  symbol: aEuVsItem1Tex
+  tlut: 50332320
+aEuVsItem1TLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 53
+  offset: 50332320
+  symbol: aEuVsItem1TLUT
+aEuVsItem2Tex:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 16
+  height: 16
+  offset: 50332432
+  symbol: aEuVsItem2Tex
+  tlut: 50332688
+aEuVsItem2TLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 50
+  offset: 50332688
+  symbol: aEuVsItem2TLUT
+aEuVsPromptDeTex:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 64
+  height: 19
+  offset: 50332800
+  symbol: aEuVsPromptDeTex
+  tlut: 50334016
+aEuVsPromptDeTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 20
+  offset: 50334016
+  symbol: aEuVsPromptDeTLUT
+aEuVsPromptEnTex:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 64
+  height: 19
+  offset: 50367808
+  symbol: aEuVsPromptEnTex
+  tlut: 50369024
+aEuVsPromptEnTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 17
+  offset: 50369024
+  symbol: aEuVsPromptEnTLUT
+aEuVsPromptFrTex:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 64
+  height: 19
+  offset: 50372992
+  symbol: aEuVsPromptFrTex
+  tlut: 50374208
+aEuVsPromptFrTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 17
+  offset: 50374208
+  symbol: aEuVsPromptFrTLUT
+D_versus_3001420:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 256
+  height: 42
+  offset: 50338384
+  symbol: D_versus_3001420
+  tlut: 50349136
+D_versus_3003E20:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 248
+  offset: 50349136
+  symbol: D_versus_3003E20
+D_versus_3004010:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 136
+  height: 25
+  offset: 50369072
+  symbol: D_versus_3004010
+  tlut: 50372472
+D_versus_3004D58:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 256
+  offset: 50372472
+  symbol: D_versus_3004D58
+D_versus_3004F60:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 152
+  height: 25
+  offset: 50378576
+  symbol: D_versus_3004F60
+  tlut: 50382376
+D_versus_3005E38:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 256
+  offset: 50382376
+  symbol: D_versus_3005E38
+D_versus_3006040:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 104
+  height: 25
+  offset: 50382896
+  symbol: D_versus_3006040
+  tlut: 50385496
+D_versus_3006A68:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 248
+  offset: 50385496
+  symbol: D_versus_3006A68
+D_versus_3006C60:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 96
+  height: 23
+  offset: 50400112
+  symbol: D_versus_3006C60
+  tlut: 50402320
+D_versus_3007500:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 224
+  offset: 50402320
+  symbol: D_versus_3007500
+D_versus_30076C0:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 152
+  height: 25
+  offset: 50402768
+  symbol: D_versus_30076C0
+  tlut: 50406568
+D_versus_3008598:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 256
+  offset: 50406568
+  symbol: D_versus_3008598
+D_versus_30087A0:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 40
+  height: 40
+  offset: 50407088
+  symbol: D_versus_30087A0
+  tlut: 50408688
+D_versus_3008DE0:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 112
+  offset: 50408688
+  symbol: D_versus_3008DE0
+D_versus_3008EC0:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 64
+  height: 40
+  offset: 50408912
+  symbol: D_versus_3008EC0
+  tlut: 50411472
+D_versus_30098C0:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 104
+  offset: 50411472
+  symbol: D_versus_30098C0
+D_versus_3009990:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 64
+  height: 40
+  offset: 50411680
+  symbol: D_versus_3009990
+  tlut: 50414240
+D_versus_300A390:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 112
+  offset: 50414240
+  symbol: D_versus_300A390
+D_versus_300A470:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 152
+  height: 23
+  offset: 50414464
+  symbol: D_versus_300A470
+  tlut: 50417960
+D_versus_300B218:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 232
+  offset: 50417960
+  symbol: D_versus_300B218
+D_versus_300B3F0:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 168
+  height: 25
+  offset: 50418432
+  symbol: D_versus_300B3F0
+  tlut: 50422632
+D_versus_300C458:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 256
+  offset: 50422632
+  symbol: D_versus_300C458
+aEuVsPanelAFrTex:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 112
+  height: 30
+  offset: 50396240
+  symbol: aEuVsPanelAFrTex
+  tlut: 50399600
+aEuVsPanelAFrTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 255
+  offset: 50399600
+  symbol: aEuVsPanelAFrTLUT
+aEuVsPanelADeTex:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 144
+  height: 23
+  offset: 50363984
+  symbol: aEuVsPanelADeTex
+  tlut: 50367296
+aEuVsPanelADeTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 254
+  offset: 50367296
+  symbol: aEuVsPanelADeTLUT
+aEuVsPanelBFrTex:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 136
+  height: 17
+  offset: 50393408
+  symbol: aEuVsPanelBFrTex
+  tlut: 50395720
+aEuVsPanelBFrTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 256
+  offset: 50395720
+  symbol: aEuVsPanelBFrTLUT
+aEuVsPanelBDeTex:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 112
+  height: 23
+  offset: 50360896
+  symbol: aEuVsPanelBDeTex
+  tlut: 50363472
+aEuVsPanelBDeTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 253
+  offset: 50363472
+  symbol: aEuVsPanelBDeTLUT
+aEuVsPanelCFrTex:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 256
+  height: 27
+  offset: 50386000
+  symbol: aEuVsPanelCFrTex
+  tlut: 50392912
+aEuVsPanelCFrTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 242
+  offset: 50392912
+  symbol: aEuVsPanelCFrTLUT
+aEuVsPanelCDeTex:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 256
+  height: 42
+  offset: 50349632
+  symbol: aEuVsPanelCDeTex
+  tlut: 50360384
+aEuVsPanelCDeTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 255
+  offset: 50360384
+  symbol: aEuVsPanelCDeTLUT
+aEuVsPanelDFrTex:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 200
+  height: 19
+  offset: 50374256
+  symbol: aEuVsPanelDFrTex
+  tlut: 50378056
+aEuVsPanelDFrTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 256
+  offset: 50378056
+  symbol: aEuVsPanelDFrTLUT
+aEuVsPanelDDeTex:
+  type: TEXTURE
+  format: CI8
+  ctype: u8
+  width: 152
+  height: 25
+  offset: 50334064
+  symbol: aEuVsPanelDDeTex
+  tlut: 50337864
+aEuVsPanelDDeTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 256
+  offset: 50337864
+  symbol: aEuVsPanelDDeTLUT
+aEuVsMatchAEnTex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 64
+  height: 10
+  offset: 50432896
+  symbol: aEuVsMatchAEnTex
+  tlut: 50433216
+aEuVsMatchAEnTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 50433216
+  symbol: aEuVsMatchAEnTLUT
+aEuVsMatchAFrTex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 96
+  height: 10
+  offset: 50434480
+  symbol: aEuVsMatchAFrTex
+  tlut: 50434960
+aEuVsMatchAFrTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 50434960
+  symbol: aEuVsMatchAFrTLUT
+aEuVsMatchADeTex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 112
+  height: 10
+  offset: 50431072
+  symbol: aEuVsMatchADeTex
+  tlut: 50431632
+aEuVsMatchADeTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 50431632
+  symbol: aEuVsMatchADeTLUT
+aEuVsMatchBEnTex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 80
+  height: 10
+  offset: 50433248
+  symbol: aEuVsMatchBEnTex
+  tlut: 50433648
+aEuVsMatchBEnTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 50433648
+  symbol: aEuVsMatchBEnTLUT
+aEuVsMatchBFrTex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 96
+  height: 10
+  offset: 50434992
+  symbol: aEuVsMatchBFrTex
+  tlut: 50435472
+aEuVsMatchBFrTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 50435472
+  symbol: aEuVsMatchBFrTLUT
+aEuVsMatchBDeTex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 80
+  height: 10
+  offset: 50431664
+  symbol: aEuVsMatchBDeTex
+  tlut: 50432064
+aEuVsMatchBDeTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 50432064
+  symbol: aEuVsMatchBDeTLUT
+aEuVsMatchCEnTex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 64
+  height: 10
+  offset: 50433680
+  symbol: aEuVsMatchCEnTex
+  tlut: 50434000
+aEuVsMatchCEnTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 50434000
+  symbol: aEuVsMatchCEnTLUT
+aEuVsMatchCFrTex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 64
+  height: 10
+  offset: 50435504
+  symbol: aEuVsMatchCFrTex
+  tlut: 50435824
+aEuVsMatchCFrTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 50435824
+  symbol: aEuVsMatchCFrTLUT
+aEuVsMatchCDeTex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 64
+  height: 10
+  offset: 50432096
+  symbol: aEuVsMatchCDeTex
+  tlut: 50432416
+aEuVsMatchCDeTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 50432416
+  symbol: aEuVsMatchCDeTLUT
+aEuVsMatchDEnTex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 64
+  height: 13
+  offset: 50432448
+  symbol: aEuVsMatchDEnTex
+  tlut: 50432864
+aEuVsMatchDEnTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 50432864
+  symbol: aEuVsMatchDEnTLUT
+aEuVsMatchDFrTex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 64
+  height: 13
+  offset: 50434032
+  symbol: aEuVsMatchDFrTex
+  tlut: 50434448
+aEuVsMatchDFrTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 50434448
+  symbol: aEuVsMatchDFrTLUT
+aEuVsMatchDDeTex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 64
+  height: 13
+  offset: 50430624
+  symbol: aEuVsMatchDDeTex
+  tlut: 50431040
+aEuVsMatchDDeTLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 50431040
+  symbol: aEuVsMatchDDeTLUT
+aEuVsRaw180C0:
+  type: BLOB
+  offset: 50430144
+  size: 480
+  symbol: aEuVsRaw180C0
+aEuVsRaw19710:
+  type: BLOB
+  offset: 50435856
+  size: 736
+  symbol: aEuVsRaw19710

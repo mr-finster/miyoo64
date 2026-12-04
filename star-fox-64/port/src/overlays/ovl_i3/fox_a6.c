@@ -453,7 +453,7 @@ void Area6_A6Gorgon_Update(A6Gorgon* this) {
                 if (this->health <= 0) {
                     this->health = 0;
                     Boss_AwardBonus(this);
-                    Radio_PlayMessage(gMsg_ID_15252, RCID_SLIPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(15252), RCID_SLIPPY);
 
                     gTeamLowHealthMsgTimer = -1;
 
@@ -857,7 +857,7 @@ void Area6_A6Gorgon_Update(A6Gorgon* this) {
                 }
             } else {
                 if ((this->swork[A6_SWK_36] == 3) && (D_i3_801C2250[A6_BSS_29] == 0)) {
-                    Radio_PlayMessage(gMsg_ID_7084, RCID_PEPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(7084), RCID_PEPPY);
                     this->swork[A6_SWK_36] = 4;
                     D_i3_801C2250[A6_BSS_29]++;
                     D_i3_801C2250[A6_BSS_29] &= 1;
@@ -899,7 +899,7 @@ void Area6_A6Gorgon_Update(A6Gorgon* this) {
             Math_SmoothStepToF(&this->fwork[A6_FWK_29], 255.0f, 1.0f, 10.0f, 0.0001f);
 
             if ((this->swork[A6_SWK_36] == 2) && (this->fwork[A6_FWK_0] == 0.0f) && (D_i3_801C2250[A6_BSS_30] == 0)) {
-                Radio_PlayMessage(gMsg_ID_7083, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(7083), RCID_PEPPY);
                 this->swork[A6_SWK_36] = 3;
                 D_i3_801C2250[A6_BSS_30]++;
                 D_i3_801C2250[A6_BSS_30] &= 1;
@@ -962,11 +962,11 @@ void Area6_A6Gorgon_Update(A6Gorgon* this) {
             if (D_i3_801C2250[A6_BSS_33] == 15) {
                 if (D_i3_801C2250[A6_BSS_32] == 0) {
                     if (gTeamShields[TEAM_ID_FALCO] > 0) {
-                        Radio_PlayMessage(gMsg_ID_20315, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20315), RCID_FALCO);
                     } else if (gTeamShields[TEAM_ID_SLIPPY] > 0) {
-                        Radio_PlayMessage(gMsg_ID_20316, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20316), RCID_SLIPPY);
                     } else if (gTeamShields[TEAM_ID_PEPPY] > 0) {
-                        Radio_PlayMessage(gMsg_ID_20317, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20317), RCID_PEPPY);
                     }
                 }
                 D_i3_801C2250[A6_BSS_32]++;
@@ -1170,7 +1170,7 @@ void Area6_A6Gorgon_Update(A6Gorgon* this) {
     A6_HIT_4(this, 2)->x.offset = this->vwork[A6_VWK_6].x;
 
     if (gBossFrameCount == 600) {
-        Radio_PlayMessage(gMsg_ID_2225, RCID_SLIPPY);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(2225), RCID_SLIPPY);
     }
     if (gBossFrameCount == 756) {
         gShowBossHealth = true;
@@ -1965,9 +1965,9 @@ void Area6_A6Gorgon_Draw(A6Gorgon* this) {
 
                 if (this->timer_058 == 1) {
                     if (this->swork[A6_SWK_25] == 2) {
-                        Radio_PlayMessage(gMsg_ID_7085, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(7085), RCID_FALCO);
                     } else if (this->swork[A6_SWK_25] == 1) {
-                        Radio_PlayMessage(gMsg_ID_7086, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(7086), RCID_SLIPPY);
                     }
                 }
 
@@ -1997,7 +1997,7 @@ void Area6_A6Gorgon_Draw(A6Gorgon* this) {
             } else {
                 Math_SmoothStepToF(&this->fwork[A6_FWK_29], 0.0f, 1.0f, 10.0f, 0.0001f);
                 if ((this->timer_054 == 0) && (this->swork[A6_SWK_36] == 4) && (D_i3_801C2250[A6_BSS_31] == 0)) {
-                    Radio_PlayMessage(gMsg_ID_7087, RCID_PEPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(7087), RCID_PEPPY);
                     this->swork[A6_SWK_36] = 5;
                     D_i3_801C2250[A6_BSS_31]++;
                     D_i3_801C2250[A6_BSS_31] &= 1;
@@ -2418,7 +2418,7 @@ void Area6_LevelStart(Player* player) {
             break;
 
         case 40:
-            Radio_PlayMessage(gMsg_ID_7005, RCID_CAIMAN_AREA6);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(7005), RCID_CAIMAN_AREA6);
             break;
 
         case 155:
@@ -2451,7 +2451,7 @@ void Area6_LevelStart(Player* player) {
             break;
 
         case 210:
-            Radio_PlayMessage(gMsg_ID_7006, RCID_CAIMAN_AREA6);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(7006), RCID_CAIMAN_AREA6);
             break;
 
         case 240:
@@ -2471,7 +2471,7 @@ void Area6_LevelStart(Player* player) {
             break;
 
         case 360:
-            Radio_PlayMessage(gMsg_ID_7011, RCID_FALCO);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(7011), RCID_FALCO);
             break;
 
         case 430:
@@ -2865,7 +2865,7 @@ void Area6_LevelComplete(Player* player) {
             break;
 
         case 940:
-            Radio_PlayMessage(gMsg_ID_7093, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(7093), RCID_FOX);
             break;
 
         case 1070:

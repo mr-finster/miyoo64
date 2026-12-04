@@ -1,0 +1,363 @@
+# EU French option graphics: draw tables; repeated textures fully byte-identical to verified roots.
+:config:
+  segments:
+  - - 10
+    - 13106192
+  header:
+    code:
+    - '#include "assets/ast_option_fr.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aEuOptionFRMainCard0Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167808384
+  width: 24
+  height: 10
+  ctype: u8
+  symbol: aEuOptionFRMainCard0Tex
+aEuOptionFRMainCard1Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167808624
+  width: 96
+  height: 10
+  ctype: u8
+  symbol: aEuOptionFRMainCard1Tex
+aEuOptionFRMainCard2Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167809584
+  width: 56
+  height: 10
+  ctype: u8
+  symbol: aEuOptionFRMainCard2Tex
+aEuOptionFRMainCard3Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167810144
+  width: 80
+  height: 10
+  ctype: u8
+  symbol: aEuOptionFRMainCard3Tex
+aEuOptionFRMainCard4Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167810944
+  width: 24
+  height: 10
+  ctype: u8
+  symbol: aEuOptionFRMainCard4Tex
+aEuOptionFRMainCard5Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167851472
+  width: 56
+  height: 11
+  ctype: u8
+  symbol: aEuOptionFRMainCard5Tex
+aEuOptionFRMainCard6Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167811184
+  width: 88
+  height: 11
+  ctype: u8
+  symbol: aEuOptionFRMainCard6Tex
+aEuOptionFRSound0Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 120
+  height: 10
+  offset: 167814960
+  symbol: aEuOptionFRSound0Tex
+aEuOptionFRSound1Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 56
+  height: 13
+  offset: 167816160
+  symbol: aEuOptionFRSound1Tex
+aEuOptionFRSound2Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 88
+  height: 14
+  offset: 167816896
+  symbol: aEuOptionFRSound2Tex
+aEuOptionFRSound3Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 64
+  height: 15
+  offset: 167818128
+  symbol: aEuOptionFRSound3Tex
+aEuOptionFRSound4Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 120
+  height: 13
+  offset: 167819088
+  symbol: aEuOptionFRSound4Tex
+aEuOptionFRSound5Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 56
+  height: 13
+  offset: 167844192
+  symbol: aEuOptionFRSound5Tex
+aEuOptionFRSound6Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 56
+  height: 14
+  offset: 167823008
+  symbol: aEuOptionFRSound6Tex
+aEuOptionFRSound7Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 88
+  height: 14
+  offset: 167821776
+  symbol: aEuOptionFRSound7Tex
+aEuOptionFRSound8Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 112
+  height: 10
+  offset: 167820656
+  symbol: aEuOptionFRSound8Tex
+aEuOptionFRSound9Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 48
+  height: 13
+  offset: 167823792
+  symbol: aEuOptionFRSound9Tex
+aEuOptionFRLanguageChoice0Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 80
+  height: 12
+  offset: 167848496
+  symbol: aEuOptionFRLanguageChoice0Tex
+aEuOptionFRLanguageChoice1Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 88
+  height: 12
+  offset: 167849456
+  symbol: aEuOptionFRLanguageChoice1Tex
+aEuOptionFRLanguageChoice2Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 80
+  height: 12
+  offset: 167850512
+  symbol: aEuOptionFRLanguageChoice2Tex
+aEuOptionFRLanguageChoice3Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 80
+  height: 12
+  offset: 167852096
+  symbol: aEuOptionFRLanguageChoice3Tex
+aEuOptionFRLanguageChoice4Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 80
+  height: 12
+  offset: 167853056
+  symbol: aEuOptionFRLanguageChoice4Tex
+aEuOptionFRNameEntry0Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 176
+  height: 13
+  offset: 167825376
+  symbol: aEuOptionFRNameEntry0Tex
+aEuOptionFRNameEntry1Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 32
+  height: 12
+  offset: 167830864
+  symbol: aEuOptionFRNameEntry1Tex
+aEuOptionFRNameEntry2Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 40
+  height: 12
+  offset: 167831248
+  symbol: aEuOptionFRNameEntry2Tex
+aEuOptionFRNameEntry3Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 160
+  height: 20
+  offset: 167827664
+  symbol: aEuOptionFRNameEntry3Tex
+aEuOptionFRNameEntry4Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 160
+  height: 41
+  offset: 167831728
+  symbol: aEuOptionFRNameEntry4Tex
+aEuOptionFRNameEntry5Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 144
+  height: 41
+  offset: 167838288
+  symbol: aEuOptionFRNameEntry5Tex
+aEuOptionFRVersusCard0Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 96
+  height: 9
+  offset: 167812688
+  symbol: aEuOptionFRVersusCard0Tex
+aEuOptionFRVersusCard1Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 80
+  height: 8
+  offset: 167813552
+  symbol: aEuOptionFRVersusCard1Tex
+aEuOptionFRVersusCard2Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 96
+  height: 8
+  offset: 167814192
+  symbol: aEuOptionFRVersusCard2Tex
+aEuOptionFRExpertTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 48
+  height: 11
+  offset: 167812160
+  symbol: aEuOptionFRExpertTex
+aEuOptionFRInvoice0Tex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 128
+  height: 26
+  offset: 167794720
+  symbol: aEuOptionFRInvoice0Tex
+  tlut: 167796384
+aEuOptionFRInvoice0TLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 167796384
+  symbol: aEuOptionFRInvoice0TLUT
+aEuOptionFRInvoice1Tex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 256
+  height: 27
+  offset: 167796416
+  symbol: aEuOptionFRInvoice1Tex
+  tlut: 167799872
+aEuOptionFRInvoice1TLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 167799872
+  symbol: aEuOptionFRInvoice1TLUT
+aEuOptionFRInvoice2Tex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 256
+  height: 66
+  offset: 167799904
+  symbol: aEuOptionFRInvoice2Tex
+  tlut: 167808352
+aEuOptionFRInvoice2TLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 167808352
+  symbol: aEuOptionFRInvoice2TLUT
+aEuOptionFRSignatureTex:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 188
+  height: 60
+  offset: 167772160
+  symbol: aEuOptionFRSignatureTex
+aEuOptionFRConfirmTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 120
+  height: 8
+  offset: 167824416
+  symbol: aEuOptionFRConfirmTex
+aEuOptionFRRepeated0Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 80
+  height: 8
+  offset: 167844928
+  symbol: aEuOptionFRRepeated0Tex
+aEuOptionFRRepeated1Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 96
+  height: 8
+  offset: 167845568
+  symbol: aEuOptionFRRepeated1Tex
+aEuOptionFRRepeated2Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 120
+  height: 10
+  offset: 167846336
+  symbol: aEuOptionFRRepeated2Tex
+aEuOptionFRRepeated3Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 120
+  height: 8
+  offset: 167847536
+  symbol: aEuOptionFRRepeated3Tex

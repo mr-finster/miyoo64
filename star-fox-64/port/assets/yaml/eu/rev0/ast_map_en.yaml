@@ -1,0 +1,275 @@
+# EU EN map bank: full US prefix byte identity, rebased to EU segment 0B.
+:config:
+  segments:
+  - - 11
+    - 12706384
+  header:
+    code:
+    - '#include "assets/ast_map_en.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aMapRetryCourseGameOverTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184549376
+  width: 96
+  height: 22
+  ctype: u8
+  symbol: aMapRetryCourseGameOverTex
+aMapProceedNextCourseTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184551488
+  width: 96
+  height: 22
+  ctype: u8
+  symbol: aMapProceedNextCourseTex
+aMapRetryCourseLose1UPTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184553600
+  width: 96
+  height: 22
+  ctype: u8
+  symbol: aMapRetryCourseLose1UPTex
+aMapChangeCourseTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184555712
+  width: 96
+  height: 10
+  ctype: u8
+  symbol: aMapChangeCourseTex
+aMapAqNameCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184556672
+  width: 96
+  height: 13
+  ctype: u8
+  symbol: aMapAqNameCardTex
+aMapAqTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184557920
+  width: 208
+  height: 19
+  ctype: u8
+  symbol: aMapAqTitleCardTex
+aMapMeNameCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184561872
+  width: 96
+  height: 28
+  ctype: u8
+  symbol: aMapMeNameCardTex
+aMapMeTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184564560
+  width: 208
+  height: 19
+  ctype: u8
+  symbol: aMapMeTitleCardTex
+aMapBoNameCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184568512
+  width: 168
+  height: 19
+  ctype: u8
+  symbol: aMapBoNameCardTex
+aMapBoTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184571712
+  width: 160
+  height: 19
+  ctype: u8
+  symbol: aMapBoTitleCardTex
+aMapA6NameCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184574752
+  width: 104
+  height: 28
+  ctype: u8
+  symbol: aMapA6NameCardTex
+aMapA6TitleCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184577664
+  width: 176
+  height: 19
+  ctype: u8
+  symbol: aMapA6TitleCardTex
+aMapCoNameCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184581008
+  width: 128
+  height: 28
+  ctype: u8
+  symbol: aMapCoNameCardTex
+aMapCoTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184584592
+  width: 232
+  height: 19
+  ctype: u8
+  symbol: aMapCoTitleCardTex
+aMapFoNameCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184589008
+  width: 168
+  height: 28
+  ctype: u8
+  symbol: aMapFoNameCardTex
+aMapFoTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184593712
+  width: 168
+  height: 19
+  ctype: u8
+  symbol: aMapFoTitleCardTex
+aMapKaNameCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184596912
+  width: 168
+  height: 28
+  ctype: u8
+  symbol: aMapKaNameCardTex
+aMapKaTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184601616
+  width: 128
+  height: 19
+  ctype: u8
+  symbol: aMapKaTitleCardTex
+aMapLylatSystemCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184604048
+  width: 168
+  height: 19
+  ctype: u8
+  symbol: aMapLylatSystemCardTex
+aMapMaNameCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184607248
+  width: 160
+  height: 28
+  ctype: u8
+  symbol: aMapMaNameCardTex
+aMapMaTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184611728
+  width: 168
+  height: 19
+  ctype: u8
+  symbol: aMapMaTitleCardTex
+aMapSoNameCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184614928
+  width: 112
+  height: 13
+  ctype: u8
+  symbol: aMapSoNameCardTex
+aMapSoTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184616384
+  width: 224
+  height: 19
+  ctype: u8
+  symbol: aMapSoTitleCardTex
+aMapSxNameCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184620640
+  width: 176
+  height: 12
+  ctype: u8
+  symbol: aMapSxNameCardTex
+aMapSxTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184622752
+  width: 256
+  height: 19
+  ctype: u8
+  symbol: aMapSxTitleCardTex
+aMapSyNameCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184627616
+  width: 176
+  height: 12
+  ctype: u8
+  symbol: aMapSyNameCardTex
+aMapSyTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184629728
+  width: 128
+  height: 19
+  ctype: u8
+  symbol: aMapSyTitleCardTex
+aMapSzNameCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184632160
+  width: 176
+  height: 12
+  ctype: u8
+  symbol: aMapSzNameCardTex
+aMapSzTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184634272
+  width: 232
+  height: 19
+  ctype: u8
+  symbol: aMapSzTitleCardTex
+aMapTiNameCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184638688
+  width: 96
+  height: 28
+  ctype: u8
+  symbol: aMapTiNameCardTex
+aMapTiTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184641376
+  width: 200
+  height: 19
+  ctype: u8
+  symbol: aMapTiTitleCardTex
+aMapZoNameCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184645184
+  width: 112
+  height: 28
+  ctype: u8
+  symbol: aMapZoNameCardTex
+aMapZoTitleCardTex:
+  type: TEXTURE
+  format: IA8
+  offset: 184648320
+  width: 184
+  height: 19
+  ctype: u8
+  symbol: aMapZoTitleCardTex

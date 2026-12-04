@@ -221,11 +221,21 @@ u8 Load_SceneSetup(u8 sceneId, u8 sceneSetup) {
 
 void Load_InitDmaAndMsg(void) {
 #if defined(TARGET_HANDHELD)
-    /* The port's gDmaTable is compiled in (uncompressed offsets) -- the ROM's
-     * copy is big-endian and patched for the compressed cartridge -- and the
-     * radio bank is linked into the executable (TODO M3: NOLOAD + recipes). */
+    /* The handheld prepares DMA and radio data before game initialization.
+     * EU DMA entries come from the validated, decompressed ROM image. */
 #else
     Lib_DmaRead(SEGMENT_ROM_START(dma_table), SEGMENT_VRAM_START(dma_table), SEGMENT_ROM_SIZE(dma_table));
     Load_RomFile(SEGMENT_ROM_START(ast_radio), SEGMENT_VRAM_START(ast_radio), SEGMENT_ROM_SIZE(ast_radio));
 #endif
 }
+
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+void Load_SetTextLanguage(void) {
+    /* port_radio_fill prepares all three resident banks before Game_Initialize.
+     * Message_PtrFromId selects the active bank on every lookup; unlike the
+     * N64, no shared destination needs to be overwritten on language change. */
+    if (gStopTasks != 1 && eu_radio_lookup(gSaveFile.save.data.textLanguage) == NULL) {
+        port_log_always("EU radio bank is not ready for the selected text language\n");
+    }
+}
+#endif

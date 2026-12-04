@@ -119,31 +119,31 @@ void Fortuna_UpdateEvents(ActorEvent* this) {
     }
 
     if (gAllRangeEventTimer == 50) {
-        Radio_PlayMessage(gMsg_ID_9000, RCID_FOX);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(9000), RCID_FOX);
     }
 
     if ((gAllRangeEventTimer + 400) == (0, gAllRangeSpawnEvent)) {
-        Radio_PlayMessage(gMsg_ID_9010, RCID_SLIPPY);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(9010), RCID_SLIPPY);
     }
 
     if ((gAllRangeEventTimer + 240) == (0, gAllRangeSpawnEvent)) {
-        Radio_PlayMessage(gMsg_ID_9375, RCID_ROB64);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(9375), RCID_ROB64);
         SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_BGM, 1);
         SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_FANFARE, 1);
     }
 
     if ((gAllRangeEventTimer + 100) == (0, gAllRangeSpawnEvent)) {
-        Radio_PlayMessage(gMsg_ID_9380, RCID_FOX);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(9380), RCID_FOX);
     }
 
     if (gAllRangeEventTimer == 7160) {
-        Radio_PlayMessage(gMsg_ID_9385, RCID_FOX);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(9385), RCID_FOX);
     }
 
     if (gAllRangeEventTimer == 7000) {
         AUDIO_PLAY_SFX(NA_SE_EXPLOSION_DEMO2, gBosses[0].sfxSource, 4);
         AllRange_ClearRadio();
-        Radio_PlayMessage(gMsg_ID_9390, RCID_ROB64);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(9390), RCID_ROB64);
         gAllRangeCountdownScale = 1.0f;
         gShowAllRangeCountdown = 1;
         gAllRangeCountdown[0] = 1;
@@ -152,11 +152,11 @@ void Fortuna_UpdateEvents(ActorEvent* this) {
     }
 
     if (gAllRangeEventTimer == 8036) {
-        Radio_PlayMessage(gMsg_ID_9395, RCID_ROB64);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(9395), RCID_ROB64);
     }
 
     if (gAllRangeEventTimer == 8540) {
-        Radio_PlayMessage(gMsg_ID_9400, RCID_ROB64);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(9400), RCID_ROB64);
         Audio_PlaySequence(SEQ_PLAYER_BGM, NA_BGM_STAGE_FO, 0, 0);
         gActors[1].aiIndex = gActors[2].aiIndex = gActors[3].aiIndex = gActors[4].aiIndex = gActors[5].aiIndex =
             gActors[6].aiIndex = gActors[7].aiIndex = -1;
@@ -170,7 +170,7 @@ void Fortuna_UpdateEvents(ActorEvent* this) {
     if (gAllRangeEventTimer == 9056) {
         if ((gStarWolfTeamAlive[0] != 0) || (gStarWolfTeamAlive[1] != 0) || (gStarWolfTeamAlive[2] != 0) ||
             ((gStarWolfTeamAlive[3] != 0))) {
-            Radio_PlayMessage(gMsg_ID_9405, RCID_ROB64);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(9405), RCID_ROB64);
         } else {
             gAllRangeEventTimer = 9995;
         }
@@ -190,7 +190,7 @@ void Fortuna_UpdateEvents(ActorEvent* this) {
 
     if ((gAllRangeEventTimer == 10000) && ((gStarWolfTeamAlive[0] != 0) || (gStarWolfTeamAlive[1] != 0) ||
                                            (gStarWolfTeamAlive[2] != 0) || (gStarWolfTeamAlive[3] != 0))) {
-        Radio_PlayMessage(gMsg_ID_9420, RCID_FOX);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(9420), RCID_FOX);
     }
 
     if (gAllRangeEventTimer == 10100) {
@@ -209,7 +209,7 @@ void Fortuna_UpdateEvents(ActorEvent* this) {
 
         if ((gStarWolfTeamAlive[0] == 0) && (gStarWolfTeamAlive[1] == 0) && (gStarWolfTeamAlive[2] == 0) &&
             (gStarWolfTeamAlive[3] == 0)) {
-            Radio_PlayMessage(gMsg_ID_9411, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(9411), RCID_FOX);
             gMissionStatus = MISSION_ACCOMPLISHED;
             gPlayer[0].csTimer = 50;
             player->unk_190 = 5.0f;
@@ -330,7 +330,7 @@ void Fortuna_UpdateEvents(ActorEvent* this) {
 
             if ((this->iwork[0] == 50) && (gStarWolfTeamAlive[0] != 0)) {
                 if (gRadioState == 0) {
-                    Radio_PlayMessage(gMsg_ID_9431, RCID_WOLF);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(9431), RCID_WOLF);
                 }
                 Fortuna_SetupStarWolfFlee(&gActors[AI360_WOLF], player->cam.eye.x - 200.0f, player->cam.eye.y,
                                           player->cam.eye.z, 160.0f);
@@ -338,7 +338,7 @@ void Fortuna_UpdateEvents(ActorEvent* this) {
 
             if ((this->iwork[0] == 70) && (gStarWolfTeamAlive[1] != 0)) {
                 if (gRadioState == 0) {
-                    Radio_PlayMessage(gMsg_ID_9432, RCID_LEON);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(9432), RCID_LEON);
                 }
                 Fortuna_SetupStarWolfFlee(&gActors[AI360_LEON], player->cam.eye.x, player->cam.eye.y + 50.0f,
                                           player->cam.eye.z, 160.0f);
@@ -346,7 +346,7 @@ void Fortuna_UpdateEvents(ActorEvent* this) {
 
             if ((this->iwork[0] == 90) && (gStarWolfTeamAlive[2] != 0)) {
                 if (gRadioState == 0) {
-                    Radio_PlayMessage(gMsg_ID_9433, RCID_PIGMA);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(9433), RCID_PIGMA);
                 }
                 Fortuna_SetupStarWolfFlee(&gActors[AI360_PIGMA], player->cam.eye.x - 200.0f, player->cam.eye.y + 200.0f,
                                           player->cam.eye.z, 160.0f);
@@ -354,7 +354,7 @@ void Fortuna_UpdateEvents(ActorEvent* this) {
 
             if ((this->iwork[0] == 110) && (gStarWolfTeamAlive[3] != 0)) {
                 if (gRadioState == 0) {
-                    Radio_PlayMessage(gMsg_ID_9434, RCID_ANDREW);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(9434), RCID_ANDREW);
                 }
                 Fortuna_SetupStarWolfFlee(&gActors[AI360_ANDREW], player->cam.eye.x - 300.0f, player->cam.eye.y,
                                           player->cam.eye.z, 160.0f);
@@ -420,38 +420,38 @@ void Fortuna_UpdateEvents(ActorEvent* this) {
         switch (gStarWolfMsgTimer) {
             case 860:
                 if (gStarWolfTeamAlive[0] != 0) {
-                    Radio_PlayMessage(gMsg_ID_9250, RCID_WOLF);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(9250), RCID_WOLF);
                 }
                 break;
 
             case 760:
                 if (gStarWolfTeamAlive[1] != 0) {
-                    Radio_PlayMessage(gMsg_ID_9260, RCID_LEON);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(9260), RCID_LEON);
                 }
                 break;
 
             case 660:
                 if (gStarWolfTeamAlive[2] != 0) {
                     if (gTeamShields[TEAM_ID_PEPPY] > 0) {
-                        Radio_PlayMessage(gMsg_ID_9275, RCID_PIGMA);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(9275), RCID_PIGMA);
                     } else {
-                        Radio_PlayMessage(gMsg_ID_9270, RCID_PIGMA);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(9270), RCID_PIGMA);
                     }
                 }
                 break;
 
             case 540:
                 if (gStarWolfTeamAlive[3] != 0) {
-                    Radio_PlayMessage(gMsg_ID_9280, RCID_ANDREW);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(9280), RCID_ANDREW);
                 }
                 break;
 
             case 380:
-                Radio_PlayMessage(gMsg_ID_9285, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(9285), RCID_FOX);
                 break;
 
             case 240:
-                Radio_PlayMessage(gMsg_ID_9385, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(9385), RCID_FOX);
                 break;
         }
     }
@@ -935,7 +935,7 @@ void Fortuna_LevelComplete(Player* player) {
             Math_SmoothStepToF(&greatFox->vel.z, 0.0f, 0.05f, 2.0f, 0);
 
             if (gCsFrameCount == 500) {
-                Radio_PlayMessage(gMsg_ID_20010, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20010), RCID_FOX);
             }
 
             if (gMissionStatus == MISSION_COMPLETE) {
@@ -943,13 +943,13 @@ void Fortuna_LevelComplete(Player* player) {
                     case 588:
                         switch (gTeamShields[TEAM_ID_SLIPPY]) {
                             case -1:
-                                Radio_PlayMessage(gMsg_ID_20339, RCID_ROB64);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(20339), RCID_ROB64);
                                 break;
                             case 0:
-                                Radio_PlayMessage(gMsg_ID_20345, RCID_ROB64);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(20345), RCID_ROB64);
                                 break;
                             default:
-                                Radio_PlayMessage(gMsg_ID_9425, RCID_SLIPPY);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(9425), RCID_SLIPPY);
                                 break;
                         }
                         break;
@@ -957,13 +957,13 @@ void Fortuna_LevelComplete(Player* player) {
                     case 735:
                         switch (gTeamShields[TEAM_ID_PEPPY]) {
                             case -1:
-                                Radio_PlayMessage(gMsg_ID_20338, RCID_ROB64);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(20338), RCID_ROB64);
                                 break;
                             case 0:
-                                Radio_PlayMessage(gMsg_ID_20344, RCID_ROB64);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(20344), RCID_ROB64);
                                 break;
                             default:
-                                Radio_PlayMessage(gMsg_ID_9426, RCID_PEPPY);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(9426), RCID_PEPPY);
                                 break;
                         }
                         break;
@@ -971,13 +971,13 @@ void Fortuna_LevelComplete(Player* player) {
                     case 881:
                         switch (gTeamShields[TEAM_ID_FALCO]) {
                             case -1:
-                                Radio_PlayMessage(gMsg_ID_20337, RCID_ROB64);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(20337), RCID_ROB64);
                                 break;
                             case 0:
-                                Radio_PlayMessage(gMsg_ID_20340, RCID_ROB64);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(20340), RCID_ROB64);
                                 break;
                             default:
-                                Radio_PlayMessage(gMsg_ID_9427, RCID_FALCO);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(9427), RCID_FALCO);
                                 break;
                         }
                         break;
@@ -987,13 +987,13 @@ void Fortuna_LevelComplete(Player* player) {
                     case 588:
                         switch (gTeamShields[TEAM_ID_SLIPPY]) {
                             case -1:
-                                Radio_PlayMessage(gMsg_ID_20339, RCID_ROB64);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(20339), RCID_ROB64);
                                 break;
                             case 0:
-                                Radio_PlayMessage(gMsg_ID_20345, RCID_ROB64);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(20345), RCID_ROB64);
                                 break;
                             default:
-                                Radio_PlayMessage(gMsg_ID_9428, RCID_SLIPPY);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(9428), RCID_SLIPPY);
                                 break;
                         }
                         break;
@@ -1001,13 +1001,13 @@ void Fortuna_LevelComplete(Player* player) {
                     case 735:
                         switch (gTeamShields[TEAM_ID_PEPPY]) {
                             case -1:
-                                Radio_PlayMessage(gMsg_ID_20338, RCID_ROB64);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(20338), RCID_ROB64);
                                 break;
                             case 0:
-                                Radio_PlayMessage(gMsg_ID_20344, RCID_ROB64);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(20344), RCID_ROB64);
                                 break;
                             default:
-                                Radio_PlayMessage(gMsg_ID_9429, RCID_PEPPY);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(9429), RCID_PEPPY);
                                 break;
                         }
                         break;
@@ -1015,13 +1015,13 @@ void Fortuna_LevelComplete(Player* player) {
                     case 881:
                         switch (gTeamShields[TEAM_ID_FALCO]) {
                             case -1:
-                                Radio_PlayMessage(gMsg_ID_20337, RCID_ROB64);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(20337), RCID_ROB64);
                                 break;
                             case 0:
-                                Radio_PlayMessage(gMsg_ID_20340, RCID_ROB64);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(20340), RCID_ROB64);
                                 break;
                             default:
-                                Radio_PlayMessage(gMsg_ID_9430, RCID_FALCO);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(9430), RCID_FALCO);
                                 break;
                         }
                         break;
@@ -1197,7 +1197,7 @@ void Fortuna_LevelComplete(Player* player) {
                 Math_SmoothStepToF(&player->pos.y, -10.0f, 0.03f, 1000.0f, 0.0001f);
             }
             if (gCsFrameCount > 530) {
-                Radio_PlayMessage(gMsg_ID_20010, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20010), RCID_FOX);
                 player->pos.y = -10.0f;
                 falco->obj.rot.z = 0.0f;
                 falco->obj.pos.x = -100.0f;
@@ -1252,13 +1252,13 @@ void Fortuna_LevelComplete(Player* player) {
                 case 618:
                     switch (gTeamShields[TEAM_ID_SLIPPY]) {
                         case -1:
-                            Radio_PlayMessage(gMsg_ID_20339, RCID_ROB64);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(20339), RCID_ROB64);
                             break;
                         case 0:
-                            Radio_PlayMessage(gMsg_ID_20345, RCID_ROB64);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(20345), RCID_ROB64);
                             break;
                         default:
-                            Radio_PlayMessage(gMsg_ID_9428, RCID_SLIPPY);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(9428), RCID_SLIPPY);
                             break;
                     }
                     break;
@@ -1266,13 +1266,13 @@ void Fortuna_LevelComplete(Player* player) {
                 case 765:
                     switch (gTeamShields[TEAM_ID_PEPPY]) {
                         case -1:
-                            Radio_PlayMessage(gMsg_ID_20338, RCID_ROB64);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(20338), RCID_ROB64);
                             break;
                         case 0:
-                            Radio_PlayMessage(gMsg_ID_20344, RCID_ROB64);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(20344), RCID_ROB64);
                             break;
                         default:
-                            Radio_PlayMessage(gMsg_ID_9429, RCID_PEPPY);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(9429), RCID_PEPPY);
                             break;
                     }
                     break;
@@ -1280,13 +1280,13 @@ void Fortuna_LevelComplete(Player* player) {
                 case 911:
                     switch (gTeamShields[TEAM_ID_FALCO]) {
                         case -1:
-                            Radio_PlayMessage(gMsg_ID_20337, RCID_ROB64);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(20337), RCID_ROB64);
                             break;
                         case 0:
-                            Radio_PlayMessage(gMsg_ID_20340, RCID_ROB64);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(20340), RCID_ROB64);
                             break;
                         default:
-                            Radio_PlayMessage(gMsg_ID_9430, RCID_FALCO);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(9430), RCID_FALCO);
                             break;
                     }
                     break;

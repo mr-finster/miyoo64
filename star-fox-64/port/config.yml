@@ -1,4 +1,4 @@
-# Supported Star Fox 64 Versions: US, JP
+# Supported sources: US, JP, and the verified decompressed EU rev0 image.
 
 f7475fb11e7e6830f82883412638e8390791ab87:
   name: Star Fox 64 (U) (V1.1)
@@ -9,6 +9,26 @@ f7475fb11e7e6830f82883412638e8390791ab87:
     logging: ERROR
     output:
       binary: starship.otr
+      code: src/assets
+      headers: include/assets
+      modding: src/assets
+    enums:
+      - include/sf64object.h
+      - include/sf64level.h
+      - include/sf64mesg.h
+      - include/sf64audio_external.h
+      - include/sf64event.h
+      - include/sf64player.h
+
+09f5d5c14219fc77a36c5a6ad5e63f7abd8b3385:
+  name: Lylat Wars (Europe) decompressed rev0, verified assets
+  path: assets/yaml/eu/rev0
+  config:
+    gbi: F3DEX
+    sort: OFFSET
+    logging: ERROR
+    output:
+      binary: starship-eu.otr
       code: src/assets
       headers: include/assets
       modding: src/assets

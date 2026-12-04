@@ -2111,7 +2111,7 @@ void Zoness_ZoSarumarine_Update(ZoSarumarine* this) {
 
     if (((this->state == 2) || (this->state == 3) || (this->state == 8)) && (gPlayer[0].radioDamageTimer == 2)) {
         if (this->swork[ZO_SWK_8] == 0) {
-            Radio_PlayMessage(gMsg_ID_6068, RCID_BOSS_ZONESS);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(6068), RCID_BOSS_ZONESS);
         }
         this->swork[ZO_SWK_8]++;
         if (this->swork[ZO_SWK_8] >= 5) {
@@ -2189,7 +2189,7 @@ void Zoness_ZoSarumarine_Update(ZoSarumarine* this) {
 
             if (this->timer_050 == 0) {
                 if (this->swork[ZO_SWK_3] == 0) {
-                    Radio_PlayMessage(gMsg_ID_6069, RCID_BOSS_ZONESS);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(6069), RCID_BOSS_ZONESS);
                     this->swork[ZO_SWK_3]++;
                 }
                 Math_SmoothStepToF(&sZoFwork[ZO_BSF_1], sZoFwork[ZO_BSF_74], 0.1f, 2.0f, 0.00001f);
@@ -2227,15 +2227,15 @@ void Zoness_ZoSarumarine_Update(ZoSarumarine* this) {
                     if ((sZoSwork[ZO_BSS_7] == 1) && (sZoSwork[ZO_BSS_19] == 0)) {
                         sZoFwork[ZO_BSF_74] = 230.0f;
                         sZoFwork[ZO_BSF_75] = -230.0f;
-                        Radio_PlayMessage(gMsg_ID_6071, RCID_BOSS_ZONESS);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(6071), RCID_BOSS_ZONESS);
                     }
                     if ((sZoSwork[ZO_BSS_7] == 1) && (sZoSwork[ZO_BSS_25] != 0) && (sZoSwork[ZO_BSS_29] == 0) &&
                         (sZoSwork[ZO_BSS_19] != 0)) {
-                        Radio_PlayMessage(gMsg_ID_6081, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(6081), RCID_PEPPY);
                         sZoSwork[ZO_BSS_34] = 333;
                     }
                     if ((sZoSwork[ZO_BSS_7] == 1) && (sZoSwork[ZO_BSS_25] == 0) && (sZoSwork[ZO_BSS_19] != 0)) {
-                        Radio_PlayMessage(gMsg_ID_6072, RCID_BOSS_ZONESS);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(6072), RCID_BOSS_ZONESS);
                         sZoSwork[ZO_BSS_25]++;
                         sZoSwork[ZO_BSS_34] = 333;
                     }
@@ -2309,7 +2309,7 @@ void Zoness_ZoSarumarine_Update(ZoSarumarine* this) {
                 Zoness_80198ECC(this);
             }
             if ((sZoSwork[ZO_BSS_32] == 0) && (sZoSwork[ZO_BSS_34] == 1) && (sZoSwork[ZO_BSS_24] == 0)) {
-                Radio_PlayMessage(gMsg_ID_6080, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(6080), RCID_PEPPY);
                 sZoSwork[ZO_BSS_34] = 500;
             }
             if (sZoSwork[ZO_BSS_4] == 0) {
@@ -2322,7 +2322,7 @@ void Zoness_ZoSarumarine_Update(ZoSarumarine* this) {
                 if (this->swork[ZO_SWK_7] == 0) {
                     this->swork[ZO_SWK_7]++;
                     this->swork[ZO_SWK_7] &= 1;
-                    Radio_PlayMessage(gMsg_ID_6078, RCID_BOSS_ZONESS);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(6078), RCID_BOSS_ZONESS);
                 }
 
                 if (this->timer_056 == 0) {
@@ -2578,7 +2578,7 @@ void Zoness_ZoSarumarine_Update(ZoSarumarine* this) {
                                      sZoFwork[ZO_BSF_55_Y] + RAND_RANGE(-160.0f, 640.0f), sZoFwork[ZO_BSF_55_Z], 10.0f);
 
             if (this->timer_050 == 30) {
-                Radio_PlayMessage(gMsg_ID_6079, RCID_BOSS_ZONESS);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(6079), RCID_BOSS_ZONESS);
             }
             if (this->timer_050 == 0) {
                 gEffects[99].obj.status = gEffects[98].obj.status = OBJ_FREE;
@@ -2643,7 +2643,7 @@ void Zoness_ZoSarumarine_Update(ZoSarumarine* this) {
                         }
                     } else if ((this->swork[ZO_SWK_5] == 0) && (this->swork[ZO_SWK_6] < 2)) {
                         if (sZoSwork[ZO_BSS_33] == 0) {
-                            Radio_PlayMessage(gMsg_ID_6077, RCID_BOSS_ZONESS);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(6077), RCID_BOSS_ZONESS);
                             sZoSwork[ZO_BSS_27] = 3;
                         }
                         sZoSwork[ZO_BSS_33]++;
@@ -2656,12 +2656,12 @@ void Zoness_ZoSarumarine_Update(ZoSarumarine* this) {
                     }
                 }
                 if ((sZoSwork[ZO_BSS_27] == 0) && (sZoSwork[ZO_BSS_18] == 400) && (sZoSwork[ZO_BSS_8] != 0)) {
-                    Radio_PlayMessage(gMsg_ID_6074, RCID_BOSS_ZONESS);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(6074), RCID_BOSS_ZONESS);
                     sZoSwork[ZO_BSS_27] = 1;
                     this->swork[ZO_SWK_6] = 30;
                 }
                 if ((sZoSwork[ZO_BSS_26] == 0) && (sZoSwork[ZO_BSS_18] == 200) && (sZoSwork[ZO_BSS_27] == 3)) {
-                    Radio_PlayMessage(gMsg_ID_6075, RCID_BOSS_ZONESS);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(6075), RCID_BOSS_ZONESS);
                     sZoSwork[ZO_BSS_26]++;
                     this->timer_050 = 100;
                 }
@@ -2673,7 +2673,7 @@ void Zoness_ZoSarumarine_Update(ZoSarumarine* this) {
                 }
             } else {
                 if (sZoSwork[ZO_BSS_28] == 0) {
-                    Radio_PlayMessage(gMsg_ID_6073, RCID_BOSS_ZONESS);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(6073), RCID_BOSS_ZONESS);
                     sZoSwork[ZO_BSS_28]++;
                 }
                 sZoFwork[ZO_BSF_25] = 0.0f;
@@ -2987,7 +2987,7 @@ void Zoness_ZoSarumarine_Update(ZoSarumarine* this) {
                     if (sZoSwork[ZO_BSS_13] < 2) {
                         this->swork[ZO_SWK_14] = 30;
                         sZoSwork[ZO_BSS_13] = 1;
-                        Radio_PlayMessage(gMsg_ID_6090, RCID_BOSS_ZONESS);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(6090), RCID_BOSS_ZONESS);
                         spD8.x = sZoFwork[ZO_BSF_52_X];
                         spD8.y = sZoFwork[ZO_BSF_52_Y];
                         spD8.z = sZoFwork[ZO_BSF_52_Z];
@@ -3178,7 +3178,7 @@ void Zoness_ZoSarumarine_Update(ZoSarumarine* this) {
     }
 
     if (gBossFrameCount == 530) {
-        Radio_PlayMessage(gMsg_ID_2225, RCID_SLIPPY);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(2225), RCID_SLIPPY);
     }
     if (gBossFrameCount == 686) {
         gShowBossHealth = true;
@@ -3400,11 +3400,11 @@ void Zoness_80198F3C(ZoSarumarine* this, s32 arg1, s32 arg2) {
 void Zoness_8019907C(ZoSarumarine* this) {
     if ((sZoSwork[ZO_BSS_9] == 0) && (sZoSwork[ZO_BSS_10] == 0)) {
         if ((sZoSwork[ZO_BSS_31] == 0) && (sZoSwork[ZO_BSS_30] != 0)) {
-            Radio_PlayMessage(gMsg_ID_6082, RCID_PEPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(6082), RCID_PEPPY);
             sZoSwork[ZO_BSS_34] = 333;
         }
         if (sZoSwork[ZO_BSS_30] == 0) {
-            Radio_PlayMessage(gMsg_ID_6076, RCID_BOSS_ZONESS);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(6076), RCID_BOSS_ZONESS);
             sZoSwork[ZO_BSS_34] = 333;
             sZoSwork[ZO_BSS_30]++;
         }
@@ -4964,16 +4964,16 @@ void Zoness_LevelComplete(Player* player) {
             break;
 
         case 380:
-            Radio_PlayMessage(gMsg_ID_20010, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(20010), RCID_FOX);
             break;
 
         case 468:
             switch (gTeamShields[TEAM_ID_SLIPPY]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20345, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20345), RCID_ROB64);
                     break;
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20339, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20339), RCID_ROB64);
                     break;
                 default:
                     Cutscene_AllAircraftReport(TEAM_ID_SLIPPY);
@@ -4984,16 +4984,16 @@ void Zoness_LevelComplete(Player* player) {
         case 603:
             switch (gTeamShields[TEAM_ID_PEPPY]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20344, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20344), RCID_ROB64);
                     break;
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20338, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20338), RCID_ROB64);
                     break;
                 default:
                     if (!gMissedZoSearchlight) {
                         Cutscene_AllAircraftReport(TEAM_ID_PEPPY);
                     } else {
-                        Radio_PlayMessage(gMsg_ID_6100, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(6100), RCID_PEPPY);
                     }
                     break;
             }
@@ -5002,13 +5002,13 @@ void Zoness_LevelComplete(Player* player) {
         case 738:
             switch (gTeamShields[TEAM_ID_FALCO]) {
                 case 0:
-                    Radio_PlayMessage(gMsg_ID_20343, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20343), RCID_ROB64);
                     break;
                 case -1:
-                    Radio_PlayMessage(gMsg_ID_20337, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20337), RCID_ROB64);
                     break;
                 default:
-                    Radio_PlayMessage(gMsg_ID_6101, RCID_FALCO);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(6101), RCID_FALCO);
                     break;
             }
             break;

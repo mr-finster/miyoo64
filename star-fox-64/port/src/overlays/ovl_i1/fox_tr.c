@@ -49,7 +49,7 @@ void Training_ItemRing_Update(ItemTrainingRing* this) {
                 gRingPassCount++;
 
                 if ((this->obj.rot.x != 0.0f) && (gRingPassCount >= 100)) {
-                    Radio_PlayMessage(gMsg_ID_20330, RCID_ROB64);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20330), RCID_ROB64);
                 }
             }
             break;
