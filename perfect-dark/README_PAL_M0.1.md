@@ -28,8 +28,11 @@ ROMID=pal-final tools/gen_headers.sh
 make -j4 ROMID=pal-final
 mkdir -p build/zip-pal
 /opt/miyoomini-toolchain/usr/bin/arm-linux-gnueabihf-strip --strip-all --remove-section=.comment -o build/zip-pal/pd build/miyoo/pal-final/pd.arm
-python3 miyoo/tools/miyoo_pack.py miyoo/game-pal.json --build build/zip-pal --layouts '' -o PerfectDarkPAL.zip --check
+python3 miyoo/tools/miyoo_pack.py miyoo/game-pal.json --build build/zip-pal -o PerfectDarkPAL-miyoo.zip --check
 ```
+
+The zip has the same launchers as the US one: Onion's Apps (`App/PerfectDarkPAL/`) and Ports, MinUI
+(`Roms/Perfect Dark PAL (PDPAL)/`, `Emus/miyoomini/PDPAL.pak/`) and Allium (`Apps/Perfect Dark PAL.pak/`).
 
 For USA, follow README.md and use the original `miyoo/game.json` and its own
 `build/zip` staging directory. The PAL build uses the existing Miyoo renderer,

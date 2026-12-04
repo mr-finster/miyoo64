@@ -17,7 +17,8 @@ INSTALL AND START
 -----------------
 Back up your saves first. Extract the ZIP to the root of the Onion SD card,
 then place your own ROM on the card as above. Start Paper Mario PAL in Apps or
-Ports. Both launch the same App/PaperMarioPAL installation and save data.
+Ports on Onion, from the home screen on MinUI, or in Apps on Allium. All of
+them launch the same App/PaperMarioPAL installation and save data.
 The first launch builds an asset cache from the ROM and can take longer.
 
 UPDATING AND SAVES

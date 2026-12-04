@@ -68,6 +68,11 @@ PACKAGE_MODES = {
     APP+'full_resolution': 0o644,
     'Roms/PORTS/Shortcuts/Paper Mario PAL.port': 0o755,
     'Roms/PORTS/Imgs/Paper Mario PAL.png': 0o644,
+    'Roms/Paper Mario PAL (PM64PAL)/Paper Mario PAL.pak/launch.sh': 0o755,
+    'Emus/miyoomini/PM64PAL.pak/launch.sh': 0o755,
+    'Apps/Paper Mario PAL.pak/launch.sh': 0o755,
+    'Apps/Paper Mario PAL.pak/config.json': 0o644,
+    'Apps/Paper Mario PAL.pak/icon.png': 0o644,
 }
 PACKAGE_DIRS = {APP+'data/', 'Roms/PORTS/Games/'}
 

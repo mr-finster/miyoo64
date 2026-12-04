@@ -2,6 +2,8 @@
 # Package the Miyoo Mini build (PLAT=miyoo) as ONE zip that unzips onto the SD card's root and works
 # on every Miyoo OS (miyoo/tools/miyoo_pack.py; miyoo/game.json):
 #   tools/build_miyoo.sh                 the public zip: OcarinaOfTime-miyoo.zip (no ROM inside)
+#   VERSION=pal-1.0 tools/build_miyoo.sh the European (PAL 1.0) zip: OcarinaOfTimePAL-miyoo.zip, the same
+#                                        launchers as the US zip (Onion Apps and Ports, MinUI, Allium; tag OOTPAL)
 #   tools/build_miyoo.sh <your ROM>      a PERSONAL zip with your ROM inside as App/OcarinaOfTime/rom.z64
 #   PERSONAL=1 tools/build_miyoo.sh      the same, with port/baseroms/ntsc-1.0/baserom.z64
 # OUT_DIR=<dir> puts the zip there (default: the repo root, where git ignores it).
@@ -32,9 +34,7 @@ case "$VERSION" in
     ntsc-1.0) GAME=miyoo/game.json; ROM_SHA1=ad69c91157f6705e8ab06c79fe08aad47bb57ba7; OUT_NAME=OcarinaOfTime-miyoo ;;
     pal-1.0)
         GAME=miyoo/game-pal.json; ROM_SHA1=328a1f1beba30ce5e178f031662019eb32c5f3b5
-        RELEASE_VERSION="${RELEASE_VERSION:-v0.1.0-alpha}"
-        [[ "$RELEASE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]] || { echo "ERROR: invalid RELEASE_VERSION"; exit 1; }
-        OUT_NAME="OcarinaOfTimePAL-$RELEASE_VERSION" ;;
+        OUT_NAME=OcarinaOfTimePAL-miyoo ;;
     *) echo "ERROR: unsupported VERSION: $VERSION"; exit 1 ;;
 esac
 ROMARG="${1:-}"
@@ -146,7 +146,6 @@ echo "  $HAVE"
 
 echo "pack"
 set -- "$GAME" --build "$STAGE" -o "$OUT" --check
-if [ "$VERSION" = pal-1.0 ]; then set -- "$@" --layouts app; fi
 if [ "$PERSONAL" = 1 ]; then
     ROM="${ROMARG:-port/baseroms/$VERSION/baserom.z64}"
     test -f "$ROM" || { echo "FAIL: no ROM at $ROM"; exit 1; }
