@@ -3,7 +3,13 @@
 Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own
 fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
-## Next
+## 1.6.0 (2026-12-04: Dr. Mario 64, MinUI and Allium for the PAL games)
+
+New: Dr. Mario 64, the sixteenth game and the first made without a decompilation (`DrMario64-miyoo.zip`,
+`App/DrMario64`). The European (PAL) zips of Ocarina of Time, Perfect Dark and Paper Mario now start from MinUI and
+Allium too, as the US games and the other two PAL games do. The fifteen US zips are the 1.5.0 ones, unchanged, and so
+are the Super Mario 64 PAL and Diddy Kong Racing PAL zips, which already had every launcher. The All Game Pack
+(`Miyoo64-all-miyoo.zip`) holds the sixteen US games.
 
 - New: Dr. Mario 64 (USA ROM), version 1.0.0, a beta (`DrMario64-miyoo.zip`, `App/DrMario64`). The first game here
   made without a decompilation: the player's ROM is statically recompiled, as the PC recompilations such as Zelda 64:
@@ -17,7 +23,16 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
   against a reference and against the real audio microcode's output (in an emulator). Earlier test builds were played
   on a Mini: the controls at 30 fps, the bass, the countdown and the falling capsules were fixed from those reports.
   This zip was checked under the emulator from a fresh card (first start, title, Select a Mode, Classic, Vs. Computer,
-  a save state saved and loaded, the 752x560 panel). The title and menus may run at 30 fps on the Mini.
+  a save state saved and loaded, the 752x560 panel); its release candidate was played on a Mini. MENU > CONTROLS
+  says what each button does in this game, found in the game's own code: L or R in Marathon brings the next viruses
+  up at once, and Z only counts in Z + L + R + left held at the end of a game, which shows the game's password. The
+  title and menus may run at 30 fps on the Mini.
+- Ocarina of Time PAL, Perfect Dark PAL and Paper Mario PAL: the MinUI launcher (`Roms/<Game> PAL (<TAG>)/` and
+  `Emus/miyoomini/<TAG>.pak/`, the tags `OOTPAL`, `PDPAL` and `PM64PAL`, so each sits beside its US game on one card)
+  and the Allium one (`Apps/<Game> PAL.pak/`), and Onion's Ports entry for the two that had only Apps (Ocarina of
+  Time PAL and Perfect Dark PAL). Each still starts the one game in `App/<Game>PAL/`, with its saves where they were.
+  The games themselves are unchanged, rebuilt from scratch; each zip was checked under the emulator by starting the
+  game from its new MinUI launcher.
 
 ## 1.5.1 (2026-12-02: Paper Mario PAL)
 
