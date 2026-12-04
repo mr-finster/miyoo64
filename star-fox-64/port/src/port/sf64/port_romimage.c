@@ -48,13 +48,23 @@
 /* EU rev 0: file table identified by comptool.py and the local PAL ROM. */
 #define DMA_TABLE_ROM 0xE0570u
 #define ROM_REGION 'P'
-#define ROM_VERSION_NAME "EU 1.0"
+#define ROM_VERSION_NAME "Lylat Wars (Europe, Rev 0)"
+#define ROM_NO_USABLE "No usable Lylat Wars ROM."
+#define ROM_BAD_REGION "It must be Europe, Rev 0."
+#define ROM_BAD_DUMP "It must be Europe, Rev 0."
+#define ROM_NOT_FOUND "No Lylat Wars ROM found."
+#define ROM_PUT "Put your Europe, Rev 0 ROM on the card"
 #define ROM_GAME_TITLE "LYLAT WARS"
 #define ROM_SHA1_TEXT "05b307b8804f992af1a1e2fbafbd588501fdf799"
 #else
 #define DMA_TABLE_ROM 0xDE480u
 #define ROM_REGION 'E'
 #define ROM_VERSION_NAME "US 1.1"
+#define ROM_NO_USABLE "No usable Star Fox 64 ROM."
+#define ROM_BAD_REGION "It must be the US (NTSC) 1.1 cart."
+#define ROM_BAD_DUMP "It must be the USA 1.1 cart's dump."
+#define ROM_NOT_FOUND "No Star Fox 64 ROM found."
+#define ROM_PUT "Put your USA 1.1 ROM (.z64/.v64/.n64)"
 #define ROM_GAME_TITLE "STAR FOX 64"
 #define ROM_SHA1_TEXT "09f0d105f476b00efa5303a3ebc42e60a7753b7a"
 #endif
@@ -296,7 +306,7 @@ static int rom_try(const char* path, void* ctx) {
  * that fails the check is skipped and the search goes on; the game's own files (sf64.rom keeps the cartridge header,
  * so it would pass for a ROM) never. It is only read: sf64.rom and everything else the game writes go to the save dir. */
 static int find_rom(const char* exe_dir, char* out, size_t outlen, char* why, size_t whylen) {
-    static const char* const own[] = { IMAGE_NAME, RECIPE_NAME, EMBEDDED_NAME, "eeprom", "savestate", NULL };
+    static const char* const own[] = { IMAGE_NAME, RECIPE_NAME, EMBEDDED_NAME, "eu_radio_en.bin", "eu_radio_fr.bin", "eu_radio_de.bin", "eeprom", "savestate", NULL };
     struct RomTry t = { why, whylen };
     const char* env = getenv("SF64_BASEROM");
     why[0] = 0;
@@ -922,9 +932,9 @@ int port_romimage_ensure(const char* argv0) {
     progress("Looking for your ROM", 0);
     if (!find_rom(exe_dir, rom, sizeof(rom), why, sizeof(why))) {
         if (why[0]) port_log_always("romimage: rejected: %s\n", why);
-        if (sStarFoxVer) fail_screen("No usable ROM.", sStarFoxVer, "It must be " ROM_VERSION_NAME ".");
-        if (sStarFoxSeen) fail_screen("No usable ROM.", why, "It must be " ROM_VERSION_NAME ".");
-        fail_screen("No game ROM found.", "Put your " ROM_VERSION_NAME " ROM on the card", MRF_NOT_FOUND_2);
+        if (sStarFoxVer) fail_screen(ROM_NO_USABLE, sStarFoxVer, ROM_BAD_REGION);
+        if (sStarFoxSeen) fail_screen(ROM_NO_USABLE, why, ROM_BAD_DUMP);
+        fail_screen(ROM_NOT_FOUND, ROM_PUT, MRF_NOT_FOUND_2);
     }
     { /* which ROM, in the line every port logs */
         char pkg_rom[600];

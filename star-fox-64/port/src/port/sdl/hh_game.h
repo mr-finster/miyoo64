@@ -7,7 +7,11 @@
 #define HH_GAME_ID   "sf64"          /* file names, the state build id */
 #define HH_ENV(name) "SF64_" name     /* environment knobs: SF64_DATA, SF64_RESUME_ANSWER, SF64_MENU_TEST */
 #define HH_SS_MAGIC  0x53463653u    /* 'SF6S': save-state header magic */
-#define HH_GAME_TITLE "STAR FOX 64" /* the Miyoo menu's heading (miyoo_menu.c) */
+#if defined(VERSION_EU)
+#define HH_GAME_TITLE "LYLAT WARS"
+#else
+#define HH_GAME_TITLE "STAR FOX 64"
+#endif
 /* P17's gate on by default (round 12): every-pixel bilinear cost +3.3% and changed nothing visible on a
  * square output here -- the user's rule keeps such a fix off. SF64_MAGBILIN=0 = every pixel bilinear. */
 #define HH_MAGBILIN_DEFAULT 1

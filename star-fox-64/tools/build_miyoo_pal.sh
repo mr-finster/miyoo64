@@ -9,6 +9,7 @@ B=${BUILD_DIR:-build/miyoo-pal}
 BANK=${BANK_DIR:-build/banks-miyoo-pal}
 OUT_DIR=${OUT_DIR:-$PORT/build/release-pal}
 OUT=$OUT_DIR/StarFox64PAL-miyoo.zip
+rm -f "$OUT" # A failed build must not leave a stale release ZIP.
 TC="${MIYOO_TOOLCHAIN:-/opt/miyoomini-toolchain}/usr/bin/arm-linux-gnueabihf-"
 ROM=$PORT/baserom.eu.rev0.z64
 GAME=miyoo/game-pal.json
@@ -46,13 +47,7 @@ BAD=$(echo "$COPIES" | while read -r a name; do
 done)
 test -z "$BAD" || { echo "FAIL: libc variables inside the save-state range: $BAD" >&2; exit 1; }
 # Same history policy as the US release gate; upstream PRs merged as sent.
-MERGED_AS_SENT='e44336a05b776693f9552f6fd0ad1c0d7669e576
-8f203dbc2ea2c0ced311169e5ee5feb177e6954e
-f8ba3af8a467cb2ce64524c01fb5361f9e1f4bdd
-6cd169f0783403533e751ec7df2396ee997fd4ff
-f760241c258edfcbce182a375e67dafefa385d31
-115a7a49a21a4371ab5f03a2cedcfacbf7737c3c
-8972942dbc69a10ae2ae44f306a00ad7e359741b'
+. "$ROOT/tools/merged_as_sent.sh"
 if git rev-list HEAD | grep -vxF "$MERGED_AS_SENT" | git log --stdin --no-walk --format=%B | grep -i -E 'co-authored-by|generated with'; then
   echo 'FAIL: attribution in commit history' >&2; exit 1
 fi

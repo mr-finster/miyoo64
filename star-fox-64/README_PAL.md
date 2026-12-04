@@ -4,13 +4,13 @@ This is a separate European build of the Star Fox 64 port. It uses Lylat Wars (E
 
 ## Install
 
-Unzip `StarFox64PAL-miyoo.zip` onto the SD card. It installs to `App/LylatWarsPAL/` and uses distinct launcher names, so it can coexist with the US `App/StarFox64/` port. Supply your own **Lylat Wars (Europe) Rev 0** ROM, 12,582,912 bytes; normalized `.z64` SHA-1 `05b307b8804f992af1a1e2fbafbd588501fdf799`. The package does not contain a ROM. Put it in `Roms/N64/`, or at `App/LylatWarsPAL/rom.z64`. The loader also searches the card and verifies the entire normalized ROM before first-start reconstruction; other revisions are refused.
+Unzip `StarFox64PAL-miyoo.zip` onto the SD card. It installs to `App/LylatWarsPAL/` and uses distinct launcher names, so it can coexist with the US `App/StarFox64/` port. Supply your own **Lylat Wars (Europe, Rev 0)** ROM, 12,582,912 bytes; normalized `.z64` SHA-1 `05b307b8804f992af1a1e2fbafbd588501fdf799`. The package does not contain a ROM. Put it in `Roms/N64/`, or at `App/LylatWarsPAL/rom.z64`. The loader also searches the card and verifies the entire normalized ROM before first-start reconstruction; other revisions are refused.
 
 The first run constructs its image from the ROM. `App/LylatWarsPAL/data/` holds the generated image, EEPROM progress, save states, logs and `menu-language.cfg`; it is separate from the US port's data. Save states are tied to the build that created them and cannot be transferred between different builds. The upstream sleep-save seal and recovery mechanism is retained: a complete sealed temporary state can be recovered after an interrupted write; an incomplete or invalid one leaves the previous state in place. The in-game EU language screen changes the game's text and voice selections; MENU > LANGUAGE changes only the Miyoo menu language. Invalid game text-language values fall back to English.
 
 ## Build
 
-The normal Star Fox 64 host tools, Miyoo ARM toolchain and Python dependencies are required; see [README_MIYOO.md](README_MIYOO.md) and `tools/fetch_tools.sh`. The following starts with the verified EU ROM at `port/baserom.eu.rev0.z64`. Extraction and build outputs contain ROM data and must remain local.
+The normal Star Fox 64 host tools, Miyoo ARM toolchain and Python dependencies are required; see [README_MIYOO.md](README_MIYOO.md) and `tools/fetch_tools.sh`. The following starts with the verified EU ROM in z64 byte order at `port/baserom.eu.rev0.z64`. Extraction and build outputs contain ROM data and must remain local.
 
 ```sh
 cd star-fox-64
@@ -30,7 +30,7 @@ cd ..
 ./tools/build_miyoo_pal.sh
 ```
 
-The release script validates the 57 bank replays, checks source provenance and the asset sections, scans the unstripped executable and every package file against the ROM and reconstructed image with a zero-byte budget, and refuses ROMs or private saves in the ZIP. A successful scan is a technical check, not a legal determination. The upstream build deliberately generates a new random build stamp for save-state safety; therefore separate clean builds are not expected to have identical binary or ZIP hashes even with the same inputs.
+The finished ZIP is written to `port/build/release-pal/StarFox64PAL-miyoo.zip`. The release script validates the 57 bank replays, checks source provenance and the asset sections, scans the unstripped executable and every package file against the ROM and reconstructed image with a zero-byte budget, and refuses ROMs or private saves in the ZIP. A successful scan is a technical check, not a legal determination. The upstream build deliberately generates a new random build stamp for save-state safety; therefore separate clean builds are not expected to have identical binary or ZIP hashes even with the same inputs.
 
 ## Test status
 
