@@ -37,7 +37,7 @@ launcher. The All Game Pack (`Miyoo64-all-miyoo.zip`) holds the sixteen US games
   (`App/LylatWarsPAL/data`), apart from the US game's. Any byte order of the dump works (.z64, .v64 or .n64), the
   12 MB Rev 0 cart (SHA-1 `05b307b8...` in .z64 order); other revisions are refused. Tested on a Mini Plus by
   SunnyBoon (the language screen, the three languages, both voices, the German resume prompt); this zip checked under
-  the emulator from a fresh card (first start, the title and the menu).
+  the emulator from a fresh card (first start, the intro and the title screen), as the rebuilt Star Fox 64 zip was.
 - Star Fox 64 1.1.8: rebuilt from the same source with the European code beside it (none of it is used by the US
   game), unchanged in play. Save states (RESUME) from 1.1.7 may not load (kept aside as `.rejected`); in-game saves
   carry over.
