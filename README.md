@@ -25,11 +25,11 @@
 
 Native ports of sixteen N64 games to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip). No emulation: each game's C code, rebuilt by its decompilation community (for Dr. Mario 64, recompiled from your own ROM by N64Recomp), runs on the Mini's ARM CPU and is drawn by a software renderer that uses both of its cores. Every game has save states (9 slots and an auto save), the same in-game menu (MENU: resume, save, load, exit), and picks up where you left off after a power-off.
 
-Miyoo64 is made together with other people who port N64 games to the Mini. mr-finster started it and made the [website](https://miyoo-n64.pages.dev), and works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project. [cacuracaptors](https://github.com/cacuracaptors) (Kooky), who made the first Mario Kart 64 for the Mini and their own Ocarina of Time port ([oot-miyoomini](https://github.com/cacuracaptors/oot-miyoomini)), brought Ocarina of Time's 30 fps, its modern controls and the two-core drawing ideas the other games now share. SunnyBoon brought Paper Mario's European version and many of its fixes, and ksielick the fix for the sound's crackle in every game. See [Contributors](#contributors); pull requests are welcome.
+Miyoo64 is made together with other people who port N64 games to the Mini. mr-finster started it and made the [website](https://miyoo-n64.pages.dev), and works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project. [cacuracaptors](https://github.com/cacuracaptors) (Kooky), who made the first Mario Kart 64 for the Mini and their own Ocarina of Time port ([oot-miyoomini](https://github.com/cacuracaptors/oot-miyoomini)), brought Ocarina of Time's 30 fps, its modern controls and the two-core drawing ideas the other games now share. SunnyBoon brought the European versions of Paper Mario and Star Fox 64 (Lylat Wars) and many fixes, and ksielick the fix for the sound's crackle in every game. See [Contributors](#contributors); pull requests are welcome.
 
 Downloads: the [latest release](https://github.com/mr-finster/miyoo64/releases/latest), or https://miyoo-n64.pages.dev. What changed in each release: [Changelog](CHANGELOG.md).
 
-European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong Racing, Perfect Dark and Paper Mario, from SunnyBoon, are separate downloads in the release (`SuperMario64PAL-miyoo.zip`, `OcarinaOfTimePAL-miyoo.zip`, `DiddyKongRacingPAL-miyoo.zip`, `PerfectDarkPAL-miyoo.zip`, `PaperMarioPAL-miyoo.zip`). Each needs its European ROM and installs beside the US game, with the same launchers (Onion's Apps and Ports, MinUI's home screen, Allium's Apps).
+European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong Racing, Perfect Dark, Paper Mario and Star Fox 64 (Lylat Wars), from SunnyBoon, are separate downloads in the release (`SuperMario64PAL-miyoo.zip`, `OcarinaOfTimePAL-miyoo.zip`, `DiddyKongRacingPAL-miyoo.zip`, `PerfectDarkPAL-miyoo.zip`, `PaperMarioPAL-miyoo.zip`, `StarFox64PAL-miyoo.zip`). Each needs its European ROM and installs beside the US game, with the same launchers (Onion's Apps and Ports, MinUI's home screen, Allium's Apps).
 
 ## Status
 
@@ -41,7 +41,7 @@ European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong R
 | Ocarina of Time | ✅ Playable | 30 fps and modern controls from cacuracaptors' (Kooky's) port; shop backgrounds, torch flames and Lake Hylia's water fixed (USA 1.0 ROM); a European (PAL) alpha too |
 | GoldenEye 007 | ✅ Playable | Fills the screen, smooth real-time motion, 36–50 fps on Dam; the busiest views (Jungle) are heavier |
 | F-Zero X | ✅ Playable | Fills the screen; full speed with fog, sparks and the energy aura |
-| Star Fox 64 | ✅ Playable | Fills the screen; motion-blur warps, fog and explosions as on the N64 |
+| Star Fox 64 | ✅ Playable | Fills the screen; motion-blur warps, fog and explosions as on the N64; a European (PAL) version too, Lylat Wars |
 | Paper Mario | ✅ Playable | Fills the screen; battle swirls, title cards and Tidal Wave drawn; a European (PAL) version too |
 | Super Smash Bros. | ✅ Playable | Hit flashes, shields and costume colours as on the N64 |
 | Super Mario 64 | ✅ Playable | Metal Mario, coloured fog and the castle window fixed, both cores drawing; a European (PAL) version too |
@@ -226,7 +226,7 @@ are kept next to it.
   cores taking a frame's rows from both ends, now in Ocarina of Time, Majora's Mask, GoldenEye 007 and Perfect Dark
   ([PRs #18, #20, #22](https://github.com/mr-finster/miyoo64/pulls?q=is%3Apr+author%3Acacuracaptors))
 - **SunnyBoon** ([SunnyBoon](https://github.com/SunnyBoon)): the European (PAL) versions of Paper Mario, Super
-  Mario 64, Ocarina of Time, Diddy Kong Racing and Perfect Dark, and many fixes, Lava Piranha's fight and the
+  Mario 64, Ocarina of Time, Diddy Kong Racing, Perfect Dark and Star Fox 64 (Lylat Wars), and many fixes, Lava Piranha's fight and the
   save-slot fix among them
   ([PRs](https://github.com/mr-finster/miyoo64/pulls?q=is%3Apr+author%3ASunnyBoon))
 - **ksielick** ([ksielick](https://github.com/ksielick)): the end of the sound's crackle in every game

@@ -3,13 +3,15 @@
 Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own
 fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
-## 1.6.0 (2026-12-04: Dr. Mario 64, MinUI and Allium for the PAL games)
+## 1.6.0 (2026-12-04: Dr. Mario 64, Lylat Wars PAL, MinUI and Allium for the PAL games)
 
 New: Dr. Mario 64, the sixteenth game and the first made without a decompilation (`DrMario64-miyoo.zip`,
-`App/DrMario64`). The European (PAL) zips of Ocarina of Time, Perfect Dark and Paper Mario now start from MinUI and
-Allium too, as the US games and the other two PAL games do. The fifteen US zips are the 1.5.0 ones, unchanged, and so
-are the Super Mario 64 PAL and Diddy Kong Racing PAL zips, which already had every launcher. The All Game Pack
-(`Miyoo64-all-miyoo.zip`) holds the sixteen US games.
+`App/DrMario64`). New too, Star Fox 64 in its European (PAL) version, Lylat Wars, contributed by SunnyBoon, its own
+download and its own app beside the US game (`StarFox64PAL-miyoo.zip`, `App/LylatWarsPAL`). The European (PAL) zips of
+Ocarina of Time, Perfect Dark and Paper Mario now start from MinUI and Allium too, as the US games and the other two
+PAL games do. Star Fox 64 (US) is rebuilt with the European code beside it, as 1.1.8; the other fourteen US zips are
+the 1.5.0 ones, unchanged, and so are the Super Mario 64 PAL and Diddy Kong Racing PAL zips, which already had every
+launcher. The All Game Pack (`Miyoo64-all-miyoo.zip`) holds the sixteen US games.
 
 - New: Dr. Mario 64 (USA ROM), version 1.0.0, a beta (`DrMario64-miyoo.zip`, `App/DrMario64`). The first game here
   made without a decompilation: the player's ROM is statically recompiled, as the PC recompilations such as Zelda 64:
@@ -27,6 +29,18 @@ are the Super Mario 64 PAL and Diddy Kong Racing PAL zips, which already had eve
   says what each button does in this game, found in the game's own code: L or R in Marathon brings the next viruses
   up at once, and Z only counts in Z + L + R + left held at the end of a game, which shows the game's password. The
   title and menus may run at 30 fps on the Mini.
+- New: Lylat Wars PAL 1.0.0, Lylat Wars (Europe) (Rev 0) ROM
+  ([PR #58](https://github.com/mr-finster/miyoo64/pull/58)), contributed by SunnyBoon. The European Star Fox 64 in
+  English, French or German, with the game's own EU language screen and its two voice choices (the normal voices or
+  the Lylat ones); the Mini's menu follows the game's text language, or one set by hand (MENU > LANGUAGE). It starts
+  from Onion's Apps and Ports, MinUI (the tag `LWPAL`) and Allium, with its own data folder
+  (`App/LylatWarsPAL/data`), apart from the US game's. Any byte order of the dump works (.z64, .v64 or .n64), the
+  12 MB Rev 0 cart (SHA-1 `05b307b8...` in .z64 order); other revisions are refused. Tested on a Mini Plus by
+  SunnyBoon (the language screen, the three languages, both voices, the German resume prompt); this zip checked under
+  the emulator from a fresh card (first start, the title and the menu).
+- Star Fox 64 1.1.8: rebuilt from the same source with the European code beside it (none of it is used by the US
+  game), unchanged in play. Save states (RESUME) from 1.1.7 may not load (kept aside as `.rejected`); in-game saves
+  carry over.
 - Ocarina of Time PAL, Perfect Dark PAL and Paper Mario PAL: the MinUI launcher (`Roms/<Game> PAL (<TAG>)/` and
   `Emus/miyoomini/<TAG>.pak/`, the tags `OOTPAL`, `PDPAL` and `PM64PAL`, so each sits beside its US game on one card)
   and the Allium one (`Apps/<Game> PAL.pak/`), and Onion's Ports entry for the two that had only Apps (Ocarina of
