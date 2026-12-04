@@ -465,7 +465,7 @@ void Katina_LevelStart(Player* player) {
 
     switch (gCsFrameCount) {
         case 15:
-            Radio_PlayMessage(gMsg_ID_18000, RCID_BILL);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(18000), RCID_BILL);
             break;
 
         case 10:
@@ -735,7 +735,7 @@ void Katina_BossHandleDamage(KaSaucerer* this) {
                         SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_BGM, 50);
                         SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_FANFARE, 50);
 
-                        Radio_PlayMessage(gMsg_ID_18066, RCID_BILL);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(18066), RCID_BILL);
 
                         this->obj.pos.y -= 1000.0f;
 
@@ -883,7 +883,7 @@ void Katina_KaSaucerer_Update(KaSaucerer* this) {
     }
 
     if (this->timer_054 == 1) {
-        Radio_PlayMessage(gMsg_ID_18040, RCID_BILL);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(18040), RCID_BILL);
     }
 
     switch (this->state) {
@@ -909,7 +909,7 @@ void Katina_KaSaucerer_Update(KaSaucerer* this) {
                     this->fwork[BOSS_Y_ROT_SPEED_TARGET] = 0.4f;
                     this->fwork[BOSS_MOVEMENT_SPEED] = 10.0f;
 
-                    Radio_PlayMessage(gMsg_ID_18030, RCID_BILL);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(18030), RCID_BILL);
 
                     AUDIO_PLAY_SFX(NA_SE_KA_UFO_ENGINE, this->sfxSource, 0);
                 }
@@ -1064,7 +1064,7 @@ void Katina_KaSaucerer_Update(KaSaucerer* this) {
                 this->fwork[BOSS_Y_ROT_SPEED_TARGET] = 0.4f;
                 this->fwork[BOSS_MOVEMENT_SPEED] = 0.0f;
 
-                Radio_PlayMessage(gMsg_ID_18035, RCID_FALCO);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(18035), RCID_FALCO);
 
                 this->timer_052 = 70;
                 this->timer_054 = 200;
@@ -1107,7 +1107,7 @@ void Katina_KaSaucerer_Update(KaSaucerer* this) {
                 this->fwork[BOSS_HATCH_2_ANGLE_TARGET] = 30.0f;
                 this->fwork[BOSS_HATCH_1_ANGLE_TARGET] = 30.0f;
 
-                Radio_PlayMessage(gMsg_ID_18045, RCID_BILL);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(18045), RCID_BILL);
             }
             break;
 
@@ -1146,7 +1146,7 @@ void Katina_KaSaucerer_Update(KaSaucerer* this) {
                 Audio_KillSfxBySourceAndId(this->sfxSource, NA_SE_KA_UFO_ENGINE);
                 this->state = SAUCERER_LASER_CHARGE_START;
                 this->timer_050 = 100;
-                Radio_PlayMessage(gMsg_ID_18050, RCID_BILL);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(18050), RCID_BILL);
                 gAllRangeCountdownScale = 1.0f;
                 gShowAllRangeCountdown = true;
                 gAllRangeCountdown[0] = 1;
@@ -1161,7 +1161,7 @@ void Katina_KaSaucerer_Update(KaSaucerer* this) {
                 AUDIO_PLAY_SFX(NA_SE_KA_UFO_HATCH_STOP, this->sfxSource, 0);
                 this->state = SAUCERER_CS_LASER_CHARGE_END;
                 this->timer_050 = 1928;
-                Radio_PlayMessage(gMsg_ID_18055, RCID_BILL);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(18055), RCID_BILL);
                 AUDIO_PLAY_SFX(NA_SE_KA_UFO_LONG_CHARGE, this->sfxSource, 0);
             }
             break;
@@ -1172,7 +1172,7 @@ void Katina_KaSaucerer_Update(KaSaucerer* this) {
          */
         case SAUCERER_CS_LASER_CHARGE_END:
             if (this->timer_050 == 400) {
-                Radio_PlayMessage(gMsg_ID_18065, RCID_BILL);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(18065), RCID_BILL);
             }
 
             this->vwork[0].x = 0.0f;
@@ -1214,11 +1214,11 @@ void Katina_KaSaucerer_Update(KaSaucerer* this) {
         // Rotate KaSaucerer into fire position.
         case SAUCERER_CS_ROTATE:
             if (this->timer_050 == 700) {
-                Radio_PlayMessage(gMsg_ID_18070, RCID_BILL);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(18070), RCID_BILL);
             }
 
             if (this->timer_050 == 580) {
-                Radio_PlayMessage(gMsg_ID_18075, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(18075), RCID_FOX);
             }
 
             if (this->timer_050 == 500) {
@@ -2015,24 +2015,24 @@ void Katina_LevelComplete(Player* player) {
                 case 570:
                     if (gMissionStatus != MISSION_COMPLETE) {
                         if (gKaAllyKillCount == 0) {
-                            Radio_PlayMessage(gMsg_ID_18100, RCID_BILL);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(18100), RCID_BILL);
                         } else {
-                            Radio_PlayMessage(gMsg_ID_18090, RCID_BILL);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(18090), RCID_BILL);
                         }
                     } else {
-                        Radio_PlayMessage(gMsg_ID_18080, RCID_FOX);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(18080), RCID_FOX);
                     }
                     break;
 
                 case 700:
                     if (gMissionStatus != MISSION_COMPLETE) {
                         if (gKaAllyKillCount == 0) {
-                            Radio_PlayMessage(gMsg_ID_18105, RCID_FOX);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(18105), RCID_FOX);
                         } else {
-                            Radio_PlayMessage(gMsg_ID_18095, RCID_FOX);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(18095), RCID_FOX);
                         }
                     } else {
-                        Radio_PlayMessage(gMsg_ID_18085, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(18085), RCID_PEPPY);
                     }
                     break;
             }
@@ -2306,43 +2306,43 @@ void Katina_UpdateEvents(ActorAllRange* this) {
     if (gBosses[KA_BOSS_SAUCERER].state < 15) {
         switch (gAllRangeEventTimer) {
             case -500:
-                Radio_PlayMessage(gMsg_ID_18005, RCID_BILL);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(18005), RCID_BILL);
                 break;
 
             case -390:
-                Radio_PlayMessage(gMsg_ID_18006, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(18006), RCID_FOX);
                 break;
 
             case -220:
-                Radio_PlayMessage(gMsg_ID_18007, RCID_BILL);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(18007), RCID_BILL);
                 break;
 
             case -30:
-                Radio_PlayMessage(gMsg_ID_18010, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(18010), RCID_SLIPPY);
                 break;
         }
 
         if (gBosses[KA_BOSS_SAUCERER].state == 12) {
             if (((gAllRangeEventTimer % 256) == 0) && (Rand_ZeroOne() < 0.5f)) {
-                AllRange_PlayMessage(gMsg_ID_18060, RCID_BILL);
+                AllRange_PlayMessage(RADIO_MESSAGE_ID(18060), RCID_BILL);
             }
         } else if ((gAllRangeEventTimer > 500) && (gPlayer[0].state == PLAYERSTATE_ACTIVE) &&
                    ((gAllRangeEventTimer % 512) == 0)) {
             switch (RAND_INT(3.99f)) {
                 case 0:
-                    AllRange_PlayMessage(gMsg_ID_18020, RCID_BILL);
+                    AllRange_PlayMessage(RADIO_MESSAGE_ID(18020), RCID_BILL);
                     break;
 
                 case 1:
-                    AllRange_PlayMessage(gMsg_ID_18021, RCID_BILL);
+                    AllRange_PlayMessage(RADIO_MESSAGE_ID(18021), RCID_BILL);
                     break;
 
                 case 2:
-                    AllRange_PlayMessage(gMsg_ID_18022, RCID_BILL);
+                    AllRange_PlayMessage(RADIO_MESSAGE_ID(18022), RCID_BILL);
                     break;
 
                 case 3:
-                    AllRange_PlayMessage(gMsg_ID_18025, RCID_FALCO);
+                    AllRange_PlayMessage(RADIO_MESSAGE_ID(18025), RCID_FALCO);
                     break;
             }
         }

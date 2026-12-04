@@ -1,0 +1,331 @@
+# EU German option graphics from EU draw calls/tables; complete bank replay required.
+:config:
+  segments:
+  - - 10
+    - 13188048
+  header:
+    code:
+    - '#include "assets/ast_option_de.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aEuOptionDEMainCard0Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167772160
+  width: 72
+  height: 12
+  ctype: u8
+  symbol: aEuOptionDEMainCard0Tex
+aEuOptionDEMainCard1Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167773024
+  width: 80
+  height: 12
+  ctype: u8
+  symbol: aEuOptionDEMainCard1Tex
+aEuOptionDEMainCard2Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167773984
+  width: 32
+  height: 10
+  ctype: u8
+  symbol: aEuOptionDEMainCard2Tex
+aEuOptionDEMainCard3Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167774304
+  width: 64
+  height: 12
+  ctype: u8
+  symbol: aEuOptionDEMainCard3Tex
+aEuOptionDEMainCard4Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167775072
+  width: 64
+  height: 10
+  ctype: u8
+  symbol: aEuOptionDEMainCard4Tex
+aEuOptionDEMainCard5Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167814288
+  width: 80
+  height: 12
+  ctype: u8
+  symbol: aEuOptionDEMainCard5Tex
+aEuOptionDEMainCard6Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 167775712
+  width: 80
+  height: 10
+  ctype: u8
+  symbol: aEuOptionDEMainCard6Tex
+aEuOptionDESound0Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 112
+  height: 13
+  offset: 167780736
+  symbol: aEuOptionDESound0Tex
+aEuOptionDESound1Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 56
+  height: 13
+  offset: 167782192
+  symbol: aEuOptionDESound1Tex
+aEuOptionDESound2Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 88
+  height: 14
+  offset: 167782928
+  symbol: aEuOptionDESound2Tex
+aEuOptionDESound3Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 64
+  height: 15
+  offset: 167784160
+  symbol: aEuOptionDESound3Tex
+aEuOptionDESound4Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 64
+  height: 13
+  offset: 167785120
+  symbol: aEuOptionDESound4Tex
+aEuOptionDESound5Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 56
+  height: 13
+  offset: 167810576
+  symbol: aEuOptionDESound5Tex
+aEuOptionDESound6Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 56
+  height: 14
+  offset: 167788144
+  symbol: aEuOptionDESound6Tex
+aEuOptionDESound7Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 88
+  height: 14
+  offset: 167786912
+  symbol: aEuOptionDESound7Tex
+aEuOptionDESound8Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 96
+  height: 10
+  offset: 167785952
+  symbol: aEuOptionDESound8Tex
+aEuOptionDESound9Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 128
+  height: 14
+  offset: 167788928
+  symbol: aEuOptionDESound9Tex
+aEuOptionDELanguageChoice0Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 80
+  height: 12
+  offset: 167811312
+  symbol: aEuOptionDELanguageChoice0Tex
+aEuOptionDELanguageChoice1Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 88
+  height: 12
+  offset: 167812272
+  symbol: aEuOptionDELanguageChoice1Tex
+aEuOptionDELanguageChoice2Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 80
+  height: 12
+  offset: 167813328
+  symbol: aEuOptionDELanguageChoice2Tex
+aEuOptionDELanguageChoice3Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 80
+  height: 12
+  offset: 167815248
+  symbol: aEuOptionDELanguageChoice3Tex
+aEuOptionDELanguageChoice4Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 80
+  height: 12
+  offset: 167816208
+  symbol: aEuOptionDELanguageChoice4Tex
+aEuOptionDENameEntry0Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 176
+  height: 13
+  offset: 167791760
+  symbol: aEuOptionDENameEntry0Tex
+aEuOptionDENameEntry1Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 32
+  height: 12
+  offset: 167797248
+  symbol: aEuOptionDENameEntry1Tex
+aEuOptionDENameEntry2Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 40
+  height: 12
+  offset: 167797632
+  symbol: aEuOptionDENameEntry2Tex
+aEuOptionDENameEntry3Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 160
+  height: 20
+  offset: 167794048
+  symbol: aEuOptionDENameEntry3Tex
+aEuOptionDENameEntry4Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 160
+  height: 41
+  offset: 167798112
+  symbol: aEuOptionDENameEntry4Tex
+aEuOptionDENameEntry5Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 144
+  height: 41
+  offset: 167804672
+  symbol: aEuOptionDENameEntry5Tex
+aEuOptionDEVersusCard0Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 96
+  height: 13
+  offset: 167777472
+  symbol: aEuOptionDEVersusCard0Tex
+aEuOptionDEVersusCard1Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 96
+  height: 11
+  offset: 167778720
+  symbol: aEuOptionDEVersusCard1Tex
+aEuOptionDEVersusCard2Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 96
+  height: 10
+  offset: 167779776
+  symbol: aEuOptionDEVersusCard2Tex
+aEuOptionDEExpertTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 80
+  height: 12
+  offset: 167776512
+  symbol: aEuOptionDEExpertTex
+aEuOptionDEInvoice0Tex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 128
+  height: 26
+  offset: 167817168
+  symbol: aEuOptionDEInvoice0Tex
+  tlut: 167818832
+aEuOptionDEInvoice0TLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 167818832
+  symbol: aEuOptionDEInvoice0TLUT
+aEuOptionDEInvoice1Tex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 256
+  height: 34
+  offset: 167818864
+  symbol: aEuOptionDEInvoice1Tex
+  tlut: 167823216
+aEuOptionDEInvoice1TLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 167823216
+  symbol: aEuOptionDEInvoice1TLUT
+aEuOptionDEInvoice2Tex:
+  type: TEXTURE
+  format: CI4
+  ctype: u8
+  width: 256
+  height: 66
+  offset: 167823248
+  symbol: aEuOptionDEInvoice2Tex
+  tlut: 167831696
+aEuOptionDEInvoice2TLUT:
+  type: TEXTURE
+  format: TLUT
+  ctype: u16
+  colors: 16
+  offset: 167831696
+  symbol: aEuOptionDEInvoice2TLUT
+aEuOptionDESignatureTex:
+  type: TEXTURE
+  format: RGBA16
+  ctype: u16
+  width: 188
+  height: 60
+  offset: 167831728
+  symbol: aEuOptionDESignatureTex
+aEuOptionDEConfirmTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 104
+  height: 10
+  offset: 167790720
+  symbol: aEuOptionDEConfirmTex

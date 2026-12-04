@@ -1,0 +1,171 @@
+# EU English Versus: each texture and palette matches its complete US object; EU overlay tables confirm the localized names.
+:config:
+  segments:
+  - - 12
+    - 13326768
+  header:
+    code:
+    - '#include "assets/ast_vs_menu_en.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aEuVsEn_D_VS_MENU_7001030:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 64
+  height: 9
+  offset: 201326592
+  symbol: aEuVsEn_D_VS_MENU_7001030
+aEuVsEn_D_VS_MENU_7001270:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 112
+  height: 12
+  offset: 201327168
+  symbol: aEuVsEn_D_VS_MENU_7001270
+aEuVsEn_aVsTextCorneriaTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 56
+  height: 10
+  offset: 201328512
+  symbol: aEuVsEn_aVsTextCorneriaTex
+aEuVsEn_aVsTextSectorZTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 56
+  height: 10
+  offset: 201329072
+  symbol: aEuVsEn_aVsTextSectorZTex
+aEuVsEn_aVsTextKatinaTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 48
+  height: 10
+  offset: 201329632
+  symbol: aEuVsEn_aVsTextKatinaTex
+aEuVsEn_D_VS_MENU_7001DF0:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 80
+  height: 10
+  offset: 201330112
+  symbol: aEuVsEn_D_VS_MENU_7001DF0
+aEuVsEn_D_VS_MENU_7002110:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 80
+  height: 12
+  offset: 201330912
+  symbol: aEuVsEn_D_VS_MENU_7002110
+aEuVsEn_D_VS_MENU_70024D0:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 40
+  height: 15
+  offset: 201331872
+  symbol: aEuVsEn_D_VS_MENU_70024D0
+aEuVsEn_D_VS_MENU_7002730:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 40
+  height: 15
+  offset: 201332480
+  symbol: aEuVsEn_D_VS_MENU_7002730
+aEuVsEn_D_VS_MENU_7002990:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 40
+  height: 15
+  offset: 201333088
+  symbol: aEuVsEn_D_VS_MENU_7002990
+aEuVsEn_D_VS_MENU_7002BF0:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 40
+  height: 15
+  offset: 201333696
+  symbol: aEuVsEn_D_VS_MENU_7002BF0
+aEuVsEn_D_VS_MENU_7002E50:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 40
+  height: 15
+  offset: 201334304
+  symbol: aEuVsEn_D_VS_MENU_7002E50
+aEuVsEn_aVsFoxNameTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 56
+  height: 8
+  offset: 201334912
+  symbol: aEuVsEn_aVsFoxNameTex
+  tlut: 201335360
+aEuVsEn_aVsFoxNameTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 18
+  offset: 201335360
+  symbol: aEuVsEn_aVsFoxNameTLUT
+aEuVsEn_aVsPeppyNameTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 48
+  height: 10
+  offset: 201335408
+  symbol: aEuVsEn_aVsPeppyNameTex
+  tlut: 201335888
+aEuVsEn_aVsPeppyNameTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 18
+  offset: 201335888
+  symbol: aEuVsEn_aVsPeppyNameTLUT
+aEuVsEn_aVsSlippyNameTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 56
+  height: 10
+  offset: 201335936
+  symbol: aEuVsEn_aVsSlippyNameTex
+  tlut: 201336496
+aEuVsEn_aVsSlippyNameTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 18
+  offset: 201336496
+  symbol: aEuVsEn_aVsSlippyNameTLUT
+aEuVsEn_aVsFalcoNameTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 48
+  height: 8
+  offset: 201336544
+  symbol: aEuVsEn_aVsFalcoNameTex
+  tlut: 201336928
+aEuVsEn_aVsFalcoNameTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 18
+  offset: 201336928
+  symbol: aEuVsEn_aVsFalcoNameTLUT

@@ -980,9 +980,9 @@ void AudioLoad_Init(void) {
     gAudioResetStep = 1;
     AudioHeap_ResetStep();
 
-    gSequenceTable = &gSeqTableInit;
-    gSoundFontTable = &gSoundFontTableInit;
-    gSampleBankTable = &gSampleBankTableInit;
+    gSequenceTable = (AudioTable*) &gSeqTableInit;
+    gSoundFontTable = (AudioTable*) &gSoundFontTableInit;
+    gSampleBankTable = (AudioTable*) &gSampleBankTableInit;
     gSeqFontTable = gSeqFontTableInit;
     gNumSequences = gSequenceTable->base.numEntries;
 #if defined(TARGET_HANDHELD)

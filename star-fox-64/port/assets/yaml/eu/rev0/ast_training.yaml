@@ -1,0 +1,168 @@
+# EU training: EU HUD language table; US remainder matches EU with 124 validated segment pointers shifted by 0x480.
+:config:
+  segments:
+  - - 6
+    - 14512384
+  header:
+    code:
+    - '#include "assets/ast_training.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+    - '#include "sf64level.h"'
+    - '#include "sf64event.h"'
+    - '#include "sf64player.h"'
+    - '#include "sf64audio_external.h"'
+    - '#include "sf64mesg.h"'
+aTrQuitTrainingEnTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100664448
+  width: 96
+  height: 12
+  ctype: u8
+  symbol: aTrQuitTrainingEnTex
+aTrYaruDePonFace1Tex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100666752
+  width: 44
+  height: 44
+  ctype: u16
+  symbol: aTrYaruDePonFace1Tex
+aTrYaruDePonFace2Tex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100670624
+  width: 44
+  height: 44
+  ctype: u16
+  symbol: aTrYaruDePonFace2Tex
+aTrBarrierDL:
+  type: GFX
+  offset: 100674496
+  symbol: aTrBarrierDL
+aTrBarrierMainTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100674928
+  width: 32
+  height: 32
+  ctype: u16
+  symbol: aTrBarrierMainTex
+aTrBuildingDL:
+  type: GFX
+  offset: 100676976
+  symbol: aTrBuildingDL
+aTrBuildingWindowTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100677600
+  width: 16
+  height: 16
+  ctype: u16
+  symbol: aTrBuildingWindowTex
+aTrRedDotTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100678112
+  width: 16
+  height: 16
+  ctype: u16
+  symbol: aTrRedDotTex
+aTrBackdropDL:
+  type: GFX
+  offset: 100678624
+  symbol: aTrBackdropDL
+aTrBackdropBottomTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100678904
+  width: 64
+  height: 32
+  ctype: u16
+  symbol: aTrBackdropBottomTex
+aTrBackdropTopTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100683000
+  width: 64
+  height: 32
+  ctype: u16
+  symbol: aTrBackdropTopTex
+aTrGroundDL:
+  type: GFX
+  offset: 100687104
+  symbol: aTrGroundDL
+aTrGroundTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100687288
+  width: 32
+  height: 32
+  ctype: u16
+  symbol: aTrGroundTex
+aItemTrainingRingDL:
+  type: GFX
+  offset: 100689344
+  symbol: aItemTrainingRingDL
+aTrTrainingRingBlueSquareTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100691416
+  width: 8
+  height: 8
+  ctype: u16
+  symbol: aTrTrainingRingBlueSquareTex
+aTrTrainingRingYellowSquareTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100691544
+  width: 8
+  height: 8
+  ctype: u16
+  symbol: aTrTrainingRingYellowSquareTex
+aTrEnvSettings:
+  type: SF64:ENVIRONMENT
+  offset: 100691680
+  symbol: aTrEnvSettings
+aTrOnRailsLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100691748
+  symbol: aTrOnRailsLevelObjects
+aTrAllRangeLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100701048
+  symbol: aTrAllRangeLevelObjects
+aTrEventScript:
+  type: SF64:SCRIPT
+  offset: 100704180
+  symbol: aTrEventScript
+aTrBuildingHitbox:
+  type: SF64:HITBOX
+  offset: 100704580
+  symbol: aTrBuildingHitbox
+aItemTrainingRingHitbox:
+  type: SF64:HITBOX
+  offset: 100704636
+  symbol: aItemTrainingRingHitbox
+aTrBarrierHitbox:
+  type: SF64:HITBOX
+  offset: 100704664
+  symbol: aTrBarrierHitbox
+aTrQuitTrainingDeTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100663296
+  width: 96
+  height: 12
+  ctype: u8
+  symbol: aTrQuitTrainingDeTex
+aTrQuitTrainingFrTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100665600
+  width: 96
+  height: 12
+  ctype: u8
+  symbol: aTrQuitTrainingFrTex

@@ -1,0 +1,275 @@
+# EU language map bank, addresses and sizes from EU overlay.
+:config:
+  segments:
+  - - 11
+    - 12808832
+  header:
+    code:
+    - '#include "assets/ast_map_fr.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aEuMapFrName00:
+  type: TEXTURE
+  format: IA8
+  width: 144
+  height: 24
+  ctype: u8
+  offset: 184579232
+  symbol: aEuMapFrName00
+aEuMapFrName01:
+  type: TEXTURE
+  format: IA8
+  width: 128
+  height: 24
+  ctype: u8
+  offset: 184561840
+  symbol: aEuMapFrName01
+aEuMapFrName02:
+  type: TEXTURE
+  format: IA8
+  width: 184
+  height: 12
+  ctype: u8
+  offset: 184622720
+  symbol: aEuMapFrName02
+aEuMapFrName03:
+  type: TEXTURE
+  format: IA8
+  width: 168
+  height: 28
+  ctype: u8
+  offset: 184587104
+  symbol: aEuMapFrName03
+aEuMapFrName04:
+  type: TEXTURE
+  format: IA8
+  width: 168
+  height: 28
+  ctype: u8
+  offset: 184594208
+  symbol: aEuMapFrName04
+aEuMapFrName05:
+  type: TEXTURE
+  format: IA8
+  width: 112
+  height: 13
+  ctype: u8
+  offset: 184556432
+  symbol: aEuMapFrName05
+aEuMapFrName06:
+  type: TEXTURE
+  format: IA8
+  width: 184
+  height: 12
+  ctype: u8
+  offset: 184616784
+  symbol: aEuMapFrName06
+aEuMapFrName07:
+  type: TEXTURE
+  format: IA8
+  width: 112
+  height: 13
+  ctype: u8
+  offset: 184611072
+  symbol: aEuMapFrName07
+aEuMapFrName08:
+  type: TEXTURE
+  format: IA8
+  width: 128
+  height: 28
+  ctype: u8
+  offset: 184638080
+  symbol: aEuMapFrName08
+aEuMapFrName09:
+  type: TEXTURE
+  format: IA8
+  width: 96
+  height: 28
+  ctype: u8
+  offset: 184631280
+  symbol: aEuMapFrName09
+aEuMapFrName10:
+  type: TEXTURE
+  format: IA8
+  width: 168
+  height: 28
+  ctype: u8
+  offset: 184603168
+  symbol: aEuMapFrName10
+aEuMapFrName11:
+  type: TEXTURE
+  format: IA8
+  width: 184
+  height: 12
+  ctype: u8
+  offset: 184626608
+  symbol: aEuMapFrName11
+aEuMapFrName12:
+  type: TEXTURE
+  format: IA8
+  width: 160
+  height: 10
+  ctype: u8
+  offset: 184568640
+  symbol: aEuMapFrName12
+aEuMapFrName13:
+  type: TEXTURE
+  format: IA8
+  width: 128
+  height: 25
+  ctype: u8
+  offset: 184572224
+  symbol: aEuMapFrName13
+aEuMapFrTitle00:
+  type: TEXTURE
+  format: IA8
+  width: 232
+  height: 19
+  ctype: u8
+  offset: 184582688
+  symbol: aEuMapFrTitle00
+aEuMapFrTitle01:
+  type: TEXTURE
+  format: IA8
+  width: 248
+  height: 15
+  ctype: u8
+  offset: 184564912
+  symbol: aEuMapFrTitle01
+aEuMapFrTitle02:
+  type: TEXTURE
+  format: IA8
+  width: 120
+  height: 14
+  ctype: u8
+  offset: 184624928
+  symbol: aEuMapFrTitle02
+aEuMapFrTitle03:
+  type: TEXTURE
+  format: IA8
+  width: 184
+  height: 13
+  ctype: u8
+  offset: 184591808
+  symbol: aEuMapFrTitle03
+aEuMapFrTitle04:
+  type: TEXTURE
+  format: IA8
+  width: 120
+  height: 14
+  ctype: u8
+  offset: 184598912
+  symbol: aEuMapFrTitle04
+aEuMapFrTitle05:
+  type: TEXTURE
+  format: IA8
+  width: 208
+  height: 19
+  ctype: u8
+  offset: 184557888
+  symbol: aEuMapFrTitle05
+aEuMapFrTitle06:
+  type: TEXTURE
+  format: IA8
+  width: 248
+  height: 15
+  ctype: u8
+  offset: 184618992
+  symbol: aEuMapFrTitle06
+aEuMapFrTitle07:
+  type: TEXTURE
+  format: IA8
+  width: 224
+  height: 19
+  ctype: u8
+  offset: 184612528
+  symbol: aEuMapFrTitle07
+aEuMapFrTitle08:
+  type: TEXTURE
+  format: IA8
+  width: 184
+  height: 19
+  ctype: u8
+  offset: 184641664
+  symbol: aEuMapFrTitle08
+aEuMapFrTitle09:
+  type: TEXTURE
+  format: IA8
+  width: 216
+  height: 19
+  ctype: u8
+  offset: 184633968
+  symbol: aEuMapFrTitle09
+aEuMapFrTitle10:
+  type: TEXTURE
+  format: IA8
+  width: 168
+  height: 19
+  ctype: u8
+  offset: 184607872
+  symbol: aEuMapFrTitle10
+aEuMapFrTitle11:
+  type: TEXTURE
+  format: IA8
+  width: 176
+  height: 14
+  ctype: u8
+  offset: 184628816
+  symbol: aEuMapFrTitle11
+aEuMapFrTitle12:
+  type: TEXTURE
+  format: IA8
+  width: 152
+  height: 13
+  ctype: u8
+  offset: 184570240
+  symbol: aEuMapFrTitle12
+aEuMapFrTitle13:
+  type: TEXTURE
+  format: IA8
+  width: 200
+  height: 19
+  ctype: u8
+  offset: 184575424
+  symbol: aEuMapFrTitle13
+aEuMapFrLylat:
+  type: TEXTURE
+  format: IA8
+  width: 184
+  height: 14
+  ctype: u8
+  offset: 184600592
+  symbol: aEuMapFrLylat
+aEuMapFrPrompt0:
+  type: TEXTURE
+  format: IA8
+  width: 80
+  height: 20
+  ctype: u8
+  offset: 184549376
+  symbol: aEuMapFrPrompt0
+aEuMapFrPrompt1:
+  type: TEXTURE
+  format: IA8
+  width: 112
+  height: 22
+  ctype: u8
+  offset: 184550976
+  symbol: aEuMapFrPrompt1
+aEuMapFrPrompt2:
+  type: TEXTURE
+  format: IA8
+  width: 104
+  height: 18
+  ctype: u8
+  offset: 184553440
+  symbol: aEuMapFrPrompt2
+aEuMapFrPrompt3:
+  type: TEXTURE
+  format: IA8
+  width: 112
+  height: 10
+  ctype: u8
+  offset: 184555312
+  symbol: aEuMapFrPrompt3

@@ -160,7 +160,7 @@ void Corneria_CoGranga_HandleDamage(CoGranga* this) {
                 Effect_TimedSfx_Spawn(&this->obj.pos, NA_SE_OB_DAMAGE_M);
             }
 
-            Radio_PlayMessage(gMsg_ID_2270, RCID_BOSS_CORNERIA);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(2270), RCID_BOSS_CORNERIA);
 
             if (this->swork[GRANGA_BACKPACK_HP] <= 0) { // Boss defeat check
                 this->swork[GRANGA_BACKPACK_DMG_IND] = DMG_DESTROYED;
@@ -199,7 +199,7 @@ void Corneria_CoGranga_HandleDamage(CoGranga* this) {
                     gPlayer[0].yRot_114 = 0.0f;
                 }
 
-                Radio_PlayMessage(gMsg_ID_2280, RCID_BOSS_CORNERIA);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2280), RCID_BOSS_CORNERIA);
 
                 Boss_AwardBonus(this);
 
@@ -498,20 +498,20 @@ void Corneria_CoGranga_DecideNextAction(CoGranga* this) {
 
         if ((gBossFrameCount > 1000) && (Rand_ZeroOne() < 0.3f)) {
             if (Rand_ZeroOne() < 0.5f) {
-                AllRange_PlayMessage(gMsg_ID_2263, RCID_BOSS_CORNERIA);
+                AllRange_PlayMessage(RADIO_MESSAGE_ID(2263), RCID_BOSS_CORNERIA);
             } else {
-                AllRange_PlayMessage(gMsg_ID_2265, RCID_BOSS_CORNERIA);
+                AllRange_PlayMessage(RADIO_MESSAGE_ID(2265), RCID_BOSS_CORNERIA);
             }
         }
     }
 
     if ((gBossFrameCount > 800) && ((gBossFrameCount % 512) == 0)) {
         if (gCoUturnCount < 2) {
-            Radio_PlayMessage(gMsg_ID_20237, RCID_PEPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(20237), RCID_PEPPY);
         } else if (D_edisplay_801615D0.z > 0.0f) {
-            Radio_PlayMessage(gMsg_ID_2233, RCID_FALCO);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(2233), RCID_FALCO);
         } else {
-            Radio_PlayMessage(gMsg_ID_2282, RCID_PEPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(2282), RCID_PEPPY);
         }
     }
 }
@@ -565,13 +565,13 @@ void Corneria_CoGranga_1UpCheck(CoGranga* this) {
 
                 switch (teamId) {
                     case TEAM_ID_FALCO:
-                        Radio_PlayMessage(gMsg_ID_7100, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(7100), RCID_FALCO);
                         break;
                     case TEAM_ID_SLIPPY:
-                        Radio_PlayMessage(gMsg_ID_15252, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(15252), RCID_SLIPPY);
                         break;
                     case TEAM_ID_PEPPY:
-                        Radio_PlayMessage(gMsg_ID_17160, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(17160), RCID_PEPPY);
                         break;
                 }
             }
@@ -677,26 +677,26 @@ void Corneria_CoGranga_Update(CoGranga* this) {
 
         switch (gBossFrameCount) {
             case 20:
-                Radio_PlayMessage(gMsg_ID_2240, RCID_BOSS_CORNERIA);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2240), RCID_BOSS_CORNERIA);
                 break;
             case 160:
-                Radio_PlayMessage(gMsg_ID_2250, RCID_BOSS_CORNERIA);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2250), RCID_BOSS_CORNERIA);
                 break;
             case 330:
-                Radio_PlayMessage(gMsg_ID_2225, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2225), RCID_SLIPPY);
                 break;
             case 486:
                 gShowBossHealth = true;
                 break;
             case 500:
-                Radio_PlayMessage(gMsg_ID_2260, RCID_BOSS_CORNERIA);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2260), RCID_BOSS_CORNERIA);
                 break;
             case 900:
-                Radio_PlayMessage(gMsg_ID_2230, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2230), RCID_PEPPY);
                 break;
             case 3840:
                 if (this->state < GRANGA_FALL_TO_LEFT) {
-                    Radio_PlayMessage(gMsg_ID_2230, RCID_PEPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(2230), RCID_PEPPY);
                 }
                 break;
         }
@@ -928,11 +928,11 @@ void Corneria_CoGranga_Update(CoGranga* this) {
                         Corneria_80188C7C(this);
 
                         if ((gGameFrameCount % 512U) == 0) {
-                            Radio_PlayMessage(gMsg_ID_2275, RCID_BOSS_CORNERIA);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(2275), RCID_BOSS_CORNERIA);
                         }
 
                         if ((gGameFrameCount % 512U) == 256) {
-                            Radio_PlayMessage(gMsg_ID_2220, RCID_BOSS_CORNERIA);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(2220), RCID_BOSS_CORNERIA);
                         }
                     }
                     this->obj.rot.x = this->obj.rot.z;
@@ -943,10 +943,10 @@ void Corneria_CoGranga_Update(CoGranga* this) {
                         Corneria_80188C7C(this);
 
                         if ((gGameFrameCount % 512U) == 0) {
-                            Radio_PlayMessage(gMsg_ID_2275, RCID_BOSS_CORNERIA);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(2275), RCID_BOSS_CORNERIA);
                         }
                         if ((gGameFrameCount % 512U) == 256) {
-                            Radio_PlayMessage(gMsg_ID_2220, RCID_BOSS_CORNERIA);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(2220), RCID_BOSS_CORNERIA);
                         }
                     }
                     this->obj.rot.x = -this->obj.rot.z;
@@ -1917,11 +1917,11 @@ void Corneria_CoCarrier_Update(CoCarrier* this) {
                 if (this->timer_050 == 350) {
                     SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_BGM, 40);
                     SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_FANFARE, 40);
-                    Radio_PlayMessage(gMsg_ID_2290, RCID_BOSS_CORNERIA2);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(2290), RCID_BOSS_CORNERIA2);
                 }
 
                 if (this->timer_050 == 180) {
-                    Radio_PlayMessage(gMsg_ID_2298, RCID_PEPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(2298), RCID_PEPPY);
                     this->timer_052 = 350;
                 }
 
@@ -1954,7 +1954,7 @@ void Corneria_CoCarrier_Update(CoCarrier* this) {
                     this->timer_050 = 75;
                     this->timer_054 = 0;
                     this->fwork[8] = 0.0f;
-                    Radio_PlayMessage(gMsg_ID_2291, RCID_BOSS_CORNERIA2);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(2291), RCID_BOSS_CORNERIA2);
                     this->swork[4]++;
                 }
                 break;
@@ -1990,7 +1990,7 @@ void Corneria_CoCarrier_Update(CoCarrier* this) {
 
                     if ((this->swork[5] == 0) &&
                         ((gBosses[CARRIER_UPPER].state == 0) || (gBosses[CARRIER_BOTTOM].state == 0))) {
-                        Radio_PlayMessage(gMsg_ID_2292, RCID_BOSS_CORNERIA2);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(2292), RCID_BOSS_CORNERIA2);
                     }
 
                     this->swork[5]++;
@@ -2031,13 +2031,13 @@ void Corneria_CoCarrier_Update(CoCarrier* this) {
                     this->fwork[8] = 0.0f;
 
                     if ((this->swork[4] == 0) && (gBosses[CARRIER_LEFT].state == 0)) {
-                        Radio_PlayMessage(gMsg_ID_2291, RCID_BOSS_CORNERIA2);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(2291), RCID_BOSS_CORNERIA2);
                     }
 
                     if ((this->swork[4] == 2) && (this->swork[7] == 0) &&
                         ((gBosses[CARRIER_BOTTOM].state == 0) || (gBosses[CARRIER_UPPER].state == 0) ||
                          (gBosses[CARRIER_LEFT].state == 0))) {
-                        Radio_PlayMessage(gMsg_ID_2299, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(2299), RCID_PEPPY);
                         this->swork[7]++;
                     }
 
@@ -2085,7 +2085,7 @@ void Corneria_CoCarrier_Update(CoCarrier* this) {
                             this->swork[9]++;
                             AUDIO_PLAY_SFX(NA_SE_EN_ZOBOSS_BEAM, this->sfxSource, 4);
                             if (this->swork[6] == 0) {
-                                Radio_PlayMessage(gMsg_ID_2293, RCID_BOSS_CORNERIA2);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(2293), RCID_BOSS_CORNERIA2);
                             }
                             this->swork[6]++;
                             this->swork[6] &= 1;
@@ -2133,7 +2133,7 @@ void Corneria_CoCarrier_Update(CoCarrier* this) {
                     gScreenFlashTimer = 8;
                     gShowBossHealth = false;
 
-                    Radio_PlayMessage(gMsg_ID_2294, RCID_BOSS_CORNERIA2);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(2294), RCID_BOSS_CORNERIA2);
                     this->health = 1;
                     this->timer_056 = 150;
                     this->state = CARRIER_STATE_8;
@@ -2201,7 +2201,7 @@ void Corneria_CoCarrier_Update(CoCarrier* this) {
 
                         this->health--;
                         this->fwork[8] = 0.0f;
-                        Radio_PlayMessage(gMsg_ID_2296, RCID_BOSS_CORNERIA2);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(2296), RCID_BOSS_CORNERIA2);
                     } else {
                         Math_SmoothStepToF(&this->obj.rot.y, 0.0f, 0.1f, this->fwork[8], 0.00001f);
                         src.x = 0.0f;
@@ -2212,7 +2212,7 @@ void Corneria_CoCarrier_Update(CoCarrier* this) {
                         this->vel.y = dest.y;
                         this->vel.z = dest.z - gPathVelZ;
                         if (this->timer_056 == 60) {
-                            Radio_PlayMessage(gMsg_ID_2295, RCID_FOX);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(2295), RCID_FOX);
                         }
                     }
                 } else {
@@ -2292,7 +2292,7 @@ void Corneria_CoCarrier_Update(CoCarrier* this) {
         }
 
         if (gBossFrameCount == 430) {
-            Radio_PlayMessage(gMsg_ID_2225, RCID_SLIPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(2225), RCID_SLIPPY);
         }
         if (gBossFrameCount == 586) {
             gShowBossHealth = true;
@@ -2325,9 +2325,9 @@ void Corneria_CarrierLeft_Update(CoCarrierLeft* this) {
                             if (this->health <= 0) {
                                 gBosses[CARRIER].swork[8]--;
                                 if (gBosses[CARRIER].swork[8] != 0) {
-                                    Radio_PlayMessage(gMsg_ID_15130, RCID_FALCO);
+                                    Radio_PlayMessage(RADIO_MESSAGE_ID(15130), RCID_FALCO);
                                 } else {
-                                    Radio_PlayMessage(gMsg_ID_7085, RCID_FALCO);
+                                    Radio_PlayMessage(RADIO_MESSAGE_ID(7085), RCID_FALCO);
                                 }
 
                                 this->info.cullDistance = 300.0f;
@@ -2430,9 +2430,9 @@ void Corneria_CarrierUpper_Update(CoCarrierUpper* this) {
                                 gBosses[CARRIER].swork[8]--;
 
                                 if (gBosses[CARRIER].swork[8] != 0) {
-                                    Radio_PlayMessage(gMsg_ID_15130, RCID_FALCO);
+                                    Radio_PlayMessage(RADIO_MESSAGE_ID(15130), RCID_FALCO);
                                 } else {
-                                    Radio_PlayMessage(gMsg_ID_7085, RCID_FALCO);
+                                    Radio_PlayMessage(RADIO_MESSAGE_ID(7085), RCID_FALCO);
                                 }
 
                                 this->info.cullDistance = 300.0f;
@@ -2537,9 +2537,9 @@ void Corneria_CarrierBottom_Update(CoCarrierBottom* this) {
                             if (this->health <= 0) {
                                 gBosses[CARRIER].swork[8]--;
                                 if (gBosses[CARRIER].swork[8] != 0) {
-                                    Radio_PlayMessage(gMsg_ID_15130, RCID_FALCO);
+                                    Radio_PlayMessage(RADIO_MESSAGE_ID(15130), RCID_FALCO);
                                 } else {
-                                    Radio_PlayMessage(gMsg_ID_7085, RCID_FALCO);
+                                    Radio_PlayMessage(RADIO_MESSAGE_ID(7085), RCID_FALCO);
                                 }
 
                                 this->info.cullDistance = 300.0f;
@@ -3022,7 +3022,7 @@ void Corneria_LevelStart(Player* player) {
 
             if (player->csTimer == 270) {
                 gHideRadio = false;
-                Radio_PlayMessage(gMsg_ID_2005, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2005), RCID_FOX);
             }
 
             if (player->csTimer == 180) {
@@ -3064,7 +3064,7 @@ void Corneria_LevelStart(Player* player) {
             gCsCamAtZ = player->trueZpos + 10.0f;
 
             if (player->csTimer == 20) {
-                Radio_PlayMessage(gMsg_ID_2010, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2010), RCID_FOX);
             }
 
             if (player->csTimer == 0) {
@@ -3120,7 +3120,7 @@ void Corneria_LevelStart(Player* player) {
             }
 
             if (player->csTimer == 80) {
-                Radio_PlayMessage(gMsg_ID_2020, RCID_FALCO);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2020), RCID_FALCO);
             }
 
             // Falco looks towards the camera.
@@ -3175,7 +3175,7 @@ void Corneria_LevelStart(Player* player) {
             }
 
             if (player->csTimer == 80) {
-                Radio_PlayMessage(gMsg_ID_2030, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2030), RCID_PEPPY);
             }
 
             // Peppy's head rocks back and forth as he speaks.
@@ -3206,7 +3206,7 @@ void Corneria_LevelStart(Player* player) {
             }
 
             if (player->csTimer == 80) {
-                Radio_PlayMessage(gMsg_ID_2040, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2040), RCID_SLIPPY);
                 player->pos.x = 0.1f;
             }
 
@@ -3243,7 +3243,7 @@ void Corneria_LevelStart(Player* player) {
             }
 
             if (player->csTimer == 200) {
-                Radio_PlayMessage(gMsg_ID_2050, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2050), RCID_FOX);
             }
 
             // Fox's head rotates back and forth as he speaks.
@@ -3655,30 +3655,30 @@ void Corneria_LevelComplete1(Player* player) {
             break;
 
         case 410:
-            Radio_PlayMessage(gMsg_ID_2335, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(2335), RCID_FOX);
             break;
 
         case 550:
             if ((gTeamShields[TEAM_ID_SLIPPY] == -1) || (gTeamShields[TEAM_ID_SLIPPY] == 0)) {
-                Radio_PlayMessage(gMsg_ID_20333, RCID_ROB64);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20333), RCID_ROB64);
             } else {
-                Radio_PlayMessage(gMsg_ID_2300, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2300), RCID_SLIPPY);
             }
             break;
 
         case 682:
             if ((gTeamShields[TEAM_ID_PEPPY] == -1) || (gTeamShields[TEAM_ID_PEPPY] == 0)) {
-                Radio_PlayMessage(gMsg_ID_20332, RCID_ROB64);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20332), RCID_ROB64);
             } else {
-                Radio_PlayMessage(gMsg_ID_2310, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2310), RCID_PEPPY);
             }
             break;
 
         case 816:
             if ((gTeamShields[TEAM_ID_FALCO] == -1) || (gTeamShields[TEAM_ID_FALCO] == 0)) {
-                Radio_PlayMessage(gMsg_ID_20331, RCID_ROB64);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20331), RCID_ROB64);
             } else {
-                Radio_PlayMessage(gMsg_ID_2320, RCID_FALCO);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2320), RCID_FALCO);
             }
             break;
 

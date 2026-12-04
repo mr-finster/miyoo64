@@ -128,15 +128,15 @@ void SectorZ_Missile_Update(ActorAllRange* this) {
 
     switch (this->iwork[9]) {
         case 600:
-            Radio_PlayMessage(gMsg_ID_16080, RCID_ROB64);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(16080), RCID_ROB64);
             break;
 
         case 1000:
-            Radio_PlayMessage(gMsg_ID_16085, RCID_ROB64);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(16085), RCID_ROB64);
             break;
 
         case 1200:
-            Radio_PlayMessage(gMsg_ID_16090, RCID_ROB64);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(16090), RCID_ROB64);
             break;
     }
 
@@ -303,7 +303,7 @@ void SectorZ_EnemyUpdate(ActorAllRange* this) {
             if (gActors[AI360_FALCO].iwork[2] == AI360_FOX) {
                 if (gActors[AI360_ENEMY].obj.status == 2) {
                     if (gActors[AI360_FALCO].aiIndex != AI360_ENEMY) {
-                        Radio_PlayMessage(gMsg_ID_16040, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(16040), RCID_FALCO);
                     }
                     gActors[AI360_FALCO].aiIndex = AI360_ENEMY;
                 } else {
@@ -318,7 +318,7 @@ void SectorZ_EnemyUpdate(ActorAllRange* this) {
             if (gActors[AI360_PEPPY].iwork[2] == AI360_FOX) {
                 if (gActors[AI360_ENEMY + 2].obj.status == 2) {
                     if (gActors[AI360_PEPPY].aiIndex != AI360_ENEMY + 2) {
-                        Radio_PlayMessage(gMsg_ID_16046, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(16046), RCID_PEPPY);
                     }
                     gActors[AI360_PEPPY].aiIndex = AI360_ENEMY + 2;
                 } else {
@@ -332,7 +332,7 @@ void SectorZ_EnemyUpdate(ActorAllRange* this) {
         if (sKattEnabled) {
             if (gActors[SZ_MISSILE_LEFT].obj.status == 2) {
                 if (gActors[8].aiIndex != AI360_ENEMY + 1) {
-                    Radio_PlayMessage(gMsg_ID_16135, RCID_KATT);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(16135), RCID_KATT);
                 }
                 gActors[AI360_KATT].aiIndex = AI360_ENEMY + 1;
             } else {
@@ -342,7 +342,7 @@ void SectorZ_EnemyUpdate(ActorAllRange* this) {
             if (gActors[AI360_SLIPPY].iwork[2] == AI360_FOX) {
                 if (gActors[SZ_MISSILE_LEFT].obj.status == 2) {
                     if (gActors[AI360_SLIPPY].aiIndex != AI360_ENEMY + 1) {
-                        Radio_PlayMessage(gMsg_ID_16047, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(16047), RCID_SLIPPY);
                     }
                     gActors[AI360_SLIPPY].aiIndex = AI360_ENEMY + 1;
                 } else {
@@ -355,7 +355,7 @@ void SectorZ_EnemyUpdate(ActorAllRange* this) {
     }
 
     if (gAllRangeEventTimer == 100) {
-        Radio_PlayMessage(gMsg_ID_16030, RCID_FALCO);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(16030), RCID_FALCO);
     }
 
     if (((this->timer_0C0 == 0) && (gPlayer[0].state != PLAYERSTATE_STANDBY)) &&
@@ -419,7 +419,7 @@ void SectorZ_EnemyUpdate(ActorAllRange* this) {
 
     switch (gAllRangeEventTimer) {
         case 5850:
-            Radio_PlayMessage(gMsg_ID_16110, RCID_ROB64);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(16110), RCID_ROB64);
             break;
 
         case 6000:
@@ -430,7 +430,7 @@ void SectorZ_EnemyUpdate(ActorAllRange* this) {
             break;
 
         case 3850:
-            Radio_PlayMessage(gMsg_ID_16100, RCID_ROB64);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(16100), RCID_ROB64);
             break;
 
         case 4000:
@@ -525,15 +525,15 @@ void SectorZ_UpdateEvents(ActorAllRange* this) {
 
                 switch (this->timer_0BE) {
                     case 548:
-                        Radio_PlayMessage(gMsg_ID_16050, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(16050), RCID_ROB64);
                         break;
 
                     case 385:
-                        Radio_PlayMessage(gMsg_ID_16055, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(16055), RCID_ROB64);
                         break;
 
                     case 235:
-                        Radio_PlayMessage(gMsg_ID_16060, RCID_FOX);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(16060), RCID_FOX);
                         break;
 
                     case 130:
@@ -564,16 +564,16 @@ void SectorZ_UpdateEvents(ActorAllRange* this) {
 
             switch (this->timer_0BC) {
                 case 370:
-                    Radio_PlayMessage(gMsg_ID_16120, RCID_KATT);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(16120), RCID_KATT);
                     break;
 
                 case 261:
-                    Radio_PlayMessage(gMsg_ID_16125, RCID_FALCO);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(16125), RCID_FALCO);
                     break;
 
                 case 140:
                     gRadioState = 0;
-                    Radio_PlayMessage(gMsg_ID_16130, RCID_KATT);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(16130), RCID_KATT);
                     break;
 
                 case 260:
@@ -1002,7 +1002,7 @@ void SectorZ_LevelStart(Player* player) {
             break;
 
         case 330:
-            Radio_PlayMessage(gMsg_ID_16010, RCID_ROB64);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(16010), RCID_ROB64);
             break;
 
         case 80:
@@ -1025,7 +1025,7 @@ void SectorZ_LevelStart(Player* player) {
             break;
 
         case 560:
-            Radio_PlayMessage(gMsg_ID_16020, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(16020), RCID_FOX);
             break;
 
         case 700:
@@ -1425,21 +1425,21 @@ void SectorZ_LevelComplete(Player* player) {
     if (gGreatFoxIntact) {
         switch (gCsFrameCount) {
             case 1729:
-                Radio_PlayMessage(gMsg_ID_16250, RCID_ROB64);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(16250), RCID_ROB64);
                 break;
 
             case 1847:
                 switch (gTeamShields[TEAM_ID_FALCO]) {
                     case -1:
-                        Radio_PlayMessage(gMsg_ID_20337, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20337), RCID_ROB64);
                         break;
 
                     case 0:
-                        Radio_PlayMessage(gMsg_ID_20343, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20343), RCID_ROB64);
                         break;
 
                     default:
-                        Radio_PlayMessage(gMsg_ID_16260, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(16260), RCID_FALCO);
                         break;
                 }
                 break;
@@ -1447,15 +1447,15 @@ void SectorZ_LevelComplete(Player* player) {
             case 1984:
                 switch (gTeamShields[TEAM_ID_PEPPY]) {
                     case -1:
-                        Radio_PlayMessage(gMsg_ID_20338, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20338), RCID_ROB64);
                         break;
 
                     case 0:
-                        Radio_PlayMessage(gMsg_ID_20344, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20344), RCID_ROB64);
                         break;
 
                     default:
-                        Radio_PlayMessage(gMsg_ID_16270, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(16270), RCID_PEPPY);
                         break;
                 }
                 break;
@@ -1463,15 +1463,15 @@ void SectorZ_LevelComplete(Player* player) {
             case 2130:
                 switch (gTeamShields[TEAM_ID_SLIPPY]) {
                     case -1:
-                        Radio_PlayMessage(gMsg_ID_20339, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20339), RCID_ROB64);
                         break;
 
                     case 0:
-                        Radio_PlayMessage(gMsg_ID_20345, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20345), RCID_ROB64);
                         break;
 
                     default:
-                        Radio_PlayMessage(gMsg_ID_16280, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(16280), RCID_SLIPPY);
                         break;
                 }
                 break;
@@ -1479,21 +1479,21 @@ void SectorZ_LevelComplete(Player* player) {
     } else {
         switch (gCsFrameCount) {
             case 1729:
-                Radio_PlayMessage(gMsg_ID_16210, RCID_ROB64);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(16210), RCID_ROB64);
                 break;
 
             case 1847:
                 switch (gTeamShields[TEAM_ID_FALCO]) {
                     case -1:
-                        Radio_PlayMessage(gMsg_ID_20337, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20337), RCID_ROB64);
                         break;
 
                     case 0:
-                        Radio_PlayMessage(gMsg_ID_20343, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20343), RCID_ROB64);
                         break;
 
                     default:
-                        Radio_PlayMessage(gMsg_ID_16220, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(16220), RCID_FALCO);
                         break;
                 }
                 break;
@@ -1501,15 +1501,15 @@ void SectorZ_LevelComplete(Player* player) {
             case 1984:
                 switch (gTeamShields[TEAM_ID_PEPPY]) {
                     case -1:
-                        Radio_PlayMessage(gMsg_ID_20338, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20338), RCID_ROB64);
                         break;
 
                     case 0:
-                        Radio_PlayMessage(gMsg_ID_20344, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20344), RCID_ROB64);
                         break;
 
                     default:
-                        Radio_PlayMessage(gMsg_ID_16230, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(16230), RCID_PEPPY);
                         break;
                 }
                 break;
@@ -1517,15 +1517,15 @@ void SectorZ_LevelComplete(Player* player) {
             case 2130:
                 switch (gTeamShields[TEAM_ID_SLIPPY]) {
                     case -1:
-                        Radio_PlayMessage(gMsg_ID_20339, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20339), RCID_ROB64);
                         break;
 
                     case 0:
-                        Radio_PlayMessage(gMsg_ID_20345, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20345), RCID_ROB64);
                         break;
 
                     default:
-                        Radio_PlayMessage(gMsg_ID_16240, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(16240), RCID_SLIPPY);
                         break;
                 }
                 break;
@@ -1534,7 +1534,7 @@ void SectorZ_LevelComplete(Player* player) {
 
     switch (gCsFrameCount) {
         case 1640:
-            Radio_PlayMessage(gMsg_ID_16200, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(16200), RCID_FOX);
             break;
 
         case 2277:
@@ -1678,7 +1678,7 @@ void SectorZ_LevelCompleteCsUpdate(ActorCutscene* this) {
         switch (gCsFrameCount) {
             case 290:
                 if (gTeamShields[TEAM_ID_FALCO] > 0) {
-                    Radio_PlayMessage(gMsg_ID_16150, RCID_KATT);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(16150), RCID_KATT);
                 }
                 break;
 
@@ -1689,9 +1689,9 @@ void SectorZ_LevelCompleteCsUpdate(ActorCutscene* this) {
 
             case 400:
                 if (gGreatFoxIntact) {
-                    Radio_PlayMessage(gMsg_ID_16160, RCID_KATT);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(16160), RCID_KATT);
                 } else {
-                    Radio_PlayMessage(gMsg_ID_16165, RCID_KATT);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(16165), RCID_KATT);
                 }
                 break;
         }

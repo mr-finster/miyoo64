@@ -500,7 +500,7 @@ void ActorAllRange_UpdateStarWolfEvents(ActorAllRange* this) {
         sStarWolfKillTimer--;
         if ((sStarWolfKillTimer == 0) && (gCurrentLevel != LEVEL_BOLSE) &&
             ((gStarWolfTeamAlive[0] + gStarWolfTeamAlive[1] + gStarWolfTeamAlive[2] + gStarWolfTeamAlive[3]) == 1)) {
-            Radio_PlayMessage(gMsg_ID_19465, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(19465), RCID_FOX);
         }
     }
     if ((gAllRangeEventTimer + 100 == (0, gAllRangeSpawnEvent)) && (gCurrentLevel != LEVEL_VENOM_2)) {
@@ -547,13 +547,13 @@ void ActorAllRange_UpdateStarWolfEvents(ActorAllRange* this) {
                     if (gActors[actor->aiIndex].iwork[3] == 0) {
                         switch (gActors[actor->aiIndex].aiType) {
                             case AI360_FALCO:
-                                ActorAllRange_PlayMessage(gMsg_ID_9160, RCID_FALCO);
+                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9160), RCID_FALCO);
                                 break;
                             case AI360_SLIPPY:
-                                ActorAllRange_PlayMessage(gMsg_ID_9170, RCID_SLIPPY);
+                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9170), RCID_SLIPPY);
                                 break;
                             case AI360_PEPPY:
-                                ActorAllRange_PlayMessage(gMsg_ID_9180, RCID_PEPPY);
+                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9180), RCID_PEPPY);
                                 break;
                         }
                         gActors[actor->aiIndex].iwork[3] = 200;
@@ -640,13 +640,13 @@ void ActorAllRange_UpdateEnemyEvents(Actor* this) {
                     }
                     switch (gActors[enemy->aiIndex].aiType) {
                         case AI360_FALCO:
-                            ActorAllRange_PlayMessage(gMsg_ID_9160, RCID_FALCO);
+                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9160), RCID_FALCO);
                             break;
                         case AI360_SLIPPY:
-                            ActorAllRange_PlayMessage(gMsg_ID_9170, RCID_SLIPPY);
+                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9170), RCID_SLIPPY);
                             break;
                         case AI360_PEPPY:
-                            ActorAllRange_PlayMessage(gMsg_ID_9180, RCID_PEPPY);
+                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9180), RCID_PEPPY);
                             break;
                     }
                     gActors[enemy->aiIndex].iwork[3] = 200;
@@ -677,7 +677,7 @@ void ActorAllRange_SpawnSupplies(Actor* this) {
         Audio_SetUnkVoiceParam(0);
         gCallVoiceParam = 0;
         gCallTimer = 0;
-        Radio_PlayMessage(gMsg_ID_20230, RCID_ROB64);
+        Radio_PlayMessage(RADIO_MESSAGE_ID(20230), RCID_ROB64);
         gAllRangeSupplyTimer = 160;
     }
 
@@ -931,7 +931,7 @@ void ActorAllRange_ApplyDamage(ActorAllRange* this) {
                     SectorZ_MissileExplode(this, true);
                     if (this->dmgSource == AI360_FOX + 1) {
                         if (gActors[AI360_KATT].obj.status == OBJ_ACTIVE) {
-                            Radio_PlayMessage(gMsg_ID_16140, RCID_KATT);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(16140), RCID_KATT);
                         }
                         BonusText_Display(this->obj.pos.x, this->obj.pos.y, this->obj.pos.z, 10);
                         gHitCount += 11;
@@ -939,16 +939,16 @@ void ActorAllRange_ApplyDamage(ActorAllRange* this) {
                     } else {
                         switch (this->dmgSource) {
                             case AI360_FALCO + NPC_SHOT_ID + 1:
-                                Radio_PlayMessage(gMsg_ID_16170, RCID_FALCO);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(16170), RCID_FALCO);
                                 break;
                             case AI360_SLIPPY + NPC_SHOT_ID + 1:
-                                Radio_PlayMessage(gMsg_ID_16180, RCID_SLIPPY);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(16180), RCID_SLIPPY);
                                 break;
                             case AI360_PEPPY + NPC_SHOT_ID + 1:
-                                Radio_PlayMessage(gMsg_ID_16175, RCID_PEPPY);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(16175), RCID_PEPPY);
                                 break;
                             case AI360_KATT + NPC_SHOT_ID + 1:
-                                Radio_PlayMessage(gMsg_ID_16185, RCID_KATT);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(16185), RCID_KATT);
                                 break;
                         }
                     }
@@ -1004,7 +1004,7 @@ void ActorAllRange_ApplyDamage(ActorAllRange* this) {
 
                 if ((gCurrentLevel == LEVEL_KATINA) && (this->animFrame == 1) && (this->dmgSource == AI360_FOX + 1)) {
                     if (gKaAllyKillCount < 2) {
-                        ActorAllRange_PlayMessage(gMsg_ID_18018, RCID_BILL);
+                        ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(18018), RCID_BILL);
                     }
                     gKaAllyKillCount++;
                 }
@@ -1013,36 +1013,36 @@ void ActorAllRange_ApplyDamage(ActorAllRange* this) {
                     case AI360_WOLF:
                         gStarWolfTeamAlive[0] = 0;
                         if (gCurrentLevel == LEVEL_VENOM_2) {
-                            ActorAllRange_StarWolfDefeatMesg(gMsg_ID_19458, RCID_WOLF);
+                            ActorAllRange_StarWolfDefeatMesg(RADIO_MESSAGE_ID(19458), RCID_WOLF);
                         } else {
-                            ActorAllRange_StarWolfDefeatMesg(gMsg_ID_9365, RCID_WOLF);
+                            ActorAllRange_StarWolfDefeatMesg(RADIO_MESSAGE_ID(9365), RCID_WOLF);
                         }
                         break;
 
                     case AI360_LEON:
                         gStarWolfTeamAlive[1] = 0;
                         if (gCurrentLevel == LEVEL_VENOM_2) {
-                            ActorAllRange_StarWolfDefeatMesg(gMsg_ID_19459, RCID_LEON);
+                            ActorAllRange_StarWolfDefeatMesg(RADIO_MESSAGE_ID(19459), RCID_LEON);
                         } else {
-                            ActorAllRange_StarWolfDefeatMesg(gMsg_ID_9366, RCID_LEON);
+                            ActorAllRange_StarWolfDefeatMesg(RADIO_MESSAGE_ID(9366), RCID_LEON);
                         }
                         break;
 
                     case AI360_PIGMA:
                         gStarWolfTeamAlive[2] = 0;
                         if (gCurrentLevel == LEVEL_VENOM_2) {
-                            ActorAllRange_StarWolfDefeatMesg(gMsg_ID_19460, RCID_PIGMA);
+                            ActorAllRange_StarWolfDefeatMesg(RADIO_MESSAGE_ID(19460), RCID_PIGMA);
                         } else {
-                            ActorAllRange_StarWolfDefeatMesg(gMsg_ID_9367, RCID_PIGMA);
+                            ActorAllRange_StarWolfDefeatMesg(RADIO_MESSAGE_ID(9367), RCID_PIGMA);
                         }
                         break;
 
                     case AI360_ANDREW:
                         gStarWolfTeamAlive[3] = 0;
                         if (gCurrentLevel == LEVEL_VENOM_2) {
-                            ActorAllRange_StarWolfDefeatMesg(gMsg_ID_19461, RCID_ANDREW);
+                            ActorAllRange_StarWolfDefeatMesg(RADIO_MESSAGE_ID(19461), RCID_ANDREW);
                         } else {
-                            ActorAllRange_StarWolfDefeatMesg(gMsg_ID_9368, RCID_ANDREW);
+                            ActorAllRange_StarWolfDefeatMesg(RADIO_MESSAGE_ID(9368), RCID_ANDREW);
                         }
                         break;
                 }
@@ -1056,13 +1056,13 @@ void ActorAllRange_ApplyDamage(ActorAllRange* this) {
                         if (this->aiType >= AI360_ENEMY) {
                             switch (this->iwork[2]) {
                                 case AI360_FALCO:
-                                    ActorAllRange_PlayMessage(gMsg_ID_20170, RCID_FALCO);
+                                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20170), RCID_FALCO);
                                     break;
                                 case AI360_SLIPPY:
-                                    ActorAllRange_PlayMessage(gMsg_ID_20150, RCID_SLIPPY);
+                                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20150), RCID_SLIPPY);
                                     break;
                                 case AI360_PEPPY:
-                                    ActorAllRange_PlayMessage(gMsg_ID_20160, RCID_PEPPY);
+                                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20160), RCID_PEPPY);
                                     break;
                             }
                         }
@@ -1076,13 +1076,13 @@ void ActorAllRange_ApplyDamage(ActorAllRange* this) {
                                  gStarWolfTeamAlive[3]) == 0) {
                                 switch (this->dmgSource) {
                                     case AI360_FALCO + NPC_SHOT_ID + 1:
-                                        Radio_PlayMessage(gMsg_ID_9438, RCID_FALCO);
+                                        Radio_PlayMessage(RADIO_MESSAGE_ID(9438), RCID_FALCO);
                                         break;
                                     case AI360_SLIPPY + NPC_SHOT_ID + 1:
-                                        Radio_PlayMessage(gMsg_ID_9436, RCID_SLIPPY);
+                                        Radio_PlayMessage(RADIO_MESSAGE_ID(9436), RCID_SLIPPY);
                                         break;
                                     case AI360_PEPPY + NPC_SHOT_ID + 1:
-                                        Radio_PlayMessage(gMsg_ID_9437, RCID_PEPPY);
+                                        Radio_PlayMessage(RADIO_MESSAGE_ID(9437), RCID_PEPPY);
                                         break;
                                 }
                             } else {
@@ -1145,16 +1145,16 @@ void ActorAllRange_ApplyDamage(ActorAllRange* this) {
                     if (this->dmgType == DMG_COLLISION) {
                         switch (this->aiType) {
                             case AI360_FALCO:
-                                ActorAllRange_PlayMessage(gMsg_ID_20210, RCID_FALCO);
+                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20210), RCID_FALCO);
                                 break;
                             case AI360_PEPPY:
-                                ActorAllRange_PlayMessage(gMsg_ID_20200, RCID_PEPPY);
+                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20200), RCID_PEPPY);
                                 break;
                             case AI360_SLIPPY:
-                                ActorAllRange_PlayMessage(gMsg_ID_20190, RCID_SLIPPY);
+                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20190), RCID_SLIPPY);
                                 break;
                             case AI360_KATT:
-                                ActorAllRange_PlayMessage(gMsg_ID_20084, RCID_KATT);
+                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20084), RCID_KATT);
                                 break;
                         }
                     } else if (this->dmgSource <= AI360_PEPPY + 101) {
@@ -1162,24 +1162,24 @@ void ActorAllRange_ApplyDamage(ActorAllRange* this) {
                             if (this->dmgSource == AI360_FOX + 1) {
                                 if ((gCurrentLevel == LEVEL_KATINA) && (this->animFrame == 1) && !gKaKilledAlly) {
                                     gKaKilledAlly = true;
-                                    Radio_PlayMessage(gMsg_ID_18015, RCID_BILL);
+                                    Radio_PlayMessage(RADIO_MESSAGE_ID(18015), RCID_BILL);
                                 } else if (this->aiType == AI360_KATT) {
-                                    ActorAllRange_PlayMessage(gMsg_ID_20084, RCID_KATT);
+                                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20084), RCID_KATT);
                                 } else if (this->aiType == AI360_BILL) {
-                                    ActorAllRange_PlayMessage(gMsg_ID_20085, RCID_BILL);
+                                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20085), RCID_BILL);
                                 } else if (gCurrentLevel == LEVEL_VENOM_2) {
                                     switch (this->aiType) {
                                         case AI360_WOLF:
-                                            ActorAllRange_PlayMessage(gMsg_ID_19454, RCID_WOLF);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(19454), RCID_WOLF);
                                             break;
                                         case AI360_LEON:
-                                            ActorAllRange_PlayMessage(gMsg_ID_19455, RCID_LEON);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(19455), RCID_LEON);
                                             break;
                                         case AI360_PIGMA:
-                                            ActorAllRange_PlayMessage(gMsg_ID_19456, RCID_PIGMA);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(19456), RCID_PIGMA);
                                             break;
                                         case AI360_ANDREW:
-                                            ActorAllRange_PlayMessage(gMsg_ID_19457, RCID_ANDREW);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(19457), RCID_ANDREW);
                                             break;
                                     }
                                 }
@@ -1187,13 +1187,13 @@ void ActorAllRange_ApplyDamage(ActorAllRange* this) {
                         } else if (this->dmgSource == AI360_FOX + 1) {
                             switch (this->aiType) {
                                 case AI360_FALCO:
-                                    ActorAllRange_PlayMessage(gMsg_ID_20060, RCID_FALCO);
+                                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20060), RCID_FALCO);
                                     break;
                                 case AI360_PEPPY:
-                                    ActorAllRange_PlayMessage(gMsg_ID_20070, RCID_PEPPY);
+                                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20070), RCID_PEPPY);
                                     break;
                                 case AI360_SLIPPY:
-                                    ActorAllRange_PlayMessage(gMsg_ID_20080, RCID_SLIPPY);
+                                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20080), RCID_SLIPPY);
                                     break;
                             }
                         }
@@ -1202,9 +1202,9 @@ void ActorAllRange_ApplyDamage(ActorAllRange* this) {
                         switch (this->aiType) {
                             case AI360_FALCO:
                                 if (gTeamShields[TEAM_ID_FALCO] >= 90) {
-                                    ActorAllRange_PlayMessage(gMsg_ID_9130, RCID_FALCO);
+                                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9130), RCID_FALCO);
                                 } else {
-                                    Radio_PlayMessage(gMsg_ID_9151, RCID_FALCO);
+                                    Radio_PlayMessage(RADIO_MESSAGE_ID(9151), RCID_FALCO);
                                 }
                                 if ((gTeamHelpActor == NULL) || (gTeamShields[this->aiType] <= 50)) {
                                     gTeamHelpActor = this;
@@ -1214,9 +1214,9 @@ void ActorAllRange_ApplyDamage(ActorAllRange* this) {
 
                             case AI360_SLIPPY:
                                 if (gTeamShields[TEAM_ID_SLIPPY] >= 90) {
-                                    ActorAllRange_PlayMessage(gMsg_ID_9140, RCID_SLIPPY);
+                                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9140), RCID_SLIPPY);
                                 } else {
-                                    Radio_PlayMessage(gMsg_ID_9152, RCID_SLIPPY);
+                                    Radio_PlayMessage(RADIO_MESSAGE_ID(9152), RCID_SLIPPY);
                                 }
                                 if ((gTeamHelpActor == NULL) || (gTeamShields[this->aiType] <= 50)) {
                                     gTeamHelpActor = this;
@@ -1226,9 +1226,9 @@ void ActorAllRange_ApplyDamage(ActorAllRange* this) {
 
                             case AI360_PEPPY:
                                 if (gTeamShields[TEAM_ID_PEPPY] >= 90) {
-                                    ActorAllRange_PlayMessage(gMsg_ID_9150, RCID_PEPPY);
+                                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9150), RCID_PEPPY);
                                 } else {
-                                    Radio_PlayMessage(gMsg_ID_9153, RCID_PEPPY);
+                                    Radio_PlayMessage(RADIO_MESSAGE_ID(9153), RCID_PEPPY);
                                 }
 
                                 if ((gTeamHelpActor == NULL) || (gTeamShields[this->aiType] <= 50)) {
@@ -1428,36 +1428,36 @@ void ActorAllRange_Update(ActorAllRange* this) {
 
                 case AI360_FALCO:
                     if (gPlayer[0].shields < (Play_GetMaxShields() / 2)) {
-                        Radio_PlayMessage(gMsg_ID_20298, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20298), RCID_FALCO);
                     } else if (Rand_ZeroOne() < 0.5f) {
-                        Radio_PlayMessage(gMsg_ID_20280, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20280), RCID_FALCO);
                     } else {
-                        Radio_PlayMessage(gMsg_ID_20301, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20301), RCID_FALCO);
                     }
                     break;
 
                 case AI360_SLIPPY:
                     if (gPlayer[0].shields < (Play_GetMaxShields() / 2)) {
-                        Radio_PlayMessage(gMsg_ID_20297, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20297), RCID_SLIPPY);
                     } else if (Rand_ZeroOne() < 0.5f) {
-                        Radio_PlayMessage(gMsg_ID_20282, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20282), RCID_SLIPPY);
                     } else {
-                        Radio_PlayMessage(gMsg_ID_20300, RCID_SLIPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20300), RCID_SLIPPY);
                     }
                     break;
 
                 case AI360_PEPPY:
                     if (gPlayer[0].shields < (Play_GetMaxShields() / 2)) {
-                        Radio_PlayMessage(gMsg_ID_20296, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20296), RCID_PEPPY);
                     } else if (Rand_ZeroOne() < 0.5f) {
-                        Radio_PlayMessage(gMsg_ID_20281, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20281), RCID_PEPPY);
                     } else {
-                        Radio_PlayMessage(gMsg_ID_20299, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20299), RCID_PEPPY);
                     }
                     break;
 
                 case AI360_BILL:
-                    Radio_PlayMessage(gMsg_ID_18120, RCID_BILL);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(18120), RCID_BILL);
                     break;
             }
         }
@@ -1473,13 +1473,13 @@ void ActorAllRange_Update(ActorAllRange* this) {
             gTeamShields[this->aiType] = 1;
             switch (this->aiType) {
                 case AI360_FALCO:
-                    Radio_PlayMessage(gMsg_ID_20220, RCID_FALCO);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20220), RCID_FALCO);
                     break;
                 case AI360_SLIPPY:
-                    Radio_PlayMessage(gMsg_ID_20222, RCID_SLIPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20222), RCID_SLIPPY);
                     break;
                 case AI360_PEPPY:
-                    Radio_PlayMessage(gMsg_ID_20221, RCID_PEPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(20221), RCID_PEPPY);
                     break;
             }
             this->fwork[29] = 5.0f;
@@ -1607,7 +1607,7 @@ void ActorAllRange_Update(ActorAllRange* this) {
                             this->counter_04E = 300;
                             this->timer_0BC = 160;
                             if (this->aiType == AI360_WOLF) {
-                                ActorAllRange_PlayMessage(gMsg_ID_9369, RCID_WOLF);
+                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9369), RCID_WOLF);
                             }
                             break;
                         } else if ((this->iwork[4] > 200) && (gPlayer[0].dmgEffectTimer != 0)) {
@@ -1711,20 +1711,20 @@ void ActorAllRange_Update(ActorAllRange* this) {
                                         this->iwork[4] = 0;
                                         switch (this->aiType) {
                                             case AI360_WOLF:
-                                                AllRange_PlayMessage(gMsg_ID_19450, RCID_WOLF);
+                                                AllRange_PlayMessage(RADIO_MESSAGE_ID(19450), RCID_WOLF);
                                                 break;
                                             case AI360_LEON:
-                                                AllRange_PlayMessage(gMsg_ID_19451, RCID_LEON);
+                                                AllRange_PlayMessage(RADIO_MESSAGE_ID(19451), RCID_LEON);
                                                 break;
                                             case AI360_PIGMA:
-                                                AllRange_PlayMessage(gMsg_ID_19452, RCID_PIGMA);
+                                                AllRange_PlayMessage(RADIO_MESSAGE_ID(19452), RCID_PIGMA);
                                                 break;
                                             case AI360_ANDREW:
-                                                AllRange_PlayMessage(gMsg_ID_19453, RCID_ANDREW);
+                                                AllRange_PlayMessage(RADIO_MESSAGE_ID(19453), RCID_ANDREW);
                                                 break;
                                         }
                                     } else {
-                                        AllRange_PlayMessage(gMsg_ID_2233, RCID_FALCO);
+                                        AllRange_PlayMessage(RADIO_MESSAGE_ID(2233), RCID_FALCO);
                                     }
                                 }
                                 this->iwork[0] = 1;
@@ -1741,11 +1741,11 @@ void ActorAllRange_Update(ActorAllRange* this) {
                                 switch (this->aiIndex) {
                                     case AI360_FALCO:
                                         if ((gCurrentLevel == LEVEL_VENOM_2) && (Rand_ZeroOne() < 0.5f)) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_19462, RCID_FALCO);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(19462), RCID_FALCO);
                                         } else if ((gActors[this->aiIndex].iwork[6] >= 3) && (Rand_ZeroOne() < 0.5f)) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_20310, RCID_FALCO);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20310), RCID_FALCO);
                                         } else {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9100, RCID_FALCO);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9100), RCID_FALCO);
                                         }
                                         gActors[this->aiIndex].iwork[2] = this->aiType;
                                         if ((gTeamHelpActor == NULL) || (gTeamShields[this->aiIndex] <= 50)) {
@@ -1756,11 +1756,11 @@ void ActorAllRange_Update(ActorAllRange* this) {
 
                                     case AI360_SLIPPY:
                                         if ((gCurrentLevel == LEVEL_VENOM_2) && (Rand_ZeroOne() < 0.5f)) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_19463, RCID_SLIPPY);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(19463), RCID_SLIPPY);
                                         } else if ((gActors[this->aiIndex].iwork[6] >= 3) && (Rand_ZeroOne() < 0.5f)) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_20311, RCID_SLIPPY);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20311), RCID_SLIPPY);
                                         } else {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9110, RCID_SLIPPY);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9110), RCID_SLIPPY);
                                         }
                                         gActors[this->aiIndex].iwork[2] = this->aiType;
                                         if ((gTeamHelpActor == NULL) || (gTeamShields[this->aiIndex] <= 50)) {
@@ -1771,11 +1771,11 @@ void ActorAllRange_Update(ActorAllRange* this) {
 
                                     case AI360_PEPPY:
                                         if ((gCurrentLevel == LEVEL_VENOM_2) && (Rand_ZeroOne() < 0.5f)) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_19464, RCID_PEPPY);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(19464), RCID_PEPPY);
                                         } else if ((gActors[this->aiIndex].iwork[6] >= 3) && (Rand_ZeroOne() < 0.5f)) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_20312, RCID_PEPPY);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(20312), RCID_PEPPY);
                                         } else {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9120, RCID_PEPPY);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9120), RCID_PEPPY);
                                         }
                                         gActors[this->aiIndex].iwork[2] = this->aiType;
                                         if ((gTeamHelpActor == NULL) || (gTeamShields[this->aiIndex] <= 50)) {
@@ -1786,25 +1786,25 @@ void ActorAllRange_Update(ActorAllRange* this) {
 
                                     case AI360_WOLF:
                                         if (gStarWolfTeamAlive[0] != 0) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9330, RCID_WOLF);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9330), RCID_WOLF);
                                         }
                                         break;
 
                                     case AI360_LEON:
                                         if (gStarWolfTeamAlive[1] != 0) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9340, RCID_LEON);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9340), RCID_LEON);
                                         }
                                         break;
 
                                     case AI360_PIGMA:
                                         if (gStarWolfTeamAlive[2] != 0) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9350, RCID_PIGMA);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9350), RCID_PIGMA);
                                         }
                                         break;
 
                                     case AI360_ANDREW:
                                         if (gStarWolfTeamAlive[3] != 0) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9360, RCID_ANDREW);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9360), RCID_ANDREW);
                                         }
                                         break;
                                 }
@@ -1812,27 +1812,27 @@ void ActorAllRange_Update(ActorAllRange* this) {
                                 switch (this->aiType) {
                                     case AI360_FALCO:
                                         if ((gCurrentLevel == LEVEL_FORTUNA) && (Rand_ZeroOne() < 0.5f)) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9211, RCID_FALCO);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9211), RCID_FALCO);
                                         } else {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9190, RCID_FALCO);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9190), RCID_FALCO);
                                         }
                                         gActors[this->aiIndex].iwork[2] = AI360_FALCO;
                                         break;
 
                                     case AI360_SLIPPY:
                                         if ((gCurrentLevel == LEVEL_FORTUNA) && (Rand_ZeroOne() < 0.5f)) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9212, RCID_SLIPPY);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9212), RCID_SLIPPY);
                                         } else {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9200, RCID_SLIPPY);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9200), RCID_SLIPPY);
                                         }
                                         gActors[this->aiIndex].iwork[2] = AI360_SLIPPY;
                                         break;
 
                                     case AI360_PEPPY:
                                         if ((gCurrentLevel == LEVEL_FORTUNA) && (Rand_ZeroOne() < 0.5f)) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9213, RCID_PEPPY);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9213), RCID_PEPPY);
                                         } else {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9210, RCID_PEPPY);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9210), RCID_PEPPY);
                                         }
                                         gActors[this->aiIndex].iwork[2] = AI360_PEPPY;
                                         break;
@@ -1841,16 +1841,16 @@ void ActorAllRange_Update(ActorAllRange* this) {
                                         if (gCurrentLevel != LEVEL_VENOM_2) {
                                             if (this->iwork[6] == 0) {
                                                 this->iwork[6] = 1;
-                                                ActorAllRange_PlayMessage(gMsg_ID_9289, RCID_WOLF);
+                                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9289), RCID_WOLF);
                                             } else if (this->iwork[4] > 150) {
                                                 if (Rand_ZeroOne() < 0.5f) {
                                                     this->iwork[4] = 0;
-                                                    ActorAllRange_PlayMessage(gMsg_ID_9290, RCID_WOLF);
+                                                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9290), RCID_WOLF);
                                                 } else {
-                                                    ActorAllRange_PlayMessage(gMsg_ID_2233, RCID_FALCO);
+                                                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(2233), RCID_FALCO);
                                                 }
                                             } else {
-                                                ActorAllRange_PlayMessage(gMsg_ID_9322, RCID_WOLF);
+                                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9322), RCID_WOLF);
                                             }
                                         }
                                         break;
@@ -1858,42 +1858,42 @@ void ActorAllRange_Update(ActorAllRange* this) {
                                     case AI360_LEON:
                                         if (gCurrentLevel == LEVEL_VENOM_2) {
                                             if ((Rand_ZeroOne() < 0.5f) && (this->aiIndex == AI360_FALCO)) {
-                                                ActorAllRange_PlayMessage(gMsg_ID_9323, RCID_LEON);
+                                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9323), RCID_LEON);
                                             } else {
-                                                ActorAllRange_PlayMessage(gMsg_ID_19451, RCID_LEON);
+                                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(19451), RCID_LEON);
                                             }
                                         } else if ((Rand_ZeroOne() < 0.5f) && (this->aiIndex == AI360_FALCO)) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9323, RCID_LEON);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9323), RCID_LEON);
                                         } else {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9300, RCID_LEON);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9300), RCID_LEON);
                                         }
                                         break;
 
                                     case AI360_PIGMA:
                                         if (gCurrentLevel == LEVEL_VENOM_2) {
                                             if ((Rand_ZeroOne() < 0.5f) && (this->aiIndex == AI360_PEPPY)) {
-                                                ActorAllRange_PlayMessage(gMsg_ID_9324, RCID_PIGMA);
+                                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9324), RCID_PIGMA);
                                             } else {
-                                                ActorAllRange_PlayMessage(gMsg_ID_19452, RCID_PIGMA);
+                                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(19452), RCID_PIGMA);
                                             }
                                         } else if ((Rand_ZeroOne() < 0.5f) && (this->aiIndex == AI360_PEPPY)) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9324, RCID_PIGMA);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9324), RCID_PIGMA);
                                         } else {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9310, RCID_PIGMA);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9310), RCID_PIGMA);
                                         }
                                         break;
 
                                     case AI360_ANDREW:
                                         if (gCurrentLevel == LEVEL_VENOM_2) {
                                             if ((Rand_ZeroOne() < 0.5f) && (this->aiIndex == AI360_SLIPPY)) {
-                                                ActorAllRange_PlayMessage(gMsg_ID_9325, RCID_ANDREW);
+                                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9325), RCID_ANDREW);
                                             } else {
-                                                ActorAllRange_PlayMessage(gMsg_ID_19453, RCID_ANDREW);
+                                                ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(19453), RCID_ANDREW);
                                             }
                                         } else if ((Rand_ZeroOne() < 0.5f) && (this->aiIndex == AI360_SLIPPY)) {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9325, RCID_ANDREW);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9325), RCID_ANDREW);
                                         } else {
-                                            ActorAllRange_PlayMessage(gMsg_ID_9320, RCID_ANDREW);
+                                            ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9320), RCID_ANDREW);
                                         }
                                         break;
                                 }
@@ -2247,16 +2247,16 @@ void ActorAllRange_Update(ActorAllRange* this) {
         if ((this->iwork[1] == 0) && (gActors[0].state == STATE360_2) && (gRadioState == 0)) {
             switch (this->aiType) {
                 case AI360_FALCO:
-                    ActorAllRange_PlayMessage(gMsg_ID_9220, RCID_FALCO);
+                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9220), RCID_FALCO);
                     break;
                 case AI360_SLIPPY:
-                    ActorAllRange_PlayMessage(gMsg_ID_9230, RCID_SLIPPY);
+                    ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9230), RCID_SLIPPY);
                     break;
                 case AI360_PEPPY:
                     if ((Rand_ZeroOne() < 0.1f) && (gCurrentLevel == LEVEL_KATINA)) {
-                        ActorAllRange_PlayMessage(gMsg_ID_18150, RCID_PEPPY);
+                        ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(18150), RCID_PEPPY);
                     } else {
-                        ActorAllRange_PlayMessage(gMsg_ID_9240, RCID_PEPPY);
+                        ActorAllRange_PlayMessage(RADIO_MESSAGE_ID(9240), RCID_PEPPY);
                     }
                     break;
             }

@@ -1,0 +1,203 @@
+# EU French Versus menu: EU draw calls and tables; shared names verified against EN objects.
+:config:
+  segments:
+  - - 12
+    - 13337152
+  header:
+    code:
+    - '#include "assets/ast_vs_menu_fr.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aEuVsFrLabelTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 24
+  height: 7
+  offset: 201326592
+  symbol: aEuVsFrLabelTex
+aEuVsFrPlayerTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 64
+  height: 9
+  offset: 201326768
+  symbol: aEuVsFrPlayerTex
+aEuVsFrMatch0Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 40
+  height: 12
+  offset: 201327344
+  symbol: aEuVsFrMatch0Tex
+aEuVsFrMatch1Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 40
+  height: 12
+  offset: 201327824
+  symbol: aEuVsFrMatch1Tex
+aEuVsFrMatch2Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 40
+  height: 12
+  offset: 201328304
+  symbol: aEuVsFrMatch2Tex
+aEuVsFrPromptTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 56
+  height: 11
+  offset: 201328784
+  symbol: aEuVsFrPromptTex
+aEuVsFrCorneriaTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 56
+  height: 10
+  offset: 201329408
+  symbol: aEuVsFrCorneriaTex
+aEuVsFrSectorZTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 64
+  height: 10
+  offset: 201329968
+  symbol: aEuVsFrSectorZTex
+aEuVsFrKatinaTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 48
+  height: 10
+  offset: 201330608
+  symbol: aEuVsFrKatinaTex
+aEuVsFrCourseTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 56
+  height: 9
+  offset: 201331088
+  symbol: aEuVsFrCourseTex
+aEuVsFrModeTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 56
+  height: 9
+  offset: 201331600
+  symbol: aEuVsFrModeTex
+aEuVsFrChoice0Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 40
+  height: 10
+  offset: 201332112
+  symbol: aEuVsFrChoice0Tex
+aEuVsFrChoice1Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 40
+  height: 10
+  offset: 201332512
+  symbol: aEuVsFrChoice1Tex
+aEuVsFrChoice2Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 40
+  height: 10
+  offset: 201332912
+  symbol: aEuVsFrChoice2Tex
+aEuVsFrChoice3Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 40
+  height: 11
+  offset: 201333312
+  symbol: aEuVsFrChoice3Tex
+aEuVsFrChoice4Tex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 40
+  height: 10
+  offset: 201333760
+  symbol: aEuVsFrChoice4Tex
+aEuVsFr_aVsFoxNameTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 56
+  height: 8
+  offset: 201334160
+  symbol: aEuVsFr_aVsFoxNameTex
+  tlut: 201334608
+aEuVsFr_aVsFoxNameTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 18
+  offset: 201334608
+  symbol: aEuVsFr_aVsFoxNameTLUT
+aEuVsFr_aVsPeppyNameTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 48
+  height: 10
+  offset: 201334656
+  symbol: aEuVsFr_aVsPeppyNameTex
+  tlut: 201335136
+aEuVsFr_aVsPeppyNameTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 18
+  offset: 201335136
+  symbol: aEuVsFr_aVsPeppyNameTLUT
+aEuVsFr_aVsSlippyNameTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 56
+  height: 10
+  offset: 201335184
+  symbol: aEuVsFr_aVsSlippyNameTex
+  tlut: 201335744
+aEuVsFr_aVsSlippyNameTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 18
+  offset: 201335744
+  symbol: aEuVsFr_aVsSlippyNameTLUT
+aEuVsFr_aVsFalcoNameTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 48
+  height: 8
+  offset: 201335792
+  symbol: aEuVsFr_aVsFalcoNameTex
+  tlut: 201336176
+aEuVsFr_aVsFalcoNameTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 18
+  offset: 201336176
+  symbol: aEuVsFr_aVsFalcoNameTLUT

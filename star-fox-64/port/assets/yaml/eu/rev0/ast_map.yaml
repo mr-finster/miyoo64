@@ -1,0 +1,964 @@
+# EU map bank: complete validated US/EU ranges; see M2.12-STATUS.md.
+:config:
+  segments:
+  - - 6
+    - 12413952
+  header:
+    code:
+    - '#include "assets/ast_map.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aMapPrologueTextFadeTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100663296
+  width: 8
+  height: 16
+  ctype: u8
+  symbol: aMapPrologueTextFadeTex
+aMapVenomCloudTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100663424
+  width: 96
+  height: 96
+  ctype: u8
+  symbol: aMapVenomCloudTex
+aMapOptionBgTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100672640
+  width: 32
+  height: 32
+  ctype: u8
+  symbol: aMapOptionBgTex
+aMapSectorXDL:
+  type: GFX
+  offset: 100673664
+  symbol: aMapSectorXDL
+aMapSectorXTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100673808
+  width: 32
+  height: 32
+  ctype: u16
+  symbol: aMapSectorXTex
+aMapSectorYDL:
+  type: GFX
+  offset: 100675856
+  symbol: aMapSectorYDL
+aMapSectorYTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100676000
+  width: 32
+  height: 32
+  ctype: u16
+  symbol: aMapSectorYTex
+aMapMedalDL:
+  type: GFX
+  offset: 100678048
+  symbol: aMapMedalDL
+aMapMedalTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100678304
+  symbol: aMapMedalTex
+  tlut: 100680352
+aMapMedalTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 144
+  offset: 100680352
+  symbol: aMapMedalTLUT
+aMapArwingIconTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 16
+  offset: 100680640
+  symbol: aMapArwingIconTex
+  tlut: 100680768
+aMapArwingIconTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 8
+  offset: 100680768
+  symbol: aMapArwingIconTLUT
+aMapXTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 7
+  offset: 100680784
+  symbol: aMapXTex
+  tlut: 100680840
+aMapXTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 5
+  offset: 100680840
+  symbol: aMapXTLUT
+aMapCursorDL:
+  type: GFX
+  offset: 100680864
+  symbol: aMapCursorDL
+aMapCursorTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 16
+  offset: 100681112
+  symbol: aMapCursorTex
+  tlut: 100681240
+aMapCursorTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 12
+  offset: 100681240
+  symbol: aMapCursorTLUT
+aMapArea6DL:
+  type: GFX
+  offset: 100681264
+  symbol: aMapArea6DL
+aMapArea6Tex1:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 32
+  height: 32
+  offset: 100686432
+  symbol: aMapArea6Tex1
+  tlut: 100686944
+aMapArea6Tex1TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100686944
+  symbol: aMapArea6Tex1TLUT
+aMapArea6Tex2:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 16
+  offset: 100683944
+  symbol: aMapArea6Tex2
+  tlut: 100684072
+aMapArea6Tex2TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100684072
+  symbol: aMapArea6Tex2TLUT
+aMapArea6ShipDL:
+  type: GFX
+  offset: 100684112
+  symbol: aMapArea6ShipDL
+aMapArea6Tex3:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 16
+  offset: 100686976
+  symbol: aMapArea6Tex3
+  tlut: 100687104
+aMapArea6Tex3TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100687104
+  symbol: aMapArea6Tex3TLUT
+aMapArea6Tex4:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 16
+  offset: 100687136
+  symbol: aMapArea6Tex4
+  tlut: 100687264
+aMapArea6Tex4TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100687264
+  symbol: aMapArea6Tex4TLUT
+aMapArea6Tex5:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 16
+  offset: 100687296
+  symbol: aMapArea6Tex5
+  tlut: 100687424
+aMapArea6Tex5TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100687424
+  symbol: aMapArea6Tex5TLUT
+aMapSectorZDL:
+  type: GFX
+  offset: 100687456
+  symbol: aMapSectorZDL
+aMapSectorZTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100687600
+  width: 32
+  height: 32
+  ctype: u16
+  symbol: aMapSectorZTex
+aMapAquasTex:
+  type: TEXTURE
+  format: CI8
+  offset: 100689648
+  width: 96
+  height: 96
+  ctype: u8
+  symbol: aMapAquasTex
+  tlut: 100698864
+aMapAquasTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 80
+  offset: 100698864
+  symbol: aMapAquasTLUT
+aMapVenomTex:
+  type: TEXTURE
+  format: CI8
+  offset: 100699024
+  width: 96
+  height: 96
+  ctype: u8
+  symbol: aMapVenomTex
+  tlut: 100708240
+aMapVenomTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 88
+  offset: 100708240
+  symbol: aMapVenomTLUT
+aMapCorneriaTex:
+  type: TEXTURE
+  format: CI8
+  offset: 100708416
+  width: 96
+  height: 96
+  ctype: u8
+  symbol: aMapCorneriaTex
+  tlut: 100717632
+aMapCorneriaTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 112
+  offset: 100717632
+  symbol: aMapCorneriaTLUT
+aMapFortunaTex:
+  type: TEXTURE
+  format: CI8
+  offset: 100717856
+  width: 96
+  height: 96
+  ctype: u8
+  symbol: aMapFortunaTex
+  tlut: 100727072
+aMapFortunaTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 88
+  offset: 100727072
+  symbol: aMapFortunaTLUT
+aMapKatinaTex:
+  type: TEXTURE
+  format: CI8
+  offset: 100727248
+  width: 96
+  height: 96
+  ctype: u8
+  symbol: aMapKatinaTex
+  tlut: 100736464
+aMapKatinaTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 88
+  offset: 100736464
+  symbol: aMapKatinaTLUT
+aMapMacbethTex:
+  type: TEXTURE
+  format: CI8
+  offset: 100736640
+  width: 96
+  height: 96
+  ctype: u8
+  symbol: aMapMacbethTex
+  tlut: 100745856
+aMapMacbethTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 72
+  offset: 100745856
+  symbol: aMapMacbethTLUT
+aMapTitaniaTex:
+  type: TEXTURE
+  format: CI8
+  offset: 100746000
+  width: 96
+  height: 96
+  ctype: u8
+  symbol: aMapTitaniaTex
+  tlut: 100755216
+aMapTitaniaTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 56
+  offset: 100755216
+  symbol: aMapTitaniaTLUT
+aMapZonessTex:
+  type: TEXTURE
+  format: CI8
+  offset: 100755328
+  width: 96
+  height: 96
+  ctype: u8
+  symbol: aMapZonessTex
+  tlut: 100764544
+aMapZonessTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 56
+  offset: 100764544
+  symbol: aMapZonessTLUT
+aMapRadioCharFalcoTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100764656
+  width: 28
+  height: 28
+  ctype: u16
+  symbol: aMapRadioCharFalcoTex
+aMapRadioCharPeppyTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100766224
+  width: 28
+  height: 28
+  ctype: u16
+  symbol: aMapRadioCharPeppyTex
+aMapPrologue3Tex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100767792
+  width: 96
+  height: 52
+  ctype: u16
+  symbol: aMapPrologue3Tex
+aMapPrologue2Tex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100777776
+  width: 96
+  height: 52
+  ctype: u16
+  symbol: aMapPrologue2Tex
+aMapPrologue6Tex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100787760
+  width: 96
+  height: 52
+  ctype: u16
+  symbol: aMapPrologue6Tex
+aMapPrologue4Tex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100797744
+  width: 96
+  height: 52
+  ctype: u16
+  symbol: aMapPrologue4Tex
+aMapPrologue7Tex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100807728
+  width: 96
+  height: 52
+  ctype: u16
+  symbol: aMapPrologue7Tex
+aMapPrologue5Tex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100817712
+  width: 96
+  height: 52
+  ctype: u16
+  symbol: aMapPrologue5Tex
+aMapPrologue1Tex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100827696
+  width: 96
+  height: 52
+  ctype: u16
+  symbol: aMapPrologue1Tex
+aMapRadioCharSlippyTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100837680
+  width: 28
+  height: 28
+  ctype: u16
+  symbol: aMapRadioCharSlippyTex
+aMapWhiteSquareTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100839248
+  width: 8
+  height: 8
+  ctype: u16
+  symbol: aMapWhiteSquareTex
+aMapBriefingFoxTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100839376
+  width: 92
+  height: 51
+  ctype: u16
+  symbol: aMapBriefingFoxTex
+aMapBriefingFoxTalkTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100848768
+  width: 32
+  height: 34
+  ctype: u16
+  symbol: aMapBriefingFoxTalkTex
+aMapPathBoxTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100850944
+  width: 24
+  height: 24
+  ctype: u16
+  symbol: aMapPathBoxTex
+aMapPlanetExplosionDL:
+  type: GFX
+  offset: 100852096
+  symbol: aMapPlanetExplosionDL
+aMapPlanetExplosionTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100852248
+  width: 32
+  height: 32
+  ctype: u8
+  symbol: aMapPlanetExplosionTex
+aMapVenomCloudDL:
+  type: GFX
+  offset: 100853280
+  symbol: aMapVenomCloudDL
+aMapVenomCloud1DestTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100853552
+  width: 64
+  height: 32
+  ctype: u8
+  symbol: aMapVenomCloud1DestTex
+aMapVenomCloud2DestTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100855600
+  width: 64
+  height: 32
+  ctype: u8
+  symbol: aMapVenomCloud2DestTex
+aMapVenomCloud1SrcTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100857648
+  width: 64
+  height: 64
+  ctype: u8
+  symbol: aMapVenomCloud1SrcTex
+aMapExplosion4DL:
+  type: GFX
+  offset: 100861744
+  symbol: aMapExplosion4DL
+aMapExplosion4Tex:
+  type: TEXTURE
+  format: CI8
+  offset: 100861944
+  width: 16
+  height: 16
+  ctype: u8
+  symbol: aMapExplosion4Tex
+  tlut: 100755216
+aMapExplosion4TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 32
+  offset: 100862200
+  symbol: aMapExplosion4TLUT
+aMapExplosion3DL:
+  type: GFX
+  offset: 100862272
+  symbol: aMapExplosion3DL
+aMapExplosion3Tex:
+  type: TEXTURE
+  format: CI8
+  offset: 100862472
+  width: 16
+  height: 16
+  ctype: u8
+  symbol: aMapExplosion3Tex
+  tlut: 100862728
+aMapExplosion3TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 80
+  offset: 100862728
+  symbol: aMapExplosion3TLUT
+aMapExplosion2DL:
+  type: GFX
+  offset: 100862896
+  symbol: aMapExplosion2DL
+aMapExplosion2Tex:
+  type: TEXTURE
+  format: CI8
+  offset: 100863096
+  width: 16
+  height: 16
+  ctype: u8
+  symbol: aMapExplosion2Tex
+  tlut: 100863352
+aMapExplosion2TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 160
+  offset: 100863352
+  symbol: aMapExplosion2TLUT
+aMapExplosion1DL:
+  type: GFX
+  offset: 100863680
+  symbol: aMapExplosion1DL
+aMapExplosion1Tex:
+  type: TEXTURE
+  format: CI8
+  offset: 100863880
+  width: 16
+  height: 16
+  ctype: u8
+  symbol: aMapExplosion1Tex
+  tlut: 100864136
+aMapExplosion1TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 136
+  offset: 100864136
+  symbol: aMapExplosion1TLUT
+aMapArwingDL:
+  type: GFX
+  offset: 100864416
+  symbol: aMapArwingDL
+ast_map_seg6_vtx_4AD50:
+  type: VTX
+  offset: 100865280
+  count: 124
+  symbol: ast_map_seg6_vtx_4AD50
+aMapArwingTex2:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 16
+  offset: 100867264
+  symbol: aMapArwingTex2
+  tlut: 100867392
+aMapArwingTex2TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100867392
+  symbol: aMapArwingTex2TLUT
+aMapArwingTex3:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 16
+  offset: 100867424
+  symbol: aMapArwingTex3
+  tlut: 100867552
+aMapArwingTex3TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100867552
+  symbol: aMapArwingTex3TLUT
+aMapArwingTex1:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100867584
+  width: 8
+  height: 16
+  ctype: u16
+  symbol: aMapArwingTex1
+aMapBolseDL:
+  type: GFX
+  offset: 100867840
+  symbol: aMapBolseDL
+aMapBolseTex1:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 32
+  height: 32
+  offset: 100869112
+  symbol: aMapBolseTex1
+  tlut: 100869112
+aMapBolseTex1TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100869624
+  symbol: aMapBolseTex1TLUT
+aMapBolseTex2:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 32
+  height: 32
+  offset: 100869656
+  symbol: aMapBolseTex2
+  tlut: 100870168
+aMapBolseTex2TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100870168
+  symbol: aMapBolseTex2TLUT
+aMapBolseTex3:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 32
+  height: 32
+  offset: 100870200
+  symbol: aMapBolseTex3
+  tlut: 100870712
+aMapBolseTex3TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100870712
+  symbol: aMapBolseTex3TLUT
+aMapBolseTex4:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 16
+  offset: 100870744
+  symbol: aMapBolseTex4
+  tlut: 100870872
+aMapBolseTex4TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100870872
+  symbol: aMapBolseTex4TLUT
+aMapTvScreenGlowDL:
+  type: GFX
+  offset: 100870912
+  symbol: aMapTvScreenGlowDL
+aMapTvScreenGlowTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100871280
+  width: 8
+  height: 16
+  ctype: u8
+  symbol: aMapTvScreenGlowTex
+aMapTitaniaRings1DL:
+  type: GFX
+  offset: 100871408
+  symbol: aMapTitaniaRings1DL
+aMapTitaniaRings1Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 100871560
+  width: 32
+  height: 64
+  ctype: u8
+  symbol: aMapTitaniaRings1Tex
+aMapTitaniaRings2DL:
+  type: GFX
+  offset: 100873616
+  symbol: aMapTitaniaRings2DL
+aMapTitaniaRings2Tex:
+  type: TEXTURE
+  format: IA8
+  offset: 100873768
+  width: 32
+  height: 64
+  ctype: u8
+  symbol: aMapTitaniaRings2Tex
+aMapPlanetClearStarDL:
+  type: GFX
+  offset: 100875824
+  symbol: aMapPlanetClearStarDL
+aMapPlanetClearStarTex:
+  type: TEXTURE
+  format: IA8
+  offset: 100875960
+  width: 32
+  height: 32
+  ctype: u8
+  symbol: aMapPlanetClearStarTex
+aMapSolarDL:
+  type: GFX
+  offset: 100876992
+  symbol: aMapSolarDL
+aMapSolarTex1:
+  type: TEXTURE
+  format: IA8
+  offset: 100877520
+  width: 128
+  height: 32
+  ctype: u8
+  symbol: aMapSolarTex1
+aMapSolarTex2:
+  type: TEXTURE
+  format: IA8
+  offset: 100881616
+  width: 128
+  height: 32
+  ctype: u8
+  symbol: aMapSolarTex2
+aMapSolarTex3:
+  type: TEXTURE
+  format: IA8
+  offset: 100885712
+  width: 128
+  height: 32
+  ctype: u8
+  symbol: aMapSolarTex3
+aMapSolarTex4:
+  type: TEXTURE
+  format: IA8
+  offset: 100889808
+  width: 128
+  height: 32
+  ctype: u8
+  symbol: aMapSolarTex4
+aMapGralPepperFace2DL:
+  type: GFX
+  offset: 100893904
+  symbol: aMapGralPepperFace2DL
+aMapGralPepperFace2Tex4:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100894416
+  width: 64
+  height: 32
+  ctype: u16
+  symbol: aMapGralPepperFace2Tex4
+aMapGralPepperFace2Tex1:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100898512
+  width: 64
+  height: 32
+  ctype: u16
+  symbol: aMapGralPepperFace2Tex1
+aMapGralPepperFace2Tex2:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100902608
+  width: 64
+  height: 32
+  ctype: u16
+  symbol: aMapGralPepperFace2Tex2
+aMapGralPepperFace2Tex3:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100906704
+  width: 64
+  height: 32
+  ctype: u16
+  symbol: aMapGralPepperFace2Tex3
+aMapGralPepperFace1DL:
+  type: GFX
+  offset: 100910800
+  symbol: aMapGralPepperFace1DL
+aMapGralPepperFace1Tex1:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100911312
+  width: 64
+  height: 32
+  ctype: u16
+  symbol: aMapGralPepperFace1Tex1
+aMapGralPepperFace1Tex2:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100915408
+  width: 64
+  height: 32
+  ctype: u16
+  symbol: aMapGralPepperFace1Tex2
+aMapGralPepperFace1Tex3:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100919504
+  width: 64
+  height: 32
+  ctype: u16
+  symbol: aMapGralPepperFace1Tex3
+aMapGralPepperFace1Tex4:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100923600
+  width: 64
+  height: 32
+  ctype: u16
+  symbol: aMapGralPepperFace1Tex4
+aMapGralPepperFaceBottomDL:
+  type: GFX
+  offset: 100927696
+  symbol: aMapGralPepperFaceBottomDL
+aMapGralPepperFaceBottomTex1:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100927968
+  width: 64
+  height: 32
+  ctype: u16
+  symbol: aMapGralPepperFaceBottomTex1
+aMapGralPepperFaceBottomTex2:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100932064
+  width: 64
+  height: 32
+  ctype: u16
+  symbol: aMapGralPepperFaceBottomTex2
+aMapPlanetShadowDL:
+  type: GFX
+  offset: 100936160
+  symbol: aMapPlanetShadowDL
+aMapPlanetShadowTex1:
+  type: TEXTURE
+  format: IA8
+  offset: 100937152
+  width: 64
+  height: 32
+  ctype: u8
+  symbol: aMapPlanetShadowTex1
+aMapPlanetShadowTex2:
+  type: TEXTURE
+  format: IA8
+  offset: 100939200
+  width: 64
+  height: 32
+  ctype: u8
+  symbol: aMapPlanetShadowTex2
+aMapPlanetShadowTex3:
+  type: TEXTURE
+  format: IA8
+  offset: 100941248
+  width: 64
+  height: 32
+  ctype: u8
+  symbol: aMapPlanetShadowTex3
+aMapPlanetShadowTex4:
+  type: TEXTURE
+  format: IA8
+  offset: 100943296
+  width: 64
+  height: 32
+  ctype: u8
+  symbol: aMapPlanetShadowTex4
+aMapPlanetShadowTex5:
+  type: TEXTURE
+  format: IA8
+  offset: 100945344
+  width: 64
+  height: 32
+  ctype: u8
+  symbol: aMapPlanetShadowTex5
+aMapPlanetShadowTex6:
+  type: TEXTURE
+  format: IA8
+  offset: 100947392
+  width: 64
+  height: 32
+  ctype: u8
+  symbol: aMapPlanetShadowTex6
+aMapPlanetShadowTex7:
+  type: TEXTURE
+  format: IA8
+  offset: 100949440
+  width: 64
+  height: 32
+  ctype: u8
+  symbol: aMapPlanetShadowTex7
+aMapPlanetShadowTex8:
+  type: TEXTURE
+  format: IA8
+  offset: 100951488
+  width: 64
+  height: 32
+  ctype: u8
+  symbol: aMapPlanetShadowTex8
+aMapMeteorDL:
+  type: GFX
+  offset: 100953536
+  symbol: aMapMeteorDL
+aMapMeteorTex:
+  type: TEXTURE
+  format: RGBA16
+  offset: 100953672
+  width: 32
+  height: 32
+  ctype: u16
+  symbol: aMapMeteorTex

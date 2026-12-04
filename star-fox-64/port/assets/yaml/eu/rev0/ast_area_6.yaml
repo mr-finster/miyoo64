@@ -1,0 +1,564 @@
+# EU title graphics from D_800D2964; remaining data wordwise compared with relocated segment pointers.
+:config:
+  segments:
+  - - 6
+    - 10461600
+  header:
+    code:
+    - '#include "assets/ast_area_6.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+    - '#include "sf64level.h"'
+    - '#include "sf64event.h"'
+    - '#include "sf64player.h"'
+    - '#include "sf64audio_external.h"'
+    - '#include "sf64mesg.h"'
+aA6TitleCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 120
+  height: 28
+  offset: 100663296
+  symbol: aA6TitleCardTex
+aA6AndPortrait1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100672768
+  symbol: aA6AndPortrait1Tex
+aA6AndPortrait2Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100676640
+  symbol: aA6AndPortrait2Tex
+aA6CaimanPortrait1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100680512
+  symbol: aA6CaimanPortrait1Tex
+aA6CaimanPortrait2Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100684384
+  symbol: aA6CaimanPortrait2Tex
+aA6BossPortrait1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100688256
+  symbol: aA6BossPortrait1Tex
+aA6BossPortrait2Tex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100692128
+  symbol: aA6BossPortrait2Tex
+aA6TurretModeRadarTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 48
+  height: 44
+  offset: 100696000
+  symbol: aA6TurretModeRadarTex
+  tlut: 100697056
+aA6TurretModeRadarMarkTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 4
+  offset: 100697056
+  symbol: aA6TurretModeRadarMarkTLUT
+aA6GorgonSkelTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100704952
+  symbol: aA6GorgonSkelTex1
+aA6GorgonSkelTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100705464
+  symbol: aA6GorgonSkelTex2
+aA6GorgonSkelTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100705976
+  symbol: aA6GorgonSkelTex3
+aA6GorgonSkelTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100706488
+  symbol: aA6GorgonSkelTex4
+aA6GorgonSkelTex5:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 16
+  offset: 100708536
+  symbol: aA6GorgonSkelTex5
+aA6UmbraStationTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100709560
+  symbol: aA6UmbraStationTex2
+aA6UmbraStationDL:
+  type: GFX
+  offset: 100727392
+  symbol: aA6UmbraStationDL
+aA6ShipGenericTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 16
+  offset: 100730248
+  symbol: aA6ShipGenericTex
+aA6UmbraStationTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100731272
+  symbol: aA6UmbraStationTex1
+aA6GorgonTentacleClawDL:
+  type: GFX
+  offset: 100731792
+  symbol: aA6GorgonTentacleClawDL
+aA6GorgonSkelTex6:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100733424
+  symbol: aA6GorgonSkelTex6
+aA6GorgonSkelTex7:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100738088
+  symbol: aA6GorgonSkelTex7
+aA6GorgonSkelTex8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 16
+  offset: 100740136
+  symbol: aA6GorgonSkelTex8
+aA6GorgonSkelTex9:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100741160
+  symbol: aA6GorgonSkelTex9
+aA6GorgonSkelTex10:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 100741672
+  symbol: aA6GorgonSkelTex10
+aA6GorgonCoreShieldDL:
+  type: GFX
+  offset: 100741808
+  symbol: aA6GorgonCoreShieldDL
+aA6GorgonCoreShieldTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100742888
+  symbol: aA6GorgonCoreShieldTex
+aA6GorgonLaserDL:
+  type: GFX
+  offset: 100744944
+  symbol: aA6GorgonLaserDL
+aA6GorgonLaserTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100745696
+  symbol: aA6GorgonLaserTex
+aA6HarlockFrigateDL:
+  type: GFX
+  offset: 100746208
+  symbol: aA6HarlockFrigateDL
+aA6HarlockFrigateTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100750968
+  symbol: aA6HarlockFrigateTex2
+aA6GenericTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100753016
+  symbol: aA6GenericTex1
+aA6HarlockFrigateTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100755064
+  symbol: aA6HarlockFrigateTex1
+aA6HarlockFrigateTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100757112
+  symbol: aA6HarlockFrigateTex3
+aA6UnusedTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100759160
+  symbol: aA6UnusedTex2
+aA6GorgonTentacleLimbDL:
+  type: GFX
+  offset: 100759680
+  symbol: aA6GorgonTentacleLimbDL
+aA6ZeramClassCruiserDL:
+  type: GFX
+  offset: 100760368
+  symbol: aA6ZeramClassCruiserDL
+aA6ZeramClassCruiserTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100764352
+  symbol: aA6ZeramClassCruiserTex1
+aA6ZeramClassCruiserTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100766400
+  symbol: aA6ZeramClassCruiserTex2
+aA6ZeramClassCruiserTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100766912
+  symbol: aA6ZeramClassCruiserTex3
+aA6ZeramClassCruiserTex5:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100767424
+  symbol: aA6ZeramClassCruiserTex5
+aA6ZeramClassCruiserTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100767936
+  symbol: aA6ZeramClassCruiserTex4
+aA6UnusedDL1:
+  type: GFX
+  offset: 100769984
+  symbol: aA6UnusedDL1
+aA6UnusedTex1:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 16
+  height: 16
+  offset: 100770200
+  symbol: aA6UnusedTex1
+  tlut: 100770328
+aA6UnusedTex1TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 8
+  offset: 100770328
+  symbol: aA6UnusedTex1TLUT
+aA6GorgonAnim:
+  type: SF64:ANIM
+  offset: 100770612
+  symbol: aA6GorgonAnim
+aA6GorgonSkel:
+  type: SF64:SKELETON
+  offset: 100771136
+  symbol: aA6GorgonSkel
+aA6NinjinMissileDL:
+  type: GFX
+  offset: 100771216
+  symbol: aA6NinjinMissileDL
+aA6NinjinMissileTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100772560
+  symbol: aA6NinjinMissileTex2
+aA6RocketTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100773072
+  symbol: aA6RocketTex1
+aA6NinjinMissileTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100773584
+  symbol: aA6NinjinMissileTex1
+aA6RocketDL:
+  type: GFX
+  offset: 100774096
+  symbol: aA6RocketDL
+aA6RocketTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100775104
+  symbol: aA6RocketTex2
+aA6RocketTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100775616
+  symbol: aA6RocketTex4
+aA6RocketTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100776128
+  symbol: aA6RocketTex3
+aA6SpaceMineDL:
+  type: GFX
+  offset: 100776640
+  symbol: aA6SpaceMineDL
+aA6SpaceMineTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100776896
+  symbol: aA6SpaceMineTex
+aA6UnusedOrbDL:
+  type: GFX
+  offset: 100778944
+  symbol: aA6UnusedOrbDL
+aA6UnusedOrbTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100779080
+  symbol: aA6UnusedOrbTex
+aA6GorgonCoreDL:
+  type: GFX
+  offset: 100781136
+  symbol: aA6GorgonCoreDL
+aA6GorgonCoreTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100781272
+  symbol: aA6GorgonCoreTex
+aA6BackdropDL:
+  type: GFX
+  offset: 100783328
+  symbol: aA6BackdropDL
+aA6BackdropTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100784320
+  symbol: aA6BackdropTex1
+aA6BackdropTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100788416
+  symbol: aA6BackdropTex2
+aA6BackdropTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100792512
+  symbol: aA6BackdropTex3
+aA6BackdropTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100796608
+  symbol: aA6BackdropTex4
+aA6BackdropTex5:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100800704
+  symbol: aA6BackdropTex5
+aA6BackdropTex6:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100804800
+  symbol: aA6BackdropTex6
+aA6BackdropTex7:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100808896
+  symbol: aA6BackdropTex7
+aA6BackdropTex8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100812992
+  symbol: aA6BackdropTex8
+aA6EnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 100817088
+  symbol: aA6EnvSetup
+aA6LevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100817156
+  symbol: aA6LevelObjects
+aA6EventScript:
+  type: SF64:SCRIPT
+  offset: 100833520
+  symbol: aA6EventScript
+aA6UmbraStationHitbox:
+  type: SF64:HITBOX
+  offset: 100833920
+  symbol: aA6UmbraStationHitbox
+aA6HarlockFrigateHitbox:
+  type: SF64:HITBOX
+  offset: 100834292
+  symbol: aA6HarlockFrigateHitbox
+aA6ZeramClassCruiserHitbox:
+  type: SF64:HITBOX
+  offset: 100834368
+  symbol: aA6ZeramClassCruiserHitbox
+aA6GorgonHitbox:
+  type: SF64:HITBOX
+  offset: 100834804
+  symbol: aA6GorgonHitbox
+aA6GorgonCoverHitbox:
+  type: SF64:HITBOX
+  offset: 100835096
+  symbol: aA6GorgonCoverHitbox
+aLevelUnkEnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 100835584
+  symbol: aLevelUnkEnvSetup
+aA6Unk4LevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100835652
+  symbol: aA6Unk4LevelObjects
+aA6Unk4EventScript:
+  type: SF64:SCRIPT
+  offset: 100836252
+  symbol: aA6Unk4EventScript
+aArea6EuTitleATex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 104
+  height: 28
+  offset: 100666656
+  symbol: aArea6EuTitleATex
+aArea6EuTitleBTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 128
+  height: 25
+  offset: 100669568
+  symbol: aArea6EuTitleBTex

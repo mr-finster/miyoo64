@@ -392,10 +392,10 @@ void Ending_8018845C(void) {
 
     switch (gCsFrameCount) {
         case 10:
-            Radio_PlayMessage(gMsg_ID_21010, RCID_GEN_PEPPER_TITLE);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(21010), RCID_GEN_PEPPER_TITLE);
             break;
         case 110:
-            Radio_PlayMessage(gMsg_ID_21020, RCID_GEN_PEPPER_TITLE);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(21020), RCID_GEN_PEPPER_TITLE);
             break;
     }
 
@@ -586,7 +586,7 @@ void Ending_80189108(void) {
             gHideRadio = true;
             switch (gCsFrameCount) {
                 case 30:
-                    Radio_PlayMessage(gMsg_ID_21030, RCID_FOX);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(21030), RCID_FOX);
                     break;
                 case 60:
                     D_ending_80196F94 = 20;
@@ -632,7 +632,7 @@ void Ending_80189108(void) {
         case 1:
             gHideRadio = false;
             if (gCsFrameCount == 20) {
-                Radio_PlayMessage(gMsg_ID_21050, RCID_ROB64_TITLE);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(21050), RCID_ROB64_TITLE);
             }
             if (gCsFrameCount == 130) {
                 D_ending_80196D08[4].unk_34 = 0;
@@ -646,7 +646,7 @@ void Ending_80189108(void) {
             gHideRadio = true;
             switch (gCsFrameCount) {
                 case 20:
-                    Radio_PlayMessage(gMsg_ID_21060, RCID_FOX);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(21060), RCID_FOX);
                     break;
                 case 80:
                     gFillScreenAlphaTarget = 255;

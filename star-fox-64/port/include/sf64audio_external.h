@@ -25,6 +25,9 @@ void Audio_SetAudioSpec(u8 unused, u16 specParam);
 void AudioLoad_Init(void);
 void Audio_dummy_80016A50(void);
 void Audio_InitSounds(void);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+void Audio_SetVoiceLanguage(u8 language);
+#endif
 void Audio_Update(void);
 SPTask* AudioThread_CreateTask(void);
 void AudioThread_PreNMIReset(void);

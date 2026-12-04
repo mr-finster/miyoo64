@@ -2058,7 +2058,7 @@ void Player_CollisionCheck(Player* player) {
                                     actor->work_046 = 2;
                                     gRingPassCount++;
                                     if (gRingPassCount == 3) {
-                                        Radio_PlayMessage(gMsg_ID_5504, RCID_FALCO);
+                                        Radio_PlayMessage(RADIO_MESSAGE_ID(5504), RCID_FALCO);
                                     }
                                     AUDIO_PLAY_SFX(gWarpRingSfx[gRingPassCount], gPlayer[0].sfxSource, 0);
                                     AUDIO_PLAY_SFX(NA_SE_RING_PASS, gDefaultSfxSource, 4);
@@ -5691,23 +5691,23 @@ void Player_LowHealthMsg(Player* player) {
                 switch (teamId) {
                     case 1:
                         if (Rand_ZeroOne() < 0.5f) {
-                            Radio_PlayMessage(gMsg_ID_20306, RCID_FALCO);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(20306), RCID_FALCO);
                         } else {
-                            Radio_PlayMessage(gMsg_ID_20309, RCID_FALCO);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(20309), RCID_FALCO);
                         }
                         break;
                     case 2:
                         if (Rand_ZeroOne() < 0.5f) {
-                            Radio_PlayMessage(gMsg_ID_20305, RCID_SLIPPY);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(20305), RCID_SLIPPY);
                         } else {
-                            Radio_PlayMessage(gMsg_ID_20308, RCID_SLIPPY);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(20308), RCID_SLIPPY);
                         }
                         break;
                     case 3:
                         if (Rand_ZeroOne() < 0.5f) {
-                            Radio_PlayMessage(gMsg_ID_20304, RCID_PEPPY);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(20304), RCID_PEPPY);
                         } else {
-                            Radio_PlayMessage(gMsg_ID_20307, RCID_PEPPY);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(20307), RCID_PEPPY);
                         }
                         break;
                 }

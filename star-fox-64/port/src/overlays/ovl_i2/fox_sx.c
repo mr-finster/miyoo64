@@ -32,7 +32,7 @@ void SectorX_8018F030(void) {
             slippy->iwork[11] = 1;
             slippy->aiType = AI360_SLIPPY;
             Object_SetInfo(&slippy->info, slippy->obj.id);
-            Radio_PlayMessage(gMsg_ID_5475, RCID_SLIPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(5475), RCID_SLIPPY);
             break;
         }
     }
@@ -106,7 +106,7 @@ void SectorX_SxSlippy_Update(SxSlippy* this) {
                 this->vel.y = -10.0f;
                 this->vel.z = 30.0f;
 
-                Radio_PlayMessage(gMsg_ID_4111, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(4111), RCID_SLIPPY);
                 Effect_TimedSfx_Spawn(&this->obj.pos, NA_SE_EN_EXPLOSION_S);
 
                 gBosses[0].swork[6] = 0;
@@ -126,7 +126,7 @@ void SectorX_SxSlippy_Update(SxSlippy* this) {
 
         case 2:
             if (this->timer_0BC == 100) {
-                Radio_PlayMessage(gMsg_ID_20294, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20294), RCID_FOX);
             }
 
             this->obj.rot.x += 5.5f;
@@ -351,15 +351,15 @@ void SectorX_SxSpyborg_Update(SxSpyborg* this) {
 
     switch (gBossFrameCount) {
         case 175:
-            Radio_PlayMessage(gMsg_ID_5473, RCID_FOX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(5473), RCID_FOX);
             break;
 
         case 300:
-            Radio_PlayMessage(gMsg_ID_5492, RCID_BOSS_SECTORX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(5492), RCID_BOSS_SECTORX);
             break;
 
         case 400:
-            Radio_PlayMessage(gMsg_ID_2225, RCID_SLIPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(2225), RCID_SLIPPY);
             break;
 
         case 556:
@@ -367,7 +367,7 @@ void SectorX_SxSpyborg_Update(SxSpyborg* this) {
             break;
 
         case 540:
-            Radio_PlayMessage(gMsg_ID_5493, RCID_BOSS_SECTORX);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(5493), RCID_BOSS_SECTORX);
             break;
     }
 
@@ -470,7 +470,7 @@ void SectorX_SxSpyborg_Update(SxSpyborg* this) {
                     this->fwork[0] = 0.0f;
                     this->animFrame = 0;
 
-                    Radio_PlayMessage(gMsg_ID_5499, RCID_BOSS_SECTORX);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(5499), RCID_BOSS_SECTORX);
 
                     Effect_Effect386_Spawn1(this->obj.pos.x, this->obj.pos.y + 300.0f, this->obj.pos.z, 0.0f, 0.0f,
                                             0.0f, 10.0f, 50);
@@ -606,7 +606,7 @@ void SectorX_SxSpyborg_Update(SxSpyborg* this) {
                 this->fwork[0] = 0.0f;
                 this->swork[1] = 1;
                 this->swork[0] = 1;
-                Radio_PlayMessage(gMsg_ID_5494, RCID_BOSS_SECTORX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(5494), RCID_BOSS_SECTORX);
             }
             break;
 
@@ -678,7 +678,7 @@ void SectorX_SxSpyborg_Update(SxSpyborg* this) {
                 if (this->swork[3] <= 250) {
                     this->state = 4;
                     this->timer_050 = 100;
-                    Radio_PlayMessage(gMsg_ID_5495, RCID_BOSS_SECTORX);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(5495), RCID_BOSS_SECTORX);
                     this->fwork[44] = 0.0f;
                     this->fwork[43] = 0.0f;
                     this->fwork[42] = 0.0f;
@@ -710,7 +710,7 @@ void SectorX_SxSpyborg_Update(SxSpyborg* this) {
             if (this->timer_050 == 0) {
                 this->state = 5;
                 this->timer_050 = 100;
-                Radio_PlayMessage(gMsg_ID_5496, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(5496), RCID_FOX);
             }
             break;
 
@@ -821,7 +821,7 @@ void SectorX_SxSpyborg_Update(SxSpyborg* this) {
 
         case 7: // Destroy head
             if (this->timer_052 == 1) {
-                Radio_PlayMessage(gMsg_ID_15252, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(15252), RCID_SLIPPY);
             }
             this->fwork[41] = 20.0;
             this->fwork[2] = -400.0f;
@@ -856,14 +856,14 @@ void SectorX_SxSpyborg_Update(SxSpyborg* this) {
                 this->animFrame = 0;
                 this->health = 300;
                 Audio_PlaySequenceDistorted(0, gBossBgms[gCurrentLevel], 1121, 25, -1);
-                Radio_PlayMessage(gMsg_ID_19205, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(19205), RCID_FOX);
                 this->timer_052 = 100;
             }
             break;
 
         case 8: // Recovers, signaling no with it's finger
             if (this->timer_052 == 1) {
-                Radio_PlayMessage(gMsg_ID_5497, RCID_BOSS_SECTORX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(5497), RCID_BOSS_SECTORX);
             }
             this->fwork[41] = 0.0f;
             this->fwork[2] = gPlayer[0].pos.y;
@@ -913,13 +913,13 @@ void SectorX_SxSpyborg_Update(SxSpyborg* this) {
                     AUDIO_PLAY_SFX(NA_SE_EN_THROW, this->sfxSource, 4);
                 }
             } else if (this->timer_050 == 1) {
-                Radio_PlayMessage(gMsg_ID_20267, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20267), RCID_PEPPY);
             }
             break;
 
         case 9: // Throw junk at player
             if (this->timer_050 == 1) {
-                Radio_PlayMessage(gMsg_ID_5492, RCID_BOSS_SECTORX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(5492), RCID_BOSS_SECTORX);
             }
             this->fwork[1] = -2000.0f;
             this->fwork[2] = gPlayer[0].pos.y;
@@ -937,7 +937,7 @@ void SectorX_SxSpyborg_Update(SxSpyborg* this) {
                 this->fwork[0] = 0.0f;
                 this->fwork[42] = 0.0f;
                 if (this->swork[10] == 0) {
-                    Radio_PlayMessage(gMsg_ID_5474, RCID_FALCO);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(5474), RCID_FALCO);
                 }
                 this->swork[10] = 1;
             }
@@ -976,7 +976,7 @@ void SectorX_SxSpyborg_Update(SxSpyborg* this) {
                         this->timer_050 = 400;
                         this->fwork[42] = this->fwork[43] = this->fwork[44] = this->orient.y = 0.0f;
                         this->swork[9] = RAND_INT(1.9f);
-                        Radio_PlayMessage(gMsg_ID_5498, RCID_BOSS_SECTORX);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(5498), RCID_BOSS_SECTORX);
                     }
                 } else {
                     this->state = 85;
@@ -1873,17 +1873,17 @@ void SectorX_LevelComplete(Player* player) {
     if (gTeamShields[TEAM_ID_SLIPPY] != -2) {
         switch (gCsFrameCount) {
             case 140:
-                Radio_PlayMessage(gMsg_ID_20010, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(20010), RCID_FOX);
                 break;
 
             case 228:
                 switch (gTeamShields[TEAM_ID_SLIPPY]) {
                     case -1:
-                        Radio_PlayMessage(gMsg_ID_20339, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20339), RCID_ROB64);
                         break;
 
                     case 0:
-                        Radio_PlayMessage(gMsg_ID_20345, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20345), RCID_ROB64);
                         break;
 
                     default:
@@ -1895,11 +1895,11 @@ void SectorX_LevelComplete(Player* player) {
             case 375:
                 switch (gTeamShields[TEAM_ID_PEPPY]) {
                     case -1:
-                        Radio_PlayMessage(gMsg_ID_20338, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20338), RCID_ROB64);
                         break;
 
                     case 0:
-                        Radio_PlayMessage(gMsg_ID_20344, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20344), RCID_ROB64);
                         break;
 
                     default:
@@ -1912,11 +1912,11 @@ void SectorX_LevelComplete(Player* player) {
                 Cutscene_AllAircraftReport(TEAM_ID_FALCO);
                 switch (gTeamShields[TEAM_ID_FALCO]) {
                     case -1:
-                        Radio_PlayMessage(gMsg_ID_20337, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20337), RCID_ROB64);
                         break;
 
                     case 0:
-                        Radio_PlayMessage(gMsg_ID_20343, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20343), RCID_ROB64);
                         break;
 
                     default:
@@ -1928,25 +1928,25 @@ void SectorX_LevelComplete(Player* player) {
     } else {
         switch (gCsFrameCount) {
             case 140:
-                Radio_PlayMessage(gMsg_ID_5500, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(5500), RCID_FOX);
                 break;
 
             case 270:
-                Radio_PlayMessage(gMsg_ID_5503, RCID_ROB64);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(5503), RCID_ROB64);
                 break;
 
             case 423:
                 switch (gTeamShields[TEAM_ID_PEPPY]) {
                     case -1:
-                        Radio_PlayMessage(gMsg_ID_20338, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20338), RCID_ROB64);
                         break;
 
                     case 0:
-                        Radio_PlayMessage(gMsg_ID_20344, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20344), RCID_ROB64);
                         break;
 
                     default:
-                        Radio_PlayMessage(gMsg_ID_5501, RCID_PEPPY);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(5501), RCID_PEPPY);
                         break;
                 }
                 break;
@@ -1955,15 +1955,15 @@ void SectorX_LevelComplete(Player* player) {
                 Cutscene_AllAircraftReport(TEAM_ID_FALCO);
                 switch (gTeamShields[TEAM_ID_FALCO]) {
                     case -1:
-                        Radio_PlayMessage(gMsg_ID_20337, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20337), RCID_ROB64);
                         break;
 
                     case 0:
-                        Radio_PlayMessage(gMsg_ID_20343, RCID_ROB64);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(20343), RCID_ROB64);
                         break;
 
                     default:
-                        Radio_PlayMessage(gMsg_ID_5502, RCID_FALCO);
+                        Radio_PlayMessage(RADIO_MESSAGE_ID(5502), RCID_FALCO);
                         break;
                 }
                 break;

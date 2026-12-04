@@ -572,6 +572,20 @@ static size_t eeprom_read(const char* path, int* err) {
     return eeprom_read_into(sEeprom, path, err);
 }
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+/* Read the same recovery candidates as eeprom_load without changing the
+ * emulated EEPROM or renaming files before the startup prompt. */
+int port_eeprom_boot_snapshot(SaveFile* out) {
+    int err;
+    size_t n = eeprom_read_into((u8*)out, EEPROM_FILE, &err);
+    if (n == EEPROM_SIZE && !err) return 1;
+    n = eeprom_read_into((u8*)out, EEPROM_TMP, &err);
+    if (n == EEPROM_SIZE && !err) return 1;
+    n = eeprom_read_into((u8*)out, EEPROM_FILE, &err);
+    return n > 0 && !err;
+}
+#endif
+
 static void eeprom_load(void) {
     size_t n;
     int err;

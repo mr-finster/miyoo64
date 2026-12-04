@@ -8,11 +8,29 @@
 #include "prevent_bss_reordering.h"
 #include "global.h"
 #include "fox_option.h"
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+#include "sf64dma.h"
+#endif
 #include "assets/ast_text.h"
 #include "assets/ast_font_3d.h"
 #include "assets/ast_option.h"
 #include "assets/ast_vs_menu.h"
 #include "assets/ast_map.h"
+
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+#include "assets/ast_option_en.h"
+#include "assets/ast_option_fr.h"
+#include "assets/ast_option_de.h"
+#include "assets/ast_vs_menu_en.h"
+#include "assets/ast_vs_menu_fr.h"
+#include "assets/ast_vs_menu_de.h"
+#endif
+
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+#define OPTION_MENU_TOKEN(us, en) en
+#else
+#define OPTION_MENU_TOKEN(us, en) us
+#endif
 
 extern s32 gRankingTeamAlive[][3];
 extern Gfx gMapPlanetCloudDL[];
@@ -156,56 +174,76 @@ struct BssPad1 {
 // struct BssPad4 {int x;};
 extern s32 BSS_PAD_2;
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+f32 sOptionCardPosY[] = { 72.0f, 48.0f, 24.0f, 0.0f, -24.0f, -48.0f, -72.0f };
+f32 sOptionCardTextPosX[] = { 124, 118, 145, 125, 133, 118, 118 };
+f32 sOptionCardTextPosY[] = { 42, 66, 91, 114, 139, 163, 187 };
+f32 sOptionCardCurTextPosX[7];
+f32 sOptionCardCurTextPosY[7];
+#else
 f32 sOptionCardPosY[] = { 60.0f, 36.0f, 12.0f, -12.0f, -36.0f, -60.0f };
 f32 sOptionCardTextPosX[] = { 124.0f, 118.0f, 145.0f, 125.0f, 133.0f, 118.0f };
 f32 sOptionCardTextPosY[] = { 54.0f, 78.0f, 103.0f, 126.0f, 151.0f, 175.0f };
 f32 sOptionCardCurTextPosX[] = { 124.0f, 118.0f, 145.0f, 125.0f, 133.0f, 118.0f };
 f32 sOptionCardCurTextPosY[] = { 54.0f, 78.0f, 103.0f, 126.0f, 151.0f, 175.0f };
+#endif
 f32 D_menu_801AE5E8[] = { 124.0f, 125.0f };
 f32 D_menu_801AE5F0[] = { 54.0f, 55.0f };
 f32 D_menu_801AE5F8[] = { 133.0f, 125.0f };
 f32 D_menu_801AE600[] = { 151.0f, 151.0f };
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+f32 D_menu_801AE608[] = { 8, 8, 8, 8, 8, 8, 8 };
+f32 D_menu_801AE620[] = { 2, 2.5f, 0.9f, 2, 1.8f, 3.1f, 3.1f };
+#else
 f32 D_menu_801AE608[] = { 8.0f, 8.0f, 8.0f, 8.0f, 8.0f, 8.0f };
 f32 D_menu_801AE620[] = { 1.9f, 2.4f, 0.9f, 1.9f, 1.8f, 2.4f };
+#endif
 
 OptionEntry sOptionCardList[] = {
     {
-        { 0, 0, aMainGameCardTex, 0, 72, 12, 126.0f, 46.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
+        { 0, 0, OPTION_MENU_TOKEN(aMainGameCardTex, aEuOptEn_aMainGameCardTex), 0, 72, 12, 126.0f, 46.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
         { 0.0f, 30.0f, -130.0f, 0.2f, 0.11f },
         { -40.0f, 27.0f, 80.0f },
         1,
         1,
     },
     {
-        { 0, 0, aTrainingCardTex, 0, 80, 12, 126.0f, 184.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
+        { 0, 0, OPTION_MENU_TOKEN(aTrainingCardTex, aEuOptEn_aTrainingCardTex), 0, 80, 12, 126.0f, 184.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
         { 0.0f, 18.0f, -130.0f, 0.2f, 0.11f },
         { -40.0f, 16.0f, 80.0f },
         1,
         1,
     },
     {
-        { 0, 0, aVsCardTex, 0, 32, 10, 126.0f, 184.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
+        { 0, 0, OPTION_MENU_TOKEN(aVsCardTex, aEuOptEn_aVsCardTex), 0, 32, 10, 126.0f, 184.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
         { 0.0f, 6.0f, -130.0f, 0.2f, 0.11f },
         { -40.0f, 6.0f, 80.0f },
         1,
         1,
     },
     {
-        { 0, 0, aRankingCardTex, 0, 64, 12, 110.0f, 91.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
+        { 0, 0, OPTION_MENU_TOKEN(aRankingCardTex, aEuOptEn_aRankingCardTex), 0, 64, 12, 110.0f, 91.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
         { 0.0f, -6.0f, -130.0f, 0.2f, 0.11f },
         { -40.0f, -5.0f, 80.0f },
         1,
         1,
     },
     {
-        { 0, 0, aSoundCardTex, 0, 64, 10, 110.0f, 116.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
+        { 0, 0, OPTION_MENU_TOKEN(aSoundCardTex, aEuOptEn_aSoundCardTex), 0, 64, 10, 110.0f, 116.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
         { 0.0f, -18.0f, -130.0f, 0.2f, 0.11f },
         { -40.0f, -16.0f, 80.0f },
         1,
         1,
     },
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
     {
-        { 0, 0, aDataCardTex, 0, 80, 10, 126.0f, 184.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
+        { 0, 0, aEuOptEnLanguageChoice3Tex, 0, 80, 12, 118.0f, 163.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
+        { 0.0f, -18.0f, -130.0f, 0.2f, 0.11f },
+        { -40.0f, -21.0f, 80.0f }, 1, 1,
+    },
+#endif
+    {
+        { 0, 0, OPTION_MENU_TOKEN(aDataCardTex, aEuOptEn_aDataCardTex), 0, 80, 10, 126.0f, 184.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
         { 0.0f, -30.0f, -130.0f, 0.2f, 0.11f },
         { -40.0f, -27.0f, 80.0f },
         1,
@@ -215,21 +253,21 @@ OptionEntry sOptionCardList[] = {
 
 OptionEntry sOptionVSCardList[] = {
     {
-        { 0, 0, aVsPointMatchCardTex, 0, 96, 13, 110.0f, 91.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
+        { 0, 0, OPTION_MENU_TOKEN(aVsPointMatchCardTex, aEuOptEn_aVsPointMatchCardTex), 0, 96, 13, 110.0f, 91.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
         { 0.0f, 11.0f, -130.0f, 0.2f, 0.11f },
         { -40.0f, 11.0f, 80.0f },
         1,
         1,
     },
     {
-        { 0, 0, aVsBattleRoyalCardTex, 0, 96, 10, 110.0f, 116.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
+        { 0, 0, OPTION_MENU_TOKEN(aVsBattleRoyalCardTex, aEuOptEn_aVsBattleRoyalCardTex), 0, 96, 10, 110.0f, 116.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
         { 0.0f, 0.0f, -130.0f, 0.2f, 0.11f },
         { -40.0f, 0.0f, 80.0f },
         1,
         1,
     },
     {
-        { 0, 0, aVsTimeTrialCardTex, 0, 96, 10, 110.0f, 138.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
+        { 0, 0, OPTION_MENU_TOKEN(aVsTimeTrialCardTex, aEuOptEn_aVsTimeTrialCardTex), 0, 96, 10, 110.0f, 138.0f, 1.0f, 1.0f, 20, 0, 75, 255 },
         { 0.0f, -11.0f, -130.0f, 0.2f, 0.11f },
         { -40.0f, -11.0f, 80.0f },
         1,
@@ -360,6 +398,34 @@ f32 D_menu_801AEF84[] = { 24.0f, 0.0f, -24.0f };
 f32 D_menu_801AEF90[] = { 111.0f, 112.0f, 121.0f };
 f32 D_menu_801AEF9C[] = { 89.0f, 115.0f, 139.0f };
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+/* EU D_menu_801B3FCC / D_menu_801B4020: 7 cards per text language. */
+static void Option_EuSetMenuPositions(void) {
+    static const f32 x[3][7] = {
+        {124, 118, 145, 125, 133, 118, 118},
+        {145, 110, 128, 118, 145, 129, 114},
+        {121, 118, 145, 125, 133, 118, 118},
+    };
+    static const f32 y[3][7] = {
+        {42, 66, 91, 114, 139, 163, 187},
+        {43, 67, 92, 115, 139, 163, 187},
+        {42, 66, 91, 115, 139, 163, 187},
+    };
+    static const f32 arrowY[7] = {32, 21, 10, 0, -10, -21, -32};
+    unsigned lang = gSaveFile.save.data.textLanguage;
+    s32 i;
+    if (lang >= 3) lang = 0;
+    for (i = 0; i < 7; i++) {
+        sOptionCardTextPosX[i] = sOptionCardCurTextPosX[i] = x[lang][i];
+        sOptionCardTextPosY[i] = sOptionCardCurTextPosY[i] = y[lang][i];
+        sOptionCardList[i].pos.y = arrowY[i];
+    }
+}
+static void Option_EuLanguageSetup(void);
+static void Option_EuLanguageUpdate(void);
+static void Option_EuLanguageDraw(void);
+#endif
+
 void Option_Setup(void) {
     bool enableExpertModes;
     bool playedExpertMode;
@@ -367,13 +433,16 @@ void Option_Setup(void) {
 
     gVIsPerFrame = 2;
 
-    sOptionCardList[OPTION_MAP].tex.texture = aMainGameCardTex;
+    sOptionCardList[OPTION_MAP].tex.texture = OPTION_MENU_TOKEN(aMainGameCardTex, aEuOptEn_aMainGameCardTex);
     sOptionCardList[OPTION_MAP].tex.width = 72;
     sOptionCardList[OPTION_MAP].tex.height = 12;
-    sOptionCardList[OPTION_SOUND].tex.texture = aSoundCardTex;
+    sOptionCardList[OPTION_SOUND].tex.texture = OPTION_MENU_TOKEN(aSoundCardTex, aEuOptEn_aSoundCardTex);
     sOptionCardList[OPTION_SOUND].tex.width = 64;
     sOptionCardList[OPTION_SOUND].tex.height = 10;
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Option_EuSetMenuPositions();
+#endif
     for (i = 0; i < ARRAY_COUNT(sOptionCardList); i++) {
         sOptionCardCurTextPosX[i] = sOptionCardTextPosX[i];
         sOptionCardCurTextPosY[i] = sOptionCardTextPosY[i];
@@ -601,6 +670,11 @@ void Option_Entry_Update(void) {
             Option_Sound_Update();
             break;
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+        case OPTION_LANGUAGE:
+            Option_EuLanguageUpdate();
+            break;
+#endif
         case OPTION_DATA:
             Option_Data_Update();
             break;
@@ -660,6 +734,11 @@ void Option_Entry_Draw(void) {
             Option_ExpertSound_Draw();
             break;
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+        case OPTION_LANGUAGE:
+            Option_EuLanguageDraw();
+            break;
+#endif
         case OPTION_DATA:
             Option_Data_Draw();
             break;
@@ -725,6 +804,11 @@ void Option_Entry_Setup(void) {
             Option_ExpertSound_Setup();
             break;
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+        case OPTION_LANGUAGE:
+            Option_EuLanguageSetup();
+            break;
+#endif
         case OPTION_DATA:
             Option_Data_Setup();
             break;
@@ -876,10 +960,23 @@ void Option_MainMenu_Update(void) {
             if (!sMainMenuFromCancel) {
                 sMainMenuState++;
             } else {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+                {
+                    static const f32 expertX[3] = {125, 145, 136};
+                    unsigned lang = gSaveFile.save.data.textLanguage;
+                    if (lang >= 3) lang = 0;
+                    if (sExpertModeCursor) {
+                        sOptionCardCurTextPosX[0] = expertX[lang];
+                        sOptionCardCurTextPosY[0] = 43;
+                    }
+                    if (sExpertSoundCursor) sOptionCardCurTextPosX[4] = expertX[lang];
+                }
+#else
                 sOptionCardCurTextPosX[0] = D_menu_801AE5E8[sExpertModeCursor];
                 sOptionCardCurTextPosY[0] = D_menu_801AE5F0[sExpertModeCursor];
                 sOptionCardCurTextPosX[4] = D_menu_801AE5F8[sExpertSoundCursor];
                 sOptionCardCurTextPosY[4] = D_menu_801AE600[sExpertSoundCursor];
+#endif
                 sMainMenuState = 1000;
             }
             break;
@@ -930,17 +1027,26 @@ void Option_MainMenu_Update(void) {
                 Option_Input_MoveCursor_Y(&sExpertModeCursor, 1, 0, 0, 20, 5, 4, gMainController, &D_menu_801B9190)) {
                 AUDIO_PLAY_SFX(NA_SE_ARWING_CURSOR, gDefaultSfxSource, 4);
                 if (sExpertModeCursor) {
-                    sOptionCardList[OPTION_MAP].tex.texture = aExpertCardTex;
+                    sOptionCardList[OPTION_MAP].tex.texture = OPTION_MENU_TOKEN(aExpertCardTex, aEuOptEn_aExpertCardTex);
                     sOptionCardList[OPTION_MAP].tex.width = 80;
                     sOptionCardList[OPTION_MAP].tex.height = 12;
                     sOptionCardList[OPTION_MAP].tex.xPos = 125.0f;
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+                    sOptionCardList[OPTION_MAP].tex.yPos = 43.0f;
+#else
                     sOptionCardList[OPTION_MAP].tex.yPos = 55.0f;
+#endif
                 } else {
-                    sOptionCardList[OPTION_MAP].tex.texture = aMainGameCardTex;
+                    sOptionCardList[OPTION_MAP].tex.texture = OPTION_MENU_TOKEN(aMainGameCardTex, aEuOptEn_aMainGameCardTex);
                     sOptionCardList[OPTION_MAP].tex.width = 72;
                     sOptionCardList[OPTION_MAP].tex.height = 12;
                     sOptionCardList[OPTION_MAP].tex.xPos = 124.0f;
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+                    sOptionCardList[OPTION_MAP].tex.xPos = sOptionCardTextPosX[OPTION_MAP];
+                    sOptionCardList[OPTION_MAP].tex.yPos = sOptionCardTextPosY[OPTION_MAP];
+#else
                     sOptionCardList[OPTION_MAP].tex.yPos = 54.0f;
+#endif
                 }
                 gExpertMode = sExpertModeCursor;
             }
@@ -949,17 +1055,25 @@ void Option_MainMenu_Update(void) {
                 Option_Input_MoveCursor_Y(&sExpertSoundCursor, 1, 0, 0, 20, 5, 4, gMainController, &D_menu_801B9198)) {
                 AUDIO_PLAY_SFX(NA_SE_ARWING_CURSOR, gDefaultSfxSource, 4);
                 if (sExpertSoundCursor) {
-                    sOptionCardList[OPTION_SOUND].tex.texture = aExpertCardTex;
+                    sOptionCardList[OPTION_SOUND].tex.texture = OPTION_MENU_TOKEN(aExpertCardTex, aEuOptEn_aExpertCardTex);
                     sOptionCardList[OPTION_SOUND].tex.width = 80;
                     sOptionCardList[OPTION_SOUND].tex.height = 12;
                     sOptionCardList[OPTION_SOUND].tex.xPos = 125.0f;
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+                    sOptionCardList[OPTION_SOUND].tex.yPos = 139.0f;
+#else
                     sOptionCardList[OPTION_SOUND].tex.yPos = 151.0f;
+#endif
                 } else {
-                    sOptionCardList[OPTION_SOUND].tex.texture = aSoundCardTex;
+                    sOptionCardList[OPTION_SOUND].tex.texture = OPTION_MENU_TOKEN(aSoundCardTex, aEuOptEn_aSoundCardTex);
                     sOptionCardList[OPTION_SOUND].tex.width = 64;
                     sOptionCardList[OPTION_SOUND].tex.height = 10;
                     sOptionCardList[OPTION_SOUND].tex.xPos = 133.0f;
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+                    sOptionCardList[OPTION_SOUND].tex.yPos = 139.0f;
+#else
                     sOptionCardList[OPTION_SOUND].tex.yPos = 151.0f;
+#endif
                 }
             }
 
@@ -1444,6 +1558,354 @@ void Option_Sound_SetVolumeLevels(void) {
     }
 }
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+typedef struct {
+    u8* texture;
+    u8 width;
+    u8 height;
+} EuSoundLabel;
+
+/* EU func_menu_8019A69C..8019B270: text, voice, then confirmation.
+ * Values remain provisional until confirmation, as in the original. */
+static s32 sEuLanguageText;
+static s32 sEuLanguageVoice;
+static s32 sEuLanguageDelay;
+static StickInput sEuLanguageInput[2];
+
+static void Option_EuLanguageSetup(void) {
+    sMainMenuState = 0;
+    sEuLanguageText = gSaveFile.save.data.textLanguage < 3 ? gSaveFile.save.data.textLanguage : 0;
+    sEuLanguageVoice = gSaveFile.save.data.voiceLanguage < 2 ? gSaveFile.save.data.voiceLanguage : 0;
+    sEuLanguageDelay = 0;
+    sEuLanguageInput[0].unk_0 = sEuLanguageInput[0].unk_4 = 0;
+    sEuLanguageInput[1].unk_0 = sEuLanguageInput[1].unk_4 = 0;
+    sOkConfirmTimer = 0;
+    sVsSubMenuFirstState = false;
+}
+
+/* Save states may restore older menu variables while EEPROM reconciliation
+ * installs a newer language setting. Refresh the on-screen draft as well. */
+void Option_EuLanguageReapply(void) {
+    s32 i;
+    Option_EuSetMenuPositions();
+    if (sMenuEntryState == OPTION_LANGUAGE) {
+        Option_EuLanguageSetup();
+    } else if (sMenuEntryState == OPTION_MAIN_MENU && sMainMenuState == 1) {
+        for (i = 0; i < ARRAY_COUNT(sOptionCardList); i++) {
+            sOptionCardList[i].tex.xPos = sOptionCardCurTextPosX[i];
+            sOptionCardList[i].tex.yPos = sOptionCardCurTextPosY[i];
+        }
+    }
+}
+
+static void Option_EuLanguageBackToMenu(void) {
+    gDrawMode = DRAW_NONE;
+    sMenuEntryState = OPTION_MAIN_MENU;
+    sMainMenuState = 0;
+    sMainMenuFromCancel = true;
+}
+
+static void Option_EuLanguageUpdate(void) {
+    u16 buttons = gControllerPress[gMainController].button;
+    s32* selected;
+    if (sMainMenuState < 2) {
+        if (sEuLanguageDelay > 0) {
+            if (--sEuLanguageDelay == 0) {
+                sMainMenuState++;
+                if (sMainMenuState == 2) {
+                    sVsSubMenuFirstState = false;
+                    sOkConfirmTimer = 0;
+                }
+            }
+            return;
+        }
+        selected = sMainMenuState == 0 ? &sEuLanguageText : &sEuLanguageVoice;
+        if (Option_Input_MoveCursor_Y(selected, sMainMenuState == 0 ? 2 : 1, false, 0, 20, 5, 4,
+                                     gMainController, &sEuLanguageInput[sMainMenuState])) {
+            AUDIO_PLAY_SFX(NA_SE_ARWING_CURSOR, gDefaultSfxSource, 4);
+        }
+        if (buttons & A_BUTTON) {
+            AUDIO_PLAY_SFX(NA_SE_ARWING_DECIDE, gDefaultSfxSource, 4);
+            sEuLanguageDelay = 10;
+        } else if (buttons & B_BUTTON) {
+            AUDIO_PLAY_SFX(NA_SE_ARWING_CANCEL, gDefaultSfxSource, 4);
+            if (sMainMenuState == 0) {
+                Option_EuLanguageBackToMenu();
+            } else {
+                sEuLanguageVoice = gSaveFile.save.data.voiceLanguage < 2 ? gSaveFile.save.data.voiceLanguage : 0;
+                sMainMenuState = 0;
+            }
+        }
+    } else if (sVsSubMenuFirstState) {
+        sVsSubMenuFirstState = false;
+        gSaveFile.save.data.textLanguage = sEuLanguageText;
+        gSaveFile.save.data.voiceLanguage = sEuLanguageVoice;
+        Audio_SetVoiceLanguage(gSaveFile.save.data.voiceLanguage);
+        Save_Write();
+        Load_SetTextLanguage();
+        Option_EuSetMenuPositions();
+        Option_EuLanguageBackToMenu();
+        AUDIO_PLAY_SFX(NA_SE_ARWING_CANCEL, gDefaultSfxSource, 4);
+    } else if (sOkConfirmTimer == 0) {
+        if (buttons & A_BUTTON) {
+            AUDIO_PLAY_SFX(NA_SE_ARWING_DECIDE, gDefaultSfxSource, 4);
+            sOkConfirmTimer = 10;
+        } else if (buttons & B_BUTTON) {
+            AUDIO_PLAY_SFX(NA_SE_ARWING_CANCEL, gDefaultSfxSource, 4);
+            sMainMenuState = 1;
+        }
+    }
+}
+
+static void Option_EuLanguageDraw(void) {
+    /* EU D_menu_801B4CA8..4D80; each row is the current text language. */
+    static const EuSoundLabel labels[3][7] = {
+        {{aEuOptEnLanguageChoice3Tex,80,12}, {aEuOptEnLanguageChoice0Tex,80,12},
+         {aEuOptEnLanguageChoice1Tex,80,12}, {aEuOptEnLanguageChoice2Tex,80,12},
+         {aEuOptEnLanguageChoice5Tex,80,12}, {aEuOptEnLanguageChoice0Tex,80,12},
+         {aEuOptEnLanguageChoice4Tex,80,12}},
+        {{aEuOptionFRMainCard5Tex,56,11}, {aEuOptionFRLanguageChoice0Tex,80,12},
+         {aEuOptionFRLanguageChoice1Tex,88,12}, {aEuOptionFRLanguageChoice2Tex,80,12},
+         {aEuOptionFRLanguageChoice4Tex,80,12}, {aEuOptionFRLanguageChoice0Tex,80,12},
+         {aEuOptionFRLanguageChoice3Tex,80,12}},
+        {{aEuOptionDEMainCard5Tex,80,12}, {aEuOptionDELanguageChoice0Tex,80,12},
+         {aEuOptionDELanguageChoice1Tex,88,12}, {aEuOptionDELanguageChoice2Tex,80,12},
+         {aEuOptionDELanguageChoice4Tex,80,12}, {aEuOptionDELanguageChoice0Tex,80,12},
+         {aEuOptionDELanguageChoice3Tex,80,12}},
+    };
+    static const f32 xpos[3][7] = {
+        {118,52,184,119,33,117,206},
+        {118,52,184,131,33,117,212},
+        {118,52,184,119,33,117,212},
+    };
+    static const f32 yy[6] = {55,88,88,88,121,149};
+    unsigned lang = gSaveFile.save.data.textLanguage;
+    s32 i;
+    if (lang >= 3) lang = 0;
+    Option_DrawMenuLabel();
+    /* The EU language screen draws its OK prompt only in state 2;
+     * its original draw function has no separate A/B instruction strip. */
+    if (sMainMenuState < 2) {
+        Option_VsSelectionArrows_Draw(sMainMenuState == 0 ? 104 : 120,
+                                     sMainMenuState == 0 ? 57 : 123,
+                                     sMainMenuState == 0 ? 102 : 65, 255, 255, 255);
+    }
+    RCP_SetupDL(&gMasterDisp, SETUPDL_83);
+    for (i = 0; i < 6; i++) {
+        s32 bright = 255;
+        f32 x, y;
+        if (i >= 1 && i <= 3) bright = (i - 1 == sEuLanguageText) ? 255 : 32;
+        if (i == 5) bright = sEuLanguageVoice == 0 ? 255 : 32;
+        x = i == 0 ? xpos[lang][3] : i <= 3 ? xpos[lang][i + 3] : i == 4 ? xpos[lang][0] : xpos[lang][1];
+        y = yy[i];
+        /* EU func_menu_8019AC74 writes 0xFFFF00AA: AA is opacity,
+         * not blue. Only the provisional selection is fully opaque. */
+        gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 0, bright);
+        Lib_TextureRect_IA8(&gMasterDisp, labels[lang][i].texture, labels[lang][i].width,
+                            labels[lang][i].height, x, y, 1.0f, 1.0f);
+    }
+    gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 0, sEuLanguageVoice == 1 ? 255 : 32);
+    Lib_TextureRect_IA8(&gMasterDisp, labels[lang][6].texture, 80, 12, xpos[lang][2], 148, 1.0f, 1.0f);
+    if (sMainMenuState == 2) Option_VsOKConfirm_Draw();
+}
+
+/* EU D_menu_801B4AEC/4B58/4B74 and D_menu_801B4B90/4BF0. */
+static void Option_EuSoundLabel(s32 index, f32 cancelX, f32 cancelY) {
+    static const EuSoundLabel labels[3][9] = {
+        { { aEuOptEn_aOptPressRToTestTex, 112, 13 }, { aEuOptEn_aOptSoundModeTex, 48, 13 },
+          { aEuOptEn_aOptMusicVolumeTex, 88, 14 }, { aEuOptEn_aOptVoiceVolumeTex, 56, 15 },
+          { aEuOptEn_aOptSfxVolumeTex, 24, 13 }, { aEuOptEn_aOptStereoTex, 56, 13 },
+          { aEuOptEn_aOptMonoTex, 56, 14 }, { aEuOptEn_aOptHeadphoneTex, 88, 14 },
+          { aEuOptEn_aBtoCancelTex, 96, 10 } },
+        { { aEuOptionFRSound0Tex, 120, 10 }, { aEuOptionFRSound1Tex, 56, 13 },
+          { aEuOptionFRSound2Tex, 88, 14 }, { aEuOptionFRSound3Tex, 64, 15 },
+          { aEuOptionFRSound4Tex, 120, 13 }, { aEuOptionFRSound5Tex, 56, 13 },
+          { aEuOptionFRSound6Tex, 56, 14 }, { aEuOptionFRSound7Tex, 88, 14 },
+          { aEuOptionFRSound8Tex, 112, 10 } },
+        { { aEuOptionDESound0Tex, 112, 13 }, { aEuOptionDESound1Tex, 56, 13 },
+          { aEuOptionDESound2Tex, 88, 14 }, { aEuOptionDESound3Tex, 64, 15 },
+          { aEuOptionDESound4Tex, 64, 13 }, { aEuOptionDESound5Tex, 56, 13 },
+          { aEuOptionDESound6Tex, 56, 14 }, { aEuOptionDESound7Tex, 88, 14 },
+          { aEuOptionDESound8Tex, 96, 10 } },
+    };
+    static const f32 x[3][8] = {
+        { 77, 55, 71, 87, 169, 170, 157, 103 },
+        { 56, 38, 48, 25, 169, 170, 168, 99 },
+        { 71, 55, 67, 67, 169, 170, 157, 103 },
+    };
+    static const f32 y[8] = { 99, 131, 157, 186, 98, 99, 98, 53 };
+    unsigned language = gSaveFile.save.data.textLanguage;
+    const EuSoundLabel* label;
+    s32 pos;
+    if (language >= 3) {
+        language = 0;
+    }
+    label = &labels[language][index];
+    pos = index == 0 ? 7 : index - 1;
+    Lib_TextureRect_IA8(&gMasterDisp, label->texture, label->width, label->height,
+                        index == 8 ? cancelX + (language == 1 ? 4 : language == 2 ? 5 : 0) : x[language][pos],
+                        index == 8 ? cancelY + (language == 1 ? 2 : 0) : y[pos], 1.0f, 1.0f);
+}
+
+/* EU D_menu_801B4C94/4CA0/4CA4; voice and text selection remain independent. */
+static void Option_EuSoundtrackLabel(void) {
+    static const EuSoundLabel labels[3] = {
+        { aEuOptEn_aOptSoundtrackTex, 128, 14 },
+        { aEuOptionFRSound9Tex, 48, 13 },
+        { aEuOptionDESound9Tex, 128, 14 },
+    };
+    unsigned language = gSaveFile.save.data.textLanguage;
+    const EuSoundLabel* label = &labels[language < 3 ? language : 0];
+    Lib_TextureRect_IA8(&gMasterDisp, label->texture, label->width, label->height, 49.0f, 81.0f, 1.0f, 1.0f);
+}
+
+/* EU func_menu_801A0D98: language-specific confirm and cancel dimensions. */
+static void Option_EuConfirmCancelLabels(void) {
+    static const EuSoundLabel confirm[3] = {
+        { aEuOptEn_aAtoConfirmTex, 96, 10 },
+        { aEuOptionFRConfirmTex, 120, 8 },
+        { aEuOptionDEConfirmTex, 104, 10 },
+    };
+    static const f32 x[3] = { 62.0f, 34.0f, 57.0f };
+    unsigned language = gSaveFile.save.data.textLanguage;
+    const EuSoundLabel* label;
+    if (language >= 3) {
+        language = 0;
+    }
+    label = &confirm[language];
+    Lib_TextureRect_IA8(&gMasterDisp, label->texture, label->width, label->height,
+                        x[language], language == 1 ? 215.0f : 213.0f, 1.0f, 1.0f);
+    Option_EuSoundLabel(8, 166.0f, 213.0f);
+}
+/* EU D_menu_801B4DC4/4E0C/4E20; split into rows that fit texture memory. */
+static void Option_EuDataLabel(s32 index, f32 x, f32 y) {
+    static const EuSoundLabel labels[3][6] = {
+        {
+            { aEuOptEn_aOptClearSaveDataTex, 176, 13 },
+            { aEuOptEn_aOptYesTex, 32, 12 },
+            { aEuOptEn_aOptNoTex, 40, 12 },
+            { aEuOptEn_aOptAreYouSureTex, 160, 19 },
+            { aEuOptEn_aOptAreYouREALLYSureTex, 160, 41 },
+            { aEuOptEn_aOptDataErasedTex, 144, 41 },
+        },
+        {
+            { aEuOptionFRNameEntry0Tex, 176, 13 },
+            { aEuOptionFRNameEntry1Tex, 32, 12 },
+            { aEuOptionFRNameEntry2Tex, 40, 12 },
+            { aEuOptionFRNameEntry3Tex, 160, 20 },
+            { aEuOptionFRNameEntry4Tex, 160, 41 },
+            { aEuOptionFRNameEntry5Tex, 144, 41 },
+        },
+        {
+            { aEuOptionDENameEntry0Tex, 176, 13 },
+            { aEuOptionDENameEntry1Tex, 32, 12 },
+            { aEuOptionDENameEntry2Tex, 40, 12 },
+            { aEuOptionDENameEntry3Tex, 160, 20 },
+            { aEuOptionDENameEntry4Tex, 160, 41 },
+            { aEuOptionDENameEntry5Tex, 144, 41 },
+        },
+    };
+    unsigned language = gSaveFile.save.data.textLanguage;
+    const EuSoundLabel* label;
+    s32 row;
+    if (language >= 3) {
+        language = 0;
+    }
+    label = &labels[language][index];
+    for (row = 0; row < label->height; row += 2) {
+        s32 height = label->height - row < 2 ? 1 : 2;
+        Lib_TextureRect_IA8(&gMasterDisp, label->texture + row * label->width, label->width, height,
+                            x, y + row, 1.0f, 1.0f);
+    }
+}
+/* EU Versus menu draws use language-specific segment-C addresses and dimensions. */
+static void Option_EuVsLabel(s32 index, f32 x, f32 y) {
+    static const EuSoundLabel labels[3][9] = {
+        {
+            { aEuVsEn_D_VS_MENU_7001030, 64, 9 },
+            { aEuVsEn_D_VS_MENU_7001270, 112, 12 },
+            { aEuVsEn_D_VS_MENU_7001DF0, 80, 10 },
+            { aEuVsEn_D_VS_MENU_7002110, 80, 12 },
+            { aEuVsEn_D_VS_MENU_70024D0, 40, 15 },
+            { aEuVsEn_D_VS_MENU_7002730, 40, 15 },
+            { aEuVsEn_D_VS_MENU_7002990, 40, 15 },
+            { aEuVsEn_D_VS_MENU_7002BF0, 40, 15 },
+            { aEuVsEn_D_VS_MENU_7002E50, 40, 15 },
+        },
+        {
+            { aEuVsFrPlayerTex, 64, 9 },
+            { aEuVsFrPromptTex, 56, 11 },
+            { aEuVsFrCourseTex, 56, 9 },
+            { aEuVsFrModeTex, 56, 9 },
+            { aEuVsFrChoice0Tex, 40, 10 },
+            { aEuVsFrChoice1Tex, 40, 10 },
+            { aEuVsFrChoice2Tex, 40, 10 },
+            { aEuVsFrChoice3Tex, 40, 11 },
+            { aEuVsFrChoice4Tex, 40, 10 },
+        },
+        {
+            { aEuVsDe_D_VS_MENU_7001030, 64, 9 },
+            { aEuVsDePromptTex, 112, 12 },
+            { aEuVsDeCourseTex, 96, 13 },
+            { aEuVsDeModeTex, 80, 12 },
+            { aEuVsDeChoice0Tex, 40, 15 },
+            { aEuVsDeChoice1Tex, 40, 15 },
+            { aEuVsDeChoice2Tex, 40, 15 },
+            { aEuVsDeChoice3Tex, 40, 15 },
+            { aEuVsDeChoice4Tex, 40, 15 },
+        },
+    };
+    static const f32 courseX[3] = { 109, 119, 98 };
+    static const f32 trialX[3][6] = {
+        { 156, 112, 112, 112, 112, 112 },
+        { 103, 165, 165, 165, 165, 165 },
+        { 156, 112, 112, 112, 112, 112 },
+    };
+    static const f32 trialY[3][6] = {
+        { 46, 43, 43, 43, 43, 43 },
+        { 48, 47, 47, 47, 46, 47 },
+        { 46, 43, 43, 43, 43, 43 },
+    };
+    unsigned language = gSaveFile.save.data.textLanguage;
+    const EuSoundLabel* label;
+    if (language >= 3) {
+        language = 0;
+    }
+    label = &labels[language][index];
+    if (index == 1) {
+        x = language == 1 ? 127.0f : 101.0f;
+        y = 86.0f;
+    } else if (index == 2) {
+        x = courseX[language];
+        y = 45.0f;
+    } else if (index >= 3) {
+        x = trialX[language][index - 3];
+        y = trialY[language][index - 3];
+    }
+    Lib_TextureRect_IA8(&gMasterDisp, label->texture, label->width, label->height, x, y, 1.0f, 1.0f);
+}
+static void Option_EuVsStageLabel(s32 index, f32 x, f32 y) {
+    static const EuSoundLabel labels[3][3] = {
+        { { aEuVsEn_aVsTextCorneriaTex, 56, 10 }, { aEuVsEn_aVsTextSectorZTex, 56, 10 }, { aEuVsEn_aVsTextKatinaTex, 48, 10 } },
+        { { aEuVsFrCorneriaTex, 56, 10 }, { aEuVsFrSectorZTex, 64, 10 }, { aEuVsFrKatinaTex, 48, 10 } },
+        { { aEuVsDe_aVsTextCorneriaTex, 56, 10 }, { aEuVsDe_aVsTextSectorZTex, 56, 10 }, { aEuVsDe_aVsTextKatinaTex, 48, 10 } },
+    };
+    unsigned language = gSaveFile.save.data.textLanguage;
+    const EuSoundLabel* label = &labels[language < 3 ? language : 0][index];
+    if (language == 1 && index == 1) {
+        x -= 4.0f;
+    }
+    Lib_TextureRect_IA8(&gMasterDisp, label->texture, label->width, label->height, x, y, 1.0f, 1.0f);
+}
+#define OPTION_VS_LABEL(index, texture, width, height, x, y) Option_EuVsLabel(index, x, y)
+#define OPTION_SOUND_LABEL(index, texture, width, height, x, y) Option_EuSoundLabel(index, x, y)
+#else
+#define OPTION_VS_LABEL(index, texture, width, height, x, y) \
+    Lib_TextureRect_IA8(&gMasterDisp, texture, width, height, x, y, 1.0f, 1.0f)
+#define OPTION_SOUND_LABEL(index, texture, width, height, x, y) \
+    Lib_TextureRect_IA8(&gMasterDisp, texture, width, height, x, y, 1.0f, 1.0f)
+#endif
+
 void Option_Sound_Draw(void) {
     s32 i;
     s32 colorGB;
@@ -1467,7 +1929,7 @@ void Option_Sound_Draw(void) {
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_83);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
-    Lib_TextureRect_IA8(&gMasterDisp, aOptPressRToTestTex, 112, 13, D_menu_801AEFA8[1], D_menu_801AEFD4[1], 1.0f, 1.0f);
+    OPTION_SOUND_LABEL(0, aOptPressRToTestTex, 112, 13, D_menu_801AEFA8[1], D_menu_801AEFD4[1]);
 
     for (i = 0; i < 4; i++) {
         if (D_menu_801B9288 == i) {
@@ -1479,19 +1941,19 @@ void Option_Sound_Draw(void) {
 
     colorGB = D_menu_801B9270[0];
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, colorGB, colorGB, 255);
-    Lib_TextureRect_IA8(&gMasterDisp, aOptSoundModeTex, 48, 13, D_menu_801AEFA8[2], D_menu_801AEFD4[2], 1.0f, 1.0f);
+    OPTION_SOUND_LABEL(1, aOptSoundModeTex, 48, 13, D_menu_801AEFA8[2], D_menu_801AEFD4[2]);
 
     colorGB = D_menu_801B9270[1];
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, colorGB, colorGB, 255);
-    Lib_TextureRect_IA8(&gMasterDisp, aOptMusicVolumeTex, 88, 14, D_menu_801AEFA8[3], D_menu_801AEFD4[3], 1.0f, 1.0f);
+    OPTION_SOUND_LABEL(2, aOptMusicVolumeTex, 88, 14, D_menu_801AEFA8[3], D_menu_801AEFD4[3]);
 
     colorGB = D_menu_801B9270[2];
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, colorGB, colorGB, 255);
-    Lib_TextureRect_IA8(&gMasterDisp, aOptVoiceVolumeTex, 56, 15, D_menu_801AEFA8[4], D_menu_801AEFD4[4], 1.0f, 1.0f);
+    OPTION_SOUND_LABEL(3, aOptVoiceVolumeTex, 56, 15, D_menu_801AEFA8[4], D_menu_801AEFD4[4]);
 
     colorGB = D_menu_801B9270[3];
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, colorGB, colorGB, 255);
-    Lib_TextureRect_IA8(&gMasterDisp, aOptSfxVolumeTex, 24, 13, D_menu_801AEFA8[5], D_menu_801AEFD4[5], 1.0f, 1.0f);
+    OPTION_SOUND_LABEL(4, aOptSfxVolumeTex, 24, 13, D_menu_801AEFA8[5], D_menu_801AEFD4[5]);
 
     if (D_menu_801B9288 == 0) {
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
@@ -1503,21 +1965,19 @@ void Option_Sound_Draw(void) {
 
     switch (gOptionSoundMode) {
         case OPTIONSOUND_STEREO:
-            Lib_TextureRect_IA8(&gMasterDisp, aOptStereoTex, 56, 13, D_menu_801AEFA8[8], D_menu_801AEFD4[8], 1.0f,
-                                1.0f);
+            OPTION_SOUND_LABEL(5, aOptStereoTex, 56, 13, D_menu_801AEFA8[8], D_menu_801AEFD4[8]);
             break;
 
         case OPTIONSOUND_MONO:
-            Lib_TextureRect_IA8(&gMasterDisp, aOptMonoTex, 56, 14, D_menu_801AEFA8[9], D_menu_801AEFD4[9], 1.0f, 1.0f);
+            OPTION_SOUND_LABEL(6, aOptMonoTex, 56, 14, D_menu_801AEFA8[9], D_menu_801AEFD4[9]);
             break;
 
         case OPTIONSOUND_HEADSET:
-            Lib_TextureRect_IA8(&gMasterDisp, aOptHeadphoneTex, 88, 14, D_menu_801AEFA8[10], D_menu_801AEFD4[10], 1.0f,
-                                1.0f);
+            OPTION_SOUND_LABEL(7, aOptHeadphoneTex, 88, 14, D_menu_801AEFA8[10], D_menu_801AEFD4[10]);
             break;
     }
 
-    Lib_TextureRect_IA8(&gMasterDisp, aBtoCancelTex, 96, 10, 166.0f, 213.0f, 1.0f, 1.0f);
+    OPTION_SOUND_LABEL(8, aBtoCancelTex, 96, 10, 166.0f, 213.0f);
 
     for (i = 0; i < ARRAY_COUNT(D_menu_801AEAA0); i++) {
         Option_DrawCardLabel(D_menu_801AEAA0[i]);
@@ -1735,7 +2195,11 @@ void Option_ExpertSound_Draw(void) {
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+        Option_EuSoundtrackLabel();
+#else
         Lib_TextureRect_IA8(&gMasterDisp, aOptSoundtrackTex, 128, 14, 49.0f, 81.0f, 1.0f, 1.0f);
+#endif
 
         Lib_TextureRect_IA8(&gMasterDisp, D_menu_801AECF8[D_menu_801B931C / 10], 16, 15, 230.0f, 82.0f, 1.0f, 1.0f);
 
@@ -1880,10 +2344,10 @@ void Option_Data_Update(void) {
 
                             gExpertMode = false;
 
-                            sOptionCardList[OPTION_MAP].tex.texture = aMainGameCardTex;
+                            sOptionCardList[OPTION_MAP].tex.texture = OPTION_MENU_TOKEN(aMainGameCardTex, aEuOptEn_aMainGameCardTex);
                             sOptionCardList[OPTION_MAP].tex.width = 72;
                             sOptionCardList[OPTION_MAP].tex.height = 12;
-                            sOptionCardList[OPTION_SOUND].tex.texture = aSoundCardTex;
+                            sOptionCardList[OPTION_SOUND].tex.texture = OPTION_MENU_TOKEN(aSoundCardTex, aEuOptEn_aSoundCardTex);
                             sOptionCardList[OPTION_SOUND].tex.width = 64;
                             sOptionCardList[OPTION_SOUND].tex.height = 10;
 
@@ -1958,12 +2422,16 @@ void Option_Data_Draw(void) {
 
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Option_EuDataLabel(0, D_menu_801AF094[0], D_menu_801AF0AC[0]);
+#else
     for (i = 0; i < 2; i++) {
         Lib_TextureRect_IA8(&gMasterDisp, aOptClearSaveDataTex + (176 * 4 * i), 176, 4, D_menu_801AF094[0],
                             D_menu_801AF0AC[0] + (4.0f * i), 1.0f, 1.0f);
     }
     Lib_TextureRect_IA8(&gMasterDisp, aOptClearSaveDataTex + 176 * 4 * 2, 176, 5, D_menu_801AF094[0],
                         D_menu_801AF0AC[0] + 8.0f, 1.0f, 1.0f);
+#endif
 
     if (D_menu_801B91CC < 2) {
         Lib_TextureRect_IA8_MirX(&gMasterDisp, aOptArrowTex2, 8, 8, D_menu_801AF084[D_menu_801B91C0], 140.0f, 1.0f,
@@ -1986,19 +2454,30 @@ void Option_Data_Draw(void) {
         if ((gGameFrameCount & mask[1]) != 0) {
             sp7C[1] = D_menu_801AED20[1];
             gDPSetPrimColor(gMasterDisp++, 0, 0, 255, sp7C[1], sp7C[1], 255);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            Option_EuDataLabel(1, D_menu_801AF094[1], D_menu_801AF0AC[1]);
+#else
             Lib_TextureRect_IA8(&gMasterDisp, aOptYesTex, 32, 12, D_menu_801AF094[1], D_menu_801AF0AC[1], 1.0f, 1.0f);
+#endif
         }
 
         if ((gGameFrameCount & mask[0]) != 0) {
             sp7C[0] = D_menu_801AED20[0];
             gDPSetPrimColor(gMasterDisp++, 0, 0, 255, sp7C[0], sp7C[0], 255);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            Option_EuDataLabel(2, D_menu_801AF094[2], D_menu_801AF0AC[2]);
+#else
             Lib_TextureRect_IA8(&gMasterDisp, aOptNoTex, 40, 12, D_menu_801AF094[2], D_menu_801AF0AC[2], 1.0f, 1.0f);
+#endif
         }
     }
 
     switch (D_menu_801B91CC) {
         case 0:
             gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            Option_EuDataLabel(3, D_menu_801AF094[3], D_menu_801AF0AC[3]);
+#else
             {
                 for (i = 0; i < 9; i++) {
                     Lib_TextureRect_IA8(&gMasterDisp, aOptAreYouSureTex + (160 * 2 * i), 160, 2, D_menu_801AF094[3],
@@ -2007,11 +2486,15 @@ void Option_Data_Draw(void) {
                 Lib_TextureRect_IA8(&gMasterDisp, aOptAreYouSureTex + 160 * 2 * 9, 160, 1, D_menu_801AF094[3],
                                     D_menu_801AF0AC[3] + 18.0f, 1.0f, 1.0f);
             }
+#endif
             break;
 
         case 1:
         case 2:
             gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            Option_EuDataLabel(4, D_menu_801AF094[4], D_menu_801AF0AC[4]);
+#else
             {
                 for (i = 0; i < 20; i++) {
                     Lib_TextureRect_IA8(&gMasterDisp, aOptAreYouREALLYSureTex + (160 * 2 * i), 160, 2,
@@ -2020,15 +2503,20 @@ void Option_Data_Draw(void) {
                 Lib_TextureRect_IA8(&gMasterDisp, aOptAreYouREALLYSureTex + 160 * 2 * 20, 160, 1, D_menu_801AF094[4],
                                     D_menu_801AF0AC[4] + 40.0f, 1.0f, 1.0f);
             }
+#endif
             break;
 
         case 3:
             gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 32, 32, 255);
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            Option_EuDataLabel(5, D_menu_801AF094[5], D_menu_801AF0AC[5]);
+#else
             Lib_TextureRect_IA8(&gMasterDisp, aOptDataErasedTex, 144, 28, D_menu_801AF094[5], D_menu_801AF0AC[5], 1.0f,
                                 1.0f);
             Lib_TextureRect_IA8(&gMasterDisp, aOptDataErasedTex + 4032, 144, 13, D_menu_801AF094[5],
                                 D_menu_801AF0AC[5] + 28.0f, 1.0f, 1.0f);
+#endif
             break;
     }
 
@@ -2748,6 +3236,17 @@ f32 D_menu_801AF1AC = 24.0f;
 f32 D_menu_801AF1B0 = 1.4f;
 f32 sPlayerFaceXoffsetPos = 5.0f;
 f32 sPlayerFaceYoffsetPos = 11.0f;
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+/* Original EU handicap offsets, restored whenever the menu overlay loads. */
+f32 D_menu_801AF1BC;
+f32 D_menu_801AF1C0;
+f32 D_menu_801AF1C4;
+f32 D_menu_801AF1C8;
+f32 D_menu_801AF1CC;
+f32 D_menu_801AF1D0;
+f32 D_menu_801AF1D4;
+f32 D_menu_801AF1D8;
+#else
 f32 D_menu_801AF1BC = 8.0f;
 f32 D_menu_801AF1C0 = 45.0f;
 f32 D_menu_801AF1C4 = 20.0f;
@@ -2756,6 +3255,7 @@ f32 D_menu_801AF1CC = 37.0f;
 f32 D_menu_801AF1D0 = 11.0f;
 f32 D_menu_801AF1D4 = 7.0f;
 f32 D_menu_801AF1D8 = 59.0f;
+#endif
 f32 D_menu_801AF1DC = 58.0f;
 
 void Option_VS_HandicapSet_Draw(s32 PlayerIdx) {
@@ -2768,6 +3268,21 @@ void Option_VS_HandicapSet_Draw(s32 PlayerIdx) {
         aVsHandicapLvl2Tex,
         aVsHandicapLvl3Tex,
     };
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    static u8* const allNameTex[3][4] = {
+        { aEuVsEn_aVsFoxNameTex, aEuVsEn_aVsPeppyNameTex, aEuVsEn_aVsSlippyNameTex, aEuVsEn_aVsFalcoNameTex },
+        { aEuVsFr_aVsFoxNameTex, aEuVsFr_aVsPeppyNameTex, aEuVsFr_aVsSlippyNameTex, aEuVsFr_aVsFalcoNameTex },
+        { aEuVsDe_aVsFoxNameTex, aEuVsDe_aVsPeppyNameTex, aEuVsDe_aVsSlippyNameTex, aEuVsDe_aVsFalcoNameTex },
+    };
+    static u16* const allNameTLUT[3][4] = {
+        { aEuVsEn_aVsFoxNameTLUT, aEuVsEn_aVsPeppyNameTLUT, aEuVsEn_aVsSlippyNameTLUT, aEuVsEn_aVsFalcoNameTLUT },
+        { aEuVsFr_aVsFoxNameTLUT, aEuVsFr_aVsPeppyNameTLUT, aEuVsFr_aVsSlippyNameTLUT, aEuVsFr_aVsFalcoNameTLUT },
+        { aEuVsDe_aVsFoxNameTLUT, aEuVsDe_aVsPeppyNameTLUT, aEuVsDe_aVsSlippyNameTLUT, aEuVsDe_aVsFalcoNameTLUT },
+    };
+    unsigned textLanguage = gSaveFile.save.data.textLanguage;
+    u8* const* sVsCharNameTex = allNameTex[textLanguage < 3 ? textLanguage : 0];
+    u16* const* sVsCharNameTLUT = allNameTLUT[textLanguage < 3 ? textLanguage : 0];
+#else
     static u8* sVsCharNameTex[4] = {
         aVsFoxNameTex,
         aVsPeppyNameTex,
@@ -2780,6 +3295,7 @@ void Option_VS_HandicapSet_Draw(s32 PlayerIdx) {
         aVsSlippyNameTLUT,
         aVsFalcoNameTLUT,
     };
+#endif
     static u16* sVsPlayerFaceTex[4] = {
         aVsFoxFaceTex,
         aVsPeppyFaceTex,
@@ -2829,14 +3345,24 @@ void Option_VS_HandicapSet_Draw(s32 PlayerIdx) {
 
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, colorGB, colorGB, 255);
 
-        Lib_TextureRect_IA8(&gMasterDisp, D_VS_MENU_7001030, 64, 9, sVsHandicapFrameXpos[PlayerIdx] + D_menu_801AF1BC,
-                            sVsHandicapFrameYpos[PlayerIdx] + D_menu_801AF1C0, 1.0f, 1.0f);
+        OPTION_VS_LABEL(0, D_VS_MENU_7001030, 64, 9, sVsHandicapFrameXpos[PlayerIdx] + D_menu_801AF1BC, sVsHandicapFrameYpos[PlayerIdx] + D_menu_801AF1C0);
 
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, colorGB, colorGB, 255);
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+        {
+            static u8* const frenchLevel[3] = { aEuVsFrMatch0Tex, aEuVsFrMatch1Tex, aEuVsFrMatch2Tex };
+            s32 level = D_menu_801AED3C[PlayerIdx];
+            u8* texture = gSaveFile.save.data.textLanguage == 1 ? frenchLevel[level] : sVsHandicapLvlTex[level];
+            Lib_TextureRect_IA8(&gMasterDisp, texture, 40, 12,
+                                sVsHandicapFrameXpos[PlayerIdx] + D_menu_801AF1C4,
+                                sVsHandicapFrameYpos[PlayerIdx] + D_menu_801AF1C8, 1.0f, 1.0f);
+        }
+#else
         Lib_TextureRect_IA8(&gMasterDisp, sVsHandicapLvlTex[D_menu_801AED3C[PlayerIdx]], 40, 12,
                             sVsHandicapFrameXpos[PlayerIdx] + D_menu_801AF1C4,
                             sVsHandicapFrameYpos[PlayerIdx] + D_menu_801AF1C8, 1.0f, 1.0f);
+#endif
     }
 
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
@@ -3234,7 +3760,7 @@ void Option_VsPointMatch_Draw(void) {
 
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, colorGB, colorGB, 255);
 
-        Lib_TextureRect_IA8(&gMasterDisp, D_VS_MENU_7001DF0, 80, 10, 122.0f, 49.0f, 1.0f, 1.0f);
+        OPTION_VS_LABEL(2, D_VS_MENU_7001DF0, 80, 10, 122.0f, 49.0f);
     }
 }
 
@@ -3248,8 +3774,10 @@ void Option_VsTimeTrial_Draw(void) {
     s32 colorGB;
     s32 mask;
 
+#if !defined(VERSION_EU) || !defined(TARGET_HANDHELD)
     static u8* sTimeTrialMinuteTextures[] = { D_VS_MENU_70024D0, D_VS_MENU_7002730, D_VS_MENU_7002990,
                                               D_VS_MENU_7002BF0, D_VS_MENU_7002E50 };
+#endif
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_83);
 
@@ -3285,13 +3813,17 @@ void Option_VsTimeTrial_Draw(void) {
 
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, colorGB, colorGB, 255);
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+        Option_EuVsLabel(4 + D_menu_801B9340, D_menu_801AF25C[D_menu_801B9340 + 1],
+                         D_menu_801AF274[D_menu_801B9340 + 1]);
+#else
         Lib_TextureRect_IA8(&gMasterDisp, sTimeTrialMinuteTextures[D_menu_801B9340], 40, 15,
                             D_menu_801AF25C[D_menu_801B9340 + 1], D_menu_801AF274[D_menu_801B9340 + 1], 1.0f, 1.0f);
+#endif
 
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, colorGB, colorGB, 255);
 
-        Lib_TextureRect_IA8(&gMasterDisp, D_VS_MENU_7002110, 80, 12, D_menu_801AF25C[0], D_menu_801AF274[0], 1.0f,
-                            1.0f);
+        OPTION_VS_LABEL(3, D_VS_MENU_7002110, 80, 12, D_menu_801AF25C[0], D_menu_801AF274[0]);
     }
 }
 
@@ -3335,7 +3867,7 @@ void Option_VsStageSelect_Draw(void) {
 
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, colorGB, colorGB, 255);
 
-        Lib_TextureRect_IA8(&gMasterDisp, D_VS_MENU_7001270, 112, 12, D_menu_801AF2A0, D_menu_801AF2A4, 1.0f, 1.0f);
+        OPTION_VS_LABEL(1, D_VS_MENU_7001270, 112, 12, D_menu_801AF2A0, D_menu_801AF2A4);
     }
 
     if (sVsMenuSelection == OPTION_TT_MATCH) {
@@ -3354,11 +3886,13 @@ void Option_VsTimeTrialStageSelect_Draw(void) {
     s32 i;
     s32 width;
     s32 alpha[2];
+#if !defined(VERSION_EU) || !defined(TARGET_HANDHELD)
     static u8* sVsTextLevelTex[] = { aVsTextKatinaTex, aVsTextSectorZTex };
+#endif
     static u8* sVsLevelTex[] = { aVsKatinaTex, aVsSectorZTex };
     static u16* sVsLevelTLUT[] = { aVsKatinaTLUT, aVsSectorZTLUT };
 
-    for (xPos = D_menu_801AF2A8, i = 0; i < ARRAY_COUNT(sVsTextLevelTex); i++, xPos += D_menu_801AF2B0) {
+    for (xPos = D_menu_801AF2A8, i = 0; i < ARRAY_COUNT(sVsLevelTex); i++, xPos += D_menu_801AF2B0) {
         if (i == gVsMenuSelection) {
             alpha[i] = 255;
         } else {
@@ -3378,8 +3912,12 @@ void Option_VsTimeTrialStageSelect_Draw(void) {
 
         RCP_SetupDL(&gMasterDisp, SETUPDL_83);
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, alpha[i]);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+        Option_EuVsStageLabel(i == 0 ? 2 : 1, D_menu_801AF2B4[i], D_menu_801AF2AC + 40.0f);
+#else
         Lib_TextureRect_IA8(&gMasterDisp, sVsTextLevelTex[i], width, 10, D_menu_801AF2B4[i], D_menu_801AF2AC + 40.0f,
                             1.0f, 1.0f);
+#endif
     }
 }
 
@@ -3391,10 +3929,12 @@ void Option_VsStageSelect2_Draw(void) {
     f32 xPos;
     s32 i;
     s32 alpha[3];
+#if !defined(VERSION_EU) || !defined(TARGET_HANDHELD)
     static u8* sVsTextLevelTex[] = {
         aVsTextCorneriaTex,
         aVsTextSectorZTex,
     };
+#endif
     static u8* sVsLevelTex[] = {
         aVsCorneriaTex,
         aVsSectorZTex,
@@ -3404,7 +3944,7 @@ void Option_VsStageSelect2_Draw(void) {
         aVsSectorZTLUT,
     };
 
-    for (xPos = D_menu_801AF2D4, i = 0; i < ARRAY_COUNT(sVsTextLevelTex); i++, xPos += D_menu_801AF2DC) {
+    for (xPos = D_menu_801AF2D4, i = 0; i < ARRAY_COUNT(sVsLevelTex); i++, xPos += D_menu_801AF2DC) {
         if (i == gVsMenuSelection) {
             alpha[i] = 255;
         } else {
@@ -3421,8 +3961,12 @@ void Option_VsStageSelect2_Draw(void) {
 
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, alpha[i]);
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+        Option_EuVsStageLabel(i, D_menu_801AF2E0[i], D_menu_801AF2D8 + 40.0f);
+#else
         Lib_TextureRect_IA8(&gMasterDisp, sVsTextLevelTex[i], 56, 10, D_menu_801AF2E0[i], D_menu_801AF2D8 + 40.0f, 1.0f,
                             1.0f);
+#endif
     }
 }
 
@@ -3462,8 +4006,12 @@ void Option_VsSelectionArrows_Draw(f32 xPos, f32 yPos, f32 offset, s32 r, s32 g,
 void Option_AcceptCancel_Draw(void) {
     RCP_SetupDL(&gMasterDisp, SETUPDL_83);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    Option_EuConfirmCancelLabels();
+#else
     Lib_TextureRect_IA8(&gMasterDisp, aAtoConfirmTex, 96, 10, 62.0f, 213.0f, 1.0f, 1.0f);
     Lib_TextureRect_IA8(&gMasterDisp, aBtoCancelTex, 96, 10, 166.0f, 213.0f, 1.0f, 1.0f);
+#endif
 }
 
 void Option_VsBackToSubMenu(OptionId menuEntryState) {
@@ -3614,7 +4162,74 @@ void Option_CardLightning_Draw(void) {
 
 //! TODO: Enum for Texture types
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+/* The N64 loads one localized bank into segment A. These rows follow EU
+ * D_menu_801B417C/4488 and their width and height tables. */
+static OptionCardTexture Option_EuMenuCard(OptionCardTexture tex) {
+    static const EuSoundLabel labels[3][11] = {
+        {
+            { aEuOptEn_aMainGameCardTex, 72, 12 },
+            { aEuOptEn_aTrainingCardTex, 80, 12 },
+            { aEuOptEn_aVsCardTex, 32, 10 },
+            { aEuOptEn_aRankingCardTex, 64, 12 },
+            { aEuOptEn_aSoundCardTex, 64, 10 },
+            { aEuOptEn_aDataCardTex, 80, 10 },
+            { aEuOptEnLanguageChoice3Tex, 80, 12 },
+            { aEuOptEn_aExpertCardTex, 80, 12 },
+            { aEuOptEn_aVsPointMatchCardTex, 96, 13 },
+            { aEuOptEn_aVsBattleRoyalCardTex, 96, 11 },
+            { aEuOptEn_aVsTimeTrialCardTex, 96, 10 },
+        },
+        {
+            { aEuOptionFRMainCard0Tex, 24, 10 },
+            { aEuOptionFRMainCard1Tex, 96, 10 },
+            { aEuOptionFRMainCard2Tex, 56, 10 },
+            { aEuOptionFRMainCard3Tex, 80, 10 },
+            { aEuOptionFRMainCard4Tex, 24, 10 },
+            { aEuOptionFRMainCard6Tex, 88, 11 },
+            { aEuOptionFRMainCard5Tex, 56, 11 },
+            { aEuOptionFRExpertTex, 48, 11 },
+            { aEuOptionFRVersusCard0Tex, 96, 9 },
+            { aEuOptionFRVersusCard1Tex, 80, 8 },
+            { aEuOptionFRVersusCard2Tex, 96, 8 },
+        },
+        {
+            { aEuOptionDEMainCard0Tex, 72, 12 },
+            { aEuOptionDEMainCard1Tex, 80, 12 },
+            { aEuOptionDEMainCard2Tex, 32, 10 },
+            { aEuOptionDEMainCard3Tex, 64, 12 },
+            { aEuOptionDEMainCard4Tex, 64, 10 },
+            { aEuOptionDEMainCard6Tex, 80, 10 },
+            { aEuOptionDEMainCard5Tex, 80, 12 },
+            { aEuOptionDEExpertTex, 80, 12 },
+            { aEuOptionDEVersusCard0Tex, 96, 13 },
+            { aEuOptionDEVersusCard1Tex, 96, 11 },
+            { aEuOptionDEVersusCard2Tex, 96, 10 },
+        },
+    };
+    unsigned language = gSaveFile.save.data.textLanguage;
+    s32 i;
+    if (language >= 3) {
+        language = 0;
+    }
+    if (tex.type == 0) {
+        for (i = 0; i < 11; i++) {
+            if (tex.texture == labels[0][i].texture) {
+                tex.texture = labels[language][i].texture;
+                tex.width = labels[language][i].width;
+                tex.height = labels[language][i].height;
+                break;
+            }
+        }
+    }
+    return tex;
+}
+#endif
+
 void Option_DrawCardLabel(OptionCardTexture tex) {
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    tex = Option_EuMenuCard(tex);
+#endif
     if (!(tex.xScale <= 0.0f) && !(tex.yScale <= 0.0f)) {
         switch (tex.type) {
             case 1:
@@ -4440,6 +5055,50 @@ void Option_InvoiceDraw(void) {
     RCP_SetupDL(&gMasterDisp, SETUPDL_78);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    /* EU D_menu_801B53B0/53D4/53F8 select the currently loaded text bank. */
+    {
+        static u8* const tex[3][3] = {
+            { aEuOptEn_aOptInvoiceTex, aEuOptEn_aOptCornerianArmyAttnTex, aEuOptEn_aOptEnemyHitCountTex },
+            { aEuOptionFRInvoice0Tex, aEuOptionFRInvoice1Tex, aEuOptionFRInvoice2Tex },
+            { aEuOptionDEInvoice0Tex, aEuOptionDEInvoice1Tex, aEuOptionDEInvoice2Tex },
+        };
+        static u16* const tlut[3][3] = {
+            { aEuOptEn_aOptInvoiceTLUT, aEuOptEn_aOptCornerianArmyAttnTLUT, aEuOptEn_aOptEnemyHitCountTLUT },
+            { aEuOptionFRInvoice0TLUT, aEuOptionFRInvoice1TLUT, aEuOptionFRInvoice2TLUT },
+            { aEuOptionDEInvoice0TLUT, aEuOptionDEInvoice1TLUT, aEuOptionDEInvoice2TLUT },
+        };
+        static u16* const signature[3] = {
+            aEuOptEn_aOptSignatureTex, aEuOptionFRSignatureTex, aEuOptionDESignatureTex,
+        };
+        unsigned language = gSaveFile.save.data.textLanguage;
+        s32 attnHeight;
+        if (language >= 3) {
+            language = 0;
+        }
+        attnHeight = language == 1 ? 27 : 34;
+        Lib_TextureRect_CI4(&gMasterDisp, tex[language][0], tlut[language][0], 128, 16,
+                            xPos[0], yPos[0], 1.0f, 1.0f);
+        Lib_TextureRect_CI4(&gMasterDisp, tex[language][0] + 128 * 16 / 2, tlut[language][0], 128, 10,
+                            xPos[0], yPos[0] + 16.0f, 1.0f, 1.0f);
+        for (i = 0; i < attnHeight; i++) {
+            Lib_TextureRect_CI4(&gMasterDisp, tex[language][1] + 256 * i / 2, tlut[language][1], 256, 1,
+                                xPos[1], yPos[1] + i, 1.0f, 1.0f);
+        }
+        for (i = 0; i < 4; i++) {
+            Lib_TextureRect_CI4(&gMasterDisp, tex[language][2] + (256 * 16 * i) / 2, tlut[language][2],
+                                256, 16, xPos[2], yPos[2] + 16.0f * i, 1.0f, 1.0f);
+        }
+        Lib_TextureRect_CI4(&gMasterDisp, tex[language][2] + 256 * 64 / 2, tlut[language][2], 256, 2,
+                            xPos[2], yPos[2] + 64.0f, 1.0f, 1.0f);
+        RCP_SetupDL(&gMasterDisp, SETUPDL_76);
+        gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
+        for (i = 0; i < 30; i++) {
+            Lib_TextureRect_RGBA16(&gMasterDisp, signature[language] + (188 * 2 * i), 188, 2,
+                                   xPos[3], yPos[3] + 2.0f * i, 1.0f, 1.0f);
+        }
+    }
+#else
     Lib_TextureRect_CI4(&gMasterDisp, aOptInvoiceTex, aOptInvoiceTLUT, 128, 16, xPos[0], yPos[0], 1.0f, 1.0f);
     Lib_TextureRect_CI4(&gMasterDisp, aOptInvoiceTex + 128 * 16 / 2, aOptInvoiceTLUT, 128, 10, xPos[0], yPos[0] + 16.0f,
                         1.0f, 1.0f);
@@ -4466,6 +5125,7 @@ void Option_InvoiceDraw(void) {
                                1.0f, 1.0f);
     }
 
+#endif
     gDPSetPrimColor(gMasterDisp++, 0, 0, 0, 0, 0, 255);
     Graphics_DisplayLargeNumber(xPos[6] - ((HUD_CountDigits(gTotalHits) - 1) * 13), yPos[6], gTotalHits);
 

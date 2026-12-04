@@ -381,8 +381,25 @@ void port_test_menu_press(void) {
     memset(&ev, 0, sizeof(ev));
     ev.type = SDL_KEYDOWN;
     ev.key.state = SDL_PRESSED;
-    ev.key.keysym.sym = SDLK_q;
+    ev.key.keysym.sym = MIYOO_KEY_MENU;
     SDL_PushEvent(&ev);
+#if defined(VERSION_EU)
+    { /* Optional existing headless-menu hook: exercise actual menu key handling. */
+        const char *keys = getenv("SF64_MENU_TEST_KEYS");
+        if (keys && keys[0]) {
+            for (; *keys; keys++) {
+                int sym = *keys == 'D' ? SDLK_DOWN : *keys == 'U' ? SDLK_UP :
+                          *keys == 'A' ? SDLK_SPACE : *keys == 'B' ? SDLK_LCTRL : 0;
+                if (!sym) continue;
+                ev.type = SDL_KEYDOWN; ev.key.keysym.sym = sym; SDL_PushEvent(&ev);
+                ev.type = SDL_KEYUP; SDL_PushEvent(&ev);
+            }
+            ev.type = SDL_KEYDOWN; ev.key.keysym.sym = SDLK_ESCAPE;
+            SDL_PushEvent(&ev);
+            return;
+        }
+    }
+#endif
     SDL_PushEvent(&ev);
 }
 

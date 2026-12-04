@@ -1169,7 +1169,7 @@ void Venom1_Ve1Golemech_Update(Ve1Golemech* this) {
         switch (this->swork[32]) {
             case 901:
                 if ((gTeamShields[TEAM_ID_SLIPPY] > 0) && (gRadioState == 0)) {
-                    Radio_PlayMessage(gMsg_ID_4092, RCID_SLIPPY);
+                    Radio_PlayMessage(RADIO_MESSAGE_ID(4092), RCID_SLIPPY);
                 }
                 break;
 

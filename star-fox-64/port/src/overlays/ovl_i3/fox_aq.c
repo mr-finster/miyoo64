@@ -1936,14 +1936,14 @@ void Aquas_AqBacoonMuscle_Update(AqBacoonMuscle* this) {
                             gBosses[0].swork[AQ_SWK_0] = 1;
                             this->info.hitbox[10] = 300.0f;
                             if (this->iwork[23] == 0) {
-                                Radio_PlayMessage(gMsg_ID_15120, RCID_SLIPPY);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(15120), RCID_SLIPPY);
                             }
                             this->iwork[23]++;
                             this->iwork[23] &= 1;
                         } else if (this->damage == 31) {
                             this->health -= this->damage;
 
-                            Radio_PlayMessage(gMsg_ID_15130, RCID_FALCO);
+                            Radio_PlayMessage(RADIO_MESSAGE_ID(15130), RCID_FALCO);
 
                             if (this->health <= 0) {
                                 gBosses[0].swork[AQ_SWK_0] = 2;
@@ -2524,7 +2524,7 @@ void Aquas_801B1008(AqBacoon* this, s32 timer) {
         this->swork[AQ_SWK_19] = timer;
         this->swork[AQ_SWK_0] = 0;
         if (this->swork[AQ_SWK_22] == 0) {
-            Radio_PlayMessage(gMsg_ID_15110, RCID_PEPPY);
+            Radio_PlayMessage(RADIO_MESSAGE_ID(15110), RCID_PEPPY);
         }
         this->swork[AQ_SWK_22]++;
         this->swork[AQ_SWK_22] &= 3;
@@ -2634,7 +2634,7 @@ void Aquas_AqBacoon_Update(AqBacoon* this) {
                 this->swork[AQ_SWK_21] = 1;
                 SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_BGM, 40);
                 SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_FANFARE, 40);
-                Radio_PlayMessage(gMsg_ID_15100, RCID_FOX);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(15100), RCID_FOX);
             }
             if (fabsf(this->obj.pos.z - gPlayer[0].trueZpos) <= 3000.0f) {
                 D_i3_801C4190[6] = 1;
@@ -2727,7 +2727,7 @@ void Aquas_AqBacoon_Update(AqBacoon* this) {
                 this->timer_056 = 20;
                 this->swork[AQ_SWK_12] = 10;
                 D_i3_801C42A0[3] = 0;
-                Radio_PlayMessage(gMsg_ID_2225, RCID_SLIPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(2225), RCID_SLIPPY);
                 this->swork[AQ_SWK_26] = gBossFrameCount + 156;
                 this->state = 9;
             }
@@ -2760,7 +2760,7 @@ void Aquas_AqBacoon_Update(AqBacoon* this) {
                 this->state = 15;
             }
             if (this->timer_056 == 40) {
-                Radio_PlayMessage(gMsg_ID_15140, RCID_PEPPY);
+                Radio_PlayMessage(RADIO_MESSAGE_ID(15140), RCID_PEPPY);
             }
             break;
 
@@ -3051,14 +3051,14 @@ void Aquas_AqBacoon_Update(AqBacoon* this) {
                             AUDIO_PLAY_SFX(NA_SE_EN_SHELL_DAMAGE, this->sfxSource, 4);
                             this->health -= this->damage;
                             if ((this->swork[AQ_SWK_25] == 0) || (this->swork[AQ_SWK_25] == 2)) {
-                                Radio_PlayMessage(gMsg_ID_7086, RCID_SLIPPY);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(7086), RCID_SLIPPY);
                             }
                             this->swork[AQ_SWK_25]++;
                             if (this->health <= 0) {
                                 SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_BGM, 40);
                                 SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_FANFARE, 40);
                                 Boss_AwardBonus(this);
-                                Radio_PlayMessage(gMsg_ID_15252, RCID_SLIPPY);
+                                Radio_PlayMessage(RADIO_MESSAGE_ID(15252), RCID_SLIPPY);
 
                                 gTeamLowHealthMsgTimer = -1;
                                 if ((gPlayer[0].state == PLAYERSTATE_ACTIVE) ||

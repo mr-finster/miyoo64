@@ -695,7 +695,13 @@ int main(int argc, char **argv) {
     PORT_LOG("boot\n");
 
     gfx_init(&gfx_sdl, &gfx_soft_api, "Star Fox 64", false);
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    { extern void port_pal_boot_begin(void); port_pal_boot_begin(); }
+#endif
     savestate_boot_prompt(); /* resume an auto save, or start new (handheld) */
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+    { extern void port_pal_boot_end(void); port_pal_boot_end(); }
+#endif
     port_debug_selftest();
 
     port_game_init();

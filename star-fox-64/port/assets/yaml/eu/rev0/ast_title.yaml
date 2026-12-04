@@ -1,0 +1,1224 @@
+# EU rev0 title bank. Layout verified against the EU overlay draw commands,
+# ROM bank and the shared-tail comparison in tools/handheld/eu_title_tail.py.
+:config:
+  segments:
+  - - 6
+    - 12041440
+  header:
+    code:
+    - '#include "assets/ast_title.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+aEuIntroLogoDe:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 144
+  height: 47
+  offset: 100663296
+  tlut: 100666680
+  symbol: aEuIntroLogoDe
+aEuIntroLogoPaletteDe:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100666680
+  symbol: aEuIntroLogoPaletteDe
+aEuIntroInDe:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 80
+  height: 14
+  offset: 100666720
+  tlut: 100667280
+  symbol: aEuIntroInDe
+aEuIntroInPaletteDe:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100667280
+  symbol: aEuIntroInPaletteDe
+aEuIntroLogoFr:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 144
+  height: 31
+  offset: 100667312
+  tlut: 100669544
+  symbol: aEuIntroLogoFr
+aEuIntroLogoPaletteFr:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100669544
+  symbol: aEuIntroLogoPaletteFr
+aEuIntroInFr:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 144
+  height: 16
+  offset: 100669584
+  tlut: 100670736
+  symbol: aEuIntroInFr
+aEuIntroInPaletteFr:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100670736
+  symbol: aEuIntroInPaletteFr
+aEuIntroLogoEn:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 256
+  height: 13
+  offset: 100670768
+  tlut: 100672432
+  symbol: aEuIntroLogoEn
+aEuIntroLogoPaletteEn:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100672432
+  symbol: aEuIntroLogoPaletteEn
+aEuIntroInEn:
+  type: TEXTURE
+  ctype: u8
+  format: CI4
+  width: 32
+  height: 13
+  offset: 100672464
+  tlut: 100672672
+  symbol: aEuIntroInEn
+aEuIntroInPaletteEn:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 16
+  offset: 100672672
+  symbol: aEuIntroInPaletteEn
+aTitle1997NintendoTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 120
+  height: 12
+  offset: 100672704
+  symbol: aTitle1997NintendoTex
+aEuPressStartDe:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 128
+  height: 13
+  offset: 100674144
+  symbol: aEuPressStartDe
+aEuGreatFoxCardDe:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 144
+  height: 28
+  offset: 100675808
+  symbol: aEuGreatFoxCardDe
+aEuSlippyCardDe:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 144
+  height: 13
+  offset: 100679840
+  symbol: aEuSlippyCardDe
+aEuPeppyCardDe:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 120
+  height: 13
+  offset: 100681712
+  symbol: aEuPeppyCardDe
+aEuFalcoCardDe:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 176
+  height: 13
+  offset: 100683280
+  symbol: aEuFalcoCardDe
+aEuFoxCardDe:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 176
+  height: 13
+  offset: 100685568
+  symbol: aEuFoxCardDe
+aEuArwingCardDe:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 112
+  height: 26
+  offset: 100687856
+  symbol: aEuArwingCardDe
+aEuNoControllerDe:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 176
+  height: 24
+  offset: 100690768
+  symbol: aEuNoControllerDe
+aEuPressStartEn:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 120
+  height: 13
+  offset: 100694992
+  symbol: aEuPressStartEn
+aEuGreatFoxCardEn:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 144
+  height: 28
+  offset: 100696560
+  symbol: aEuGreatFoxCardEn
+aEuSlippyCardEn:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 144
+  height: 13
+  offset: 100700592
+  symbol: aEuSlippyCardEn
+aEuPeppyCardEn:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 120
+  height: 13
+  offset: 100702464
+  symbol: aEuPeppyCardEn
+aEuFalcoCardEn:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 176
+  height: 13
+  offset: 100704032
+  symbol: aEuFalcoCardEn
+aEuFoxCardEn:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 176
+  height: 13
+  offset: 100706320
+  symbol: aEuFoxCardEn
+aEuArwingCardEn:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 112
+  height: 26
+  offset: 100708608
+  symbol: aEuArwingCardEn
+aEuNoControllerEn:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 176
+  height: 24
+  offset: 100711520
+  symbol: aEuNoControllerEn
+aEuPressStartFr:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 168
+  height: 13
+  offset: 100715744
+  symbol: aEuPressStartFr
+aEuGreatFoxCardFr:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 144
+  height: 28
+  offset: 100717936
+  symbol: aEuGreatFoxCardFr
+aEuSlippyCardFr:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 144
+  height: 13
+  offset: 100721968
+  symbol: aEuSlippyCardFr
+aEuPeppyCardFr:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 120
+  height: 13
+  offset: 100723840
+  symbol: aEuPeppyCardFr
+aEuFalcoCardFr:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 176
+  height: 13
+  offset: 100725408
+  symbol: aEuFalcoCardFr
+aEuFoxCardFr:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 176
+  height: 13
+  offset: 100727696
+  symbol: aEuFoxCardFr
+aEuArwingCardFr:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 112
+  height: 26
+  offset: 100729984
+  symbol: aEuArwingCardFr
+aEuNoControllerFr:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 176
+  height: 16
+  offset: 100732896
+  symbol: aEuNoControllerFr
+aTitleUnusedNintendoCopyright:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 168
+  height: 18
+  offset: 100735712
+  symbol: aTitleUnusedNintendoCopyright
+aEuCopyright:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 32
+  height: 10
+  offset: 100738736
+  symbol: aEuCopyright
+aEuTitleLogoDL:
+  type: GFX
+  offset: 100739056
+  symbol: aEuTitleLogoDL
+aEuTitleLogo1Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100740544
+  tlut: 100742592
+  symbol: aEuTitleLogo1Tex
+aEuTitleLogo1TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 112
+  offset: 100742592
+  symbol: aEuTitleLogo1TLUT
+aEuTitleLogo2Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100742816
+  tlut: 100744864
+  symbol: aEuTitleLogo2Tex
+aEuTitleLogo2TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 224
+  offset: 100744864
+  symbol: aEuTitleLogo2TLUT
+aEuTitleLogo3Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100745312
+  tlut: 100747360
+  symbol: aEuTitleLogo3Tex
+aEuTitleLogo3TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 192
+  offset: 100747360
+  symbol: aEuTitleLogo3TLUT
+aEuTitleLogo4Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100747744
+  tlut: 100749792
+  symbol: aEuTitleLogo4Tex
+aEuTitleLogo4TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 64
+  offset: 100749792
+  symbol: aEuTitleLogo4TLUT
+aEuTitleLogo5Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100749920
+  tlut: 100751968
+  symbol: aEuTitleLogo5Tex
+aEuTitleLogo5TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 88
+  offset: 100751968
+  symbol: aEuTitleLogo5TLUT
+aEuTitleLogo6Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100752144
+  tlut: 100754192
+  symbol: aEuTitleLogo6Tex
+aEuTitleLogo6TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 160
+  offset: 100754192
+  symbol: aEuTitleLogo6TLUT
+aEuTitleLogo7Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100754512
+  tlut: 100756560
+  symbol: aEuTitleLogo7Tex
+aEuTitleLogo7TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 120
+  offset: 100756560
+  symbol: aEuTitleLogo7TLUT
+aEuTitleLogo8Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100756800
+  tlut: 100758848
+  symbol: aEuTitleLogo8Tex
+aEuTitleLogo8TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 104
+  offset: 100758848
+  symbol: aEuTitleLogo8TLUT
+aTitleN64LogoTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 128
+  height: 88
+  offset: 100759056
+  symbol: aTitleN64LogoTex
+aTitleRadioStatic:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100781584
+  symbol: aTitleRadioStatic
+aEuLylatWarsTitleTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 216
+  height: 43
+  offset: 100785456
+  symbol: aEuLylatWarsTitleTex
+aTitleSunGlareTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100804032
+  symbol: aTitleSunGlareTex
+aTitle64LogoDL:
+  type: GFX
+  offset: 100806080
+  symbol: aTitle64LogoDL
+aTitle64Logo1Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100807384
+  tlut: 100809432
+  symbol: aTitle64Logo1Tex
+aTitle64Logo1TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 152
+  offset: 100809432
+  symbol: aTitle64Logo1TLUT
+aTitle64Logo2Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 63
+  offset: 100809736
+  tlut: 100811752
+  symbol: aTitle64Logo2Tex
+aTitle64Logo2TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 64
+  offset: 100811752
+  symbol: aTitle64Logo2TLUT
+aTitle64Logo3Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100811880
+  tlut: 100813928
+  symbol: aTitle64Logo3Tex
+aTitle64Logo3TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 200
+  offset: 100813928
+  symbol: aTitle64Logo3TLUT
+aTitle64Logo4Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 63
+  offset: 100814328
+  tlut: 100816344
+  symbol: aTitle64Logo4Tex
+aTitle64Logo4TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 144
+  offset: 100816344
+  symbol: aTitle64Logo4TLUT
+aTitle64Logo5Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100816632
+  tlut: 100818680
+  symbol: aTitle64Logo5Tex
+aTitle64Logo5TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 136
+  offset: 100818680
+  symbol: aTitle64Logo5TLUT
+aTitle64Logo6Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100818952
+  tlut: 100821000
+  symbol: aTitle64Logo6Tex
+aTitle64Logo6TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 200
+  offset: 100821000
+  symbol: aTitle64Logo6TLUT
+aTitle64Logo7Tex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100821400
+  tlut: 100823448
+  symbol: aTitle64Logo7Tex
+aTitle64Logo7TLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 76
+  offset: 100823448
+  symbol: aTitle64Logo7TLUT
+aTitleGreatFoxDeckDL:
+  type: GFX
+  offset: 100823600
+  symbol: aTitleGreatFoxDeckDL
+aTitleGreatFoxDeckTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100825776
+  symbol: aTitleGreatFoxDeckTex1
+aTitleGreatFoxDeckTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100827824
+  symbol: aTitleGreatFoxDeckTex2
+aTitleGreatFoxDeckTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100829872
+  symbol: aTitleGreatFoxDeckTex3
+aTitleGreatFoxDeckTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100833968
+  symbol: aTitleGreatFoxDeckTex4
+aTitleGreatFoxDeckTex5:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100834480
+  symbol: aTitleGreatFoxDeckTex5
+aTitleCsPassageWayWallTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100836528
+  symbol: aTitleCsPassageWayWallTex
+aTitleGreatFoxDeckLauncherDL:
+  type: GFX
+  offset: 100838576
+  symbol: aTitleGreatFoxDeckLauncherDL
+aTitleGreatFoxDeckLauncherTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100839872
+  symbol: aTitleGreatFoxDeckLauncherTex1
+aTitleGreatFoxDeckLauncherTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 100840384
+  symbol: aTitleGreatFoxDeckLauncherTex2
+aTitleGreatFoxDeckTex6:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100840512
+  symbol: aTitleGreatFoxDeckTex6
+aTitleNoControllerBgTex:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 32
+  offset: 100842560
+  tlut: 100843584
+  symbol: aTitleNoControllerBgTex
+aTitleNoControllerBgTLUT:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 8
+  offset: 100843584
+  symbol: aTitleNoControllerBgTLUT
+aTitleFalcoAnim:
+  type: SF64:ANIM
+  offset: 100845844
+  symbol: aTitleFalcoAnim
+aTitleFoxHandTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100847344
+  symbol: aTitleFoxHandTex3
+aTitleFoxHandTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100849392
+  symbol: aTitleFoxHandTex1
+aTitleFoxHandTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100849904
+  symbol: aTitleFoxHandTex2
+aTitleFoxAnswerMsgAnim:
+  type: SF64:ANIM
+  offset: 100851152
+  symbol: aTitleFoxAnswerMsgAnim
+aTitleSlippyAnim:
+  type: SF64:ANIM
+  offset: 100853064
+  symbol: aTitleSlippyAnim
+aTitleTeamSkinTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100858344
+  symbol: aTitleTeamSkinTex1
+aTitlePeppyClothingTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100860416
+  symbol: aTitlePeppyClothingTex
+aTitleTeamClothingTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100860928
+  symbol: aTitleTeamClothingTex1
+aTitleFoxTShirtTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100864048
+  symbol: aTitleFoxTShirtTex
+aTitleTeamScarfTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100866096
+  symbol: aTitleTeamScarfTex
+aTitleTeamClothingTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100868144
+  symbol: aTitleTeamClothingTex2
+aTitleTeamShineTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100870192
+  symbol: aTitleTeamShineTex
+aTitleFoxSpeakAnim:
+  type: SF64:ANIM
+  offset: 100871144
+  symbol: aTitleFoxSpeakAnim
+aTitleFalcoSkinTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100875416
+  symbol: aTitleFalcoSkinTex
+aTitleFalcoClothingTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100875928
+  symbol: aTitleFalcoClothingTex1
+aTitleFalcoClothingTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100876440
+  symbol: aTitleFalcoClothingTex2
+aTitleFalcoNoseTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100876952
+  symbol: aTitleFalcoNoseTex
+aTitleTeamEyeTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100877464
+  symbol: aTitleTeamEyeTex
+aTitleTeamBeltTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100880920
+  symbol: aTitleTeamBeltTex
+aTitleSlippyClothingTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100881432
+  symbol: aTitleSlippyClothingTex1
+aTitleSlippyHatLogoTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100887032
+  symbol: aTitleSlippyHatLogoTex
+aTitleSlippySkinTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 100887544
+  symbol: aTitleSlippySkinTex1
+aTitleSlippySkinShineTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100887672
+  symbol: aTitleSlippySkinShineTex
+aTitleTeamTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 8
+  height: 8
+  offset: 100888184
+  symbol: aTitleTeamTex1
+aTitleTeamTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100888312
+  symbol: aTitleTeamTex2
+aTitleSlippyEyeTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100888824
+  symbol: aTitleSlippyEyeTex
+aTitlePeppyAnim:
+  type: SF64:ANIM
+  offset: 100892884
+  symbol: aTitlePeppyAnim
+aTitleFoxAnim:
+  type: SF64:ANIM
+  offset: 100895744
+  symbol: aTitleFoxAnim
+aTitleGreatFoxDeckPlatformDL:
+  type: GFX
+  offset: 100895760
+  symbol: aTitleGreatFoxDeckPlatformDL
+aTitleCsPassageWayCeilingTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100896176
+  symbol: aTitleCsPassageWayCeilingTex
+aTitlePeppyFurTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100908576
+  symbol: aTitlePeppyFurTex
+aTitleTeamSkinTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100909088
+  symbol: aTitleTeamSkinTex2
+aTitlePeppyNoseTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100909600
+  symbol: aTitlePeppyNoseTex
+aTitleTeamMouthTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100910112
+  symbol: aTitleTeamMouthTex
+aTitleCsPassageWayDL:
+  type: GFX
+  offset: 100911216
+  symbol: aTitleCsPassageWayDL
+aTitleCsPassageWayFloorTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100911680
+  symbol: aTitleCsPassageWayFloorTex
+aTitleFoxRunningAnim:
+  type: SF64:ANIM
+  offset: 100916688
+  symbol: aTitleFoxRunningAnim
+aTitleFoxSkel:
+  type: SF64:SKELETON
+  offset: 100917404
+  symbol: aTitleFoxSkel
+aTitleFalcoRunningAnim:
+  type: SF64:ANIM
+  offset: 100919984
+  symbol: aTitleFalcoRunningAnim
+aTitleFalcoSkel:
+  type: SF64:SKELETON
+  offset: 100920700
+  symbol: aTitleFalcoSkel
+aTitleSlippyRunningAnim:
+  type: SF64:ANIM
+  offset: 100922896
+  symbol: aTitleSlippyRunningAnim
+aTitleSlippySkel:
+  type: SF64:SKELETON
+  offset: 100923548
+  symbol: aTitleSlippySkel
+aTitlePeppyRunningAnim:
+  type: SF64:ANIM
+  offset: 100926120
+  symbol: aTitlePeppyRunningAnim
+aTitlePeppySkel:
+  type: SF64:SKELETON
+  offset: 100926836
+  symbol: aTitlePeppySkel
+aTitleArwingEngineGlowDL:
+  type: GFX
+  offset: 100926928
+  symbol: aTitleArwingEngineGlowDL
+aTitleArwingEngineGlowTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 32
+  height: 32
+  offset: 100927080
+  symbol: aTitleArwingEngineGlowTex
+aTitleArwingShadowDL:
+  type: GFX
+  offset: 100928112
+  symbol: aTitleArwingShadowDL
+aTitleArwingShadowTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100928248
+  symbol: aTitleArwingShadowTex
+aTitleFalcoSpeakAnim:
+  type: SF64:ANIM
+  offset: 100933068
+  symbol: aTitleFalcoSpeakAnim
+aTitleFoxSpeakAnim2:
+  type: SF64:ANIM
+  offset: 100939028
+  symbol: aTitleFoxSpeakAnim2
+aTitlePeppySpeakAnim:
+  type: SF64:ANIM
+  offset: 100939788
+  symbol: aTitlePeppySpeakAnim
+aTitleSlippySpeakAnim:
+  type: SF64:ANIM
+  offset: 100943720
+  symbol: aTitleSlippySpeakAnim
+aTitleSunGlare1DL:
+  type: GFX
+  offset: 100943744
+  symbol: aTitleSunGlare1DL
+aTitleSunGlare1Tex:
+  type: TEXTURE
+  ctype: u16
+  format: IA16
+  width: 32
+  height: 32
+  offset: 100943896
+  symbol: aTitleSunGlare1Tex
+aTitleSunGlare2DL:
+  type: GFX
+  offset: 100945952
+  symbol: aTitleSunGlare2DL
+aTitleSunGlare2Tex:
+  type: TEXTURE
+  ctype: u16
+  format: IA16
+  width: 32
+  height: 32
+  offset: 100946104
+  symbol: aTitleSunGlare2Tex
+aTitlePlanetCorneriaDL:
+  type: GFX
+  offset: 100950496
+  symbol: aTitlePlanetCorneriaDL
+aTitlePlanetCorneriaTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100951488
+  symbol: aTitlePlanetCorneriaTex1
+aTitlePlanetCorneriaTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100955584
+  symbol: aTitlePlanetCorneriaTex2
+aTitlePlanetCorneriaTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100959680
+  symbol: aTitlePlanetCorneriaTex3
+aTitlePlanetCorneriaTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100963776
+  symbol: aTitlePlanetCorneriaTex4
+aTitlePlanetCorneriaTex5:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100967872
+  symbol: aTitlePlanetCorneriaTex5
+aTitlePlanetCorneriaTex6:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100971968
+  symbol: aTitlePlanetCorneriaTex6
+aTitlePlanetCorneriaTex7:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100976064
+  symbol: aTitlePlanetCorneriaTex7
+aTitlePlanetCorneriaTex8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100980160
+  symbol: aTitlePlanetCorneriaTex8
+aTitleTeamShadowDL:
+  type: GFX
+  offset: 100988256
+  symbol: aTitleTeamShadowDL
+aTitleTeamShadowTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100988392
+  symbol: aTitleTeamShadowTex
+aTitleSlippySkinTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100991456
+  symbol: aTitleSlippySkinTex2
+aTitleFoxSkinShineTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100994000
+  symbol: aTitleFoxSkinShineTex
+aTitleFalcoClothingTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 101000280
+  symbol: aTitleFalcoClothingTex3
+aTitle64LogoJpDL:
+  type: GFX
+  offset: 101006256
+  symbol: aTitle64LogoJpDL
+aTitle64LogoJpTex1:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 101007128
+  symbol: aTitle64LogoJpTex1
+aTitle64LogoJpTex2:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 101011224
+  symbol: aTitle64LogoJpTex2
+aTitle64LogoJpTex3:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 101015320
+  symbol: aTitle64LogoJpTex3
+aTitle64LogoJpTex4:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 101019416
+  symbol: aTitle64LogoJpTex4
+aTitle64LogoJpTex5:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 101023512
+  symbol: aTitle64LogoJpTex5
+aTitle64LogoJpTex6:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 101027608
+  symbol: aTitle64LogoJpTex6
+aTitle64LogoJpTex7:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 64
+  offset: 101031704
+  symbol: aTitle64LogoJpTex7

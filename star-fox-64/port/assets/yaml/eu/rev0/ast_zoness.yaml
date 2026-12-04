@@ -1,0 +1,1030 @@
+# EU title graphics from D_800D2964; remaining data wordwise compared with relocated segment pointers.
+:config:
+  segments:
+  - - 6
+    - 11524016
+  header:
+    code:
+    - '#include "assets/ast_zoness.h"'
+    header:
+    - '#include "gfx.h"'
+    - '#include "sf64object.h"'
+    - '#include "sf64level.h"'
+    - '#include "sf64event.h"'
+    - '#include "sf64player.h"'
+    - '#include "sf64audio_external.h"'
+    - '#include "sf64mesg.h"'
+aZoTitleCardTex:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 128
+  height: 28
+  offset: 100663296
+  symbol: aZoTitleCardTex
+aZoShrimpDebris5DL:
+  type: GFX
+  offset: 100673600
+  symbol: aZoShrimpDebris5DL
+D_ZO_6000E98:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100674200
+  symbol: D_ZO_6000E98
+D_ZO_6001098:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100674712
+  symbol: D_ZO_6001098
+aZoDodoraHeadDL:
+  type: GFX
+  offset: 100675232
+  symbol: aZoDodoraHeadDL
+D_ZO_6001810:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100676624
+  symbol: D_ZO_6001810
+D_ZO_6002010:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100678672
+  symbol: D_ZO_6002010
+D_ZO_6002210:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100679184
+  symbol: D_ZO_6002210
+D_ZO_6002410:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100679696
+  symbol: D_ZO_6002410
+D_ZO_6002610:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100680208
+  symbol: D_ZO_6002610
+D_ZO_6002810:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100680720
+  symbol: D_ZO_6002810
+D_ZO_6002A10:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 16
+  offset: 100681232
+  symbol: D_ZO_6002A10
+aZoRadarBuoyDL:
+  type: GFX
+  offset: 100682256
+  symbol: aZoRadarBuoyDL
+D_ZO_6003288:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100683400
+  symbol: D_ZO_6003288
+D_ZO_6003488:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100683912
+  symbol: D_ZO_6003488
+D_ZO_6003690:
+  type: GFX
+  offset: 100684432
+  symbol: D_ZO_6003690
+D_ZO_6003930:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100685104
+  symbol: D_ZO_6003930
+D_ZO_6003B30:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 32
+  height: 64
+  offset: 100685616
+  symbol: D_ZO_6003B30
+D_ZO_6004330:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 40
+  offset: 100687664
+  symbol: D_ZO_6004330
+D_ZO_6004380:
+  type: GFX
+  offset: 100687744
+  symbol: D_ZO_6004380
+D_ZO_6004450:
+  type: GFX
+  offset: 100687952
+  symbol: D_ZO_6004450
+D_ZO_6004970:
+  type: TEXTURE
+  ctype: u8
+  format: CI8
+  width: 16
+  height: 16
+  offset: 100689264
+  symbol: D_ZO_6004970
+D_ZO_6004A70:
+  type: TEXTURE
+  ctype: u16
+  format: TLUT
+  colors: 72
+  offset: 100689520
+  symbol: D_ZO_6004A70
+D_ZO_6004B00:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100689664
+  symbol: D_ZO_6004B00
+aZoPatrolBoatDL:
+  type: GFX
+  offset: 100690176
+  symbol: aZoPatrolBoatDL
+D_ZO_6005958:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100693336
+  symbol: D_ZO_6005958
+D_ZO_6005B58:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100693848
+  symbol: D_ZO_6005B58
+D_ZO_6006360:
+  type: GFX
+  offset: 100695904
+  symbol: D_ZO_6006360
+D_ZO_6007230:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100699696
+  symbol: D_ZO_6007230
+D_ZO_6007430:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100700208
+  symbol: D_ZO_6007430
+D_ZO_6007C30:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100702256
+  symbol: D_ZO_6007C30
+D_ZO_6007E30:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100702768
+  symbol: D_ZO_6007E30
+D_ZO_6008030:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100703280
+  symbol: D_ZO_6008030
+D_ZO_6008230:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100703792
+  symbol: D_ZO_6008230
+D_ZO_6008430:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100704304
+  symbol: D_ZO_6008430
+D_ZO_6008630:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100704816
+  symbol: D_ZO_6008630
+aZoWater1DL:
+  type: GFX
+  offset: 100705328
+  symbol: aZoWater1DL
+D_ZO_6009ED0:
+  type: VTX
+  count: 289
+  offset: 100711120
+  symbol: D_ZO_6009ED0
+aZoWater2DL:
+  type: GFX
+  offset: 100715744
+  symbol: aZoWater2DL
+D_ZO_600C780:
+  type: VTX
+  count: 289
+  offset: 100721536
+  symbol: D_ZO_600C780
+aZoWaterTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100726160
+  symbol: aZoWaterTex
+aZoBirdAnim:
+  type: SF64:ANIM
+  offset: 100729324
+  symbol: aZoBirdAnim
+aZoBirdSkel:
+  type: SF64:SKELETON
+  offset: 100729816
+  symbol: aZoBirdSkel
+aZoOilRig3DL:
+  type: GFX
+  offset: 100729888
+  symbol: aZoOilRig3DL
+aZoOilRig2DL:
+  type: GFX
+  offset: 100731024
+  symbol: aZoOilRig2DL
+aZoOilRig1DL:
+  type: GFX
+  offset: 100733280
+  symbol: aZoOilRig1DL
+D_ZO_600FE58:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100735576
+  symbol: D_ZO_600FE58
+D_ZO_6010658:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100737624
+  symbol: D_ZO_6010658
+D_ZO_6010E58:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100739672
+  symbol: D_ZO_6010E58
+aZoObnemaDebris9DL:
+  type: GFX
+  offset: 100741728
+  symbol: aZoObnemaDebris9DL
+D_ZO_6011928:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100742440
+  symbol: D_ZO_6011928
+D_ZO_6012128:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100744488
+  symbol: D_ZO_6012128
+D_ZO_6012930:
+  type: GFX
+  offset: 100746544
+  symbol: D_ZO_6012930
+D_ZO_6013010:
+  type: GFX
+  offset: 100748304
+  symbol: D_ZO_6013010
+D_ZO_6013330:
+  type: GFX
+  offset: 100749104
+  symbol: D_ZO_6013330
+aZoBackdropDL:
+  type: GFX
+  offset: 100749440
+  symbol: aZoBackdropDL
+aZoBackdropTex:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 64
+  height: 32
+  offset: 100749584
+  symbol: aZoBackdropTex
+D_ZO_6014510:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100753680
+  symbol: D_ZO_6014510
+D_ZO_6015430:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 44
+  height: 44
+  offset: 100757552
+  symbol: D_ZO_6015430
+aZoBirdDebris6DL:
+  type: GFX
+  offset: 100761424
+  symbol: aZoBirdDebris6DL
+aZoShrimpDebris1DL:
+  type: GFX
+  offset: 100761568
+  symbol: aZoShrimpDebris1DL
+aZoShrimpDebris2DL:
+  type: GFX
+  offset: 100762064
+  symbol: aZoShrimpDebris2DL
+aZoShrimpDebris3DL:
+  type: GFX
+  offset: 100762752
+  symbol: aZoShrimpDebris3DL
+aZoShrimpDebris4DL:
+  type: GFX
+  offset: 100763472
+  symbol: aZoShrimpDebris4DL
+aZoContainerDebris4DL:
+  type: GFX
+  offset: 100764048
+  symbol: aZoContainerDebris4DL
+aZoContainerDebris5DL:
+  type: GFX
+  offset: 100764208
+  symbol: aZoContainerDebris5DL
+D_ZO_6016EC8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100764360
+  symbol: D_ZO_6016EC8
+aZoContainerDebris1DL:
+  type: GFX
+  offset: 100766416
+  symbol: aZoContainerDebris1DL
+aZoContainerDebris3DL:
+  type: GFX
+  offset: 100766576
+  symbol: aZoContainerDebris3DL
+aZoContainerDebris2DL:
+  type: GFX
+  offset: 100766736
+  symbol: aZoContainerDebris2DL
+aZoContainerDebris6DL:
+  type: GFX
+  offset: 100766896
+  symbol: aZoContainerDebris6DL
+aZoBallDL:
+  type: GFX
+  offset: 100767056
+  symbol: aZoBallDL
+D_ZO_60179D8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100767192
+  symbol: D_ZO_60179D8
+D_ZO_60181E0:
+  type: GFX
+  offset: 100769248
+  symbol: D_ZO_60181E0
+D_ZO_60182E0:
+  type: TEXTURE
+  ctype: u16
+  format: IA16
+  width: 16
+  height: 16
+  offset: 100769504
+  symbol: D_ZO_60182E0
+D_ZO_6018550:
+  type: SF64:ANIM
+  offset: 100770128
+  symbol: D_ZO_6018550
+D_ZO_601863C:
+  type: SF64:SKELETON
+  offset: 100770364
+  symbol: D_ZO_601863C
+D_ZO_6018660:
+  type: GFX
+  offset: 100770400
+  symbol: D_ZO_6018660
+D_ZO_60186E8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 32
+  offset: 100770536
+  symbol: D_ZO_60186E8
+D_ZO_6018AF0:
+  type: GFX
+  offset: 100771568
+  symbol: D_ZO_6018AF0
+D_ZO_6018B78:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 16
+  offset: 100771704
+  symbol: D_ZO_6018B78
+aZoTroikaDebris4DL:
+  type: GFX
+  offset: 100771968
+  symbol: aZoTroikaDebris4DL
+aZoTroikaDebris1DL:
+  type: GFX
+  offset: 100772480
+  symbol: aZoTroikaDebris1DL
+D_ZO_6019040:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100772928
+  symbol: D_ZO_6019040
+D_ZO_60195EC:
+  type: SF64:ANIM
+  offset: 100774380
+  symbol: D_ZO_60195EC
+D_ZO_6019738:
+  type: SF64:SKELETON
+  offset: 100774712
+  symbol: D_ZO_6019738
+D_ZO_601996C:
+  type: SF64:ANIM
+  offset: 100775276
+  symbol: D_ZO_601996C
+aZoSarumarineSkel:
+  type: SF64:SKELETON
+  offset: 100776472
+  symbol: aZoSarumarineSkel
+D_ZO_6019EB0:
+  type: GFX
+  offset: 100776624
+  symbol: D_ZO_6019EB0
+D_ZO_601A340:
+  type: GFX
+  offset: 100777792
+  symbol: D_ZO_601A340
+D_ZO_601AA48:
+  type: SF64:ANIM
+  offset: 100779592
+  symbol: D_ZO_601AA48
+D_ZO_601AB14:
+  type: SF64:SKELETON
+  offset: 100779796
+  symbol: D_ZO_601AB14
+D_ZO_601AFB8:
+  type: SF64:ANIM
+  offset: 100780984
+  symbol: D_ZO_601AFB8
+aZoObnemaSkel:
+  type: SF64:SKELETON
+  offset: 100781444
+  symbol: aZoObnemaSkel
+aZoObnemaDebris8DL:
+  type: GFX
+  offset: 100781504
+  symbol: aZoObnemaDebris8DL
+aZoObnemaDebris7DL:
+  type: GFX
+  offset: 100782000
+  symbol: aZoObnemaDebris7DL
+aZoObnemaDebris1DL:
+  type: GFX
+  offset: 100782448
+  symbol: aZoObnemaDebris1DL
+aZoObnemaDebris2DL:
+  type: GFX
+  offset: 100782864
+  symbol: aZoObnemaDebris2DL
+aZoObnemaDebris6DL:
+  type: GFX
+  offset: 100783344
+  symbol: aZoObnemaDebris6DL
+D_ZO_601BAD0:
+  type: GFX
+  offset: 100783824
+  symbol: D_ZO_601BAD0
+D_ZO_601BBB8:
+  type: TEXTURE
+  ctype: u8
+  format: IA8
+  width: 16
+  height: 16
+  offset: 100784056
+  symbol: D_ZO_601BBB8
+D_ZO_601BCC0:
+  type: GFX
+  offset: 100784320
+  symbol: D_ZO_601BCC0
+D_ZO_601C390:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100786064
+  symbol: D_ZO_601C390
+D_ZO_601C590:
+  type: GFX
+  offset: 100786576
+  symbol: D_ZO_601C590
+D_ZO_601C8E0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100787424
+  symbol: D_ZO_601C8E0
+D_ZO_601D0E0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100789472
+  symbol: D_ZO_601D0E0
+D_ZO_601D2E0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100789984
+  symbol: D_ZO_601D2E0
+D_ZO_601D5B0:
+  type: GFX
+  offset: 100790704
+  symbol: D_ZO_601D5B0
+D_ZO_601D680:
+  type: GFX
+  offset: 100790912
+  symbol: D_ZO_601D680
+D_ZO_601E618:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100794904
+  symbol: D_ZO_601E618
+aZoTroikaDebris6DL:
+  type: GFX
+  offset: 100798048
+  symbol: aZoTroikaDebris6DL
+aZoTroikaDebris3DL:
+  type: GFX
+  offset: 100798496
+  symbol: aZoTroikaDebris3DL
+aZoTroikaDebris2DL:
+  type: GFX
+  offset: 100799008
+  symbol: aZoTroikaDebris2DL
+aZoSarumarinePeriscopeAnim:
+  type: SF64:ANIM
+  offset: 100799604
+  symbol: aZoSarumarinePeriscopeAnim
+aZoSarumarinePeriscopeSkel:
+  type: SF64:SKELETON
+  offset: 100799776
+  symbol: aZoSarumarinePeriscopeSkel
+aZoTroikaDebris5DL:
+  type: GFX
+  offset: 100799808
+  symbol: aZoTroikaDebris5DL
+D_ZO_601FBC4:
+  type: SF64:ANIM
+  offset: 100800452
+  symbol: D_ZO_601FBC4
+aZoBarrierSkel:
+  type: SF64:SKELETON
+  offset: 100800656
+  symbol: aZoBarrierSkel
+aZoIslandDL:
+  type: GFX
+  offset: 100800688
+  symbol: aZoIslandDL
+D_ZO_60201B0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100801968
+  symbol: D_ZO_60201B0
+aZoObnemaDebris3DL:
+  type: GFX
+  offset: 100804016
+  symbol: aZoObnemaDebris3DL
+aZoObnemaDebris4DL:
+  type: GFX
+  offset: 100804464
+  symbol: aZoObnemaDebris4DL
+aZoObnemaDebris5DL:
+  type: GFX
+  offset: 100804944
+  symbol: aZoObnemaDebris5DL
+aZoZGullDebris1DL:
+  type: GFX
+  offset: 100805392
+  symbol: aZoZGullDebris1DL
+aZoZGullDebris2DL:
+  type: GFX
+  offset: 100805888
+  symbol: aZoZGullDebris2DL
+aZoZGullDebris3DL:
+  type: GFX
+  offset: 100806832
+  symbol: aZoZGullDebris3DL
+D_ZO_60212B0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100806320
+  symbol: D_ZO_60212B0
+D_ZO_60216A8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100807336
+  symbol: D_ZO_60216A8
+D_ZO_6021ABC:
+  type: SF64:ANIM
+  offset: 100808380
+  symbol: D_ZO_6021ABC
+D_ZO_6021B88:
+  type: SF64:SKELETON
+  offset: 100808584
+  symbol: D_ZO_6021B88
+aZoBirdDebris2DL:
+  type: GFX
+  offset: 100808624
+  symbol: aZoBirdDebris2DL
+aZoBirdDebris3DL:
+  type: GFX
+  offset: 100808784
+  symbol: aZoBirdDebris3DL
+aZoBirdDebris4DL:
+  type: GFX
+  offset: 100808928
+  symbol: aZoBirdDebris4DL
+aZoBirdDebris5DL:
+  type: GFX
+  offset: 100809088
+  symbol: aZoBirdDebris5DL
+aZoBirdDebris7DL:
+  type: GFX
+  offset: 100809248
+  symbol: aZoBirdDebris7DL
+D_ZO_60220A0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100809888
+  symbol: D_ZO_60220A0
+aZoBirdDebris8DL:
+  type: GFX
+  offset: 100810400
+  symbol: aZoBirdDebris8DL
+D_ZO_60227D8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100811736
+  symbol: D_ZO_60227D8
+D_ZO_60229D8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100812248
+  symbol: D_ZO_60229D8
+aZoBirdDebris9DL:
+  type: GFX
+  offset: 100812768
+  symbol: aZoBirdDebris9DL
+aZoBirdDebris10DL:
+  type: GFX
+  offset: 100813168
+  symbol: aZoBirdDebris10DL
+aZoBirdDebris11DL:
+  type: GFX
+  offset: 100813568
+  symbol: aZoBirdDebris11DL
+D_ZO_6023088:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100813960
+  symbol: D_ZO_6023088
+D_ZO_6023288:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100814472
+  symbol: D_ZO_6023288
+D_ZO_6023488:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100814984
+  symbol: D_ZO_6023488
+aZoBirdDebris1DL:
+  type: GFX
+  offset: 100815504
+  symbol: aZoBirdDebris1DL
+aZoDodoraTailDL:
+  type: GFX
+  offset: 100815664
+  symbol: aZoDodoraTailDL
+D_ZO_60237E0:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100815840
+  symbol: D_ZO_60237E0
+aZoDodoraBodyDL:
+  type: GFX
+  offset: 100816352
+  symbol: aZoDodoraBodyDL
+D_ZO_6023D50:
+  type: GFX
+  offset: 100817232
+  symbol: D_ZO_6023D50
+D_ZO_6024018:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100817944
+  symbol: D_ZO_6024018
+D_ZO_6024220:
+  type: GFX
+  offset: 100818464
+  symbol: D_ZO_6024220
+D_ZO_60242B8:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100818616
+  symbol: D_ZO_60242B8
+aZoRockDL:
+  type: GFX
+  offset: 100820672
+  symbol: aZoRockDL
+D_ZO_6024D60:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100821344
+  symbol: D_ZO_6024D60
+D_ZO_6025658:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100823640
+  symbol: D_ZO_6025658
+D_ZO_6025E60:
+  type: GFX
+  offset: 100825696
+  symbol: D_ZO_6025E60
+D_ZO_6025F98:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 16
+  height: 16
+  offset: 100826008
+  symbol: D_ZO_6025F98
+aZoEnvSetup:
+  type: SF64:ENVIRONMENT
+  offset: 100827856
+  symbol: aZoEnvSetup
+aZoLevelObjects:
+  type: SF64:OBJECT_INIT
+  offset: 100827924
+  symbol: aZoLevelObjects
+aZoEventScript:
+  type: SF64:SCRIPT
+  offset: 100845248
+  symbol: aZoEventScript
+D_ZO_602AC50:
+  type: ARRAY
+  count: 289
+  array_type: u16
+  offset: 100845648
+  symbol: D_ZO_602AC50
+D_ZO_602AE94:
+  type: ARRAY
+  count: 242
+  array_type: Vec3f
+  offset: 100846228
+  symbol: D_ZO_602AE94
+aZoRockHitbox:
+  type: SF64:HITBOX
+  offset: 100849132
+  symbol: aZoRockHitbox
+aZoOilRig1Hitbox:
+  type: SF64:HITBOX
+  offset: 100849184
+  symbol: aZoOilRig1Hitbox
+aZoOilRig2Hitbox:
+  type: SF64:HITBOX
+  offset: 100849380
+  symbol: aZoOilRig2Hitbox
+aZoOilRig3Hitbox:
+  type: SF64:HITBOX
+  offset: 100849624
+  symbol: aZoOilRig3Hitbox
+aZoIslandHitbox:
+  type: SF64:HITBOX
+  offset: 100849748
+  symbol: aZoIslandHitbox
+aZoDodoraHitbox:
+  type: SF64:HITBOX
+  offset: 100849752
+  symbol: aZoDodoraHitbox
+aZoTroikaHitbox:
+  type: SF64:HITBOX
+  offset: 100850236
+  symbol: aZoTroikaHitbox
+aZoObnemaHitbox:
+  type: SF64:HITBOX
+  offset: 100850264
+  symbol: aZoObnemaHitbox
+aZoBarrierHitbox:
+  type: SF64:HITBOX
+  offset: 100850628
+  symbol: aZoBarrierHitbox
+aZoBarrierHitbox2:
+  type: SF64:HITBOX
+  offset: 100850728
+  symbol: aZoBarrierHitbox2
+aZoSarumarineHitbox:
+  type: SF64:HITBOX
+  offset: 100850756
+  symbol: aZoSarumarineHitbox
+aZoSarumarinePeriscopeHitbox:
+  type: SF64:HITBOX
+  offset: 100851104
+  symbol: aZoSarumarinePeriscopeHitbox
+aZoTankerHitbox:
+  type: SF64:HITBOX
+  offset: 100851156
+  symbol: aZoTankerHitbox
+aZoContainerHitbox:
+  type: SF64:HITBOX
+  offset: 100851224
+  symbol: aZoContainerHitbox
+aZoRadarBuoyHitbox:
+  type: SF64:HITBOX
+  offset: 100851252
+  symbol: aZoRadarBuoyHitbox
+aZoSupplyCraneHitbox:
+  type: SF64:HITBOX
+  offset: 100851280
+  symbol: aZoSupplyCraneHitbox
+aZoBirdHitbox:
+  type: SF64:HITBOX
+  offset: 100851348
+  symbol: aZoBirdHitbox
+aZoSearchLightHitbox:
+  type: SF64:HITBOX
+  offset: 100851376
+  symbol: aZoSearchLightHitbox
+D_ZO_602C2CC:
+  type: TEXTURE
+  ctype: u16
+  format: RGBA16
+  width: 32
+  height: 32
+  offset: 100851404
+  symbol: D_ZO_602C2CC
+D_ZO_602CACC:
+  type: SF64:TRIANGLE
+  count: 30
+  offset: 100853452
+  symbol: D_ZO_602CACC
+  mesh_symbol: D_ZO_OFFSET
+aZonessEuTitleATex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 112
+  height: 28
+  offset: 100666880
+  symbol: aZonessEuTitleATex
+aZonessEuTitleBTex:
+  type: TEXTURE
+  format: IA8
+  ctype: u8
+  width: 128
+  height: 28
+  offset: 100670016
+  symbol: aZonessEuTitleBTex

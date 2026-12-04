@@ -1248,9 +1248,18 @@ void AudioThread_ProcessCmds(u32 msg);
 void AudioThread_SetFadeOutTimer(s32 seqPlayId, s32 fadeTime);
 void AudioThread_SetFadeInTimer(s32 seqPlayId, s32 fadeTime);
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+typedef struct { AudioTableBase base; AudioTableEntry entries[4]; } EuSampleBankTable;
+typedef struct { AudioTableBase base; AudioTableEntry entries[67]; } EuSequenceTable;
+typedef struct { AudioTableBase base; AudioTableEntry entries[34]; } EuSoundFontTable;
+extern EuSampleBankTable gSampleBankTableInit;
+extern EuSequenceTable gSeqTableInit;
+extern EuSoundFontTable gSoundFontTableInit;
+#else
 extern AudioTable gSampleBankTableInit;
 extern AudioTable gSeqTableInit;
 extern AudioTable gSoundFontTableInit;
+#endif
 extern u8 gSeqFontTableInit[];
 
 extern AudioSpec gAudioSpecs[];

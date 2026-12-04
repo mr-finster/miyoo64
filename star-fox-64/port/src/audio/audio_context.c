@@ -104,6 +104,38 @@ volatile u32 gAudioResetTimer;
 
 u64 gAudioContextEnd[2];
 
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+/* The original EU audio presets are loaded from the validated ROM image. */
+ReverbSettings sCoTrReverbSettings[2];
+ReverbSettings sMeReverbSettings[2];
+ReverbSettings sTiReverbSettings[2];
+ReverbSettings sSxReverbSettings[2];
+ReverbSettings sZoReverbSettings[2];
+ReverbSettings sA6ReverbSettings[2];
+ReverbSettings sVeReverbSettings[2];
+ReverbSettings sSyReverbSettings[2];
+ReverbSettings sFoReverbSettings[2];
+ReverbSettings sSoReverbSettings[2];
+ReverbSettings sBoReverbSettings[2];
+ReverbSettings sKaReverbSettings[2];
+ReverbSettings sAqReverbSettings[2];
+ReverbSettings sSzReverbSettings[2];
+ReverbSettings sMaReverbSettings[2];
+ReverbSettings sAndReverbSettings[3];
+ReverbSettings sVsReverbSettings[2];
+ReverbSettings sVsLastReverbSettings[2];
+ReverbSettings sSpec18ReverbSettings[2];
+ReverbSettings sSpec19ReverbSettings[2];
+ReverbSettings sSpec20ReverbSettings[2];
+ReverbSettings sSpec21ReverbSettings[2];
+ReverbSettings sOpeningReverbSettings[2];
+ReverbSettings sTitleReverbSettings[2];
+ReverbSettings sMapReverbSettings[2];
+ReverbSettings sGameOverReverbSettings[2];
+ReverbSettings sSpec26ReverbSettings[2];
+ReverbSettings sEndingReverbSettings[2];
+ReverbSettings D_800C76A8[4];
+#else
 ReverbSettings sCoTrReverbSettings[2] = { { 1, 0x30, 0x3000, 0, 0 }, { 1, 0x40, 0x4000, 0xD000, 0x3000 } };
 ReverbSettings sMeReverbSettings[2] = { { 1, 0x30, 0x3000, 0, 0 }, { 1, 0x38, 0x6400, 0x1000, 0x1000 } };
 ReverbSettings sTiReverbSettings[2] = { { 1, 0x30, 0x3000, 0, 0 }, { 1, 0x40, 0x4000, 0, 0 } };
@@ -143,6 +175,8 @@ ReverbSettings D_800C76A8[] = {
     { 1, 0x30, 0x4FFF, 0, 0 },
     { 1, 0x30, 0x4FFF, 0, 0 },
 };
+
+#endif
 
 // Original name: NA_SPEC_CONFIG
 AudioSpec gAudioSpecs[] = {

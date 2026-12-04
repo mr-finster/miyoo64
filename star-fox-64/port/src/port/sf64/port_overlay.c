@@ -74,6 +74,12 @@ void port_overlay_load(void* romStart) {
                 extern void port_embedded_refill(u32 ovl);
                 port_embedded_refill((u32) i);
             }
+#if defined(VERSION_EU) && defined(TARGET_HANDHELD)
+            if (o->romStart == ovl_menu_ROM_START) {
+                extern void port_eu_menu_constants_reload(void);
+                port_eu_menu_constants_reload();
+            }
+#endif
             port_log("overlay %s reloaded\n", o->name);
             return;
         }
