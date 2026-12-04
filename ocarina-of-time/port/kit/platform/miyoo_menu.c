@@ -266,10 +266,6 @@ static void compose_menu(int cur, int confirm) {
         text_centered(sDraw, info_y - 12, 2, buf, C_TEXT);
 #if OOT_PAL
         text_centered(sDraw, info_y + 14, 2, miyoo_i18n(confirm ? MT_SURE : (au || savestate_slot_valid(sSlot)) ? MT_USED : MT_FREE), confirm ? C_SEL : C_DIM);
-    } else if (cur == I_LANGUAGE) {
-        static const char *const names[] = { "AUTO", "ENGLISH", "DEUTSCH", "FRANÇAIS" };
-        snprintf(buf, sizeof(buf), "< %s >", names[miyoo_i18n_manual() + 1]);
-        text_centered(sDraw, info_y, 2, buf, C_TEXT);
     } else if (cur == I_RESET && confirm) {
         text_centered(sDraw, info_y - 10, 2, miyoo_i18n(MT_RESET_SURE), C_SEL);
         text_centered(sDraw, info_y + 13, 2, miyoo_i18n(MT_RESET_CANCEL), C_DIM);
@@ -287,6 +283,21 @@ static void compose_menu(int cur, int confirm) {
 #endif
     }
 }
+
+#if OOT_PAL
+static void compose_language(int choice) {
+    static const enum miyoo_text_id ids[] = { MT_AUTO, MT_ENGLISH, MT_GERMAN, MT_FRENCH };
+    const int pw = 300, ph = 220, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
+    SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
+    panel(sDraw, px, py, pw, ph);
+    text_centered(sDraw, py + 34, 3, miyoo_i18n(MT_LANGUAGE), C_TEXT);
+    for (int i = 0; i < 4; i++) {
+        int cy = py + 78 + i * 34;
+        if (i == choice) fill(sDraw, px + 18, cy - 16, pw - 36, 32, 0xFF283038u);
+        text_centered(sDraw, cy, 2, miyoo_i18n(ids[i]), i == choice ? C_SEL : C_TEXT);
+    }
+}
+#endif
 
 extern int gfx_miyoo_rotate(void); /* gfx_sdl12.c: the panel wants the picture turned 180 degrees */
 
@@ -476,6 +487,9 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
     snapshot_game_frame();
     int cur = I_RESUME, confirm = 0, running = 1, dirty = 1, exiting = 0;
 #if OOT_PAL
+    int in_language = 0, sLangChoice = 0;
+#endif
+#if OOT_PAL
     sScrollItem = -1;
 #endif
     while (running) {
@@ -489,6 +503,18 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
             if (ev.type == SDL_QUIT) { port_request_exit(); exiting = 1; running = 0; break; }
             if (ev.type == SDL_KEYUP) { pass_key_up(&ev); continue; }
             if (ev.type != SDL_KEYDOWN) continue;
+#if OOT_PAL
+            if (in_language) {
+                switch (ev.key.keysym.sym) {
+                case SDLK_ESCAPE: case SDLK_LCTRL: in_language = 0; dirty = 1; break;
+                case SDLK_DOWN: sLangChoice = (sLangChoice + 1) % 4; dirty = 1; break;
+                case SDLK_UP: sLangChoice = (sLangChoice + 3) % 4; dirty = 1; break;
+                case SDLK_SPACE: case SDLK_RETURN: miyoo_i18n_choose(sLangChoice - 1); in_language = 0; dirty = 1; break;
+                default: break;
+                }
+                continue;
+            }
+#endif
             switch (ev.key.keysym.sym) {
             case SDLK_ESCAPE:
                 running = 0;
@@ -512,9 +538,6 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                 confirm = 0; dirty = 1;
                 break;
             case SDLK_LEFT:
-#if OOT_PAL
-                if (cur == I_LANGUAGE) { miyoo_i18n_choose((miyoo_i18n_manual() + 4) % 4 - 1); dirty = 1; break; }
-#endif
                 if (cur == I_SAVE || cur == I_LOAD) {
                     if (cur == I_LOAD && sAutoSel) { sAutoSel = 0; sSlot = SLOT_MAX; }
                     else if (cur == I_LOAD && sSlot == SLOT_MIN && AUTO_AVAILABLE()) sAutoSel = 1;
@@ -523,9 +546,6 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                 }
                 break;
             case SDLK_RIGHT:
-#if OOT_PAL
-                if (cur == I_LANGUAGE) { miyoo_i18n_choose((miyoo_i18n_manual() + 2) % 4 - 1); dirty = 1; break; }
-#endif
                 if (cur == I_SAVE || cur == I_LOAD) {
                     if (cur == I_LOAD && sAutoSel) { sAutoSel = 0; sSlot = SLOT_MIN; }
                     else if (cur == I_LOAD && sSlot == SLOT_MAX && AUTO_AVAILABLE()) sAutoSel = 1;
@@ -535,10 +555,10 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                 break;
             case SDLK_SPACE: /* A */
             case SDLK_RETURN: /* START */
-                if (cur == I_RESUME) running = 0;
 #if OOT_PAL
-                else if (cur == I_LANGUAGE) { miyoo_i18n_choose((miyoo_i18n_manual() + 2) % 4 - 1); dirty = 1; }
+                if (cur == I_LANGUAGE) { sLangChoice = miyoo_i18n_manual() + 1; in_language = 1; dirty = 1; break; }
 #endif
+                if (cur == I_RESUME) running = 0;
                 else if (cur == I_CONTROLS) { sRemapScreen = screen; miyoo_remap_screen(sDraw, sBackup, remap_show, remap_key, remap_close); confirm = 0; dirty = 1; }
                 else if (cur == I_OPTIONS) { sRemapScreen = screen; miyoo_options_screen(sDraw, sBackup, remap_show, remap_key, options_close); confirm = 0; dirty = 1; }
                 else if (cur == I_SAVE) {
@@ -563,11 +583,19 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                 break;
             }
             /* one picture a key (a scripted test, <GAME>_MENU_KEYS, pushes several at once and looks at each) */
-            if (dirty && running) { compose_menu(cur, confirm); show(screen); dirty = 0; }
-        }
-        if (dirty && running) { compose_menu(cur, confirm); show(screen); dirty = 0; }
+            if (dirty && running) {
 #if OOT_PAL
-        else if (running && miyoo_text_w(miyoo_i18n(ITEM[cur]), 3) > 364) { compose_menu(cur, confirm); show(screen); }
+            if (in_language) { compose_language(sLangChoice); } else
+#endif
+            { compose_menu(cur, confirm); } show(screen); dirty = 0; }
+        }
+        if (dirty && running) {
+#if OOT_PAL
+            if (in_language) { compose_language(sLangChoice); } else
+#endif
+            { compose_menu(cur, confirm); } show(screen); dirty = 0; }
+#if OOT_PAL
+        else if (running && !in_language && miyoo_text_w(miyoo_i18n(ITEM[cur]), 3) > 364) { compose_menu(cur, confirm); show(screen); }
 #endif
         const uint32_t dt = SDL_GetTicks() - t0;
         if (dt < 1000 / FPS_MENU) SDL_Delay(1000 / FPS_MENU - dt);

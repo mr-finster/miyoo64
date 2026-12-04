@@ -270,11 +270,6 @@ static void compose_menu(int cur, int confirm) {
         text_centered(sDraw, info_y + 14, 2, TR(confirm ? "ARE YOU SURE? (A)" : (au || savestate_slot_valid(sSlot)) ? "USED" : "FREE"),
                       confirm ? C_SEL : C_DIM);
     #if defined(VERSION_pal_v80)
-    } else if (cur == I_LANGUAGE) {
-        static const char *const choices[] = { "AUTO", "DEUTSCH", "ENGLISH", "FRANÇAIS" };
-        snprintf(buf, sizeof(buf), "< %s >", choices[dkr_menu_language_choice()]);
-        text_centered(sDraw, info_y - 10, 2, buf, C_TEXT);
-        text_centered(sDraw, info_y + 13, 1, TR(sLanguageSaveFailed ? "CONFIG SAVE FAILED" : "LEFT/RIGHT: CHANGE"), sLanguageSaveFailed ? C_SEL : C_DIM);
     } else if (cur == I_RESET && confirm) {
         text_centered(sDraw, info_y - 10, 2, TR("Sure? (A)"), C_SEL);
         text_centered(sDraw, info_y + 13, 2, TR("B/MENU: CANCEL"), C_DIM);
@@ -294,6 +289,21 @@ static void compose_menu(int cur, int confirm) {
 static void pass_key_up(const SDL_Event *ev) { controller_handheld_key(ev->key.keysym.sym, 0); }
 
 /// -------- public API (handheld_menu.h) --------
+#if defined(VERSION_pal_v80)
+static void compose_language(int choice) {
+    static const char *const names[] = { "AUTO", "English", "Deutsch", "Français" };
+    const int pw = 300, ph = 220, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
+    SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
+    panel(sDraw, px, py, pw, ph);
+    text_centered(sDraw, py + 34, 3, TR("LANGUAGE"), C_TEXT);
+    for (int i = 0; i < 4; i++) {
+        int cy = py + 78 + i * 34;
+        if (i == choice) fill(sDraw, px + 18, cy - 16, pw - 36, 32, 0xFF283038u);
+        text_centered(sDraw, cy, 2, TR(names[i]), i == choice ? C_SEL : C_TEXT);
+    }
+}
+#endif
+
 void handheld_menu_notify(const char *msg) {
     snprintf(sNotice, sizeof(sNotice), "%s", msg);
     sNoticeUntil = SDL_GetTicks() + NOTICE_MS;
@@ -357,6 +367,9 @@ void handheld_menu_run(struct SDL_Surface *screen) {
     snapshot_game_frame();
     int cur = I_RESUME, confirm = 0, running = 1, dirty = 1, exiting = 0;
 #if defined(VERSION_pal_v80)
+    int in_language = 0, sLangChoice = 0;
+#endif
+#if defined(VERSION_pal_v80)
     sScrollItem = -1;
 #endif
     char notice[32] = "";
@@ -371,6 +384,18 @@ void handheld_menu_run(struct SDL_Surface *screen) {
             if (ev.type == SDL_QUIT) { port_request_exit(); exiting = 1; running = 0; break; }
             if (ev.type == SDL_KEYUP) { pass_key_up(&ev); continue; }
             if (ev.type != SDL_KEYDOWN) continue;
+#if defined(VERSION_pal_v80)
+            if (in_language) {
+                switch (ev.key.keysym.sym) {
+                case SDLK_ESCAPE: case SDLK_LCTRL: in_language = 0; dirty = 1; break;
+                case SDLK_DOWN: sLangChoice = (sLangChoice + 1) % 4; dirty = 1; break;
+                case SDLK_UP: sLangChoice = (sLangChoice + 3) % 4; dirty = 1; break;
+                case SDLK_SPACE: case SDLK_RETURN: sLanguageSaveFailed = !dkr_menu_language_set(sLangChoice == 1 ? 2 : sLangChoice == 2 ? 1 : sLangChoice); if (sLanguageSaveFailed) handheld_menu_notify(TR("CONFIG SAVE FAILED")); in_language = 0; dirty = 1; break;
+                default: break;
+                }
+                continue;
+            }
+#endif
             switch (ev.key.keysym.sym) {
             case SDLK_ESCAPE:
                 running = 0;
@@ -394,12 +419,6 @@ void handheld_menu_run(struct SDL_Surface *screen) {
                 confirm = 0; dirty = 1;
                 break;
             case SDLK_LEFT:
-#if defined(VERSION_pal_v80)
-                if (cur == I_LANGUAGE) {
-                    sLanguageSaveFailed = !dkr_menu_language_set((dkr_menu_language_choice() + 3) % 4);
-                    dirty = 1; break;
-                }
-#endif
                 if (cur == I_SAVE || cur == I_LOAD) {
                     if (cur == I_LOAD && sAutoSel) { sAutoSel = 0; sSlot = SLOT_MAX; }
                     else if (cur == I_LOAD && sSlot == SLOT_MIN && AUTO_AVAILABLE()) sAutoSel = 1;
@@ -408,12 +427,6 @@ void handheld_menu_run(struct SDL_Surface *screen) {
                 }
                 break;
             case SDLK_RIGHT:
-#if defined(VERSION_pal_v80)
-                if (cur == I_LANGUAGE) {
-                    sLanguageSaveFailed = !dkr_menu_language_set((dkr_menu_language_choice() + 1) % 4);
-                    dirty = 1; break;
-                }
-#endif
                 if (cur == I_SAVE || cur == I_LOAD) {
                     if (cur == I_LOAD && sAutoSel) { sAutoSel = 0; sSlot = SLOT_MIN; }
                     else if (cur == I_LOAD && sSlot == SLOT_MAX && AUTO_AVAILABLE()) sAutoSel = 1;
@@ -423,6 +436,9 @@ void handheld_menu_run(struct SDL_Surface *screen) {
                 break;
             case SDLK_SPACE: /* A */
             case SDLK_RETURN: /* START */
+#if defined(VERSION_pal_v80)
+                if (cur == I_LANGUAGE) { sLangChoice = (dkr_menu_language_choice() == 1 ? 2 : dkr_menu_language_choice() == 2 ? 1 : dkr_menu_language_choice()); in_language = 1; dirty = 1; break; }
+#endif
                 if (cur == I_RESUME) running = 0;
                 else if (cur == I_CONTROLS) { miyoo_remap_screen(sDraw, sBackup, remap_show, remap_key, remap_close); confirm = 0; dirty = 1; }
                 else if (cur == I_SAVE) {
@@ -460,9 +476,13 @@ void handheld_menu_run(struct SDL_Surface *screen) {
                 break;
             }
         }
-        if (dirty && running) { compose_menu(cur, confirm); miyoo_show_full(sDraw); dirty = 0; }
+        if (dirty && running) {
 #if defined(VERSION_pal_v80)
-        else if (running && miyoo_text_w(TR(ITEM[cur]), 3) > 364) { compose_menu(cur, confirm); miyoo_show_full(sDraw); }
+            if (in_language) { compose_language(sLangChoice); } else
+#endif
+            { compose_menu(cur, confirm); } miyoo_show_full(sDraw); dirty = 0; }
+#if defined(VERSION_pal_v80)
+        else if (running && !in_language && miyoo_text_w(TR(ITEM[cur]), 3) > 364) { compose_menu(cur, confirm); miyoo_show_full(sDraw); }
 #endif
         const uint32_t dt = SDL_GetTicks() - t0;
         if (dt < 1000 / FPS_MENU) SDL_Delay(1000 / FPS_MENU - dt);
