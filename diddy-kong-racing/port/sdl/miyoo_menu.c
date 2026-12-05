@@ -28,6 +28,16 @@
 #include "savestate.h"
 #include "miyoo_font.h"
 #include "miyoo_remap.h"
+#include "dkr_menu_language.h"
+#if defined(VERSION_pal_v80)
+#include "miyoo_utf8.h"
+extern void miyoo_glyph(unsigned cp, uint8_t out[8]);
+#define TR(s) dkr_menu_tr((s), 1)
+#define START_TR(s) dkr_menu_tr((s), 0)
+#else
+#define TR(s) (s)
+#define START_TR(s) (s)
+#endif
 #if defined(MIYOO)
 #include "miyoo_sleepsave.h"
 #endif
@@ -43,12 +53,26 @@ extern void gfx_sdl12_set_res_dynamic(int on);
 extern void gfx_sdl12_set_res_pct(int pct);
 extern int gfx_soft_bilinear, gfx_soft_magbilin;
 extern void port_request_exit(void);
+#if defined(VERSION_pal_v80)
+extern void port_request_reset(void);
+#endif
 extern void port_audio_out_set_muted(int muted);
 extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
 extern void controller_handheld_key(int sym, int down);
 
-enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_EXIT, I_COUNT };
-static const char *ITEM[I_COUNT] = { "RESUME", "SAVE STATE", "LOAD STATE", "CONTROLS", "EXIT GAME" };
+enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS,
+#if defined(VERSION_pal_v80)
+I_LANGUAGE, I_RESET,
+#endif
+I_EXIT, I_COUNT };
+static const char *ITEM[I_COUNT] = { "RESUME", "SAVE STATE", "LOAD STATE", "CONTROLS",
+#if defined(VERSION_pal_v80)
+"LANGUAGE", "RESET GAME",
+#endif
+"EXIT GAME" };
+#if defined(VERSION_pal_v80)
+static int sLanguageSaveFailed;
+#endif
 #define SLOT_MIN 1
 #define SLOT_MAX 9
 
@@ -74,31 +98,58 @@ static void fill(SDL_Surface *s, int x, int y, int w, int h, uint32_t c) {
 void miyoo_text(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t c) {
     const uint32_t px = SDL_MapRGB(s->format, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
     const int bpp = s->format->BytesPerPixel;
+#if defined(VERSION_pal_v80)
+    while (*t) {
+        uint8_t glyph[8];
+        miyoo_glyph(miyoo_utf8_next(&t), glyph);
+        const uint8_t *g = glyph;
+#else
     for (; *t; t++, x += 8 * k) {
         const unsigned ch = (unsigned char)*t;
         if (ch < 0x20 || ch > 0x7E) continue;
         const uint8_t *g = kMiyooFont[ch - 0x20];
+#endif
         for (int gy = 0; gy < 8; gy++)
             for (int gx = 0; gx < 8; gx++) {
                 if (!(g[gy] & (1u << gx))) continue;
                 for (int dy = 0; dy < k; dy++) {
                     const int yy = y + gy * k + dy;
                     if (yy < 0 || yy >= s->h) continue;
+#if defined(VERSION_pal_v80)
+                    if (yy < s->clip_rect.y || yy >= s->clip_rect.y + s->clip_rect.h) continue;
+#endif
                     uint8_t *row = (uint8_t *)s->pixels + yy * s->pitch;
                     for (int dx = 0; dx < k; dx++) {
                         const int xx = x + gx * k + dx;
                         if (xx < 0 || xx >= s->w) continue;
+#if defined(VERSION_pal_v80)
+                        if (xx < s->clip_rect.x || xx >= s->clip_rect.x + s->clip_rect.w) continue;
+#endif
                         if (bpp == 4) ((uint32_t *)row)[xx] = px;
                         else if (bpp == 2) ((uint16_t *)row)[xx] = (uint16_t)px;
                     }
                 }
             }
+#if defined(VERSION_pal_v80)
+        x += 8 * k;
+#endif
     }
 }
+#if defined(VERSION_pal_v80)
+int miyoo_text_w(const char *t, int k) { return miyoo_utf8_width(t, k); }
+#else
 int miyoo_text_w(const char *t, int k) { return (int)strlen(t) * 8 * k; }
+#endif
 static void text_centered(SDL_Surface *s, int cy, int k, const char *t, uint32_t c) {
     miyoo_text(s, (s->w - miyoo_text_w(t, k)) / 2, cy - 4 * k, k, t, c);
 }
+#if defined(VERSION_pal_v80)
+static void text_centered_fit(SDL_Surface *s, int cy, int k, int max_w, const char *t, uint32_t c) {
+    if (miyoo_text_w(t, k) > max_w && k > 1) k = 1;
+    text_centered(s, cy, k, t, c);
+}
+#endif
+
 
 /* The menu's surfaces at w x h: 640x480, or the panel's size on a filled Mini v4 / Flip. 0: not possible (the old
  * ones kept). */
@@ -148,21 +199,67 @@ static void panel(SDL_Surface *s, int x, int y, int w, int h) {
 }
 
 static void slot_label(char *buf, size_t n, int item) {
+#if defined(VERSION_pal_v80)
+    if (item == I_LOAD && sAutoSel && AUTO_AVAILABLE()) snprintf(buf, n, "%s", TR("<  AUTO SAVE  >"));
+#else
     if (item == I_LOAD && sAutoSel && AUTO_AVAILABLE()) snprintf(buf, n, "<  AUTO SAVE  >");
-    else snprintf(buf, n, "<   SLOT %d   >", sSlot);
+#endif
+    else snprintf(buf, n, TR("<   SLOT %d   >"), sSlot);
 }
+
+#if defined(VERSION_pal_v80)
+static int sScrollItem SAVESTATE_EXCLUDE = -1;
+static uint32_t sScrollSince SAVESTATE_EXCLUDE;
+#endif
 
 static void compose_menu(int cur, int confirm) {
     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
-    /* 460 wide (MK64: 420): room for the 17-letter title at 3x (408 px) */
+#if defined(VERSION_pal_v80)
+    const int pw = 420, ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
+#else
     const int pw = 460, ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2; /* centred (640x480 or the panel) */
+#endif
     panel(sDraw, px, py, pw, ph);
     text_centered(sDraw, py + 34, 3, GAME_TITLE, C_TEXT);
     fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
+#if defined(VERSION_pal_v80)
+    int label_scale = 3;
+    for (int i = 0; i < I_COUNT; ++i)
+        while (label_scale > 1 && miyoo_text_w(TR(ITEM[i]), label_scale) > pw - 56) --label_scale;
+#endif
     for (int i = 0; i < I_COUNT; i++) {
+        #if defined(VERSION_pal_v80)
+        const int cy = py + 92 + i * 31;
+#else
         const int cy = py + 100 + i * 44;
+#endif
+#if defined(VERSION_pal_v80)
+        if (i == cur) fill(sDraw, px + 20, cy - 14, pw - 40, 28, 0xFF283038u);
+        const char *label = TR(ITEM[i]);
+        { /* Paper Mario PAL: selected scale 3, 500 ms pause, 35 ms/pixel marquee. */
+            const int avail = pw - 56, left = px + 28, w = miyoo_text_w(label, 3);
+            const int k = i == cur ? 3 : label_scale;
+            SDL_Rect old_clip = sDraw->clip_rect, lane = { (Sint16)left, (Sint16)(cy - 14), (Uint16)avail, 28 };
+            if (i == cur && w > avail) {
+                uint32_t now = SDL_GetTicks(); int offset = 0;
+                if (sScrollItem != i) { sScrollItem = i; sScrollSince = now; }
+                if ((int32_t)(now - sScrollSince) > 500) {
+                    const int span = w - avail + 24, phase = (int)((now - sScrollSince - 500) / 35) % (span + 48);
+                    offset = phase < span ? phase : phase < span + 48 ? span : span - (phase - span - 48);
+                }
+                fill(sDraw, left, cy - 14, avail, 28, 0xFF283038u);
+                SDL_SetClipRect(sDraw, &lane);
+                miyoo_text(sDraw, left - offset, cy - 12, k, label, C_SEL);
+            } else {
+                SDL_SetClipRect(sDraw, &lane);
+                text_centered(sDraw, cy, k, label, i == cur ? C_SEL : C_TEXT);
+            }
+            SDL_SetClipRect(sDraw, &old_clip);
+        }
+#else
         if (i == cur) fill(sDraw, px + 20, cy - 18, pw - 40, 36, 0xFF283038u);
-        text_centered(sDraw, cy, 3, ITEM[i], i == cur ? C_SEL : C_TEXT);
+        text_centered(sDraw, cy, 3, TR(ITEM[i]), i == cur ? C_SEL : C_TEXT);
+#endif
     }
     char buf[48];
     const int info_y = py + ph - 44;
@@ -170,12 +267,21 @@ static void compose_menu(int cur, int confirm) {
         const int au = cur == I_LOAD && sAutoSel && AUTO_AVAILABLE();
         slot_label(buf, sizeof(buf), cur);
         text_centered(sDraw, info_y - 12, 2, buf, C_TEXT);
-        text_centered(sDraw, info_y + 14, 2, confirm ? "ARE YOU SURE? (A)" : (au || savestate_slot_valid(sSlot)) ? "USED" : "FREE",
+        text_centered(sDraw, info_y + 14, 2, TR(confirm ? "ARE YOU SURE? (A)" : (au || savestate_slot_valid(sSlot)) ? "USED" : "FREE"),
                       confirm ? C_SEL : C_DIM);
+    #if defined(VERSION_pal_v80)
+    } else if (cur == I_RESET && confirm) {
+        text_centered(sDraw, info_y - 10, 2, TR("Sure? (A)"), C_SEL);
+        text_centered(sDraw, info_y + 13, 2, TR("B/MENU: CANCEL"), C_DIM);
+#endif
     } else if (cur == I_EXIT && confirm) {
-        text_centered(sDraw, info_y, 2, "ARE YOU SURE? (A)", C_SEL);
+        text_centered(sDraw, info_y, 2, TR("ARE YOU SURE? (A)"), C_SEL);
     } else {
-        text_centered(sDraw, info_y, 2, "A: SELECT   B/MENU: BACK", C_DIM);
+#if defined(VERSION_pal_v80)
+        text_centered_fit(sDraw, info_y, 2, pw - 40, TR("A: OK  B/MENU: BACK"), C_DIM);
+#else
+        text_centered(sDraw, info_y, 2, TR("A: SELECT   B/MENU: BACK"), C_DIM);
+#endif
     }
 }
 
@@ -183,6 +289,21 @@ static void compose_menu(int cur, int confirm) {
 static void pass_key_up(const SDL_Event *ev) { controller_handheld_key(ev->key.keysym.sym, 0); }
 
 /// -------- public API (handheld_menu.h) --------
+#if defined(VERSION_pal_v80)
+static void compose_language(int choice) {
+    static const char *const names[] = { "AUTO", "English", "Deutsch", "Français" };
+    const int pw = 300, ph = 220, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
+    SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
+    panel(sDraw, px, py, pw, ph);
+    text_centered(sDraw, py + 34, 3, TR("LANGUAGE"), C_TEXT);
+    for (int i = 0; i < 4; i++) {
+        int cy = py + 78 + i * 34;
+        if (i == choice) fill(sDraw, px + 18, cy - 16, pw - 36, 32, 0xFF283038u);
+        text_centered(sDraw, cy, 2, TR(names[i]), i == choice ? C_SEL : C_TEXT);
+    }
+}
+#endif
+
 void handheld_menu_notify(const char *msg) {
     snprintf(sNotice, sizeof(sNotice), "%s", msg);
     sNoticeUntil = SDL_GetTicks() + NOTICE_MS;
@@ -245,6 +366,12 @@ void handheld_menu_run(struct SDL_Surface *screen) {
     port_audio_out_set_muted(1);
     snapshot_game_frame();
     int cur = I_RESUME, confirm = 0, running = 1, dirty = 1, exiting = 0;
+#if defined(VERSION_pal_v80)
+    int in_language = 0, sLangChoice = 0;
+#endif
+#if defined(VERSION_pal_v80)
+    sScrollItem = -1;
+#endif
     char notice[32] = "";
     while (running) {
         const uint32_t t0 = SDL_GetTicks();
@@ -257,6 +384,18 @@ void handheld_menu_run(struct SDL_Surface *screen) {
             if (ev.type == SDL_QUIT) { port_request_exit(); exiting = 1; running = 0; break; }
             if (ev.type == SDL_KEYUP) { pass_key_up(&ev); continue; }
             if (ev.type != SDL_KEYDOWN) continue;
+#if defined(VERSION_pal_v80)
+            if (in_language) {
+                switch (ev.key.keysym.sym) {
+                case SDLK_ESCAPE: case SDLK_LCTRL: in_language = 0; dirty = 1; break;
+                case SDLK_DOWN: sLangChoice = (sLangChoice + 1) % 4; dirty = 1; break;
+                case SDLK_UP: sLangChoice = (sLangChoice + 3) % 4; dirty = 1; break;
+                case SDLK_SPACE: case SDLK_RETURN: sLanguageSaveFailed = !dkr_menu_language_set(sLangChoice == 1 ? 2 : sLangChoice == 2 ? 1 : sLangChoice); if (sLanguageSaveFailed) handheld_menu_notify(TR("CONFIG SAVE FAILED")); in_language = 0; dirty = 1; break;
+                default: break;
+                }
+                continue;
+            }
+#endif
             switch (ev.key.keysym.sym) {
             case SDLK_ESCAPE:
                 running = 0;
@@ -266,10 +405,18 @@ void handheld_menu_run(struct SDL_Surface *screen) {
                 else running = 0;
                 break;
             case SDLK_DOWN:
-                cur = (cur + 1) % I_COUNT; confirm = 0; dirty = 1;
+                cur = (cur + 1) % I_COUNT;
+#if defined(VERSION_pal_v80)
+                sScrollItem = -1;
+#endif
+                confirm = 0; dirty = 1;
                 break;
             case SDLK_UP:
-                cur = (cur + I_COUNT - 1) % I_COUNT; confirm = 0; dirty = 1;
+                cur = (cur + I_COUNT - 1) % I_COUNT;
+#if defined(VERSION_pal_v80)
+                sScrollItem = -1;
+#endif
+                confirm = 0; dirty = 1;
                 break;
             case SDLK_LEFT:
                 if (cur == I_SAVE || cur == I_LOAD) {
@@ -289,12 +436,15 @@ void handheld_menu_run(struct SDL_Surface *screen) {
                 break;
             case SDLK_SPACE: /* A */
             case SDLK_RETURN: /* START */
+#if defined(VERSION_pal_v80)
+                if (cur == I_LANGUAGE) { sLangChoice = (dkr_menu_language_choice() == 1 ? 2 : dkr_menu_language_choice() == 2 ? 1 : dkr_menu_language_choice()); in_language = 1; dirty = 1; break; }
+#endif
                 if (cur == I_RESUME) running = 0;
                 else if (cur == I_CONTROLS) { miyoo_remap_screen(sDraw, sBackup, remap_show, remap_key, remap_close); confirm = 0; dirty = 1; }
                 else if (cur == I_SAVE) {
                     if (confirm || !savestate_slot_valid(sSlot)) {
                         savestate_request_save(sSlot);
-                        snprintf(notice, sizeof(notice), "SAVED SLOT %d", sSlot);
+                        snprintf(notice, sizeof(notice), TR("SAVED SLOT %d"), sSlot);
                         running = 0;
                     } else { confirm = 1; dirty = 1; }
                 } else if (cur == I_LOAD) {
@@ -302,10 +452,21 @@ void handheld_menu_run(struct SDL_Surface *screen) {
                     if (!au && !savestate_slot_valid(sSlot)) break; /* FREE: nothing to load */
                     if (confirm) {
                         savestate_request_load(au ? QUICKSAVE_SLOT : sSlot);
-                        if (au) snprintf(notice, sizeof(notice), "LOADED AUTO SAVE");
-                        else snprintf(notice, sizeof(notice), "LOADED SLOT %d", sSlot);
+                        if (au) {
+#if defined(VERSION_pal_v80)
+                            snprintf(notice, sizeof(notice), "%s", TR("LOADED AUTO SAVE"));
+#else
+                            snprintf(notice, sizeof(notice), "LOADED AUTO SAVE");
+#endif
+                        }
+                        else snprintf(notice, sizeof(notice), TR("LOADED SLOT %d"), sSlot);
                         running = 0;
                     } else { confirm = 1; dirty = 1; }
+#if defined(VERSION_pal_v80)
+                } else if (cur == I_RESET) {
+                    if (confirm) { port_request_reset(); exiting = 1; running = 0; }
+                    else { confirm = 1; dirty = 1; }
+#endif
                 } else if (cur == I_EXIT) {
                     if (confirm) { savestate_request_exit_save(); exiting = 1; running = 0; }
                     else { confirm = 1; dirty = 1; }
@@ -315,7 +476,14 @@ void handheld_menu_run(struct SDL_Surface *screen) {
                 break;
             }
         }
-        if (dirty && running) { compose_menu(cur, confirm); miyoo_show_full(sDraw); dirty = 0; }
+        if (dirty && running) {
+#if defined(VERSION_pal_v80)
+            if (in_language) { compose_language(sLangChoice); } else
+#endif
+            { compose_menu(cur, confirm); } miyoo_show_full(sDraw); dirty = 0; }
+#if defined(VERSION_pal_v80)
+        else if (running && !in_language && miyoo_text_w(TR(ITEM[cur]), 3) > 364) { compose_menu(cur, confirm); miyoo_show_full(sDraw); }
+#endif
         const uint32_t dt = SDL_GetTicks() - t0;
         if (dt < 1000 / FPS_MENU) SDL_Delay(1000 / FPS_MENU - dt);
     }
@@ -337,8 +505,8 @@ int handheld_menu_resume_prompt(void) {
             const int oy = (sDraw->h - MENU_H) / 2; /* 0; the panel's size after a menu on a Mini v4 / Flip */
             SDL_FillRect(sDraw, NULL, SDL_MapRGB(sDraw->format, 0, 0, 0));
             text_centered(sDraw, oy + 120, 4, GAME_TITLE, C_TEXT);
-            for (int i = 0; i < 2; i++) text_centered(sDraw, oy + 240 + i * 60, 3, OPT[i], i == opt ? C_SEL : C_DIM);
-            if (confirm) text_centered(sDraw, oy + 400, 2, "ARE YOU SURE? (A)", C_SEL);
+            for (int i = 0; i < 2; i++) text_centered(sDraw, oy + 240 + i * 60, 3, START_TR(OPT[i]), i == opt ? C_SEL : C_DIM);
+            if (confirm) text_centered(sDraw, oy + 400, 2, START_TR("ARE YOU SURE? (A)"), C_SEL);
             miyoo_show_full(sDraw);
             dirty = 0;
         }

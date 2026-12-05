@@ -272,6 +272,26 @@ static inline void osEepromSetPath(void)
 }
 
 #ifdef PLATFORM_MIYOO
+#if PAL
+/* Startup language probe: mirror the normal source selection without loading,
+ * repairing, renaming or writing the original EEPROM. */
+int port_read_eeprom_image(void *dst, size_t size)
+{
+	char path[FS_MAXPATH + 1], tmp[FS_MAXPATH + 8];
+	if (size != EEPROM_SIZE) return 0;
+	if (!eepromPath[0]) osEepromSetPath();
+	snprintf(path, sizeof(path), "%s", fsFullPath(eepromPath));
+	snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+	const char *names[] = { path, tmp };
+	for (unsigned i = 0; i < 2; ++i) {
+		FILE *f = fopen(names[i], "rb");
+		size_t n = 0;
+		if (f) { n = fread(dst, 1, size, f); fclose(f); }
+		if (n == size) return 1;
+	}
+	return 0;
+}
+#endif
 /* The Miyoo: eeprom.bin is all of the player's progress, and the OS can end the game without a clean quit
  * (Onion's power-off after a sleep SIGKILLs it ~1.4 s after its SIGTERM; a flat battery cuts the power).
  * Each game save goes to the card at once and never truncates the only copy, as in the other nine ports

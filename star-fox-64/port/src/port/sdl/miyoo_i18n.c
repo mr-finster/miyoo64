@@ -1,4 +1,6 @@
 #include "miyoo_i18n.h"
+#include "miyoo_common_text.h"
+#include "miyoo_language.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,40 +14,43 @@ extern int port_pal_language(void) __attribute__((weak));
 /* Catalog columns: English, German, French, Spanish. Keep strings short enough for the panel;
  * format-bearing messages use the same %d placeholder in every column. */
 static const char *const tr[MT_COUNT][4] = {
- [MT_RESUME]={"RESUME","FORTSETZEN","REPRENDRE","CONTINUAR"},
- [MT_SAVE]={"SAVE STATE","SPIELSTAND SPEICHERN","SAUVER L'ÉTAT","GUARDAR ESTADO"},
- [MT_LOAD]={"LOAD STATE","SPIELSTAND LADEN","CHARGER L'ÉTAT","CARGAR ESTADO"},
- [MT_CONTROLS]={"CONTROLS","STEUERUNG","COMMANDES","CONTROLES"},
- [MT_LANGUAGE]={"LANGUAGE","SPRACHE","LANGUE","IDIOMA"},
- [MT_EXIT]={"EXIT GAME","SPIEL BEENDEN","QUITTER","SALIR DEL JUEGO"},
+ [MT_RESUME]={MIYOO_RESUME_4},
+ [MT_SAVE]={MIYOO_SAVE_4},
+ [MT_LOAD]={MIYOO_LOAD_4},
+ [MT_CONTROLS]={MIYOO_CONTROLS_4},
+ [MT_LANGUAGE]={MIYOO_LANGUAGE_4},
+ [MT_EXIT]={MIYOO_EXIT_4},
  [MT_AUTO]={"AUTO","AUTO","AUTO","AUTO"}, [MT_ENGLISH]={"English","Englisch","Anglais","Inglés"},
  [MT_GERMAN]={"Deutsch","Deutsch","Allemand","Alemán"}, [MT_FRENCH]={"Français","Französisch","Français","Francés"},
  [MT_SPANISH]={"Español","Spanisch","Espagnol","Español"},
  [MT_SLOT]={"<   SLOT %d   >","< PLATZ %d >","< SLOT %d >","< RANURA %d >"},
  [MT_AUTO_SAVE]={"< AUTO SAVE >","< AUTOSAVE >","< SAUVEGARDE AUTO >","< GUARDADO AUTO >"},
- [MT_SURE]={"ARE YOU SURE? (A)","SICHER? (A)","CONFIRMER ? (A)","¿SEGURO? (A)"},
- [MT_USED]={"USED","BELEGT","UTILISÉ","USADO"}, [MT_FREE]={"FREE","FREI","LIBRE","LIBRE"},
- [MT_BACK_HINT]={"A: SELECT   B/MENU: BACK","A: BESTÄTIGEN   B/MENU: ZURÜCK","A: CHOISIR   B/MENU: RETOUR","A: ELEGIR   B/MENU: ATRÁS"},
- [MT_RESUME_GAME]={"RESUME GAME","SPIEL FORTSETZEN","REPRENDRE","CONTINUAR"}, [MT_NEW_GAME]={"NEW GAME","NEUES SPIEL","NOUVELLE PARTIE","NUEVA PARTIDA"},
+ [MT_SURE]={MIYOO_SURE_4},
+ [MT_USED]={MIYOO_USED_4}, [MT_FREE]={MIYOO_FREE_4},
+ [MT_BACK_HINT]={"A: OK  B/MENU: BACK", "A: OK  B/MENU: ZURÜCK", "A: OK  B/MENU: RETOUR", "A: OK  B/MENU: ATRÁS"},
+ [MT_RESUME_GAME]={MIYOO_RESUME_GAME_4}, [MT_NEW_GAME]={MIYOO_NEW_GAME_4},
  [MT_CONTROLS_TITLE]={"CONTROLS","STEUERUNG","COMMANDES","CONTROLES"}, [MT_N64]={"N64","N64","N64","N64"}, [MT_MIYOO]={"MIYOO","MIYOO","MIYOO","MIYOO"},
- [MT_PRESS]={"PRESS...","DRÜCKEN...","APPUYEZ...","PULSAR..."}, [MT_RESET_DEFAULT]={"RESET TO DEFAULT","STANDARDWERTE","PAR DÉFAUT","VALORES INICIALES"},
- [MT_PRESS_NEW]={"PRESS THE NEW BUTTON  MENU: CANCEL","NEUE TASTE DRÜCKEN  MENU: ABBRUCH","APPUYEZ  MENU : ANNULER","PULSE  MENU: CANCELAR"},
+ [MT_PRESS]={MIYOO_PRESS_4}, [MT_RESET_DEFAULT]={MIYOO_RESET_DEFAULT_4},
+ [MT_PRESS_NEW]={MIYOO_PRESS_NEW_4},
  [MT_MENU_CANCEL]={"MENU: CANCEL","MENU: ABBRUCH","MENU : ANNULER","MENU: CANCELAR"},
- [MT_SWAP_WITH]={"SWAP WITH","TAUSCHEN MIT","ÉCHANGER AVEC","CAMBIAR CON"}, [MT_TAKE_FROM]={"TAKE FROM","ÜBERNEHMEN VON","PRENDRE À","TOMAR DE"},
+ [MT_SWAP_WITH]={MIYOO_SWAP_4}, [MT_TAKE_FROM]={MIYOO_TAKE_4},
  [MT_YES_NO]={"A: YES  B: NO","A: JA  B: NEIN","A: OUI  B: NON","A: SI  B: NO"},
- [MT_RESET_ALL]={"RESET ALL? A: YES  B: NO","ALLE ZURÜCKSETZEN? A: JA B: NEIN","TOUT RÉINITIALISER ? A: OUI B: NON","¿REINICIAR TODO? A: SÍ B: NO"},
- [MT_FIXED_BACK]={"FIXED   B: BACK","FEST   B: ZURÜCK","FIXE   B: RETOUR","FIJO   B: ATRÁS"},
- [MT_CHANGE_BACK]={"A: CHANGE   B: BACK","A: ÄNDERN   B: ZURÜCK","A: MODIFIER   B: RETOUR","A: CAMBIAR   B: ATRÁS"},
- [MT_SAVED_SLOT]={"SAVED SLOT %d","PLATZ %d GESPEICHERT","SLOT %d SAUVE","RANURA %d GUARDADA"},
- [MT_LOADED_SLOT]={"LOADED SLOT %d","PLATZ %d GELADEN","SLOT %d CHARGE","RANURA %d CARGADA"},
- [MT_SAVE_FAILED]={"SAVE FAILED","SPEICHERN FEHLGESCHLAGEN","ECHEC SAUVEGARDE","ERROR AL GUARDAR"},
- [MT_LOAD_FAILED]={"LOAD FAILED","LADEN FEHLGESCHLAGEN","ECHEC CHARGEMENT","ERROR AL CARGAR"},
- [MT_GAME_SAVE_FAILED]={"GAME SAVE FAILED","SPIELSTAND FEHLER","ERREUR SAUVEGARDE","ERROR DE GUARDADO"},
- [MT_RESET_HINT]={"A: RESET   B: BACK","A: RESET   B: ZURÜCK","A: RÉINITIALISER   B: RETOUR","A: REINICIAR   B: ATRÁS"},
- [MT_SAVING]={"SAVING","SPEICHERN","SAUVEGARDE","GUARDANDO"},
- [MT_LOADED_AUTO]={"LOADED AUTO SAVE","AUTOSAVE GELADEN","SAUVEGARDE AUTO CHARGÉE","GUARDADO AUTO CARGADO"},
- [MT_RESET_GAME]={"RESET GAME","SPIEL ZURÜCKSETZEN","RÉINITIALISER LE JEU","REINICIAR JUEGO"},
- [MT_RESET_WARNING]={"UNSAVED PROGRESS WILL BE LOST","UNGESPEICHERTER FORTSCHRITT GEHT VERLOREN","PROGRESSION NON SAUVEGARDÉE PERDUE","SE PERDERÁ EL PROGRESO NO GUARDADO"}
+ [MT_RESET_ALL]={MIYOO_RESET_ALL_4},
+ [MT_FIXED_BACK]={MIYOO_FIXED_4},
+ [MT_CHANGE_BACK]={MIYOO_CHANGE_4},
+ [MT_SAVED_SLOT]={MIYOO_SAVED_4},
+ [MT_LOADED_SLOT]={MIYOO_LOADED_4},
+ [MT_SAVE_FAILED]={MIYOO_SAVE_FAILED_4},
+ [MT_LOAD_FAILED]={MIYOO_LOAD_FAILED_4},
+ [MT_GAME_SAVE_FAILED]={MIYOO_GAME_SAVE_FAILED_4},
+ [MT_RESET_HINT]={MIYOO_RESET_HINT_4},
+ [MT_SAVING]={MIYOO_SAVING_4},
+ [MT_LOADED_AUTO]={MIYOO_LOADED_AUTO_4},
+ [MT_RESET_GAME]={MIYOO_RESET_GAME_4},
+ [MT_RESET_SURE]={MIYOO_RESET_SURE_4},
+ [MT_RESET_CANCEL]={MIYOO_RESET_CANCEL_4},
+ [MT_ACCEPT_HINT]={MIYOO_ACCEPT_4}, [MT_NAV_BACK_HINT]={MIYOO_BACK_4},
+ [MT_RESET_WARNING]={MIYOO_RESET_WARNING_4}
 };
 static int manual SAVESTATE_EXCLUDE = MIYOO_AUTO;
 static int loaded SAVESTATE_EXCLUDE;
@@ -77,9 +82,10 @@ void miyoo_i18n_choose(int l) {
 }
 int miyoo_i18n_manual(void) { load_config(); return manual; }
 int miyoo_i18n_language(void) {
-    int l; load_config(); if (preview != MIYOO_MANUAL_AUTO) return preview==MIYOO_AUTO ? clamp_lang(port_pal_language?port_pal_language():-1) : preview;
-    if (manual != MIYOO_AUTO) return manual;
-    l=port_pal_language ? port_pal_language() : -1; return clamp_lang(l);
+    load_config();
+    int selected = preview != MIYOO_MANUAL_AUTO ? preview : manual;
+    int game = selected == MIYOO_AUTO && port_pal_language ? port_pal_language() : MIYOO_MENU_EN;
+    return miyoo_menu_resolve(selected, game, MIYOO_MENU_EN_DE_FR);
 }
 void miyoo_i18n_preview(int l) { preview=l==MIYOO_MANUAL_AUTO?MIYOO_MANUAL_AUTO:l==MIYOO_AUTO?MIYOO_AUTO:clamp_lang(l); }
 const char *miyoo_i18n(enum miyoo_text_id id) {
@@ -87,16 +93,7 @@ const char *miyoo_i18n(enum miyoo_text_id id) {
     if (id==MT_AUTO && miyoo_i18n_manual()==MIYOO_AUTO && preview==MIYOO_MANUAL_AUTO) return tr[id][MIYOO_EN];
     return tr[id][miyoo_i18n_language()];
 }
-unsigned miyoo_utf8_next(const char **pp) {
-    const unsigned char *p=(const unsigned char *)*pp; unsigned c=p[0], n=0, v;
-    if (!c) return 0;
-    if (c<0x80) { *pp+=1; return c; }
-    if ((c&0xE0)==0xC0) { n=1; v=c&31; } else if ((c&0xF0)==0xE0) { n=2; v=c&15; } else if ((c&0xF8)==0xF0) { n=3; v=c&7; } else { *pp+=1; return '?'; }
-    for (unsigned i=1;i<=n;i++) { if (!p[i] || (p[i]&0xC0)!=0x80) { *pp+=1; return '?'; } v=(v<<6)|(p[i]&63); }
-    if ((n==1&&v<0x80)||(n==2&&v<0x800)||(n==3&&v<0x10000)||v>0x10FFFF||(v>=0xD800&&v<=0xDFFF)) { *pp+=n+1; return '?'; }
-    *pp+=n+1; return v;
-}
-int miyoo_utf8_width(const char *s,int k) { int n=0; while (*s) { (void)miyoo_utf8_next(&s); n+=8*k; } return n; }
+#include "miyoo_utf8.h"
 void miyoo_glyph(unsigned cp, uint8_t out[8]) {
     unsigned base='?'; int mark=0;
     switch(cp) {
@@ -116,6 +113,7 @@ void miyoo_glyph(unsigned cp, uint8_t out[8]) {
     case 0x00C2:case 0x00E2: base=cp==0x00C2?'A':'a';mark=4;break;
     case 0x00CE:case 0x00EE: base=cp==0x00CE?'I':'i';mark=4;break;
     case 0x00D4:case 0x00F4: base=cp==0x00D4?'O':'o';mark=4;break;
+    case 0x00DB:case 0x00FB: base=cp==0x00DB?'U':'u';mark=4;break;
     case 0x00D9:case 0x00F9: base=cp==0x00D9?'U':'u';mark=3;break;
     case 0x00D1:case 0x00F1: base=cp==0x00D1?'N':'n';mark=1;break;
     case 0x00CD:case 0x00ED: base=cp==0x00CD?'I':'i';mark=2;break;

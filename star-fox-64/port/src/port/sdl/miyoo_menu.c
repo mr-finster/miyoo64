@@ -45,13 +45,16 @@ extern void gfx_sdl12_set_res_dynamic(int on);
 extern void gfx_sdl12_set_res_pct(int pct);
 extern int gfx_soft_bilinear, gfx_soft_magbilin;
 extern void port_request_exit(void);
+#if defined(VERSION_EU)
+extern void port_request_reset(void);
+#endif
 extern void port_audio_out_set_muted(int muted);
 extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
 extern void controller_handheld_key(int sym, int down) __attribute__((weak));
 
 #if defined(VERSION_EU)
-enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_LANGUAGE, I_EXIT, I_COUNT };
-static const enum miyoo_text_id ITEM[I_COUNT] = { MT_RESUME, MT_SAVE, MT_LOAD, MT_CONTROLS, MT_LANGUAGE, MT_EXIT };
+enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_LANGUAGE, I_RESET, I_EXIT, I_COUNT };
+static const enum miyoo_text_id ITEM[I_COUNT] = { MT_RESUME, MT_SAVE, MT_LOAD, MT_CONTROLS, MT_LANGUAGE, MT_RESET_GAME, MT_EXIT };
 static int sLangChoice SAVESTATE_EXCLUDE;
 static int sScrollItem SAVESTATE_EXCLUDE = -1;
 static uint32_t sScrollSince SAVESTATE_EXCLUDE;
@@ -86,16 +89,17 @@ static void fill(SDL_Surface *s, int x, int y, int w, int h, uint32_t c) {
 void miyoo_text(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t c) {
     const uint32_t px = SDL_MapRGB(s->format, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
     const int bpp = s->format->BytesPerPixel;
-    while (*t) {
 #if defined(VERSION_EU)
+    while (*t) {
         uint8_t glyph[8];
         unsigned ch = miyoo_utf8_next(&t);
         miyoo_glyph(ch, glyph);
         const uint8_t *g = glyph;
         const SDL_Rect clip = s->clip_rect;
 #else
-        const unsigned ch = (unsigned char)*t++;
-        if (ch < 0x20 || ch > 0x7E) { x += 8 * k; continue; }
+    for (; *t; t++, x += 8 * k) {
+        const unsigned ch = (unsigned char)*t;
+        if (ch < 0x20 || ch > 0x7E) continue;
         const uint8_t *g = kMiyooFont[ch - 0x20];
 #endif
         for (int gy = 0; gy < 8; gy++)
@@ -119,7 +123,9 @@ void miyoo_text(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t c) 
                     }
                 }
             }
+#if defined(VERSION_EU)
         x += 8 * k;
+#endif
     }
 }
 int miyoo_text_w(const char *t, int k) {
@@ -132,6 +138,13 @@ int miyoo_text_w(const char *t, int k) {
 static void text_centered(SDL_Surface *s, int cy, int k, const char *t, uint32_t c) {
     miyoo_text(s, (s->w - miyoo_text_w(t, k)) / 2, cy - 4 * k, k, t, c);
 }
+#if defined(VERSION_EU)
+static void text_centered_fit(SDL_Surface *s, int cy, int k, int max_w, const char *t, uint32_t c) {
+    if (miyoo_text_w(t, k) > max_w && k > 1) k = 1;
+    text_centered(s, cy, k, t, c);
+}
+#endif
+
 
 /* The menu's surfaces at w x h: 640x480, or the panel's size on a filled Mini v4 / Flip. 0: not possible (the old
  * ones kept). */
@@ -196,31 +209,36 @@ static void compose_menu(int cur, int confirm) {
     panel(sDraw, px, py, pw, ph);
     text_centered(sDraw, py + 34, 3, HH_GAME_TITLE, C_TEXT);
     fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
+#if defined(VERSION_EU)
+    int label_scale = 3;
+    for (int i = 0; i < I_COUNT; ++i)
+        while (label_scale > 1 && miyoo_text_w(miyoo_i18n(ITEM[i]), label_scale) > pw - 56) --label_scale;
+#endif
     for (int i = 0; i < I_COUNT; i++) {
 #if defined(VERSION_EU)
-        const int cy = py + 90 + i * 40;
-        const int avail = pw - 56, left = px + 28;
+        const int cy = py + 92 + i * 31;
         const char *label = miyoo_i18n(ITEM[i]);
-        int width = miyoo_text_w(label, 3), scale = i == cur ? 3 : (width > avail ? 2 : 3);
-        int offset = 0;
-        SDL_Rect oldClip = sDraw->clip_rect;
-        SDL_Rect lane = { (Sint16)left, (Sint16)(cy - 14), (Uint16)avail, 28 };
-        if (i == cur) fill(sDraw, px + 20, cy - 17, pw - 40, 34, 0xFF283038u);
-        if (i == cur && width > avail) {
-            uint32_t now = SDL_GetTicks();
-            if (sScrollItem != i) { sScrollItem = i; sScrollSince = now; }
-            if (now - sScrollSince > 500) {
-                int span = width - avail + 24;
-                int phase = (int)((now - sScrollSince - 500) / 35) % (span + 48);
-                offset = phase < span ? phase : span;
+        if (i == cur) fill(sDraw, px + 20, cy - 14, pw - 40, 28, 0xFF283038u);
+        { /* Paper Mario PAL: selected scale 3, 500 ms pause, 35 ms/pixel marquee. */
+            const int avail = pw - 56, left = px + 28, w = miyoo_text_w(label, 3);
+            const int k = i == cur ? 3 : label_scale;
+            SDL_Rect old_clip = sDraw->clip_rect, lane = { (Sint16)left, (Sint16)(cy - 14), (Uint16)avail, 28 };
+            if (i == cur && w > avail) {
+                uint32_t now = SDL_GetTicks(); int offset = 0;
+                if (sScrollItem != i) { sScrollItem = i; sScrollSince = now; }
+                if ((int32_t)(now - sScrollSince) > 500) {
+                    const int span = w - avail + 24, phase = (int)((now - sScrollSince - 500) / 35) % (span + 48);
+                    offset = phase < span ? phase : phase < span + 48 ? span : span - (phase - span - 48);
+                }
+                fill(sDraw, left, cy - 14, avail, 28, 0xFF283038u);
+                SDL_SetClipRect(sDraw, &lane);
+                miyoo_text(sDraw, left - offset, cy - 12, k, label, C_SEL);
+            } else {
+                SDL_SetClipRect(sDraw, &lane);
+                text_centered(sDraw, cy, k, label, i == cur ? C_SEL : C_TEXT);
             }
-            SDL_SetClipRect(sDraw, &lane);
-            miyoo_text(sDraw, left - offset, cy - 12, 3, label, C_SEL);
-        } else {
-            SDL_SetClipRect(sDraw, &lane);
-            text_centered(sDraw, cy, scale, label, i == cur ? C_SEL : C_TEXT);
+            SDL_SetClipRect(sDraw, &old_clip);
         }
-        SDL_SetClipRect(sDraw, &oldClip);
 #else
         const int cy = py + 100 + i * 44;
         if (i == cur) fill(sDraw, px + 20, cy - 18, pw - 40, 36, 0xFF283038u);
@@ -235,11 +253,13 @@ static void compose_menu(int cur, int confirm) {
         text_centered(sDraw, info_y - 12, 2, buf, C_TEXT);
 #if defined(VERSION_EU)
         text_centered(sDraw, info_y + 14, 2, miyoo_i18n(confirm ? MT_SURE : (au || savestate_slot_valid(sSlot)) ? MT_USED : MT_FREE), confirm ? C_SEL : C_DIM);
+    } else if (cur == I_RESET && confirm) {
+        text_centered(sDraw, info_y - 10, 2, miyoo_i18n(MT_RESET_SURE), C_SEL);
+        text_centered(sDraw, info_y + 13, 2, miyoo_i18n(MT_RESET_CANCEL), C_DIM);
     } else if (cur == I_EXIT && confirm) {
         text_centered(sDraw, info_y, 2, miyoo_i18n(MT_SURE), C_SEL);
     } else {
-        const char *hint = miyoo_i18n(MT_BACK_HINT);
-        text_centered(sDraw, info_y, miyoo_text_w(hint, 2) > pw - 40 ? 1 : 2, hint, C_DIM);
+        text_centered_fit(sDraw, info_y, 2, pw - 40, miyoo_i18n(MT_BACK_HINT), C_DIM);
 #else
         text_centered(sDraw, info_y + 14, 2, confirm ? "ARE YOU SURE? (A)" : (au || savestate_slot_valid(sSlot)) ? "USED" : "FREE", confirm ? C_SEL : C_DIM);
     } else if (cur == I_EXIT && confirm) {
@@ -440,6 +460,11 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                     if (!au && !savestate_slot_valid(sSlot)) break; /* FREE: nothing to load */
                     if (confirm) { savestate_request_load(au ? QUICKSAVE_SLOT : sSlot); running = 0; }
                     else { confirm = 1; dirty = 1; }
+#if defined(VERSION_EU)
+                } else if (cur == I_RESET) {
+                    if (confirm) { port_request_reset(); exiting = 1; running = 0; }
+                    else { confirm = 1; dirty = 1; }
+#endif
                 } else if (cur == I_EXIT) {
                     if (confirm) { savestate_request_exit_save(); exiting = 1; running = 0; }
                     else { confirm = 1; dirty = 1; }

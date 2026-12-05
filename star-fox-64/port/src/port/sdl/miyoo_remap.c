@@ -217,21 +217,24 @@ static void tri(int cx, int cy, int s, int dir, uint32_t c) {
 }
 
 static void text(int x, int y, int k, const char *t, uint32_t c) {
-    while (*t) {
 #if defined(VERSION_EU)
+    while (*t) {
         uint8_t glyph[8];
         unsigned ch = miyoo_utf8_next(&t);
         miyoo_glyph(ch, glyph);
         const uint8_t *g = glyph;
 #else
-        const unsigned ch = (unsigned char)*t++;
-        if (ch < 0x20 || ch > 0x7E) { x += 8 * k; continue; }
+    for (; *t; t++, x += 8 * k) {
+        const unsigned ch = (unsigned char)*t;
+        if (ch < 0x20 || ch > 0x7E) continue;
         const uint8_t *g = kMiyooFont[ch - 0x20];
 #endif
         for (int gy = 0; gy < 8; gy++)
             for (int gx = 0; gx < 8; gx++)
                 if (g[gy] & (1u << gx)) rect(x + gx * k, y + gy * k, k, k, c);
+#if defined(VERSION_EU)
         x += 8 * k;
+#endif
     }
 }
 static int text_w(const char *t, int k) {

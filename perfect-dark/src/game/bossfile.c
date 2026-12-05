@@ -21,6 +21,63 @@
 #include "data.h"
 #include "types.h"
 
+#if defined(PLATFORM_MIYOO) && PAL
+#include <string.h>
+#include <PR/os_eeprom.h>
+extern int port_read_eeprom_image(void *dst, size_t size);
+
+/* Probe the original pak filesystem with its own header layout, checksums and
+ * savebuffer decoder. This deliberately does not invoke pak initialization,
+ * repair or bossfileLoad(), any of which may write the player's EEPROM. */
+int port_pd_saved_language(void)
+{
+	u8 image[EEP16K_MAXBLOCKS * 8];
+	struct pakfileheader header, found = {0};
+	u32 offset = 0, found_offset = 0;
+	int have_found = 0, terminated = 0;
+	if (!port_read_eeprom_image(image, sizeof(image))) return LANGUAGE_PAL_EN;
+	while (offset + sizeof(header) <= sizeof(image)) {
+		u16 sum[2];
+		memcpy(&header, image + offset, sizeof(header));
+		pakCalculateChecksum(image + offset + sizeof(header.headersum) + sizeof(header.bodysum),
+				image + offset + sizeof(header), sum);
+		if (header.headersum[0] != sum[0] || header.headersum[1] != sum[1] ||
+				!header.writecompleted || header.version || header.filelen < sizeof(header) ||
+				header.filelen % pakGetBlockSize(SAVEDEVICE_GAMEPAK)) return LANGUAGE_PAL_EN;
+		/* The real filesystem's terminator may describe free space beyond the
+		 * EEPROM end. Its header ends the scan; its body is never read. */
+		if (header.filetype == PAKFILETYPE_TERMINATOR) { terminated = 1; break; }
+		if (header.filelen > sizeof(image) - offset) return LANGUAGE_PAL_EN;
+		if (!have_found && (header.filetype & PAKFILETYPE_BOSS) && header.occupied) {
+			found = header; found_offset = offset; have_found = 1;
+		}
+		offset += header.filelen;
+	}
+	if (terminated && have_found && found.bodylen >= 4 &&
+			found.bodylen <= found.filelen - sizeof(found)) {
+		struct savebuffer buffer;
+		struct fileguid guid;
+		u8 *body = image + found_offset + sizeof(found);
+		u16 sum[2];
+		if (found.bodylen > sizeof(buffer.bytes)) return LANGUAGE_PAL_EN;
+		pakCalculateChecksum(body, body + found.bodylen, sum);
+		if (found.bodysum[0] != sum[0] || found.bodysum[1] != sum[1]) return LANGUAGE_PAL_EN;
+		savebufferClear(&buffer);
+		memcpy(buffer.bytes, body, found.bodylen);
+		savebufferReadGuid(&buffer, &guid);
+		(void)savebufferReadBits(&buffer, 1);
+		switch (savebufferReadBits(&buffer, 4)) {
+		case 0: return LANGUAGE_PAL_EN;
+		case 1: return LANGUAGE_PAL_DE;
+		case 2: return LANGUAGE_PAL_FR;
+		case 3: return LANGUAGE_PAL_ES;
+		case 4: return LANGUAGE_PAL_IT;
+		}
+	}
+	return LANGUAGE_PAL_EN;
+}
+#endif
+
 u8 var800a22d0[0x5b];
 u8 g_AltTitleUnlocked;
 u8 g_AltTitleEnabled;

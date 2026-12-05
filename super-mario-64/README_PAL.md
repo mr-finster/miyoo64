@@ -33,3 +33,14 @@ audio stability and a full US build regression remain unconfirmed. Changed
 handheld objects were compiled with US defines, but a complete US build and run
 was not performed. See [README_MIYOO.md](README_MIYOO.md) for general build
 and asset handling information. Never distribute the ROM or generated cache.
+
+## Miyoo menu language
+
+The PAL Miyoo menu offers AUTO, English, Deutsch and Français. AUTO follows the
+original game's current language once the game has initialized; earlier startup
+screens use English. A manual selection affects only the Miyoo interface and is
+stored in `data/menu-language.cfg`, separately from saves and controls.
+
+Save states are tied to the exact executable that created them. Test a new build
+in a separate app directory: this keeps an existing installation and its states
+untouched, but the new executable cannot load states from the earlier build.
