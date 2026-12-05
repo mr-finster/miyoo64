@@ -285,14 +285,6 @@ static void compose_menu(int cur, int confirm) {
 
 #if PAL
 static void compose_language(int choice) {
-    static const char *const names[6][5] = {
-        {"AUTO", "AUTO", "AUTO", "AUTO", "AUTO"},
-        {"English", "Englisch", "Anglais", "Inglés", "Inglese"},
-        {"Deutsch", "Deutsch", "Allemand", "Alemán", "Tedesco"},
-        {"Français", "Französisch", "Français", "Francés", "Francese"},
-        {"Español", "Spanisch", "Espagnol", "Español", "Spagnolo"},
-        {"Italiano", "Italienisch", "Italien", "Italiano", "Italiano"},
-    };
     const int pw = 300, ph = 284, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
     panel(sDraw, px, py, pw, ph);
@@ -300,7 +292,7 @@ static void compose_language(int choice) {
     for (int i = 0; i < 6; i++) {
         int cy = py + 78 + i * 34;
         if (i == choice) fill(sDraw, px + 18, cy - 16, pw - 36, 32, 0xFF283038u);
-        text_centered(sDraw, cy, 2, names[i][menu_language() - ML_EN], i == choice ? C_SEL : C_TEXT);
+        text_centered(sDraw, cy, 2, menu_language_name(i), i == choice ? C_SEL : C_TEXT);
     }
 }
 #endif

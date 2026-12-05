@@ -31,7 +31,6 @@
 #include "dkr_menu_language.h"
 #if defined(VERSION_pal_v80)
 #include "miyoo_utf8.h"
-extern void miyoo_glyph(unsigned cp, uint8_t out[8]);
 #define TR(s) dkr_menu_tr((s), 1)
 #define START_TR(s) dkr_menu_tr((s), 0)
 #else
@@ -271,8 +270,9 @@ static void compose_menu(int cur, int confirm) {
                       confirm ? C_SEL : C_DIM);
     #if defined(VERSION_pal_v80)
     } else if (cur == I_RESET && confirm) {
-        text_centered(sDraw, info_y - 10, 2, TR("Sure? (A)"), C_SEL);
-        text_centered(sDraw, info_y + 13, 2, TR("B/MENU: CANCEL"), C_DIM);
+        text_centered_fit(sDraw, info_y - 22, 2, pw - 40, TR("UNSAVED PROGRESS WILL BE LOST"), C_TEXT);
+        text_centered(sDraw, info_y - 3, 2, TR("Sure? (A)"), C_SEL);
+        text_centered(sDraw, info_y + 18, 2, TR("B/MENU: CANCEL"), C_DIM);
 #endif
     } else if (cur == I_EXIT && confirm) {
         text_centered(sDraw, info_y, 2, TR("ARE YOU SURE? (A)"), C_SEL);
@@ -299,7 +299,7 @@ static void compose_language(int choice) {
     for (int i = 0; i < 4; i++) {
         int cy = py + 78 + i * 34;
         if (i == choice) fill(sDraw, px + 18, cy - 16, pw - 36, 32, 0xFF283038u);
-        text_centered(sDraw, cy, 2, TR(names[i]), i == choice ? C_SEL : C_TEXT);
+        text_centered(sDraw, cy, 2, names[i], i == choice ? C_SEL : C_TEXT);
     }
 }
 #endif

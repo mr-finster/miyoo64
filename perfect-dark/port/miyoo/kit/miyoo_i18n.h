@@ -9,7 +9,7 @@ int menu_language_manual(void);
 int menu_language_choose(int selection);
 const char *menu_language_name(int selection);
 const char *menu_tr(enum menu_text id);
-unsigned miyoo_utf8_next(const char **p);
-int miyoo_utf8_width(const char *s, int scale);
+#include "miyoo_utf8.h"
+const char *miyoo_remap_translate(const char *text);
 void miyoo_glyph(unsigned cp, uint8_t rows[8]);
 #endif

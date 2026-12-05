@@ -23,7 +23,7 @@ void miyoo_i18n_preview(int language);
 const char *miyoo_i18n(enum miyoo_text_id id);
 const char *miyoo_option_text(const char *text);
 /* Returns one decoded codepoint and advances *p. Invalid UTF-8 maps to '?'. */
-unsigned miyoo_utf8_next(const char **p);
-int miyoo_utf8_width(const char *s, int scale);
+#include "miyoo_utf8.h"
+const char *miyoo_remap_translate(const char *text);
 void miyoo_glyph(unsigned codepoint, uint8_t rows[8]);
 #endif

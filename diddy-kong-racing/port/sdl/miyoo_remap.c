@@ -26,7 +26,17 @@
 #include <SDL/SDL.h>
 #include "miyoo_remap.h"
 #include "miyoo_font.h"
-#ifndef MIYOO_REMAP_TRANSLATE
+/* Local adapters are separate from the synced module. Each adapter enables
+ * translation only in the region that links its language catalog. */
+#ifdef __has_include
+#if __has_include("miyoo_remap_locale.h")
+#include "miyoo_remap_locale.h"
+#endif
+#endif
+#ifdef MIYOO_REMAP_TRANSLATE
+#include "miyoo_utf8.h"
+#define MIYOO_REMAP_UTF8 1
+#else
 #define MIYOO_REMAP_TRANSLATE(s) (s)
 #endif
 
@@ -214,17 +224,34 @@ static void tri(int cx, int cy, int s, int dir, uint32_t c) {
 }
 
 static void text(int x, int y, int k, const char *t, uint32_t c) {
+#ifdef MIYOO_REMAP_UTF8
+    for (; *t; x += 8 * k) {
+        uint8_t g[8];
+        miyoo_glyph(miyoo_utf8_next(&t), g);
+#else
     for (; *t; t++, x += 8 * k) {
         const unsigned ch = (unsigned char)*t;
         if (ch < 0x20 || ch > 0x7E) continue;
         const uint8_t *g = kMiyooFont[ch - 0x20];
+#endif
         for (int gy = 0; gy < 8; gy++)
             for (int gx = 0; gx < 8; gx++)
                 if (g[gy] & (1u << gx)) rect(x + gx * k, y + gy * k, k, k, c);
     }
 }
-static int text_w(const char *t, int k) { return (int)strlen(t) * 8 * k; }
-static void text_c(int cx, int cy, int k, const char *t, uint32_t c) { text(cx - text_w(t, k) / 2, cy - 4 * k, k, t, c); }
+static int text_w(const char *t, int k) {
+#ifdef MIYOO_REMAP_UTF8
+    return miyoo_utf8_width(t, k);
+#else
+    return (int)strlen(t) * 8 * k;
+#endif
+}
+static void text_c(int cx, int cy, int k, const char *t, uint32_t c) {
+#ifdef MIYOO_REMAP_UTF8
+    while (k > 1 && text_w(t, k) > 560) --k;
+#endif
+    text(cx - text_w(t, k) / 2, cy - 4 * k, k, t, c);
+}
 
 static const uint32_t C_TEXT = 0xECECEC, C_DIM = 0x808080, C_SEL = 0xFFC040, C_PANEL = 0x101418, C_EDGE = 0x505860,
                       C_BAR = 0x283038, C_WHITE = 0xFFFFFF, C_INK = 0x202020;
@@ -372,8 +399,13 @@ static void compose(SDL_Surface *draw, SDL_Surface *backdrop, int cur, int top, 
         text_c(px + pw / 2, fy, 2, MIYOO_REMAP_TRANSLATE("PRESS THE NEW BUTTON  MENU: CANCEL"), C_SEL);
     } else if (mode == M_SWAP) {
         /* the row has no button to give back: the other row is left without one */
-        snprintf(buf, sizeof(buf), MIYOO_REMAP_TRANSLATE("%s %.10s? A: YES  B: NO"), map_inv(row_out(&miyoo_remap_rows[cur])) ? MIYOO_REMAP_TRANSLATE("SWAP WITH") : MIYOO_REMAP_TRANSLATE("TAKE FROM"),
-                 row_name(&miyoo_remap_rows[pend >> 8]));
+        const char *action = map_inv(row_out(&miyoo_remap_rows[cur])) ? "SWAP WITH" : "TAKE FROM";
+#ifdef MIYOO_REMAP_UTF8
+        snprintf(buf, sizeof(buf), "%s %.10s? %s", MIYOO_REMAP_TRANSLATE(action),
+                 row_name(&miyoo_remap_rows[pend >> 8]), MIYOO_REMAP_TRANSLATE("A: YES  B: NO"));
+#else
+        snprintf(buf, sizeof(buf), "%s %.10s? A: YES  B: NO", action, row_name(&miyoo_remap_rows[pend >> 8]));
+#endif
         text_c(px + pw / 2, fy, 2, buf, C_SEL);
     } else if (mode == M_RESET) {
         text_c(px + pw / 2, fy, 2, MIYOO_REMAP_TRANSLATE("RESET ALL? A: YES  B: NO"), C_SEL);

@@ -283,7 +283,7 @@ static void compose_language(int choice) {
     for (int i = 0; i < 4; i++) {
         int cy = py + 78 + i * 34;
         if (i == choice) fill(sDraw, px + 18, cy - 16, pw - 36, 32, 0xFF283038u);
-        text_centered(sDraw, cy, 2, SM64_MENU_TR(names[i]), i == choice ? C_SEL : C_TEXT);
+        text_centered(sDraw, cy, 2, names[i], i == choice ? C_SEL : C_TEXT);
     }
 }
 #endif

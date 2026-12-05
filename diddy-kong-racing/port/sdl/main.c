@@ -1123,9 +1123,7 @@ int main(int argc, char **argv) {
     game_session();
 #endif
     savestate_shutdown();
-#if defined(MIYOO) && defined(VERSION_pal_v80)
-    if (!sResetRequested)
-#endif
+    /* Commit the final game iteration's EEPROM writes before a reset relaunch. */
     port_eeprom_flush();
     port_log_always("SESSION END (clean exit) after %u iterations\n", (unsigned) sFrame);
 #if defined(MIYOO)

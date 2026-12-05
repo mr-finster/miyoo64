@@ -16,3 +16,4 @@
 !tools/
 !tools/*.sh
 !tools/*.py
+!platform/miyoo_glyph.inc

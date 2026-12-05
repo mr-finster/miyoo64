@@ -125,11 +125,11 @@ int main(int argc, char **argv) {
     assert(miyoo_menu_label_scale(600,0,364)==1);
     assert(miyoo_menu_label_scale(600,1,364)==3);
     assert(miyoo_menu_label_scrolls(600,364) && !miyoo_menu_label_scrolls(300,364));
-    { uint8_t base[8], accented[8]; miyoo_glyph('U',base); miyoo_glyph(0x00DC,accented);
-      assert(memcmp(base,accented,8)!=0 && accented[0]==0x24 && accented[1]==0x18);
-      assert(memcmp(base+2,accented+2,6)==0 && accented[7]==0); }
-    { uint8_t base[8], accented[8]; miyoo_glyph('A',base); miyoo_glyph(0x00C1,accented);
-      assert(memcmp(base,accented,8)!=0 && memcmp(base+2,accented+2,6)==0); }
+    { uint8_t accented[8];
+      const uint8_t umlaut_u[8] = {0x22, 0, 0, 0x33, 0x33, 0x33, 0x33, 0x1e};
+      const uint8_t acute_e[8] = {0x10, 0x08, 0, 0x3f, 0x03, 0x1f, 0x03, 0x3f};
+      miyoo_glyph(0x00dc, accented); assert(!memcmp(accented, umlaut_u, 8));
+      miyoo_glyph(0x00c9, accented); assert(!memcmp(accented, acute_e, 8)); }
     { uint8_t globals[0x80];
       make_globals(globals,3,1); assert(port_flash_globals_language(globals)==3);
       make_globals(globals,2,0); assert(port_flash_globals_language(globals)==-1);

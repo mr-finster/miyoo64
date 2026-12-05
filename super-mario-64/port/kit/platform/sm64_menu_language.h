@@ -6,8 +6,7 @@ int sm64_menu_choice(void);
 int sm64_menu_set(int choice);
 void sm64_menu_game_ready(void);
 const char *sm64_menu_tr(const char *text);
-unsigned miyoo_utf8_next(const char **p);
-int miyoo_utf8_width(const char *s, int k);
+#include "miyoo_utf8.h"
 void miyoo_glyph(unsigned cp, uint8_t out[8]);
 #define MIYOO_REMAP_TRANSLATE(s) sm64_menu_tr(s)
 #define SM64_MENU_TR(s) sm64_menu_tr(s)

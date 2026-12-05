@@ -21,9 +21,9 @@ static const char *const tr[MT_COUNT][4] = {
  [MT_OPTIONS]={"OPTIONS","OPTIONEN","OPTIONS","OPCIONES"},
  [MT_LANGUAGE]={MIYOO_LANGUAGE_4},
  [MT_EXIT]={MIYOO_EXIT_4},
- [MT_AUTO]={"AUTO","AUTO","AUTO","AUTO"}, [MT_ENGLISH]={"English","Englisch","Anglais","Inglés"},
- [MT_GERMAN]={"Deutsch","Deutsch","Allemand","Alemán"}, [MT_FRENCH]={"Français","Französisch","Français","Francés"},
- [MT_SPANISH]={"Español","Spanisch","Espagnol","Español"},
+ [MT_AUTO]={"AUTO","AUTO","AUTO","AUTO"}, [MT_ENGLISH]={"English", "English", "English", "English"},
+ [MT_GERMAN]={"Deutsch", "Deutsch", "Deutsch", "Deutsch"}, [MT_FRENCH]={"Français", "Français", "Français", "Français"},
+ [MT_SPANISH]={"Español", "Español", "Español", "Español"},
  [MT_SLOT]={"<   SLOT %d   >","< PLATZ %d >","< SLOT %d >","< RANURA %d >"},
  [MT_AUTO_SAVE]={"< AUTO SAVE >","< AUTOSAVE >","< SAUVEGARDE AUTO >","< GUARDADO AUTO >"},
  [MT_SURE]={MIYOO_SURE_4},
@@ -129,39 +129,11 @@ const char *miyoo_option_text(const char *text) {
     for (size_t i=0;i<sizeof rows/sizeof rows[0];i++) if (!strcmp(text,rows[i][0])) return rows[i][miyoo_i18n_language()];
     return text;
 }
-#include "miyoo_utf8.h"
-void miyoo_glyph(unsigned cp, uint8_t out[8]) {
-    unsigned base='?'; int mark=0;
-    switch(cp) {
-    case 0x00C4:case 0x00E4: base=cp==0x00C4?'A':'a';mark=1;break;
-    case 0x00D6:case 0x00F6: base=cp==0x00D6?'O':'o';mark=1;break;
-    case 0x00DC:
-        memcpy(out,kMiyooFont['U'-0x20],8);
-        out[0]=0x24; out[1]=0x18; out[2]=0x33;
-        return;
-    case 0x00FC: base='u';mark=1;break;
-    case 0x00DF: memcpy(out,kMiyooFont['B'-0x20],8);out[0]=0;out[1]=0x3E;out[2]=0x63;out[3]=0x3E;out[4]=0x63;out[5]=0x63;out[6]=0x3E;out[7]=0;return;
-    case 0x00C9:case 0x00E9: base=cp==0x00C9?'E':'e';mark=2;break;
-    case 0x00C1:case 0x00E1: base=cp==0x00C1?'A':'a';mark=2;break;
-    case 0x00C8:case 0x00E8: base=cp==0x00C8?'E':'e';mark=3;break;
-    case 0x00CA:case 0x00EA: base=cp==0x00CA?'E':'e';mark=4;break;
-    case 0x00C0:case 0x00E0: base=cp==0x00C0?'A':'a';mark=3;break;
-    case 0x00C2:case 0x00E2: base=cp==0x00C2?'A':'a';mark=4;break;
-    case 0x00CE:case 0x00EE: base=cp==0x00CE?'I':'i';mark=4;break;
-    case 0x00D4:case 0x00F4: base=cp==0x00D4?'O':'o';mark=4;break;
-    case 0x00DB:case 0x00FB: base=cp==0x00DB?'U':'u';mark=4;break;
-    case 0x00D9:case 0x00F9: base=cp==0x00D9?'U':'u';mark=3;break;
-    case 0x00D1:case 0x00F1: base=cp==0x00D1?'N':'n';mark=1;break;
-    case 0x00CD:case 0x00ED: base=cp==0x00CD?'I':'i';mark=2;break;
-    case 0x00DA:case 0x00FA: base=cp==0x00DA?'U':'u';mark=2;break;
-    case 0x00C7:case 0x00E7: base=cp==0x00C7?'C':'c';mark=5;break;
-    case 0x00BF:case 0x00A1: base='?';mark=0;memcpy(out,kMiyooFont['?'-0x20],8);out[0]=cp==0x00BF?0x18:0;out[1]=cp==0x00BF?0x18:0;out[6]=cp==0x00A1?0x18:0;out[7]=cp==0x00A1?0x18:0;return;
-    default: memcpy(out,kMiyooFont[(cp>=0x20&&cp<=0x7E?cp:'?')-0x20],8);return;
+const char *miyoo_remap_translate(const char *text) {
+    for (int id = 0; id < MT_COUNT; ++id) {
+        if (!strcmp(text, tr[id][0])) return miyoo_i18n(id);
     }
-    memcpy(out,kMiyooFont[base-0x20],8);
-    if(mark==1){out[0]=0x24;out[1]=0x18;}
-    else if(mark==2){out[0]=0x18;out[1]=0x30;}
-    else if(mark==3){out[0]=0x30;out[1]=0x18;}
-    else if(mark==4){out[0]=0x18;out[1]=0x24;}
-    else if(mark==5){out[6]=0x0C;out[7]=0x18;}
+    return miyoo_option_text(text);
 }
+
+#include "miyoo_glyph.inc"
