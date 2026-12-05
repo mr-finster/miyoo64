@@ -1,3 +1,4 @@
+extern void miyoo_glyph_extended(unsigned cp, unsigned char rows[11]);
 /**
  * Miyoo Mini in-game menu (MENU button): the handheld_menu.h API, drawn the same as the other
  * Miyoo ports' (GoldenEye's miyoo_menu.c, miyoo64 goldeneye-007/), so every game on the
@@ -99,16 +100,20 @@ void miyoo_text(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t c) 
     const int bpp = s->format->BytesPerPixel;
 #if defined(VERSION_pal_v80)
     while (*t) {
-        uint8_t glyph[8];
-        miyoo_glyph(miyoo_utf8_next(&t), glyph);
-        const uint8_t *g = glyph;
+        uint8_t glyph[11];
+        miyoo_glyph_extended(miyoo_utf8_next(&t), glyph);
+        const uint8_t *g = glyph + 3;
 #else
     for (; *t; t++, x += 8 * k) {
         const unsigned ch = (unsigned char)*t;
         if (ch < 0x20 || ch > 0x7E) continue;
         const uint8_t *g = kMiyooFont[ch - 0x20];
 #endif
+#if defined(VERSION_pal_v80)
+        for (int gy = -3; gy < 8; gy++)
+#else
         for (int gy = 0; gy < 8; gy++)
+#endif
             for (int gx = 0; gx < 8; gx++) {
                 if (!(g[gy] & (1u << gx))) continue;
                 for (int dy = 0; dy < k; dy++) {
@@ -238,7 +243,7 @@ static void compose_menu(int cur, int confirm) {
         { /* Paper Mario PAL: selected scale 3, 500 ms pause, 35 ms/pixel marquee. */
             const int avail = pw - 56, left = px + 28, w = miyoo_text_w(label, 3);
             const int k = i == cur ? 3 : label_scale;
-            SDL_Rect old_clip = sDraw->clip_rect, lane = { (Sint16)left, (Sint16)(cy - 14), (Uint16)avail, 28 };
+            SDL_Rect old_clip = sDraw->clip_rect, lane = { (Sint16)left, (Sint16)(cy - 21), (Uint16)avail, 35 };
             if (i == cur && w > avail) {
                 uint32_t now = SDL_GetTicks(); int offset = 0;
                 if (sScrollItem != i) { sScrollItem = i; sScrollSince = now; }

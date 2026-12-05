@@ -223,18 +223,26 @@ static void tri(int cx, int cy, int s, int dir, uint32_t c) {
     }
 }
 
+#ifdef MIYOO_REMAP_UTF8
+extern void miyoo_glyph_extended(unsigned cp, unsigned char rows[11]);
+#endif
 static void text(int x, int y, int k, const char *t, uint32_t c) {
 #ifdef MIYOO_REMAP_UTF8
     for (; *t; x += 8 * k) {
-        uint8_t g[8];
-        miyoo_glyph(miyoo_utf8_next(&t), g);
+        uint8_t glyph[11];
+        miyoo_glyph_extended(miyoo_utf8_next(&t), glyph);
+        const uint8_t *g = glyph + 3;
 #else
     for (; *t; t++, x += 8 * k) {
         const unsigned ch = (unsigned char)*t;
         if (ch < 0x20 || ch > 0x7E) continue;
         const uint8_t *g = kMiyooFont[ch - 0x20];
 #endif
+#ifdef MIYOO_REMAP_UTF8
+        for (int gy = -3; gy < 8; gy++)
+#else
         for (int gy = 0; gy < 8; gy++)
+#endif
             for (int gx = 0; gx < 8; gx++)
                 if (g[gy] & (1u << gx)) rect(x + gx * k, y + gy * k, k, k, c);
     }

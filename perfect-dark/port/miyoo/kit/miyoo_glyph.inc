@@ -65,3 +65,36 @@ void miyoo_glyph(unsigned cp, uint8_t rows[8]) {
     }
     memcpy(rows, glyph, 8);
 }
+
+/* Eleven scanlines: three above the unchanged eight-row cell. */
+void miyoo_glyph_extended(unsigned cp, uint8_t rows[11]) {
+    unsigned base = 0;
+    switch (cp) {
+    case 0xc0: case 0xc1: case 0xc2: case 0xc4: base='A'; break;
+    case 0xc7: base='C'; break;
+    case 0xc8: case 0xc9: case 0xca: base='E'; break;
+    case 0xcc: case 0xcd: case 0xce: base='I'; break;
+    case 0xd1: base='N'; break;
+    case 0xd3: case 0xd4: case 0xd6: base='O'; break;
+    case 0xd9: case 0xda: case 0xdb: case 0xdc: base='U'; break;
+    case 0xe0: case 0xe1: case 0xe2: case 0xe4: base='a'; break;
+    case 0xe7: base='c'; break;
+    case 0xe8: case 0xe9: case 0xea: base='e'; break;
+    case 0xec: case 0xed: case 0xee: base='i'; break;
+    case 0xf1: base='n'; break;
+    case 0xf3: case 0xf4: case 0xf6: base='o'; break;
+    case 0xf9: case 0xfa: case 0xfb: case 0xfc: base='u'; break;
+    }
+    memset(rows, 0, 11);
+    if (!base) { miyoo_glyph(cp, rows + 3); return; }
+    miyoo_glyph(base, rows + 3);
+    if (cp == 0xc7 || cp == 0xe7) { rows[10] = 0x0c; return; }
+    if (base == 'i') rows[3] = 0; /* replace the dot */
+    for (unsigned i=0; i<sizeof(miyoo_latin1)/sizeof(miyoo_latin1[0]); ++i)
+        if (miyoo_latin1[i].codepoint == cp) {
+            unsigned top = cp >= 0xe0 ? 2 : 0;
+            rows[top] = miyoo_latin1[i].rows[0];
+            rows[top + 1] = miyoo_latin1[i].rows[1];
+            break;
+        }
+}

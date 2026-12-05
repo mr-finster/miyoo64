@@ -1,3 +1,4 @@
+extern void miyoo_glyph_extended(unsigned cp, unsigned char rows[11]);
 /**
  * Miyoo Mini in-game menu (MENU button) -- the handheld_menu.h API on a 640x480 screen.
  *
@@ -93,10 +94,10 @@ void miyoo_text(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t c) 
     const SDL_Rect clip=s->clip_rect;
     while (*t) {
         unsigned ch = miyoo_utf8_next(&t);
-        uint8_t glyph[8]; miyoo_glyph(ch,glyph);
-        for (int gy = 0; gy < 8; gy++)
+        uint8_t glyph[11]; miyoo_glyph_extended(ch,glyph);
+        for (int gy = -3; gy < 8; gy++)
             for (int gx = 0; gx < 8; gx++) {
-                if (!(glyph[gy] & (1u << gx))) continue;
+                if (!(glyph[gy + 3] & (1u << gx))) continue;
                 for (int dy = 0; dy < k; dy++) {
                     const int yy = y + gy * k + dy;
                     if (yy < 0 || yy >= s->h || yy < clip.y || yy >= clip.y+clip.h) continue;
@@ -258,13 +259,13 @@ static void compose_menu(int cur, int confirm) {
                 }
                 if (SDL_MUSTLOCK(sDraw)) SDL_UnlockSurface(sDraw);
                 fill(sDraw,left,cy-14,avail,28,0xFF283038u);
-                SDL_Rect old_clip=sDraw->clip_rect, lane={ (Sint16)(px+28), (Sint16)(cy-14), (Uint16)avail, 28 };
+                SDL_Rect old_clip=sDraw->clip_rect, lane={ (Sint16)(px+28), (Sint16)(cy-21), (Uint16)avail, 35 };
                 SDL_SetClipRect(sDraw,&lane);
                 miyoo_text(sDraw,px+28-offset,cy-12,k,label,i==cur?C_SEL:C_TEXT);
                 SDL_SetClipRect(sDraw,&old_clip);
                 if (SDL_MUSTLOCK(sDraw)) SDL_LockSurface(sDraw);
             } else {
-                SDL_Rect old_clip=sDraw->clip_rect, lane={ (Sint16)left, (Sint16)(cy-14), (Uint16)avail, 28 };
+                SDL_Rect old_clip=sDraw->clip_rect, lane={ (Sint16)left, (Sint16)(cy-21), (Uint16)avail, 35 };
                 SDL_SetClipRect(sDraw,&lane);
                 text_centered(sDraw,cy,k,label,i==cur?C_SEL:C_TEXT);
                 SDL_SetClipRect(sDraw,&old_clip);
