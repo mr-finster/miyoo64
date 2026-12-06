@@ -50,7 +50,7 @@ European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong R
 | Banjo-Kazooie | 🧪 Beta (1.0.6) | New: the whole game, the intro compared scene by scene against the N64; known issues in its [README](banjo-kazooie/README.md#known-issues) |
 | Pilotwings 64 | 🧪 Beta (1.0.3) | New: hang glider, rocket belt, gyrocopter and the bonus games, the title music and flight sounds checked against the N64 |
 | The New Tetris | 🧪 Beta (1.0.2) | New: every single-player mode, vs CPU, the Wonders and their 3D scenes, the music |
-| Dr. Mario 64 | 🧪 Beta (1.0.0) | New: every single-player mode, Vs. Computer and the 4-player game; made by static recompilation of your ROM, no decompilation |
+| Dr. Mario 64 | 🧪 Beta (1.0.1) | New: every single-player mode, Vs. Computer and the 4-player game; made by static recompilation of your ROM, no decompilation |
 
 Every game has 9 save-state slots plus an auto save, and picks up where you left off after a power-off, also when the Mini sleeps and then powers itself off ([Sleep and wake](docs/SLEEP-AND-WAKE.md)). Super Smash Bros. can take a save from an emulator or a flash cart ([how](super-smash-bros/README_MIYOO.md#bringing-a-save-from-an-emulator-or-a-flash-cart)).
 

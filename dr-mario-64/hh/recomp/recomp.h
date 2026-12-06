@@ -28,7 +28,15 @@
     // Use GCC's attribute for disabling inter-procedural optimizations. Also enable the rounding-math compiler flag to disable
     // constant folding so that arithmetic respects the floating point environment. This is needed because gcc doesn't implement
     // any FENV_ACCESS pragma.
+    // hh: GCC 8 (the Miyoo toolchain) rebuilds a function's options from the defaults when it has an optimize
+    // attribute, dropping the command line's -fno-strict-aliasing, -fwrapv and -ffp-contract=off. So they are named
+    // here again (Dr. Mario 64 1.0.1, issue #61: func_8005C548 read a corner back before its stores and cut the "N" of
+    // "Now saving."). Build with EXTRA_CFLAGS=-DHH_OLD_RECOMP_FUNC for the old attribute (A/B tests only).
+    #ifdef HH_OLD_RECOMP_FUNC
     #define RECOMP_FUNC __attribute__((noipa, optimize("rounding-math")))
+    #else
+    #define RECOMP_FUNC __attribute__((noipa, optimize("rounding-math", "no-strict-aliasing", "wrapv", "fp-contract=off")))
+    #endif
 
     // There's no FENV_ACCESS pragma in gcc, so this can be empty.
     #define SET_FENV_ACCESS()

@@ -10,7 +10,7 @@ classic audio microcode in C, the Miyoo kit).
 uses none of it: the game's functions are found by our own analysis of the ROM (`tools/drmrecomp`), and the
 libultra calls the runtime replaces were identified by us from the code's call graph and hardware accesses.
 
-**Version 1.0.0, a beta:** the title, every single-player mode (Classic, Story, Vs. Computer, Flash, Marathon, Score
+**Version 1.0.1, a beta:** the title, every single-player mode (Classic, Story, Vs. Computer, Flash, Marathon, Score
 Attack), 2P and the 4-player game with computer players, the game's saves and save states. The pictures were compared
 against an N64 renderer (angrylion) and the sound against the game's real audio microcode, run in an emulator. It has
 had little play on real devices yet. Please report what you find.

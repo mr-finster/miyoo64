@@ -4,7 +4,7 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), made by s
 with [N64Recomp](https://github.com/N64Recomp/N64Recomp). No decompilation is used. It uses a software renderer and
 has save states. **There is no game data in it.** It reads the game's data from your own USA ROM.
 
-**Status:** version 1.0.0, a beta. Known issues: [README.md](README.md#known-issues).
+**Status:** version 1.0.1, a beta. Known issues: [README.md](README.md#known-issues).
 
 ## How it plays
 
@@ -39,7 +39,7 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 Everything the game writes stays in `App/DrMario64/data/`: the ROM copy, the game's saves (`eeprom.bin`), the save
 states and the auto save, the button layout from MENU > CONTROLS (`controls.cfg`), `console.log` from the last
-session (its first line names the build, `SESSION drm Dr. Mario 64 1.0.0 version <commit> ...`) and `launch.log`.
+session (its first line names the build, `SESSION drm Dr. Mario 64 1.0.1 version <commit> ...`) and `launch.log`.
 
 **Updating:** unzip the new zip over the old one. The game's saves carry over. Save states and the auto save belong to
 the build that made them.

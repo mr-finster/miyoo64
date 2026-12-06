@@ -3,6 +3,17 @@
 Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own
 fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
+## 1.6.1 (2026-12-06: Dr. Mario 64 1.0.1)
+
+A fix for Dr. Mario 64 (`DrMario64-miyoo.zip`, and the All Game Pack `Miyoo64-all-miyoo.zip`, which holds it). The
+other zips are the 1.6.0 ones, unchanged.
+
+- Dr. Mario 64 1.0.1. The save box at the end of a level reads "Now saving." again, where it showed "ow saving." on
+  the Mini ([issue #61](https://github.com/mr-finster/miyoo64/issues/61)). The compiler turned strict aliasing back on
+  for each recompiled function, so one drawing helper read a value back before storing it and cut the first letter.
+  Every recompiled function is now built with those options named again. Save states (RESUME) from 1.0.0 may not
+  load and are kept aside, and in-game saves carry over.
+
 ## 1.6.0 (2026-12-04: Dr. Mario 64, Lylat Wars PAL, MinUI and Allium for the PAL games)
 
 New: Dr. Mario 64, the sixteenth game and the first made without a decompilation (`DrMario64-miyoo.zip`,
