@@ -62,10 +62,10 @@ static int keys(void *arg) {
     if (menu == 1) {
         e.key.keysym.sym = SDLK_DOWN;
         for (int i=0;i<4;i++) SDL_PushEvent(&e);
-        e.key.keysym.sym = SDLK_RIGHT; SDL_PushEvent(&e);
-        e.key.keysym.sym = SDLK_UP; SDL_PushEvent(&e);
+        /* Language is a submenu: open it, move AUTO -> English, confirm. */
         e.key.keysym.sym = SDLK_SPACE; SDL_PushEvent(&e);
-        e.key.keysym.sym = SDLK_LCTRL; SDL_PushEvent(&e);
+        e.key.keysym.sym = SDLK_DOWN; SDL_PushEvent(&e);
+        e.key.keysym.sym = SDLK_SPACE; SDL_PushEvent(&e);
         e.key.keysym.sym = SDLK_ESCAPE; SDL_PushEvent(&e);
     } else if (menu == 2) {
         e.key.keysym.sym = SDLK_DOWN; SDL_PushEvent(&e);
@@ -82,6 +82,7 @@ int main(int argc, char **argv) {
     assert(handheld_menu_resume_prompt() == 1); SDL_WaitThread(t,NULL);
     mode=2; t=SDL_CreateThread(keys,&mode); assert(t);
     assert(handheld_menu_resume_prompt() == 0); SDL_WaitThread(t,NULL);
+    assert(menu_language_choose(ML_AUTO)); /* deterministic initial submenu selection */
     mode=1; t=SDL_CreateThread(keys,&mode); assert(t);
     handheld_menu_run(screen); SDL_WaitThread(t,NULL);
     assert(menu_language_manual() == ML_EN);

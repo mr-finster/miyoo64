@@ -31,6 +31,9 @@ int main(void) {
     assert(getenv("SF64_TEST_DIR")); setenv("SDL_VIDEODRIVER", "dummy", 1); assert(!SDL_Init(SDL_INIT_VIDEO));
     SDL_Surface *s=SDL_SetVideoMode(640,480,32,SDL_SWSURFACE); assert(s); handheld_menu_init(s);
     assert(!strcmp(miyoo_i18n(MT_RESET_GAME), "SPIEL ZURÜCKSETZEN"));
+    { const char *want[] = {"BRAKE", "BREMSEN", "FREINER"};
+      for (int l=MIYOO_EN; l<=MIYOO_FR; l++) { miyoo_i18n_preview(l); assert(!strcmp(miyoo_remap_translate("BRAKE"),want[l])); }
+      miyoo_i18n_preview(MIYOO_MANUAL_AUTO); }
     assert(!strcmp(miyoo_i18n(MT_SAVE), "SPIELSTAND SPEICHERN"));
     assert(!strcmp(miyoo_i18n(MT_BACK_HINT), "A: OK  B/MENU: ZURÜCK"));
     assert(miyoo_text_w(miyoo_i18n(MT_SAVE), 3) > 364);

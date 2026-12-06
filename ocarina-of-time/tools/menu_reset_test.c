@@ -31,6 +31,18 @@ int main(void) {
     assert(getenv("OOT_TEST_DIR")); setenv("SDL_VIDEODRIVER", "dummy", 1); assert(!SDL_Init(SDL_INIT_VIDEO));
     SDL_Surface *s=SDL_SetVideoMode(640,480,32,SDL_SWSURFACE); assert(s); handheld_menu_init(s);
     assert(!strcmp(miyoo_i18n(MT_RESET_GAME), "SPIEL ZURÜCKSETZEN"));
+    /* The translated Style help must fit two normal 2x lines at spaces. */
+    const char *style="MODERN: X JUMPS (C-LEFT ON SELECT), RUN AFTER A ROLL, STEER ROLLS";
+    for (int l=MIYOO_EN; l<=MIYOO_FR; l++) {
+        miyoo_i18n_preview(l); const char *t=miyoo_option_text(style); int fit=0;
+        for (const char *q=t; *q; ++q) if (*q==' ') {
+            char left[96]; size_t n=(size_t)(q-t); assert(n<sizeof left);
+            memcpy(left,t,n); left[n]=0;
+            if (miyoo_text_w(left,2)<=560 && miyoo_text_w(q+1,2)<=560) fit=1;
+        }
+        assert(fit);
+    }
+    miyoo_i18n_preview(MIYOO_MANUAL_AUTO);
     for (int i=0;i<6;i++) key(SDLK_DOWN); key(SDLK_SPACE); key(SDLK_LCTRL); key(SDLK_ESCAPE);
     handheld_menu_run(s); assert(!resets && !exits && !saves && !loads);
     for (int i=0;i<6;i++) key(SDLK_DOWN); key(SDLK_SPACE); key(SDLK_SPACE);

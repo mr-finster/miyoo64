@@ -94,6 +94,22 @@ const char *miyoo_i18n(enum miyoo_text_id id) {
     return tr[id][miyoo_i18n_language()];
 }
 const char *miyoo_remap_translate(const char *text) {
+    /* Game-specific action descriptions from this port's controller table. */
+    static const char *const actions[][3] = {
+        {"LASER", "LASER", "LASER"},
+        {"BOMB", "BOMBE", "BOMBE"},
+        {"BANK LEFT, ROLL", "LINKS NEIGEN, ROLLE", "INCLINER G., TONNEAU"},
+        {"BANK RIGHT, ROLL", "RECHTS NEIGEN, ROLLE", "INCLINER D., TONNEAU"},
+        {"PAUSE", "PAUSE", "PAUSE"},
+        {"CAMERA", "KAMERA", "CAMÉRA"},
+        {"BRAKE", "BREMSEN", "FREINER"},
+        {"BOOST", "BESCHLEUNIGEN", "ACCÉLÉRER"},
+        {"ANSWER ROB", "ROB ANTWORTEN", "RÉPONDRE À ROB"},
+        {"MENUS", "MENÜS", "MENUS"},
+        {"STEER", "STEUERN", "DIRIGER"},
+    };
+    for (size_t i=0; i<sizeof(actions)/sizeof(actions[0]); ++i)
+        if (!strcmp(text, actions[i][0])) return actions[i][miyoo_i18n_language()];
     for (int id = 0; id < MT_COUNT; ++id) {
         if (!strcmp(text, tr[id][0])) return miyoo_i18n(id);
     }

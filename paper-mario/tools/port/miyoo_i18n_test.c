@@ -145,6 +145,9 @@ int main(int argc, char **argv) {
     loaded=0; manual=MIYOO_AUTO; assert(miyoo_i18n_manual()==MIYOO_ES);
     miyoo_i18n_choose(MIYOO_AUTO); loaded=0; manual=MIYOO_EN; assert(miyoo_i18n_manual()==MIYOO_AUTO);
     { FILE *f=fopen("/tmp/miyoo-i18n-test/menu-language.cfg","w"); assert(f); fputs("BAD\n",f); fclose(f); loaded=0; manual=MIYOO_AUTO; assert(miyoo_i18n_manual()==MIYOO_AUTO); }
+    { const char *want[] = {"JUMP, TALK", "SPRINGEN, REDEN", "SAUTER, PARLER", "SALTAR, HABLAR"};
+      for (int l=MIYOO_EN; l<=MIYOO_ES; l++) { miyoo_i18n_preview(l); assert(!strcmp(miyoo_remap_translate("JUMP, TALK"),want[l])); }
+      miyoo_i18n_preview(MIYOO_MANUAL_AUTO); }
     puts("i18n UTF-8/glyph/width/AUTO fallback/catalog PASS");
 #ifdef FLASH_INTEGRATION_TEST
     check_flash_images(argc,argv);
