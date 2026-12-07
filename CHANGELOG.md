@@ -3,6 +3,20 @@
 Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own
 fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
+## 1.6.1, updated 2026-12-07 (Majora's Mask 1.0.19)
+
+Two fixes for Majora's Mask, swapped into the 1.6.1 release (`MajorasMask-miyoo.zip`, and the All Game Pack
+`Miyoo64-all-miyoo.zip`, which holds it). Every other zip is unchanged.
+
+- Majora's Mask 1.0.19 (beta). A stops the postman's 10-second timer again
+  ([issue #62](https://github.com/mr-finster/miyoo64/issues/62)). On the N64 the timer reads A in a callback the pad
+  manager makes after each controller read, and the port kept the callback but never called it. It is now called once
+  per game frame, after that frame's controller read.
+- Majora's Mask 1.0.19 (beta). No more crash after the second talk with Mr. Barten in the Milk Bar
+  ([issue #63](https://github.com/mr-finster/miyoo64/issues/63)). The game asks for a talk animation that isn't there
+  (a known bug of the original code), and on the N64 that read is harmless. The port now reads the same number the
+  N64 does.
+
 ## 1.6.1 (2026-12-06: Dr. Mario 64 1.0.1)
 
 A fix for Dr. Mario 64 (`DrMario64-miyoo.zip`, and the All Game Pack `Miyoo64-all-miyoo.zip`, which holds it). The
