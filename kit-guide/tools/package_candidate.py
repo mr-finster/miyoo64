@@ -21,6 +21,7 @@ p.add_argument('--converter', type=Path)
 p.add_argument('--converter-demo', type=Path, help='candidate converter ZIP for isolated file-catalog hardware test')
 p.add_argument('--data-repo', type=Path, required=True)
 p.add_argument('--out', type=Path, required=True)
+p.add_argument('--resource-root', default='/mnt/SDCARD/UniversalGuideFinalTest', choices=['/mnt/SDCARD/UniversalGuideFinalTest','/mnt/SDCARD/UniversalGuideReleaseTest'])
 p.add_argument('--folder', help='isolated App directory (ASCII letters and numbers)')
 p.add_argument('--title', help='visible test label')
 a = p.parse_args()
@@ -38,9 +39,10 @@ if a.title:
 app = 'App/' + g['folder'] + '/'
 bootstrap = '''
 # Explicit test root: never touch the productive Universal Guide installation.
-export GUIDE_RESOURCE_ROOT="/mnt/SDCARD/UniversalGuideFinalTest"
+unset GUIDE_ONLINE_DEMO_CATALOG
+export GUIDE_RESOURCE_ROOT="%s"
 export GUIDE_TOOLS_DIR="$DIR/tools"
-'''
+''' % a.resource_root
 if a.converter_demo:
     bootstrap += '''
 # Isolated test catalog and exact v0.2.0 candidate, staged under /tmp.
