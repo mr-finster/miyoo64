@@ -264,8 +264,9 @@ static void compose_menu(int cur, int confirm) {
                       confirm ? C_SEL : C_DIM);
 #if defined(VERSION_EU)
     } else if (cur == I_RESET && confirm) {
-        text_centered(sDraw, info_y - 10, 2, SM64_MENU_TR("Sure? (A)"), C_SEL);
-        text_centered(sDraw, info_y + 13, 2, SM64_MENU_TR("B/MENU: CANCEL"), C_DIM);
+        text_centered_fit(sDraw, info_y - 22, 2, pw - 40, SM64_MENU_TR("UNSAVED PROGRESS WILL BE LOST"), C_TEXT);
+        text_centered(sDraw, info_y - 3, 2, SM64_MENU_TR("Sure? (A)"), C_SEL);
+        text_centered(sDraw, info_y + 18, 2, SM64_MENU_TR("B/MENU: CANCEL"), C_DIM);
 #endif
     } else if (cur == I_EXIT && confirm) {
         text_centered(sDraw, info_y, 2, SM64_MENU_TR("ARE YOU SURE? (A)"), C_SEL);

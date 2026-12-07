@@ -267,8 +267,9 @@ static void compose_menu(int cur, int confirm) {
 #if PAL
         text_centered(sDraw, info_y + 14, 2, menu_tr(confirm ? MT_SURE : (au || savestate_slot_valid(sSlot)) ? MT_USED : MT_FREE), confirm ? C_SEL : C_DIM);
     } else if (cur == I_RESET && confirm) {
-        text_centered(sDraw, info_y - 10, 2, menu_tr(MT_RESET_SURE), C_SEL);
-        text_centered(sDraw, info_y + 13, 2, menu_tr(MT_RESET_CANCEL), C_DIM);
+        text_centered_fit(sDraw, info_y - 22, 2, pw - 40, menu_tr(MT_RESET_WARNING), C_TEXT);
+        text_centered(sDraw, info_y - 3, 2, menu_tr(MT_RESET_SURE), C_SEL);
+        text_centered(sDraw, info_y + 18, 2, menu_tr(MT_RESET_CANCEL), C_DIM);
 #else
         text_centered(sDraw, info_y + 14, 2, confirm ? "ARE YOU SURE? (A)" : (au || savestate_slot_valid(sSlot)) ? "USED" : "FREE",
                       confirm ? C_SEL : C_DIM);

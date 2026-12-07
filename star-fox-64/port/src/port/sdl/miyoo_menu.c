@@ -259,8 +259,9 @@ static void compose_menu(int cur, int confirm) {
 #if defined(VERSION_EU)
         text_centered(sDraw, info_y + 14, 2, miyoo_i18n(confirm ? MT_SURE : (au || savestate_slot_valid(sSlot)) ? MT_USED : MT_FREE), confirm ? C_SEL : C_DIM);
     } else if (cur == I_RESET && confirm) {
-        text_centered(sDraw, info_y - 10, 2, miyoo_i18n(MT_RESET_SURE), C_SEL);
-        text_centered(sDraw, info_y + 13, 2, miyoo_i18n(MT_RESET_CANCEL), C_DIM);
+        text_centered_fit(sDraw, info_y - 22, 2, pw - 40, miyoo_i18n(MT_RESET_WARNING), C_TEXT);
+        text_centered(sDraw, info_y - 3, 2, miyoo_i18n(MT_RESET_SURE), C_SEL);
+        text_centered(sDraw, info_y + 18, 2, miyoo_i18n(MT_RESET_CANCEL), C_DIM);
     } else if (cur == I_EXIT && confirm) {
         text_centered(sDraw, info_y, 2, miyoo_i18n(MT_SURE), C_SEL);
     } else {
