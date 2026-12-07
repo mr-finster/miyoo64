@@ -892,6 +892,9 @@ void port_assets_load(const char* argv0) {
  * of the card (the first device log scanned twice, round 3). */
 static char sRomHint[512];
 void port_assets_rom_hint(const char* path) { snprintf(sRomHint, sizeof(sRomHint), "%s", path ? path : ""); }
+#if defined(PM64_ROM_REGION_PAL)
+const char *port_assets_current_rom(void) { return sRomHint; }
+#endif
 static void assets_load(const char* argv0) {
     char exe_dir[512] = "", rom[512], err[192], why[160];
     u8* blob; u32 blob_len;

@@ -14,6 +14,7 @@ extern int port_oot_language(void) __attribute__((weak));
 /* Catalog columns: English, German, French, Spanish. Keep strings short enough for the panel;
  * format-bearing messages use the same %d placeholder in every column. */
 static const char *const tr[MT_COUNT][4] = {
+ [MT_GUIDE]={"GUIDE","GUIDE","GUIDE","GUIDE"},
  [MT_RESUME]={MIYOO_RESUME_4},
  [MT_SAVE]={MIYOO_SAVE_4},
  [MT_LOAD]={MIYOO_LOAD_4},

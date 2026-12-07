@@ -4,7 +4,18 @@
 #include <string.h>
 #include <SDL/SDL.h>
 #include "miyoo_menu.c"
-static int resets, exits, saves, loads;
+static int resets, exits, saves, loads, guides;
+const char *port_save_dir(void) { return getenv("OOT_TEST_DIR"); }
+int port_guide_auto_query(void *c,const char *k){(void)c;(void)k;return -1;}
+int port_guide_auto_supported(const char *k){(void)k;return 0;}
+int oot_image_action(void *c){(void)c;return 0;}
+void miyoo_guide_set_language(int l){(void)l;}
+void miyoo_guide_set_capability(int (*f)(const char *)){(void)f;}
+void miyoo_guide_set_auto(int (*f)(void *,const char *),void *c){(void)f;(void)c;}
+void miyoo_guide_set_auto_package(const char *a,const char *b){(void)a;(void)b;}
+void miyoo_guide_set_image_action(MiyooGuideImageAction a,void *c){(void)a;(void)c;}
+void miyoo_guide_set_shared_images(const char *a,const char *b,const char *c,const char *d){(void)a;(void)b;(void)c;(void)d;}
+int miyoo_guide_packages(SDL_Surface *s,void(*a)(void),void(*b)(int,int),int(*c)(void),const MiyooGuideConfig *d,const char *e){(void)s;(void)a;(void)b;(void)c;(void)d;(void)e;guides++;return 0;}
 int gfx_soft_bilinear, gfx_soft_magbilin;
 int port_oot_language(void) { return MIYOO_DE; }
 const char *port_save_path(const char *n) { static char p[512]; snprintf(p,sizeof p,"%s/%s",getenv("OOT_TEST_DIR"),n); return p; }
@@ -43,9 +54,12 @@ int main(void) {
         assert(fit);
     }
     miyoo_i18n_preview(MIYOO_MANUAL_AUTO);
-    for (int i=0;i<6;i++) key(SDLK_DOWN); key(SDLK_SPACE); key(SDLK_LCTRL); key(SDLK_ESCAPE);
+    { char dir[512],font[512]; snprintf(dir,sizeof dir,"%s/fonts",getenv("OOT_TEST_DIR")); assert(!mkdir(dir,0700)); snprintf(font,sizeof font,"%s/fonts/DejaVuSans.ttf",getenv("OOT_TEST_DIR")); FILE *f=fopen(font,"w"); assert(f); fclose(f); setenv("GUIDE_RESOURCE_ROOT",getenv("OOT_TEST_DIR"),1); }
+    for (int i=0;i<I_GUIDE;i++) key(SDLK_DOWN); key(SDLK_SPACE); key(SDLK_ESCAPE);
+    handheld_menu_run(s); assert(guides==1);
+    for (int i=0;i<I_RESET;i++) key(SDLK_DOWN); key(SDLK_SPACE); key(SDLK_LCTRL); key(SDLK_ESCAPE);
     handheld_menu_run(s); assert(!resets && !exits && !saves && !loads);
-    for (int i=0;i<6;i++) key(SDLK_DOWN); key(SDLK_SPACE); key(SDLK_SPACE);
+    for (int i=0;i<I_RESET;i++) key(SDLK_DOWN); key(SDLK_SPACE); key(SDLK_SPACE);
     handheld_menu_run(s); assert(resets==1 && !exits && !saves && !loads);
     SDL_Quit(); return 0;
 }
