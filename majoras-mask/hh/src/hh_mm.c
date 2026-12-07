@@ -449,13 +449,27 @@ static void HhPad_Read(Input* inputs, s32 gameRequest) {
 
 void PadMgr_GetInput(Input* inputs, s32 gameRequest) {
     HhPad_Read(inputs, gameRequest);
+    /* The N64's pad manager calls the input retrace callback after each pad read (padmgr.c PadMgr_HandleRetrace).
+     * Only the postman's timer sets one (issue #62: A never stopped it, as nothing called it): here once per game
+     * frame, after the frame's pad. */
+    if (gameRequest && gPadMgr.inputRetraceCallback != NULL) {
+        gPadMgr.inputRetraceCallback(gPadMgr.inputRetraceArg);
+    }
 }
 
 void PadMgr_GetInput2(Input* inputs, s32 gameRequest) {
     HhPad_Read(inputs, gameRequest);
 }
 
+/* The only caller is the postman's 10-second timer (Interface_PostmanTimerCallback, issue #62), from the input
+ * retrace callback below: as the N64's PadMgr_GetInputNoLock with gameRequest false, a copy of the pad manager's
+ * latest pad, not a new read (a read here would make the game's next frame see no A press). */
 void PadMgr_GetInputNoLock(Input* inputs, s32 gameRequest) {
+    if (!gameRequest) {
+        inputs[0] = gPadMgr.inputs[0];
+        memset(&inputs[1], 0, sizeof(Input) * (MAXCONTROLLERS - 1));
+        return;
+    }
     HhPad_Read(inputs, gameRequest);
 }
 
