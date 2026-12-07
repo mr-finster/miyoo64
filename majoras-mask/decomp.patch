@@ -2042,6 +2042,26 @@ index f475016..d79b0d0 100644
          }
      }
      gSPEndDisplayList(&masterGfx[i]);
+diff --git a/src/code/z_skelanime.c b/src/code/z_skelanime.c
+index 671ab8c6e..4d802675b 100644
+--- a/src/code/z_skelanime.c
++++ b/src/code/z_skelanime.c
+@@ -648,6 +648,15 @@ s16 Animation_GetLength(void* animation) {
+ s16 Animation_GetLastFrame(void* animation) {
+     AnimationHeaderCommon* common = Lib_SegmentedToVirtual(animation);
+ 
++#ifdef TARGET_HANDHELD
++    /* the port (issue 63): func_8085B930 (z_player.c) passes NULL here when a talk ends on the idle animation (its
++     * documented @bug; Mr. Barten's second talk in the Milk Bar). The N64 reads the u16 at 0x80000000, 0x3C1A (the
++     * exception vector's lui k0), so the last frame is 15385; here NULL was read and the game crashed. */
++    if (common == NULL) {
++        return 0x3C1A - 1;
++    }
++#endif
++
+     return (u16)common->frameCount - 1;
+ }
+ 
 diff --git a/src/code/z_skin.c b/src/code/z_skin.c
 index b3f3b57..9cef4b7 100644
 --- a/src/code/z_skin.c
