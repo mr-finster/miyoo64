@@ -57,7 +57,7 @@ ifeq ($(PLAT),miyoo)
   # no SDL_ttf/SDL_image: the Miyoo menu and first-start screen draw with a built-in font
   SDL_LIBS   := -L$(MIYOO_SYSROOT)/usr/lib -lSDL
   PLAT_DEFS  := -DTARGET_HANDHELD=1 -DHANDHELD=1 -DMIYOO=1
-  PLAT_SRC   := port/sdl/gfx_sdl12.c port/sdl/miyoo_video.c port/sdl/miyoo_menu.c port/sdl/miyoo_remap.c port/sdl/miyoo_worker.c port/sdl/miyoo_watchdog.c port/sdl/miyoo_clock.c port/sdl/miyoo_sleepsave.c
+  PLAT_SRC   := port/sdl/gfx_sdl12.c port/sdl/miyoo_video.c port/sdl/miyoo_menu.c $(if $(filter pal_v80,$(VERSION)),port/sdl/dkr_menu_language.c) port/sdl/miyoo_remap.c port/sdl/miyoo_worker.c port/sdl/miyoo_watchdog.c port/sdl/miyoo_clock.c port/sdl/miyoo_sleepsave.c
 else
   CC      := gcc
   OBJCOPY := objcopy
@@ -181,6 +181,10 @@ $(BUILD)/port/%.o: port/%.c $(FLAGS_STAMP)
 	$(V)$(CC) -c $(PORT_CFLAGS) -MMD -MP -o $@ $<
 
 # miyoo_worker.c (the shared miyoo/kit, the Mini's second core) names its A/B switch after the port
+ifeq ($(VERSION),pal_v80)
+$(BUILD)/port/sdl/miyoo_remap.o: PORT_CFLAGS += -include port/sdl/dkr_menu_language.h
+endif
+
 $(BUILD)/port/sdl/miyoo_worker.o: PORT_CFLAGS += -U_GNU_SOURCE '-DMIYOO_WORKER_ENV="DKR_THREADS"'
 $(BUILD)/port/sdl/miyoo_watchdog.o: PORT_CFLAGS += -U_GNU_SOURCE '-DMIYOO_WD_ENV="DKR_WATCHDOG"'
 $(BUILD)/port/sdl/miyoo_clock.o: PORT_CFLAGS += '-DMIYOO_CLOCK_ENV="DKR_CPUCLOCK"'

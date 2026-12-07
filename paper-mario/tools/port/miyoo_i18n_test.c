@@ -125,11 +125,11 @@ int main(int argc, char **argv) {
     assert(miyoo_menu_label_scale(600,0,364)==1);
     assert(miyoo_menu_label_scale(600,1,364)==3);
     assert(miyoo_menu_label_scrolls(600,364) && !miyoo_menu_label_scrolls(300,364));
-    { uint8_t base[8], accented[8]; miyoo_glyph('U',base); miyoo_glyph(0x00DC,accented);
-      assert(memcmp(base,accented,8)!=0 && accented[0]==0x24 && accented[1]==0x18);
-      assert(memcmp(base+2,accented+2,6)==0 && accented[7]==0); }
-    { uint8_t base[8], accented[8]; miyoo_glyph('A',base); miyoo_glyph(0x00C1,accented);
-      assert(memcmp(base,accented,8)!=0 && memcmp(base+2,accented+2,6)==0); }
+    { uint8_t accented[8];
+      const uint8_t umlaut_u[8] = {0x22, 0, 0, 0x33, 0x33, 0x33, 0x33, 0x1e};
+      const uint8_t acute_e[8] = {0x10, 0x08, 0, 0x3f, 0x03, 0x1f, 0x03, 0x3f};
+      miyoo_glyph(0x00dc, accented); assert(!memcmp(accented, umlaut_u, 8));
+      miyoo_glyph(0x00c9, accented); assert(!memcmp(accented, acute_e, 8)); }
     { uint8_t globals[0x80];
       make_globals(globals,3,1); assert(port_flash_globals_language(globals)==3);
       make_globals(globals,2,0); assert(port_flash_globals_language(globals)==-1);
@@ -145,6 +145,9 @@ int main(int argc, char **argv) {
     loaded=0; manual=MIYOO_AUTO; assert(miyoo_i18n_manual()==MIYOO_ES);
     miyoo_i18n_choose(MIYOO_AUTO); loaded=0; manual=MIYOO_EN; assert(miyoo_i18n_manual()==MIYOO_AUTO);
     { FILE *f=fopen("/tmp/miyoo-i18n-test/menu-language.cfg","w"); assert(f); fputs("BAD\n",f); fclose(f); loaded=0; manual=MIYOO_AUTO; assert(miyoo_i18n_manual()==MIYOO_AUTO); }
+    { const char *want[] = {"JUMP, TALK", "SPRINGEN, REDEN", "SAUTER, PARLER", "SALTAR, HABLAR"};
+      for (int l=MIYOO_EN; l<=MIYOO_ES; l++) { miyoo_i18n_preview(l); assert(!strcmp(miyoo_remap_translate("JUMP, TALK"),want[l])); }
+      miyoo_i18n_preview(MIYOO_MANUAL_AUTO); }
     puts("i18n UTF-8/glyph/width/AUTO fallback/catalog PASS");
 #ifdef FLASH_INTEGRATION_TEST
     check_flash_images(argc,argv);

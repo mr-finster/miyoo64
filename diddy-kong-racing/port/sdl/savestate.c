@@ -24,6 +24,13 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/resource.h>
+#include "dkr_menu_language.h"
+#if defined(MIYOO) && defined(VERSION_pal_v80)
+#include "miyoo_reset.h"
+#define SS_TR(s) dkr_menu_tr((s), 1)
+#else
+#define SS_TR(s) (s)
+#endif
 #include "handheld_menu.h" /* the resume prompt, notify, power-off helpers (stubs off handheld) */
 #if defined(HANDHELD) && defined(MIYOO)
 #include "miyoo_sleepsave.h" /* the resume state at a POWER press and when idle */
@@ -512,7 +519,7 @@ static void resume_quicksave(void) {
     if (sBootPath[0]) {
         fprintf(stderr, "savestate: power off before the resume loaded; auto save kept\n");
     } else {
-        handheld_menu_notify("SAVING");
+        handheld_menu_notify(SS_TR("SAVING"));
         (void) do_save(QUICKSAVE_SLOT);
     }
     power_off_now(); /* a failed save must still finish the power-off */
@@ -547,10 +554,17 @@ static void sleep_save(int kind) {
  * save had run, and even when it failed). (the port kit ab5dc5b) */
 static void notify_result(int save, int slot, int ok) {
     char msg[32];
+#if defined(MIYOO) && defined(VERSION_pal_v80)
+    if (!ok)                         snprintf(msg, sizeof(msg), "%s", SS_TR(save ? "SAVE FAILED" : "LOAD FAILED"));
+    else if (save)                   snprintf(msg, sizeof(msg), SS_TR("SAVED SLOT %d"), slot);
+    else if (slot == QUICKSAVE_SLOT) snprintf(msg, sizeof(msg), "%s", SS_TR("LOADED AUTO SAVE"));
+    else                             snprintf(msg, sizeof(msg), SS_TR("LOADED SLOT %d"), slot);
+#else
     if (!ok)                         snprintf(msg, sizeof(msg), "%s", save ? "SAVE FAILED" : "LOAD FAILED");
     else if (save)                   snprintf(msg, sizeof(msg), "SAVED SLOT %d", slot);
     else if (slot == QUICKSAVE_SLOT) snprintf(msg, sizeof(msg), "LOADED AUTO SAVE");
     else                             snprintf(msg, sizeof(msg), "LOADED SLOT %d", slot);
+#endif
     handheld_menu_notify(msg);
     (void) msg; /* handheld_menu_notify is a no-op macro off handheld */
 }
@@ -592,8 +606,8 @@ void savestate_check(void) {
          * notify thread). */
         sExitSave = 0;
         if (!sBootPath[0]) {
-            handheld_menu_notify("SAVING");
-            if (!do_save(QUICKSAVE_SLOT)) handheld_menu_notify_wait("SAVE FAILED");
+            handheld_menu_notify(SS_TR("SAVING"));
+            if (!do_save(QUICKSAVE_SLOT)) handheld_menu_notify_wait(SS_TR("SAVE FAILED"));
         }
         port_request_exit();
     }
@@ -626,6 +640,9 @@ static void clean_state_tmp(void) {
  * build is kept as state_quick.sav.rejected; one that can't be read is left alone. The desktop build has
  * no prompt and never deletes: only an explicit --loadStateFile. */
 void savestate_boot_prompt(void) {
+#if defined(MIYOO) && defined(VERSION_pal_v80)
+    if (miyoo_reset_consume_boot()) { sBootPath[0] = 0; return; }
+#endif
     SS_RECOVER(port_save_dir()); /* a sealed .tmp, whole on the card, replaces the state it was saved over */
     clean_state_tmp();
 #if !defined(HANDHELD)

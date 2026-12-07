@@ -27,6 +27,9 @@
 #include "gfx_window_manager_api.h"
 #include "gfx_rendering_api.h"
 #include "savestate.h"
+#if defined(MIYOO) && defined(VERSION_pal_v80)
+#include "miyoo_reset.h"
+#endif
 #include "handheld_menu.h" /* handheld_power_pending (0 off handheld) */
 #include <errno.h>
 #if defined(MIYOO)
@@ -49,6 +52,10 @@ extern void port_eeprom_flush(void);
 
 static volatile int sRunning = 1;
 void port_request_exit(void) { sRunning = 0; }
+#if defined(MIYOO) && defined(VERSION_pal_v80)
+static int sResetRequested SAVESTATE_EXCLUDE;
+void port_request_reset(void) { sResetRequested = 1; sRunning = 0; }
+#endif
 
 /* ----------------------------------------------------------------- time */
 /* Monotonic microseconds; every port clock reads this. */
@@ -845,6 +852,9 @@ static void run_one_iteration(void) {
 #endif
     sLoopStage = STAGE_LOGIC;
     port_game_iteration();
+#if defined(MIYOO) && defined(VERSION_pal_v80)
+    if (sResetRequested) return; /* no further audio, EEPROM flush or savestate tick */
+#endif
     tl = port_time_us() - t0;
     PORT_PROF_ADD(PROF_LOGIC, tl > gPortProfFrame[PROF_GFX] + gPortProfFrame[PROF_SLEEP]
                                   ? tl - gPortProfFrame[PROF_GFX] - gPortProfFrame[PROF_SLEEP] : 0);
@@ -1027,7 +1037,10 @@ static void pal_data_dir(const char *argv0) {
 
 int main(int argc, char **argv) {
 #if defined(VERSION_pal_v80)
-    pal_data_dir(argc > 0 ? argv[0] : NULL);
+#if defined(MIYOO)
+    if (!miyoo_reset_boot_pending())
+#endif
+        pal_data_dir(argc > 0 ? argv[0] : NULL);
 #endif
 #if defined(MIYOO)
     miyoo_console_setup(argc > 0 ? argv[0] : NULL);
@@ -1110,6 +1123,7 @@ int main(int argc, char **argv) {
     game_session();
 #endif
     savestate_shutdown();
+    /* Commit the final game iteration's EEPROM writes before a reset relaunch. */
     port_eeprom_flush();
     port_log_always("SESSION END (clean exit) after %u iterations\n", (unsigned) sFrame);
 #if defined(MIYOO)
@@ -1123,7 +1137,18 @@ int main(int argc, char **argv) {
          * launcher after us can hang at its first flip (gfx_sdl12.c). The line after it (stderr, also
          * console.log; past the RAM log) shows the shutdown itself got through. */
         extern int gfx_wm_shutdown(void);
+#if defined(MIYOO) && defined(VERSION_pal_v80)
+        int sdl_down = gfx_wm_shutdown();
+        fprintf(stderr, sdl_down ? "exit: SDL shut down\n" : "exit: SDL left up (a flip still running)\n");
+        if (sResetRequested) {
+            if (!sdl_down) { fprintf(stderr, "reset: SDL shutdown failed; restart cancelled\n"); return 1; }
+            miyoo_reset_exec(argv);
+            perror("reset: exec");
+            return 1;
+        }
+#else
         fprintf(stderr, gfx_wm_shutdown() ? "exit: SDL shut down\n" : "exit: SDL left up (a flip still running)\n");
+#endif
     }
     return 0;
 }

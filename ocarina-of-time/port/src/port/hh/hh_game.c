@@ -176,6 +176,32 @@ static const char* OotPsp_GetSavePath(char* buffer, size_t bufferSize) {
                                   buffer, bufferSize);
 }
 
+#if defined(MIYOO) && OOT_PAL
+/* Before the startup prompt the game's SRAM initialization has not run. Read
+ * only the same SRAM header, without invoking recovery or changing the save. */
+int port_oot_boot_language(void) {
+    static const unsigned char magic[] = { 0x98, 0x09, 0x10, 0x21, 'Z', 'E', 'L', 'D', 'A' };
+    char path[384], tmp[400]; unsigned char header[SRAM_HEADER_SIZE];
+    const char *name = OotPsp_GetSavePath(path, sizeof(path));
+    FILE *f = fopen(name, "rb");
+    if (f) {
+        int full = fseek(f, 0, SEEK_END) == 0 && ftell(f) == SRAM_SIZE;
+        if (full && fseek(f, 0, SEEK_SET) == 0 && fread(header, 1, sizeof(header), f) == sizeof(header)) {
+            fclose(f);
+            return memcmp(header + SRAM_HEADER_MAGIC, magic, sizeof(magic)) == 0 && header[SRAM_HEADER_LANGUAGE] < LANGUAGE_MAX ? header[SRAM_HEADER_LANGUAGE] : 0;
+        }
+        fclose(f);
+    }
+    if (snprintf(tmp, sizeof(tmp), "%s.tmp", name) >= (int)sizeof(tmp)) return 0;
+    f = fopen(tmp, "rb");
+    if (!f) return 0;
+    int ok = fseek(f, 0, SEEK_END) == 0 && ftell(f) == SRAM_SIZE &&
+             fseek(f, 0, SEEK_SET) == 0 && fread(header, 1, sizeof(header), f) == sizeof(header);
+    fclose(f);
+    return ok && memcmp(header + SRAM_HEADER_MAGIC, magic, sizeof(magic)) == 0 && header[SRAM_HEADER_LANGUAGE] < LANGUAGE_MAX ? header[SRAM_HEADER_LANGUAGE] : 0;
+}
+#endif
+
 /* oot-psp-save.bin is all three save files, so a write never truncates the only
  * copy. The PSP code rewrote it in place (O_TRUNC, no fsync), and a power cut
  * can come at any moment. The new image goes to <save>.tmp,

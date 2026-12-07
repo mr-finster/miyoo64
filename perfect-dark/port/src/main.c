@@ -98,6 +98,10 @@ static void cleanup(void)
 	crashShutdown();
 	// TODO: actually shut down all subsystems
 }
+#if defined(PLATFORM_MIYOO) && PAL
+/* Preserve the same input/config shutdown as an ordinary process exit. */
+void port_reset_cleanup(void) { cleanup(); }
+#endif
 
 #ifdef PLATFORM_MIYOO
 #include <sys/personality.h>
@@ -118,6 +122,9 @@ int main(int argc, const char **argv)
 	}
 	savestate_set_progname(argv[0]);
 	savestate_parse_args(argc, (char **)argv);
+#if PAL
+	{ extern void port_reset_set_argv(const char **); port_reset_set_argv(argv); }
+#endif
 #endif
 	sysInitArgs(argc, argv);
 
@@ -174,7 +181,14 @@ int main(int argc, const char **argv)
 	// RESUME GAME / NEW GAME when an auto save exists. After the heap: a state holds it as its third
 	// range (pd_glue.c hh_game_extra_range), and checked before the heap existed every auto save
 	// failed the range check and was removed as "from another build" (TEST11 device logs).
+#if PAL
+	{ extern int port_pd_saved_language(void); extern void menu_startup_game_language(int);
+	  menu_startup_game_language(port_pd_saved_language()); }
+#endif
 	savestate_boot_prompt();
+#if PAL
+	{ extern void menu_startup_game_language(int); menu_startup_game_language(-1); }
+#endif
 #endif
 
 	g_SndDisabled = sysArgCheck("--no-sound");

@@ -18,6 +18,15 @@
 #include <stdint.h>
 #include <unistd.h>
 #include "miyoo_options.h"
+#if defined(MIYOO) && !defined(MIYOO_OPTIONS_TEST)
+#include "versions.h"
+#endif
+#if defined(MIYOO) && !defined(MIYOO_OPTIONS_TEST) && OOT_PAL
+#include "miyoo_i18n.h"
+#define OPT_TEXT(s) miyoo_option_text(s)
+#else
+#define OPT_TEXT(s) (s)
+#endif
 #if !defined(MIYOO_OPTIONS_TEST)
 #include "hh_game.h"
 #include "savestate.h"
@@ -300,7 +309,7 @@ static void compose(SDL_Surface *draw, SDL_Surface *backdrop, int cur, int top) 
     const int pw = 600, ph = 448, px = (draw->w - pw) / 2, py = (draw->h - ph) / 2;
     fill(draw, px - 2, py - 2, pw + 4, ph + 4, C_EDGE);
     fill(draw, px, py, pw, ph, C_PANEL);
-    text_c(draw, px + pw / 2, py + 26, 3, "OPTIONS", C_TEXT);
+    text_c(draw, px + pw / 2, py + 26, 3, OPT_TEXT("OPTIONS"), C_TEXT);
     fill(draw, px + 30, py + 48, pw - 60, 2, C_EDGE);
     const int vx = px + pw - 40 - VAL_W / 2;
     int pending = 0;
@@ -310,28 +319,28 @@ static void compose(SDL_Surface *draw, SDL_Surface *backdrop, int cur, int top) 
         const int i = top + v, cy = py + 80 + v * ROW_H;
         const struct miyoo_option *o = &miyoo_options[i];
         if (!o->key) { /* a section */
-            miyoo_text(draw, px + 30, cy - 8, 2, o->label, C_DIM);
-            const int x0 = px + 30 + tw(o->label, 2) + 12;
+            miyoo_text(draw, px + 30, cy - 8, 2, OPT_TEXT(o->label), C_DIM);
+            const int x0 = px + 30 + tw(OPT_TEXT(o->label), 2) + 12;
             if (x0 < px + pw - 30) fill(draw, x0, cy - 1, px + pw - 30 - x0, 2, C_EDGE);
             continue;
         }
         const int sel = i == cur;
         if (sel) fill(draw, px + 14, cy - 14, pw - 28, 28, C_BAR);
-        miyoo_text(draw, px + 30, cy - 7, 2, o->label, sel ? C_SEL : C_TEXT);
+        miyoo_text(draw, px + 30, cy - 7, 2, OPT_TEXT(o->label), sel ? C_SEL : C_TEXT);
         char buf[48];
-        snprintf(buf, sizeof(buf), sel ? "< %s >" : "%s", cur_name(i));
+        snprintf(buf, sizeof(buf), sel ? "< %s >" : "%s", OPT_TEXT(cur_name(i)));
         text_c(draw, vx, cy + 1, 2, buf, sel ? C_SEL : C_TEXT);
         if (o->when != MIYOO_OPT_NOW && sCur[i] != sBoot[i]) miyoo_text(draw, px + pw - 34, cy - 7, 2, "*", C_SEL);
     }
     if (top > 0) text_c(draw, px + pw - 22, py + 62, 1, "^", C_DIM);
     if (top + VIS < sRows) text_c(draw, px + pw - 22, py + 80 + VIS * ROW_H - 18, 1, "v", C_DIM);
     fill(draw, px + 30, py + ph - 92, pw - 60, 2, C_EDGE);
-    if (is_row(cur) && miyoo_options[cur].help) help_text(draw, px + pw / 2, py + ph - 62, pw - 40, miyoo_options[cur].help);
+    if (is_row(cur) && miyoo_options[cur].help) help_text(draw, px + pw / 2, py + ph - 62, pw - 40, OPT_TEXT(miyoo_options[cur].help));
     if (is_row(cur) && miyoo_options[cur].when != MIYOO_OPT_NOW)
-        text_c(draw, px + pw / 2, py + ph - 22, 2, pending ? "* RESTART TO APPLY   B: BACK" : "APPLIES AFTER A RESTART   B: BACK",
+        text_c(draw, px + pw / 2, py + ph - 22, 2, OPT_TEXT(pending ? "* RESTART TO APPLY   B: BACK" : "APPLIES AFTER A RESTART   B: BACK"),
                sCur[cur] != sBoot[cur] ? C_SEL : C_DIM);
     else
-        text_c(draw, px + pw / 2, py + ph - 22, 2, pending ? "* RESTART TO APPLY   B: BACK" : "LEFT/RIGHT: CHANGE   B: BACK", C_DIM);
+        text_c(draw, px + pw / 2, py + ph - 22, 2, OPT_TEXT(pending ? "* RESTART TO APPLY   B: BACK" : "LEFT/RIGHT: CHANGE   B: BACK"), C_DIM);
 }
 
 /* the next selectable row from i going d (wrapping); i itself if there is none */

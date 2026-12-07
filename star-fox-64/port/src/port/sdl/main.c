@@ -24,6 +24,9 @@
 #include "gfx_window_manager_api.h"
 #include "gfx_rendering_api.h"
 #include "savestate.h"
+#if defined(MIYOO) && defined(VERSION_EU)
+#include "miyoo_reset.h"
+#endif
 #if defined(MIYOO)
 #include <SDL/SDL.h>
 #include "miyoo_panel.h"
@@ -46,6 +49,10 @@ extern void port_audio_out_init(void);
 
 static volatile int sRunning SAVESTATE_EXCLUDE = 1; /* process lifetime, not game state */
 void port_request_exit(void) { sRunning = 0; }
+#if defined(MIYOO) && defined(VERSION_EU)
+static int sResetRequested SAVESTATE_EXCLUDE;
+void port_request_reset(void) { sResetRequested = 1; sRunning = 0; }
+#endif
 
 /* ----------------------------------------------------------------- time --- */
 /* Monotonic microseconds. musl 1.2's clock_gettime tries the time64 syscall
@@ -581,6 +588,9 @@ static void run_one_iteration(void) {
     if (pmu_ok()) pmu_read(p0);
     port_debug_frame_begin(sFrame);
     port_game_loop_one_iteration();
+#if defined(MIYOO) && defined(VERSION_EU)
+    if (sResetRequested) return; /* no savestate tick after confirmation */
+#endif
     PORT_LOOP_STAGE(PORT_STAGE_CHECK);
     savestate_test_hook(sFrame);
     { const u32 ts = port_time_us();
@@ -720,7 +730,19 @@ int main(int argc, char **argv) {
     { /* SDL down before the launcher comes back (X50, gfx_sdl12.c); the line after it says
        * the shutdown finished rather than hung. */
         extern int gfx_wm_shutdown(void);
+#if defined(MIYOO) && defined(VERSION_EU)
+        int sdl_down = gfx_wm_shutdown();
+        port_log_always(sdl_down ? "exit: SDL shut down\n" : "exit: SDL left up (a flip still running)\n");
+        if (sResetRequested) {
+            if (!sdl_down) { port_log_always("reset: SDL shutdown failed; restart cancelled\n"); return 1; }
+            miyoo_clock_restore();
+            miyoo_reset_exec(argv);
+            perror("reset: exec");
+            return 1;
+        }
+#else
         port_log_always(gfx_wm_shutdown() ? "exit: SDL shut down\n" : "exit: SDL left up (a flip still running)\n");
+#endif
     }
 #endif
     return 0;
