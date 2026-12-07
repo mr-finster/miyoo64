@@ -59,6 +59,15 @@ def main(argv=None):
                 command = command + ['CC=' + cc[0] + ' -Wno-error=return-type']
         subprocess.run(command, cwd=root, check=True)
     subprocess.run(['python3', '-B', 'tools/assets/emit_recipes.py', B+'/recipes-derived.json', B+'/assets.bin', '-o', B+'/recipes.bin', '--stamp', stamp], cwd=root, check=True)
+    guide = root.parent / 'kit-guide'
+    tool_dir = root / B / 'tools'
+    tool_dir.mkdir(exist_ok=True)
+    import shutil
+    for name in ('guide_online.sh', 'guide_install.sh', 'guide_converter_install.sh', 'guide_port_roots.tsv'):
+        shutil.copyfile(guide / 'tools' / name, tool_dir / name)
+    subprocess.run(['/opt/miyoomini-toolchain/usr/bin/arm-linux-gnueabihf-gcc', '-O2',
+        str(guide/'tools/guide_zip_extract.c'), str(guide/'tools/guide_package_validate.c'),
+        str(guide/'guide/guide.c'), '-o', str(tool_dir/'guide_zip_extract')], check=True)
     print('New PAL pair built with stamp '+stamp+'. Package and pass all release gates before distribution; no hardware validation is implied.')
     return 0
 

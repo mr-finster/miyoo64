@@ -66,6 +66,11 @@ PACKAGE_MODES = {
     APP+'launch.sh': 0o755, APP+'config.json': 0o644,
     APP+'icon.png': 0o644, APP+'README.txt': 0o644,
     APP+'full_resolution': 0o644,
+    APP+'tools/guide_online.sh': 0o644,
+    APP+'tools/guide_install.sh': 0o644,
+    APP+'tools/guide_converter_install.sh': 0o644,
+    APP+'tools/guide_port_roots.tsv': 0o644,
+    APP+'tools/guide_zip_extract': 0o755,
     'Roms/PORTS/Shortcuts/Paper Mario PAL.port': 0o755,
     'Roms/PORTS/Imgs/Paper Mario PAL.png': 0o644,
     'Roms/Paper Mario PAL (PM64PAL)/Paper Mario PAL.pak/launch.sh': 0o755,
@@ -120,6 +125,9 @@ def main(argv=None):
                 dest=tmp/row.filename;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(b)
                 files[row.filename]=dest
         files.update({name:files[APP+name] for name in ['pm64','recipes.bin','launch.sh','config.json','icon.png','full_resolution']})
+        for name in ('guide_online.sh','guide_install.sh','guide_converter_install.sh','guide_port_roots.tsv'):
+            assert files[APP+'tools/'+name].read_bytes() == (root.parent/'kit-guide/tools'/name).read_bytes()
+        elf(files[APP+'tools/guide_zip_extract'].read_bytes())
         assert files['pm64'].read_bytes()==a.binary.read_bytes()
         launch=files['launch.sh'].read_text();assert 'export LD_LIBRARY_PATH="$DIR/lib:$LD_LIBRARY_PATH"' in launch
         assert 'export PM64_DATA="$DIR/data"' in launch and 'export HOME="$DIR"' in launch

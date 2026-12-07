@@ -36,6 +36,8 @@ if a.folder:
     g['folder'] = a.folder
 if a.title:
     g['title'] = a.title
+# The candidate packer appends the checked tool files below.
+g['files'] = [g['exe'], 'recipes.bin' if a.port == 'paper' else 'oot_recipes.bin']
 app = 'App/' + g['folder'] + '/'
 bootstrap = '''
 # Explicit test root: never touch the productive Universal Guide installation.
