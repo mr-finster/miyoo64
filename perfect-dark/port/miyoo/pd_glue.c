@@ -12,6 +12,24 @@
 #include <PR/ultratypes.h>
 #include "gfx/port.h"
 #include "kit/savestate.h"
+#if PAL
+#include "kit/miyoo_reset.h"
+static const char **sResetArgv SAVESTATE_EXCLUDE;
+void port_reset_set_argv(const char **argv) { sResetArgv = argv; }
+void port_reset_now(void) {
+    extern int gfx_wm_shutdown(void);
+    extern void miyoo_clock_restore(void);
+    extern void port_reset_cleanup(void);
+    savestate_shutdown();
+    if (!gfx_wm_shutdown()) { fprintf(stderr, "reset: SDL shutdown failed\n"); exit(1); }
+    miyoo_clock_restore();
+    port_reset_cleanup();
+    fflush(NULL);
+    if (sResetArgv) miyoo_reset_exec((char *const *)sResetArgv);
+    perror("reset: exec");
+    _exit(1); /* cleanup already ran; do not run its atexit handler twice */
+}
+#endif
 
 uint32_t gPortProfFrame[PROF_COUNT];
 uint32_t gPortProfLast[PROF_COUNT];

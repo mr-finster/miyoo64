@@ -45,6 +45,10 @@ void port_log_always(const char* fmt, ...);
 #include "controller.h"
 #include "hh_game.h"
 #include "savestate.h"
+#include "versions.h"
+#if defined(MIYOO) && OOT_PAL
+#include "miyoo_reset.h"
+#endif
 
 void OotPspGame_Init(void);
 void Graph_Init(GraphicsContext* gfxCtx);
@@ -52,6 +56,17 @@ void Graph_Destroy(GraphicsContext* gfxCtx);
 void Graph_Update(GraphicsContext* gfxCtx, GameState* gameState);
 
 static volatile int sExitRequested;
+#if defined(MIYOO) && OOT_PAL
+static int sResetRequested SAVESTATE_EXCLUDE;
+static int sOotBeforeBootPrompt SAVESTATE_EXCLUDE = 1;
+void port_request_reset(void) { sResetRequested = 1; sExitRequested = 1; }
+/* OoT PAL save language order is English, German, French. */
+int port_oot_language(void) {
+    if (sOotBeforeBootPrompt) { extern int port_oot_boot_language(void); return port_oot_boot_language(); }
+    int language = (int)gSaveContext.language;
+    return language >= 0 && language < LANGUAGE_MAX ? language : 0;
+}
+#endif
 static long sExitAt = -1;
 static int sExitAtReached; /* the loop ended at OOT_EXIT_AT, not on a quit (the bench tells them apart) */
 static long sFrames; /* this process's loop iterations: port-side, never restored by a load */
@@ -830,6 +845,9 @@ int main(int argc, char** argv) {
         }
     }
     savestate_boot_prompt(); /* an auto save on the card: RESUME GAME / NEW GAME (handheld) */
+#if defined(MIYOO) && OOT_PAL
+    sOotBeforeBootPrompt = 0;
+#endif
     OotPspControls_Load();
     OotPspGame_Init();
     Graph_Init(&L->gfxCtx);
@@ -987,7 +1005,21 @@ int main(int argc, char** argv) {
             extern void HhPerf_BenchReport(void);
             HhPerf_BenchReport();
         }
+#if defined(MIYOO) && OOT_PAL
+        int sdl_down = gfx_wm_shutdown();
+        port_log_always(sdl_down ? "exit: SDL shut down\n" : "exit: SDL left up (a flip still running)\n");
+        if (sResetRequested) {
+            extern void miyoo_clock_restore(void);
+            if (!sdl_down) { port_log_always("reset: SDL shutdown failed; restart cancelled\n"); return 1; }
+            miyoo_clock_restore();
+            fflush(NULL);
+            miyoo_reset_exec(argv);
+            perror("reset: exec");
+            return 1;
+        }
+#else
         port_log_always(gfx_wm_shutdown() ? "exit: SDL shut down\n" : "exit: SDL left up (a flip still running)\n");
+#endif
         if (getenv("OOT_BENCH_CHILD") != NULL && !sExitAtReached) {
             return 3; /* HH_BENCH_QUIT: the player quit (EXIT GAME); the bench stops (hh_bench.c) */
         }

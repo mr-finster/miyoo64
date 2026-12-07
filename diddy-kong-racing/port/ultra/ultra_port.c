@@ -1,3 +1,9 @@
+#if defined(MIYOO) && defined(VERSION_pal_v80)
+#include "dkr_menu_language.h"
+#define DKR_GAME_SAVE_FAILED dkr_menu_tr("GAME SAVE FAILED", 1)
+#else
+#define DKR_GAME_SAVE_FAILED "GAME SAVE FAILED"
+#endif
 /**
  * libultra replacement for Diddy Kong Racing on the handheld / desktop proxy.
  *
@@ -378,7 +384,7 @@ static void eeprom_load(void) {
  * write that works makes it whole again (it holds the whole image). */
 static void eeprom_failed(const char *stage, int err) {
     port_log_always("eeprom: %s failed (%s), eeprom.bin kept\n", stage, strerror(err));
-    handheld_menu_notify("GAME SAVE FAILED");
+    handheld_menu_notify(DKR_GAME_SAVE_FAILED);
 }
 void port_eeprom_flush(void) {
     char tmp[600];
@@ -389,7 +395,7 @@ void port_eeprom_flush(void) {
     sEepromDirty = 0;
     if (sEepromKeep) {
         port_log_always("eeprom: not written: eeprom.bin could not be read at the start\n");
-        handheld_menu_notify("GAME SAVE FAILED");
+        handheld_menu_notify(DKR_GAME_SAVE_FAILED);
         return;
     }
     dst = port_save_path("eeprom.bin");

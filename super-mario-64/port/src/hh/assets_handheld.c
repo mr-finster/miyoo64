@@ -26,6 +26,7 @@
 #include "port.h"
 #include "port_assets.h"
 #include "savestate.h" /* SAVESTATE_EXCLUDE: nothing here is game state */
+#include "sm64_menu_language.h"
 #include "miyoo_romfind.h"
 
 extern u8 __assets_start[], __assets_end[];
@@ -666,8 +667,14 @@ static void ui_begin(void) {
 static void ui_text(int y, const char* s, int k, int gray) {
     char fit[64];
     if (!sScr || !k || !s || !s[0]) return;
-    snprintf(fit, sizeof(fit), "%s", s);
-    while (fit[0] && miyoo_text_w(fit, k) > UI_W - 8) fit[strlen(fit) - 1] = 0; /* too wide: cut */
+    snprintf(fit, sizeof(fit), "%s", SM64_MENU_TR(s));
+    while (fit[0] && miyoo_text_w(fit, k) > UI_W - 8) {
+#if defined(VERSION_EU)
+        size_t n = strlen(fit); do { --n; } while (n && (((unsigned char)fit[n] & 0xC0) == 0x80)); fit[n] = 0;
+#else
+        fit[strlen(fit) - 1] = 0;
+#endif
+    } /* too wide: cut */
     miyoo_text(sScr, (UI_W - miyoo_text_w(fit, k)) / 2, y + (k == 1 ? 4 : 2), k, fit,
                0xFF000000u | ((uint32_t) gray << 16) | ((uint32_t) gray << 8) | (uint32_t) gray);
 }
@@ -766,6 +773,11 @@ static void fail_screen(const char* l1, const char* l2, const char* l3) {
     if (!sShown || strcmp(sSub, "Looking on the SD card") == 0) sSub[0] = 0; /* an error screen has no name line unless the ROM's */
     port_log_always("assets: FAILED: %s | %s | %s\n", l1, l2 ? l2 : "", l3 ? l3 : "");
     fprintf(stderr, "assets: %s %s %s\n", l1, l2 ? l2 : "", l3 ? l3 : "");
+#if defined(MIYOO) && defined(VERSION_EU)
+    /* Detailed extraction errors can contain paths and numbers. Keep the full diagnostic in the log. */
+    if (l2 && sm64_menu_tr(l2) == l2 && strcmp(sm64_menu_tr("CONTROLS"), "CONTROLS") != 0)
+        l2 = "See console.log for details.";
+#endif
     ui_draw(l1, l2, l3, -1, "Press any button to quit.");
     ui_wait_button();
     ui_end(1);

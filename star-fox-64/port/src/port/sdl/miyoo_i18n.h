@@ -14,7 +14,7 @@ enum miyoo_text_id {
     MT_TAKE_FROM, MT_YES_NO, MT_RESET_ALL, MT_FIXED_BACK, MT_CHANGE_BACK,
     MT_SAVED_SLOT, MT_LOADED_SLOT, MT_SAVE_FAILED, MT_LOAD_FAILED,
     MT_GAME_SAVE_FAILED, MT_RESET_HINT, MT_SAVING, MT_LOADED_AUTO,
-    MT_RESET_GAME, MT_RESET_WARNING, MT_COUNT
+    MT_RESET_GAME, MT_RESET_WARNING, MT_RESET_SURE, MT_RESET_CANCEL, MT_ACCEPT_HINT, MT_NAV_BACK_HINT, MT_COUNT
 };
 int miyoo_i18n_language(void);
 int miyoo_i18n_manual(void);
@@ -22,7 +22,7 @@ void miyoo_i18n_choose(int language);
 void miyoo_i18n_preview(int language);
 const char *miyoo_i18n(enum miyoo_text_id id);
 /* Returns one decoded codepoint and advances *p. Invalid UTF-8 maps to '?'. */
-unsigned miyoo_utf8_next(const char **p);
-int miyoo_utf8_width(const char *s, int scale);
+#include "miyoo_utf8.h"
+const char *miyoo_remap_translate(const char *text);
 void miyoo_glyph(unsigned codepoint, uint8_t rows[8]);
 #endif

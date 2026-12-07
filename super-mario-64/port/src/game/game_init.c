@@ -690,6 +690,9 @@ void thread5_game_loop(UNUSED void *arg) {
     create_thread_6();
 #endif
     save_file_load_all();
+#if defined(MIYOO) && defined(VERSION_EU)
+    { extern void sm64_menu_game_ready(void); sm64_menu_game_ready(); }
+#endif
 
     set_vblank_handler(2, &gGameVblankHandler, &gGameVblankQueue, (OSMesg) 1);
 
