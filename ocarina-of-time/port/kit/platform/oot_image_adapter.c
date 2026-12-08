@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#define _XOPEN_SOURCE 700
 #include "oot_image_adapter.h"
 #include <unistd.h>
 #include <sys/types.h>
@@ -7,6 +8,19 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+/* A replaced guide-directory symlink must not redirect converter writes. */
+static int image_parent_safe(const OotImageAdapter *a) {
+ const char *base=getenv("GUIDE_RESOURCE_ROOT");
+ char resolved_base[4096],parent[4096],resolved_parent[4096],expected[4096],output[4096];
+ if(!base||!*base)base="/mnt/SDCARD/UniversalGuide";
+ if(snprintf(parent,sizeof parent,"%s/standard",a->root)>=(int)sizeof parent ||
+    snprintf(output,sizeof output,"%s/images",parent)>=(int)sizeof output ||
+    strcmp(output,a->output) || !realpath(base,resolved_base) || !realpath(parent,resolved_parent) ||
+    snprintf(expected,sizeof expected,"%s/guides/OcarinaOfTimePAL/standard",resolved_base)>=(int)sizeof expected)
+  return 0;
+ return !strcmp(resolved_parent,expected);
+}
 /* The released converter preserves existing files, including corrupt ones.
  * Reject malformed output rather than reporting successful reuse. */
 static int image_valid(const char *path, int width) {
@@ -23,7 +37,9 @@ static int image_valid(const char *path, int width) {
 int oot_image_action(void *context){
  OotImageAdapter *a=context;struct stat st;int status;pid_t pid,got;
  if(!a||!a->converter||!a->rom||!a->output||!a->installer||!a->root||!a->ca)return 5;
- if(!lstat(a->output,&st) && S_ISDIR(st.st_mode)){
+ if(!image_parent_safe(a))return 6;
+ if(!lstat(a->output,&st)){
+  if(!S_ISDIR(st.st_mode))return 6;
   const char *names[]={"heart-tile.bmp","skulltula-tile.bmp","world-map.bmp"};char path[4096];int all=1;
   for(int i=0;i<3;i++){
    if(snprintf(path,sizeof path,"%s/%s",a->output,names[i])>=(int)sizeof path)return 6;
@@ -31,11 +47,12 @@ int oot_image_action(void *context){
    if(!image_valid(path,i==2?216:192))return 6;
   }
   if(all)return 1;
- }
+ }else if(errno!=ENOENT)return 6;
  if(access(a->rom,R_OK))return 2;
  pid=fork();if(pid==0){execlp("sh","sh",a->installer,a->root,a->ca,"install","ocarina-of-time-pal",(char*)0);_exit(127);}if(pid<0)return 5;
  do{got=waitpid(pid,&status,0);}while(got<0&&errno==EINTR);
  if(got!=pid||!WIFEXITED(status)||WEXITSTATUS(status)!=0||lstat(a->converter,&st)||!S_ISREG(st.st_mode)||access(a->converter,X_OK))return 5;
+ if(!image_parent_safe(a))return 6;
  if(lstat(a->output,&st)){if(errno!=ENOENT||mkdir(a->output,0700)||lstat(a->output,&st))return 6;}if(!S_ISDIR(st.st_mode))return 6;
  pid=fork();if(pid==0){execl(a->converter,a->converter,a->rom,a->output,(char*)0);_exit(127);}if(pid<0)return 6;
  do{got=waitpid(pid,&status,0);}while(got<0&&errno==EINTR);
