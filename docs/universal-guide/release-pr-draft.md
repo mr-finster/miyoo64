@@ -11,3 +11,5 @@ The regular PAL packages now stage the shared Guide scripts and ARM extractor; O
 ## Central OoT images
 
 OoT now directs its released `oot-pal-rom-output-v1` converter and shared image lookup to `$GUIDE_RESOURCE_ROOT/guides/OcarinaOfTimePAL/standard/images`. The installer preserves existing images on guide updates. Invalid existing converter images are rejected rather than reported as reused. No old app images are migrated or removed. Converter consolidation remains a deferred architecture idea. See `release-validation.md` for the targeted checks and remaining limitations.
+
+Targeted ARM32-QEMU follow-up after the reference acceptance: public HTTPS first installation in an alternate root, image creation and reuse across processes, and the actual guide detail view for both mapped OoT symbols passed. Redirected image-parent and image-directory symlinks are rejected by the OoT adapter. The rebuilt regular OoT package passed its release and ROM-window gates; see `release-validation.md` and the existing dashboard record for hashes, screenshots and limits. Paper Mario, language and automatic-progress sources are unchanged since the hardware reference.
