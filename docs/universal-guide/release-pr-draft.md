@@ -2,23 +2,12 @@
 
 Adds an optional localized UniversalGuide for Paper Mario PAL and Ocarina of Time PAL, with shared font and TLS resources, separate per-port progress/settings, automatic progress, external guide catalog and optional local image generation from the player's private PAL ROM. Own guide data and converters are MIT; the shared resource package contains the DejaVu and Mozilla CA licence notices. Neither ROMs nor generated game images are distributed.
 
-Hardware confirmation: the user reports that both ports opened the public catalog, installed their guide and converter, and displayed generated images. The snapshot `hist-1f1e9086468c4048942d4b3fcae63e6e` independently records guide markers, binary hashes and Paper Mario image files. It does not independently establish OoT image locations or persistence of the state files. The two device workarounds are integrated, but the final clean-install candidate is not yet hardware approved.
+Reference hardware acceptance: the user reports 14/14 checks passed on Miyoo Mini Plus for commit `8cc70d63`: six per port and two shared-architecture checks. Both installed ARM binaries were SHA-256 verified. This is user confirmation; the earlier snapshot `hist-1f1e9086468c4048942d4b3fcae63e6e` independently records guide markers, binary hashes and Paper Mario image files, but does not independently prove OoT image paths or state persistence. The central-image change is subsequent and has not been hardware tested. Dashboard record: `hist-38e79882e9d745e5b67917b58bc6cd7a`, linked in its outcome to that snapshot and release validation `hist-46def791a2614411827de0cb6fa39453`.
 
 Offline on the PR candidate: both published guide and converter downloads installed from HTTPS in an initially empty resource root. Converter reuse and local generation passed under QEMU (72 Paper Mario images, three OoT images). ARM builds, standard PAL release gates and standard-package validators passed, including recipe checks and ROM-window scans. The full final test-app packages and shared resources passed their own ROM scans. Both US menu preprocess comparisons, language tests, auto-coverage (241/256 and 127/136), and the three sync checks passed. See `release-validation.md` for limits and logs.
 
-The regular PAL packages now stage the shared Guide scripts and ARM extractor; OoT also includes the unchanged symbol map. Both updated standard packages passed their validators and ROM scans. The final clean-install hardware acceptance remains outstanding.
+The regular PAL packages now stage the shared Guide scripts and ARM extractor; OoT also includes the unchanged symbol map. Both updated standard packages passed their validators and ROM scans. The 14/14 reference hardware acceptance is recorded above; the later OoT central-image change has targeted offline validation only.
 
-Hardware test: install the two isolated test apps and `UniversalGuideReleaseTestResources.zip` into new paths; do not reuse an existing `UniversalGuideReleaseTest` directory. Start each, open the guide, select the online catalog and install the standard guide, then select the image action to install the converter and generate images. Confirm the displayed guide language; mark progress and change a filter, restart, and verify state separately for each port. Compare actual image paths and state files using the read-only commands below. Check first installation succeeds without manually creating directories. Do not copy resulting images or saves into release artifacts.
+## Central OoT images
 
-After the test, the following read-only shell commands print metadata and hashes without modifying the device (only run when the user explicitly connects the device):
-
-```sh
-base=/mnt/SDCARD/UniversalGuideReleaseTest
-for dir in "$base/guides/PaperMarioPAL/standard/images" /mnt/SDCARD/App/OcarinaOfTimePALGuideReleaseTest/data/guide-images "$base/progress" "$base/settings"; do
-  printf '\n--- %s ---\n' "$dir"
-  if [ -d "$dir" ]; then find "$dir" -type f -exec sha256sum {} \;; else printf 'missing\n'; fi
-done
-for f in "$base/guides/PaperMarioPAL/standard/.g314-online" "$base/guides/OcarinaOfTimePAL/standard/.g314-online"; do printf '\n--- %s ---\n' "$f"; if [ -f "$f" ]; then cat "$f"; else printf 'missing\n'; fi; done
-```
-
-Compare pre/post-restart hashes separately; a single snapshot alone cannot prove persistence. Actual OoT output depends on the port's configured save directory, so also inspect the app-local data directory if the listed directory is absent.
+OoT now directs its released `oot-pal-rom-output-v1` converter and shared image lookup to `$GUIDE_RESOURCE_ROOT/guides/OcarinaOfTimePAL/standard/images`. The installer preserves existing images on guide updates. Invalid existing converter images are rejected rather than reported as reused. No old app images are migrated or removed. Converter consolidation remains a deferred architecture idea. See `release-validation.md` for the targeted checks and remaining limitations.

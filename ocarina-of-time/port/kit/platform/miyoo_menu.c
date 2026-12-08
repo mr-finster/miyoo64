@@ -596,9 +596,8 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                         const char *tools=getenv("GUIDE_TOOLS_DIR"),*rom=getenv("OOT_ROM");
                         if(!tools)tools="./tools";
                         if(!rom || !*rom)rom="/mnt/SDCARD/Roms/N64/OcarinaOfTime-PAL-1.0.z64";
-                        if(!miyoo_guide_path(converter_path,sizeof converter_path,"tools/OcarinaOfTimePAL/oot-pal-image-converter") || !miyoo_guide_path(ca,sizeof ca,"catalog/ca-bundle.crt")) {handheld_menu_notify("GUIDE UNAVAILABLE"); break;}
+                        if(!miyoo_guide_path(converter_path,sizeof converter_path,"tools/OcarinaOfTimePAL/oot-pal-image-converter") || !miyoo_guide_path(ca,sizeof ca,"catalog/ca-bundle.crt") || !miyoo_guide_path(image_output,sizeof image_output,"guides/OcarinaOfTimePAL/standard/images")) {handheld_menu_notify("GUIDE UNAVAILABLE"); break;}
                         snprintf(converter_installer,sizeof converter_installer,"%s/guide_converter_install.sh",tools);
-                        snprintf(image_output,sizeof image_output,"%s/guide-images",port_save_dir());
                         snprintf(symbol_map,sizeof symbol_map,"%s/oot-standard-symbols.tsv",tools);
                         OotImageAdapter image_adapter={converter_path,rom,image_output,converter_installer,root,ca};
                         miyoo_guide_set_shared_images("ocarina-of-time-pal","standard",symbol_map,image_output);

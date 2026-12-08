@@ -7,12 +7,29 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+/* The released converter preserves existing files, including corrupt ones.
+ * Reject malformed output rather than reporting successful reuse. */
+static int image_valid(const char *path, int width) {
+ struct stat st; unsigned char h[54]; FILE *f;
+ if(lstat(path,&st)||!S_ISREG(st.st_mode)||st.st_size!=54+width*128*4)return 0;
+ f=fopen(path,"rb"); if(!f)return 0;
+ int ok=fread(h,1,sizeof h,f)==sizeof h; fclose(f);
+ return ok && h[0]=='B' && h[1]=='M' && h[10]==54 && h[11]==0 && h[12]==0 && h[13]==0 &&
+  h[14]==40 && h[15]==0 && h[16]==0 && h[17]==0 &&
+  h[18]==(width&255) && h[19]==(width>>8) && h[20]==0 && h[21]==0 &&
+  h[22]==128 && h[23]==0 && h[24]==0 && h[25]==0 && h[26]==1 && h[27]==0 &&
+  h[28]==32 && h[29]==0 && h[30]==0 && h[31]==0 && h[32]==0 && h[33]==0;
+}
 int oot_image_action(void *context){
  OotImageAdapter *a=context;struct stat st;int status;pid_t pid,got;
  if(!a||!a->converter||!a->rom||!a->output||!a->installer||!a->root||!a->ca)return 5;
  if(!lstat(a->output,&st) && S_ISDIR(st.st_mode)){
   const char *names[]={"heart-tile.bmp","skulltula-tile.bmp","world-map.bmp"};char path[4096];int all=1;
-  for(int i=0;i<3;i++)if(snprintf(path,sizeof path,"%s/%s",a->output,names[i])>=(int)sizeof path||lstat(path,&st)||!S_ISREG(st.st_mode)){all=0;break;}
+  for(int i=0;i<3;i++){
+   if(snprintf(path,sizeof path,"%s/%s",a->output,names[i])>=(int)sizeof path)return 6;
+   if(lstat(path,&st)){if(errno!=ENOENT)return 6;all=0;continue;}
+   if(!image_valid(path,i==2?216:192))return 6;
+  }
   if(all)return 1;
  }
  if(access(a->rom,R_OK))return 2;
