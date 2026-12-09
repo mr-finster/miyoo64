@@ -1084,11 +1084,14 @@ def generate(plat, region='us'):
         host_side = {'port_host.c', 'port_rom.c', 'port_gfx.c', 'port_input.c', 'port_segments.c', 'port_sdl.c', 'port_assets_hh.c',
                      'port_mixer.c', 'port_audio_out.c', 'port_hh.c', 'port_state.c'}
         kit_inc = f'-I{C_ROOT}/bench/kit -I{C_ROOT}/kit/platform -I{C_DECOMP}/include'
+        if plat == 'miyoo' and region == 'pal':
+            kit_inc += f' -I{C_ROOT}/../kit-guide'
         kit_defs = '-DTARGET_HANDHELD=1 -DPM64=1 -DF3DEX_GBI_2=1 -D_LANGUAGE_C=1 -DPORT_NO_FPS=1 -DNON_MATCHING=1 -DAVOID_UB=1'
         if region == 'pal':
             # Host-side ROM readers don't see the decomp's VERSION_PAL define.
             # US output intentionally stays byte-for-byte unchanged.
             kit_defs += ' -DPM64_ROM_REGION_PAL=1'
+            if plat == 'miyoo': kit_defs += ' -DGUIDE_ONLINE_G314=1'
         kit_cflags = ('-std=gnu11 -O2 -g -fsigned-char -fno-strict-aliasing -fwrapv -fno-common -fno-math-errno -ffp-contract=off '
                       '-fsingle-precision-constant -w')
         if plat == 'pc':
@@ -1110,6 +1113,8 @@ def generate(plat, region='us'):
         for fn in sorted(os.listdir(os.path.join(ROOT, 'game', 'port'))):
             if not fn.endswith('.c'):
                 continue
+            if region != 'pal' and fn in ('pm_guide_map.c', 'port_guide_auto.c'):
+                continue
             if shared_game and fn not in host_side:  # the handheld's game-side port file
                 port_objs.append(f'{game_root}/port/{fn[:-2]}.o')
                 continue
@@ -1130,6 +1135,11 @@ def generate(plat, region='us'):
             out = f'{obj_root}/hhkit/{fn[:-2]}.o'
             lines.append(f'build {out}: cc_host {C_ROOT}/kit/platform/{fn}')
             port_objs.append(out)
+        if plat == 'miyoo' and region == 'pal':
+            for fn in ('miyoo_guide.c', 'guide/guide.c', 'guide/list_model.c', 'guide/text_layout.c'):
+                out = f'{obj_root}/hhkit/shared_{fn.replace("/", "_")[:-2]}.o'
+                lines.append(f'build {out}: cc_host {C_ROOT}/../kit-guide/{fn}')
+                port_objs.append(out)
         port_objs.append(f'{game_root}/port/port_effects.o')
         if plat not in MAC_CC and not shared_game:
             lines.append(f'build {obj_root}/port/port_effects.o: cc_game_port {paths.container}/port_effects.c')
@@ -1150,7 +1160,7 @@ def generate(plat, region='us'):
         ldflags = '-m32 -no-pie -Wl,-Ttext-segment=0x40000000' if plat == 'pc' else '-no-pie -Wl,-Ttext-segment=0x40000000'
         libs = '-lm' if plat == 'pc' else '-lSDL -lSDL_ttf -lSDL_image -lm -lpthread'
         if plat == 'miyoo':  # no SDL_ttf / SDL_image: the Miyoo's screens use the menu's bitmap font
-            libs = '-lSDL -lm -lpthread'
+            libs = '-lSDL -lSDL_ttf -lm -lpthread' if region == 'pal' else '-lSDL -lm -lpthread'
         # The asset region: PROGBITS on the desktop proxy; on the handheld the shipped link has it NOLOAD and a second,
         # identical link keeps its bytes and relocations (-q) for tools/assets/make_assets.py.
         asset_ld = f'{paths.container}/assets_' + ('progbits' if plat == 'pc' else 'noload') + '.ld'

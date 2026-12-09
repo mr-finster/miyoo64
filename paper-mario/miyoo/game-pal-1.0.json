@@ -5,7 +5,12 @@
   "exe": "pm64",
   "files": [
     "pm64",
-    "recipes.bin"
+    "recipes.bin",
+    "tools/guide_online.sh",
+    "tools/guide_install.sh",
+    "tools/guide_converter_install.sh",
+    "tools/guide_port_roots.tsv",
+    "tools/guide_zip_extract"
   ],
   "icon": "icon.png",
   "readme": "README-PAL-1.0.txt",

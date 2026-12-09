@@ -5,7 +5,13 @@
   "exe": "oot",
   "files": [
     "oot",
-    "oot_recipes.bin"
+    "oot_recipes.bin",
+    "tools/guide_online.sh",
+    "tools/guide_install.sh",
+    "tools/guide_converter_install.sh",
+    "tools/guide_port_roots.tsv",
+    "tools/guide_zip_extract",
+    "tools/oot-standard-symbols.tsv"
   ],
   "icon": "icon.png",
   "env": "OOT",

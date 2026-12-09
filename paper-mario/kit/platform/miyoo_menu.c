@@ -31,6 +31,10 @@ extern void miyoo_glyph_extended(unsigned cp, unsigned char rows[11]);
 #if defined(PM64) && defined(PM64_ROM_REGION_PAL)
 #include "miyoo_text_layout.h"
 #include "miyoo_i18n.h"
+#include "miyoo_guide.h"
+extern const char *port_save_path(const char *name);
+extern int pm_guide_live_query(void *, const char *);
+extern int pm_guide_supported(const char *);
 #endif
 
 #ifndef HH_GAME_TITLE
@@ -55,8 +59,8 @@ extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
 extern void controller_handheld_key(int sym, int down) __attribute__((weak));
 
 #if defined(PM64) && defined(PM64_ROM_REGION_PAL)
-enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_LANGUAGE, I_RESET, I_EXIT, I_COUNT };
-static const enum miyoo_text_id ITEM[I_COUNT] = { MT_RESUME, MT_SAVE, MT_LOAD, MT_CONTROLS, MT_LANGUAGE, MT_RESET_GAME, MT_EXIT };
+enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_GUIDE, I_LANGUAGE, I_RESET, I_EXIT, I_COUNT };
+static const enum miyoo_text_id ITEM[I_COUNT] = { MT_RESUME, MT_SAVE, MT_LOAD, MT_CONTROLS, MT_GUIDE, MT_LANGUAGE, MT_RESET_GAME, MT_EXIT };
 #else
 enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_EXIT, I_COUNT };
 static const char *ITEM[I_COUNT] = { "RESUME", "SAVE STATE", "LOAD STATE", "CONTROLS", "EXIT GAME" };
@@ -229,7 +233,11 @@ static int menu_unselected_scale(int available) {
 static void compose_menu(int cur, int confirm) {
     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
     if (SDL_MUSTLOCK(sDraw)) SDL_LockSurface(sDraw);
-    const int pw = 420, ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2; /* centred (640x480 or the panel) */
+#if defined(PM64) && defined(PM64_ROM_REGION_PAL)
+    const int pw = 420, ph = 405, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
+#else
+    const int pw = 420, ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
+#endif /* centred (640x480 or the panel) */
     panel(sDraw, px, py, pw, ph);
     text_centered(sDraw, py + 34, 3, HH_GAME_TITLE, C_TEXT);
     fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
@@ -463,6 +471,27 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                 if (cur == I_RESUME) running = 0;
                 else if (cur == I_CONTROLS) { sRemapScreen = screen; miyoo_remap_screen(sDraw, sBackup, remap_show, remap_key, remap_close); confirm = 0; dirty = 1; }
 #if defined(PM64) && defined(PM64_ROM_REGION_PAL)
+                else if (cur == I_GUIDE) {
+                    setenv("GUIDE_TOOLS_DIR", "./tools", 0);
+                    char root[1024],font[1024],progress[1024],settings[1024],legacy[1024];
+                    if (!miyoo_guide_path(root,sizeof root,"guides/PaperMarioPAL") ||
+                        !miyoo_guide_path(font,sizeof font,"fonts/DejaVuSans.ttf") ||
+                        !miyoo_guide_path(progress,sizeof progress,"progress/paper-mario-pal.txt") ||
+                        !miyoo_guide_path(settings,sizeof settings,"settings/paper-mario-pal.ini") ||
+                        !miyoo_guide_path(legacy,sizeof legacy,"guides/PaperMarioPAL/standard/guide.tsv")) {
+                        handheld_menu_notify("GUIDE UNAVAILABLE"); break;
+                    }
+                    MiyooGuideConfig cfg={"paper-mario-pal",root,font,progress,settings};
+                    sRemapScreen=screen;
+                    miyoo_guide_set_language(miyoo_i18n_language());
+                    miyoo_guide_set_capability(pm_guide_supported);
+                    miyoo_guide_set_auto(pm_guide_live_query,NULL);
+                    int rc=miyoo_guide_packages(sDraw,remap_show,remap_key,remap_close,&cfg,legacy);
+                    miyoo_guide_set_auto(NULL,NULL); miyoo_guide_set_capability(NULL);
+                    if (rc<0) { port_request_exit(); exiting=1; running=0; }
+                    else if (rc>0) handheld_menu_notify("GUIDE UNAVAILABLE");
+                    confirm=0; dirty=1;
+                }
                 else if (cur == I_LANGUAGE) { int l=miyoo_i18n_manual(); sLangChoice=l==MIYOO_AUTO?0:l+1; in_language=1; dirty=1; }
 #endif
                 else if (cur == I_SAVE) {

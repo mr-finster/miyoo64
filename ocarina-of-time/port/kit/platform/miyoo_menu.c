@@ -28,6 +28,17 @@ extern void miyoo_glyph_extended(unsigned cp, unsigned char rows[11]);
 #include "miyoo_options.h"
 #include "versions.h"
 #if OOT_PAL
+#include "miyoo_guide.h"
+#include "oot_image_adapter.h"
+#include <sys/stat.h>
+#include <unistd.h>
+extern int port_guide_auto_query(void *, const char *);
+extern int port_guide_auto_supported(const char *);
+extern int port_oot_language(void);
+extern const char *port_save_dir(void);
+extern const char *port_save_path(const char *);
+#endif
+#if OOT_PAL
 #include "miyoo_i18n.h"
 extern void port_request_reset(void);
 #endif
@@ -55,8 +66,8 @@ extern void controller_handheld_key(int sym, int down) __attribute__((weak));
 extern int gfx_miyoo_term_pending(void); /* gfx_sdl12.c: the OS has sent SIGTERM (not yet handled) */
 
 #if OOT_PAL
-enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_OPTIONS, I_LANGUAGE, I_RESET, I_EXIT, I_COUNT };
-static const enum miyoo_text_id ITEM[I_COUNT] = { MT_RESUME, MT_SAVE, MT_LOAD, MT_CONTROLS, MT_OPTIONS, MT_LANGUAGE, MT_RESET_GAME, MT_EXIT };
+enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_OPTIONS, I_GUIDE, I_LANGUAGE, I_RESET, I_EXIT, I_COUNT };
+static const enum miyoo_text_id ITEM[I_COUNT] = { MT_RESUME, MT_SAVE, MT_LOAD, MT_CONTROLS, MT_OPTIONS, MT_GUIDE, MT_LANGUAGE, MT_RESET_GAME, MT_EXIT };
 #else
 enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_OPTIONS, I_EXIT, I_COUNT };
 static const char *ITEM[I_COUNT] = { "RESUME", "SAVE STATE", "LOAD STATE", "CONTROLS", "OPTIONS", "EXIT GAME" };
@@ -220,7 +231,7 @@ static void compose_menu(int cur, int confirm) {
     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
 #if OOT_PAL
     /* One extra OoT entry needs another row beyond Paper Mario's 374px panel. */
-    const int pw = 420, ph = 398, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
+    const int pw = 420, ph = 429, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
 #else
     const int pw = 420, ph = 418, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
 #endif
@@ -567,6 +578,41 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                 if (cur == I_RESUME) running = 0;
                 else if (cur == I_CONTROLS) { sRemapScreen = screen; miyoo_remap_screen(sDraw, sBackup, remap_show, remap_key, remap_close); confirm = 0; dirty = 1; }
                 else if (cur == I_OPTIONS) { sRemapScreen = screen; miyoo_options_screen(sDraw, sBackup, remap_show, remap_key, options_close); confirm = 0; dirty = 1; }
+#if OOT_PAL
+                else if (cur == I_GUIDE) {
+                    setenv("GUIDE_TOOLS_DIR", "./tools", 0);
+                    setenv("GUIDE_RESOURCE_ROOT", miyoo_guide_resource_root(), 1);
+                    char root[1024],font[1024],progress[1024],settings[1024];struct stat st;
+                    if (!miyoo_guide_path(root,sizeof root,"guides/OcarinaOfTimePAL") ||
+                        !miyoo_guide_path(font,sizeof font,"fonts/DejaVuSans.ttf") ||
+                        !miyoo_guide_path(progress,sizeof progress,"progress/ocarina-of-time-pal.txt") ||
+                        !miyoo_guide_path(settings,sizeof settings,"settings/ocarina-of-time-pal.ini")) {
+                        handheld_menu_notify("GUIDE UNAVAILABLE"); break;
+                    }
+                    if(stat(font,&st) || !S_ISREG(st.st_mode) || access(font,R_OK)) {handheld_menu_notify_wait("GUIDE FONT MISSING");}
+                    else if(stat(port_save_dir(),&st) || !S_ISDIR(st.st_mode)) {handheld_menu_notify("GUIDE DATA UNAVAILABLE");}
+                    else {
+                        MiyooGuideConfig cfg={"ocarina-of-time-pal",root,font,progress,settings};
+                        char converter_path[1024],image_output[1024],symbol_map[1024],converter_installer[1024],ca[1024];
+                        const char *tools=getenv("GUIDE_TOOLS_DIR"),*rom=getenv("OOT_ROM");
+                        if(!tools)tools="./tools";
+                        if(!rom || !*rom)rom="/mnt/SDCARD/Roms/N64/OcarinaOfTime-PAL-1.0.z64";
+                        if(!miyoo_guide_path(converter_path,sizeof converter_path,"tools/OcarinaOfTimePAL/oot-pal-image-converter") || !miyoo_guide_path(ca,sizeof ca,"catalog/ca-bundle.crt") || !miyoo_guide_path(image_output,sizeof image_output,"guides/OcarinaOfTimePAL/standard/images")) {handheld_menu_notify("GUIDE UNAVAILABLE"); break;}
+                        snprintf(converter_installer,sizeof converter_installer,"%s/guide_converter_install.sh",tools);
+                        snprintf(symbol_map,sizeof symbol_map,"%s/oot-standard-symbols.tsv",tools);
+                        OotImageAdapter image_adapter={converter_path,rom,image_output,converter_installer,root,ca};
+                        miyoo_guide_set_shared_images("ocarina-of-time-pal","standard",symbol_map,image_output);
+                        miyoo_guide_set_image_action(oot_image_action,&image_adapter);
+                        sRemapScreen=screen;miyoo_guide_set_language(miyoo_i18n_language());miyoo_guide_set_auto(port_guide_auto_query,NULL);miyoo_guide_set_capability(port_guide_auto_supported);miyoo_guide_set_auto_package("ocarina-of-time-pal","standard");
+                        int rc=miyoo_guide_packages(sDraw,remap_show,remap_key,options_close,&cfg,NULL);
+                        miyoo_guide_set_image_action(NULL,NULL);
+                        miyoo_guide_set_shared_images(NULL,NULL,NULL,NULL);
+                        miyoo_guide_set_auto_package(NULL,NULL);miyoo_guide_set_auto(NULL,NULL);miyoo_guide_set_capability(NULL);
+                        if(rc<0){port_request_exit();exiting=1;running=0;}else if(rc>0)handheld_menu_notify("GUIDE UNAVAILABLE");
+                    }
+                    confirm=0;dirty=1;
+                }
+#endif
                 else if (cur == I_SAVE) {
                     if (confirm || !savestate_slot_valid(sSlot)) { savestate_request_save(sSlot); running = 0; }
                     else { confirm = 1; dirty = 1; }

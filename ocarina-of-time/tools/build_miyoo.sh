@@ -104,9 +104,17 @@ cp $B/oot "$STAGE/oot"
 "${TC}strip" --strip-unneeded -R .comment "$STAGE/oot"
 chmod +x "$STAGE/oot"
 cp $B/oot_recipes.bin "$STAGE/"
+if [ "$VERSION" = pal-1.0 ]; then
+    GUIDE="$ROOT/../kit-guide"
+    mkdir "$STAGE/tools"
+    for name in guide_online.sh guide_install.sh guide_converter_install.sh guide_port_roots.tsv; do cp "$GUIDE/tools/$name" "$STAGE/tools/$name"; done
+    cp "$GUIDE/data/oot-standard-symbols.tsv" "$STAGE/tools/oot-standard-symbols.tsv"
+    "${TC}gcc" -O2 "$GUIDE/tools/guide_zip_extract.c" "$GUIDE/tools/guide_package_validate.c" "$GUIDE/guide/guide.c" -o "$STAGE/tools/guide_zip_extract"
+fi
 # what the packer adds: the launch scripts (from the templates), the icon (scaled up, image chunks only)
 ICON="$(dirname "$GAME")/$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["icon"])' "$GAME")"
 SHIPPED=("$STAGE/oot" "$STAGE/oot_recipes.bin" "$ICON" miyoo/templates/* "$GAME")
+if [ "$VERSION" = pal-1.0 ]; then SHIPPED+=("$STAGE/tools/"*); fi
 
 echo "gate 2: embedded ROM data absent from shipped files"
 python3 - "$B/embedded.bin" "${SHIPPED[@]}" $B/oot_recipes.bin.ops <<'PY'
@@ -140,7 +148,7 @@ echo "  clean"
 
 echo "gate 3: only the game's files, no text"
 WANT=$(python3 -c 'import json,sys; print(" ".join(sorted(json.load(open(sys.argv[1]))["files"])))' "$GAME")
-HAVE=$(cd "$STAGE" && ls -A | sort | tr '\n' ' ' | sed 's/ $//')
+HAVE=$(cd "$STAGE" && find . -type f -printf '%P\n' | sort | tr '\n' ' ' | sed 's/ $//')
 [ "$HAVE" = "$WANT" ] || { echo "FAIL: staged files '$HAVE' are not exactly '$WANT'"; exit 1; }
 echo "  $HAVE"
 

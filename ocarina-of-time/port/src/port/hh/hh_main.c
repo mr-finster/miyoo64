@@ -86,6 +86,9 @@ typedef struct HhMainLoop {
     size_t nextSize;
 } HhMainLoop;
 HhMainLoop gHhMainLoop HH_GS_BSS;
+#if defined(MIYOO) && OOT_PAL
+#include "oot_auto_live.h"
+#endif
 
 /* Where the loop is, for a diagnostic line in console.log: whether it still turns (iterations since
  * the last call: 0 = stuck, more = turning without drawing) and, if not, in which stage, game state
