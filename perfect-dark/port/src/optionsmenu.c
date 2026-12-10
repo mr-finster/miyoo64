@@ -881,6 +881,24 @@ static MenuItemHandlerResult menuhandlerTexFilter(s32 operation, struct menuitem
 	return 0;
 }
 
+#ifdef PLATFORM_MIYOO
+/* video_miyoo.c Video.Pipeline: the renderer one frame behind the game, as on the N64 (faster, a frame more lag) */
+static MenuItemHandlerResult menuhandlerPipeline(s32 operation, struct menuitem *item, union handlerdata *data)
+{
+	extern s32 videoGetPipeline(void);
+	extern void videoSetPipeline(s32 on);
+	switch (operation) {
+	case MENUOP_GET:
+		return videoGetPipeline() != 0;
+	case MENUOP_SET:
+		videoSetPipeline(data->checkbox.value);
+		break;
+	}
+
+	return 0;
+}
+#endif
+
 static MenuItemHandlerResult menuhandlerTexDetail(s32 operation, struct menuitem *item, union handlerdata *data)
 {
 	switch (operation) {
@@ -1149,6 +1167,16 @@ struct menuitem g_ExtendedVideoMenuItems[] = {
 		0,
 		menuhandlerTexFilter,
 	},
+#ifdef PLATFORM_MIYOO
+	{
+		MENUITEMTYPE_CHECKBOX,
+		0,
+		MENUITEMFLAG_LITERAL_TEXT,
+		(uintptr_t)"Pipelined Rendering",
+		0,
+		menuhandlerPipeline,
+	},
+#endif
 #ifndef PLATFORM_MIYOO // no effect on the Miyoo build (window, GL, mouse, keyboard, controller hardware)
 	{
 		MENUITEMTYPE_CHECKBOX,

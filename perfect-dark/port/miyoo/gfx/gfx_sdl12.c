@@ -717,6 +717,7 @@ void gfx_miyoo_present_now(void) {
     present_release();
 }
 
+volatile uint32_t gPdPresBlitUs; /* the present thread's frame onto the panel (the scale, the turn): a running sum */
 static int present_thread(void *arg) {
     (void)arg;
     SDL_mutexP(sPresentLock);
@@ -724,7 +725,11 @@ static int present_thread(void *arg) {
         while (!sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
         sPresentPending = 0;
         sPresentBusy = 1;
-        if (!sPresentDirect) blit_stage_to_screen();
+        if (!sPresentDirect) {
+            const uint32_t tb = port_time_us();
+            blit_stage_to_screen();
+            gPdPresBlitUs += port_time_us() - tb; /* (the PERF block's GFXT line) */
+        }
         sPresentDirect = 0;
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
         const uint32_t t0 = port_time_us();

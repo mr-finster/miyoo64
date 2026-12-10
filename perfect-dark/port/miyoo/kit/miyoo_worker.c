@@ -114,7 +114,7 @@ int miyoo_worker_start(void) {
     pthread_t t;
     pthread_attr_t a;
     pthread_attr_init(&a);
-    pthread_attr_setstacksize(&a, 256 * 1024);
+    pthread_attr_setstacksize(&a, 4 * 1024 * 1024); /* (PD_PIPE runs a whole frame here: the display list's stack) */
     if (pthread_create(&t, &a, worker_main, NULL) != 0) { fprintf(stderr, "worker: off, pthread_create failed\n"); return 0; }
     pthread_attr_destroy(&a);
     pthread_detach(t);

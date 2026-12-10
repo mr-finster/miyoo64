@@ -4156,6 +4156,9 @@ u32 file0f166ea8(uintptr_t *filetableaddr)
 
 void fileLoad(u8 *dst, u32 allocationlen, romptr_t *romaddrptr, struct fileinfo *info)
 {
+#ifdef PLATFORM_MIYOO
+	{ extern void videoPipeSync(void); videoPipeSync(); } /* PD_PIPE: the frame in flight may still read this memory */
+#endif
 #ifndef PLATFORM_N64
 	// load the file first
 	const s32 filenum = (uintptr_t *)romaddrptr - g_FileTable;
@@ -4240,6 +4243,9 @@ void filesInit(void)
 void fileLoadPartToAddr(u16 filenum, void *memaddr, s32 offset, u32 len)
 {
 	u32 stack[2];
+#ifdef PLATFORM_MIYOO
+	{ extern void videoPipeSync(void); videoPipeSync(); } /* PD_PIPE (as fileLoad) */
+#endif
 
 	if (fileGetRomSizeByTableAddress((uintptr_t*)&g_FileTable[filenum])) {
 #ifdef PLATFORM_N64

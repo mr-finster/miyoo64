@@ -40,6 +40,7 @@ In the menu, up and down pick an entry, left and right change the save slot, A o
 | `Game.UnlockAll=1` | every mission open (default `0`: missions unlock as you play, as on the N64) |
 | `Audio.Gain=<percent>` | the output level (default 80; 100 is the game's full mix) |
 | `Audio.BassCut=<Hz>` | cuts the low bass the Mini's speaker buzzes on (default 100; `0` turns it off) |
+| `Video.Pipeline=1` | pipelined rendering, as on the N64: the frame is drawn on the second core while the game runs the next one, so it runs faster (a mission at 1500 MHz: about 43 -> 50 fps) and shows one frame later. Also in the game: Options > Extended Options > Video > Pipelined Rendering (default `0`) |
 
 An existing `pd.ini` keeps the values it already has.
 

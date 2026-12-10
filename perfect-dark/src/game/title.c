@@ -1889,7 +1889,9 @@ Gfx *titleRenderNintendoLogo(Gfx *gdl)
 
 	gdl = titleClear(gdl);
 
+#ifndef PLATFORM_MIYOO
 	gSPSetLights1(gdl++, g_TitleLightNintendoRare);
+#endif
 
 	lightdir.z = sinf((1 - fracdone) * 1.5f * M_PI);
 	lightdir.x = cosf((1 - fracdone) * 1.5f * M_PI);
@@ -1915,6 +1917,10 @@ Gfx *titleRenderNintendoLogo(Gfx *gdl)
 	}
 
 	titleSetLight(&g_TitleLightNintendoRare, v0, v0, v0, 0.0f, &lightdir);
+#ifdef PLATFORM_MIYOO
+	/* (here: the light set just above, which the N64 read when it drew; gSPSetLights1 copies it now, see gbi.h) */
+	gSPSetLights1(gdl++, g_TitleLightNintendoRare);
+#endif
 
 	{
 		Mtxf spa8;
