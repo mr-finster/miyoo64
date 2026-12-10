@@ -59,6 +59,8 @@ static const char *image_port_status(int code) {
 
 static const char *symbol_game,*symbol_guide,*symbol_map,*symbol_directory;
 static int image_is_symbol;
+static int symbol_size;
+void miyoo_guide_set_symbol_size(int size) { symbol_size=size>0 && size<=130 ? size : 0; }
 void miyoo_guide_set_shared_images(const char *game,const char *guide,const char *map,const char *directory) {
  symbol_game=game;symbol_guide=guide;symbol_map=map;symbol_directory=directory;
 }
@@ -95,7 +97,7 @@ static SDL_Surface *guide_image_reference(const char *dir,const char *name) {
     return load_bounded_bmp(path);
 }
 static SDL_Surface *guide_shared_symbol(const Guide *g,const Entry *e) {
- struct stat st;char line[256];SDL_Surface *image=NULL;
+ struct stat st;char line[256],priority[128]="",wanted[128]="",fallback[128]="";SDL_Surface *image=NULL;
  if(!g||!symbol_game||!symbol_guide||!symbol_map||!symbol_directory||strcmp(g->game,symbol_game)||strcmp(g->guide,symbol_guide))return NULL;
  if(lstat(symbol_directory,&st)||!S_ISDIR(st.st_mode))return NULL;
  if(lstat(symbol_map,&st)||!S_ISREG(st.st_mode)||st.st_size>32768)return NULL;
@@ -103,9 +105,16 @@ static SDL_Surface *guide_shared_symbol(const Guide *g,const Entry *e) {
  while(fgets(line,sizeof line,f)) {
   if(!strchr(line,'\n')&&!feof(f)){int c;while((c=fgetc(f))!='\n'&&c!=EOF){}continue;}
   line[strcspn(line,"\r\n")]=0;char *name=strchr(line,'\t');if(!name)continue;*name++=0;
-  if(!strcmp(line,e->id)&&!strchr(name,'\t')){image=guide_image_reference(symbol_directory,name);break;}
+  if(strlen(name)>=sizeof wanted || strchr(name,'\t'))continue;
+  if(line[0]=='!'&&!strcmp(line+1,e->id))strcpy(priority,name);
+  else if(!strcmp(line,e->id))strcpy(wanted,name);
+  else if(line[0]=='@'&&!strcmp(line+1,e->category))strcpy(fallback,name);
  }
- fclose(f);if(image)image_is_symbol=1;return image;
+ fclose(f);
+ if(*priority)image=guide_image_reference(symbol_directory,priority);
+ if(!image && *wanted)image=guide_image_reference(symbol_directory,wanted);
+ if(!image && *fallback)image=guide_image_reference(symbol_directory,fallback);
+ if(image)image_is_symbol=1;return image;
 }
 static SDL_Surface *guide_image(const char *tsv,const Guide *g,const Entry *e) {
     const char *slash=strrchr(tsv,'/'); char dir[1024],map[1024],line[256],priority[128]="",wanted[128]="",fallback[128]=""; struct stat st;
@@ -237,7 +246,7 @@ static int ui_footer_line(SDL_Surface *s,GuideFont *f,int x,int y,int max,const 
         if(n && word[n-1]==':'){word[--n]=0;colon=1;}
         else if(*p==' '){const char *q=p;while(*q==' ')q++;if(*q==':'){colon=1;p=q+1;}}
         if(colon)key=ui_key_kind(word);
-        if(key){if(used)used+=10;used+=ui_icon(s,f,x+used,y,key,word);}
+        if(key){if(used)used+=16;used+=ui_icon(s,f,x+used,y,key,word);}
         else {
             if(colon && n<sizeof word-1){word[n++]=':';word[n]=0;}
             int width=0;guide_font_size(f,word,&width,NULL);if(s)text(s,f,x+used,y,max,word);used+=width+2;
@@ -346,6 +355,7 @@ static void ui_row(SDL_Surface *s,int x,int y,int width,int height,int selected)
 static void ui_game_name(const char *id,char out[128]) {
     size_t i;int upper=1;
     if (id && !strcmp(id,"ocarina-of-time-pal")) { snprintf(out,128,"Ocarina of Time"); return; }
+    if (id && !strcmp(id,"paper-mario-pal")) { snprintf(out,128,"Paper Mario PAL"); return; }
     for(i=0;id && *id && i<127;id++){unsigned char c=(unsigned char)*id;
         if(c=='-'||c=='_'){out[i++]=' ';upper=1;continue;}
         out[i++]=(char)(upper && c>='a' && c<='z'?c-'a'+'A':c);upper=0;
@@ -538,7 +548,8 @@ static int guide_filter_options(const Guide *g,int *options,unsigned *available)
         while(*p){const char *end=strchr(p,',');size_t len=end?(size_t)(end-p):strlen(p);if(len==4&&!strncmp(p,"core",4))core=1;if(!end)break;p=end+1;}
     }
     options[n++]=0;options[n++]=1;if(core)options[n++]=2;
-    for(unsigned i=0;i<g->group_count;i++)options[n++]=3+(int)i;
+    for(unsigned i=0;i<g->group_count;i++)
+        if(strcmp(g->groups[i].id,"manual_check") || (groups&(1u<<i)))options[n++]=3+(int)i;
     if(g->group_count)options[n++]=3+GUIDE_GROUP_MAX;
     if(auto_query && auto_capability && strcmp(g->game,"paper-mario-pal"))options[n++]=4+GUIDE_GROUP_MAX;
     if(port_image_action)options[n++]=5+GUIDE_GROUP_MAX;
@@ -738,6 +749,7 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
                     SDL_Surface *raw=guide_image(tsv,g,&g->entries[g->selected]);
                     if (raw && raw->w>0 && raw->h>0) {
                         int w=raw->w,h=raw->h;
+                        if(image_is_symbol && symbol_size && w==h && w<symbol_size) w=h=symbol_size;
                         if (w>200) { h=h*200/w; w=200; }
                         if (h>130) { w=w*130/h; h=130; }
                         if (w>0 && h>0) { image=SDL_CreateRGBSurface(SDL_SWSURFACE,w,h,raw->format->BitsPerPixel,raw->format->Rmask,raw->format->Gmask,raw->format->Bmask,raw->format->Amask); if (image && SDL_SoftStretch(raw,NULL,image,NULL)<0) { SDL_FreeSurface(image); image=NULL; } }
@@ -823,7 +835,7 @@ bad: fclose(f);return 0;
 static int package_cmp(const void *a,const void *b) { return strcmp(((const struct guide_package *)a)->id,((const struct guide_package *)b)->id); }
 static int scan_packages(const char *root,const char *legacy,const char *game_id,struct guide_package *p) {
     int n=0; Guide *g;
-    if(legacy && !strcmp(game_id,"paper-mario-pal") && plain_path(legacy,0) && (g=guide_load_new(legacy))) {int match=!strcmp(g->game,game_id);free(g);if(match){ memset(&p[n],0,sizeof p[n]);strcpy(p[n].id,"paper-mario-standard");{ const char *names[]={"Paper Mario Standard","Paper Mario Standard","Paper Mario standard","Paper Mario estándar"};strcpy(p[n].name,names[guide_language]); } if(strlen(legacy)>=sizeof p[n].tsv)return 0;strcpy(p[n].tsv,legacy);p[n++].automatic=1;}}
+    if(legacy && !strcmp(game_id,"paper-mario-pal") && plain_path(legacy,0) && (g=guide_load_new(legacy))) {int match=!strcmp(g->game,game_id);free(g);if(match){ memset(&p[n],0,sizeof p[n]);strcpy(p[n].id,"paper-mario-standard");{ const char *names[]={"Standard","Standard","Standard","Estándar"};strcpy(p[n].name,names[guide_language]); } if(strlen(legacy)>=sizeof p[n].tsv)return 0;strcpy(p[n].tsv,legacy);p[n++].automatic=1;}}
     if(!plain_path(root,1))return n;
     DIR *d=opendir(root); if(!d)return n; struct dirent *ent;
     while(n<GUIDE_PACKAGE_MAX && (ent=readdir(d))) {if(!strcmp(ent->d_name,"standard") && !strcmp(game_id,"paper-mario-pal"))continue;struct guide_package candidate;if(package_read(root,ent->d_name,game_id,&candidate))p[n++]=candidate;}

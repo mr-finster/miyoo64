@@ -28,6 +28,8 @@ typedef int (*MiyooGuideImageAction)(void *context);
 void miyoo_guide_set_image_action(MiyooGuideImageAction action, void *context);
 /* App-owned, optional ID-to-symbol mapping; pointers remain valid until cleared. */
 void miyoo_guide_set_shared_images(const char *game,const char *guide,const char *map,const char *directory);
+/* Optional minimum size for small square symbols; zero keeps their original size. */
+void miyoo_guide_set_symbol_size(int size);
 int miyoo_guide_packages(SDL_Surface *, void (*)(void), void (*)(int,int), int (*)(void), const MiyooGuideConfig *, const char *legacy);
 /* Uses the caller's SDL surface and lifecycle. Returns -1 for SDL_QUIT. */
 int miyoo_guide_screen(SDL_Surface *, void (*)(void), void (*)(int,int), int (*)(void), const MiyooGuideConfig *, const char *tsv, const char *progress);
