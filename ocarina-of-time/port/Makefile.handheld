@@ -110,12 +110,20 @@ HH_PORT_SOURCES := $(sort $(wildcard src/port/hh/*.c)) src/port/hh/gfx/gfx_pc.c 
 HH_KIT_SOURCES := kit/platform/savestate.c kit/platform/hh_priority.c \
                   $(if $(filter miyoo,$(PLAT)),kit/platform/miyoo_menu.c kit/platform/miyoo_remap.c kit/platform/miyoo_options.c kit/platform/miyoo_worker.c kit/platform/miyoo_clock.c kit/platform/miyoo_sleepsave.c)
 ifeq ($(VERSION)-$(PLAT),pal-1.0-miyoo)
-HH_KIT_SOURCES += kit/platform/miyoo_i18n.c
+HH_KIT_SOURCES += kit/platform/miyoo_i18n.c kit/platform/oot_image_adapter.c
 endif
 HH_PORT_SOURCES += $(HH_KIT_SOURCES)
 
 C_FILES := $(HH_GAME_SOURCES) $(HH_PORT_SOURCES)
 O_FILES := $(patsubst %.c,$(BUILD_DIR)/%.o,$(C_FILES))
+ifeq ($(VERSION)-$(PLAT),pal-1.0-miyoo)
+GUIDE_SOURCES := ../../kit-guide/miyoo_guide.c ../../kit-guide/guide/guide.c ../../kit-guide/guide/list_model.c ../../kit-guide/guide/text_layout.c
+GUIDE_OBJECTS := $(patsubst ../../kit-guide/%.c,$(BUILD_DIR)/guide/%.o,$(GUIDE_SOURCES))
+O_FILES += $(GUIDE_OBJECTS)
+$(BUILD_DIR)/guide/%.o: ../../kit-guide/%.c
+	@mkdir -p $(dir $@)
+	$(V)$(CC) -c $(filter-out $(INCLUDES) -isystem $(N64_BUILD_DIR),$(CFLAGS)) $(HH_PORT_INCLUDES) -MMD -MP -MF $(@:.o=.d) -o $@ $<
+endif
 DEP_FILES := $(O_FILES:.o=.d)
 
 #==============================================================================#
@@ -154,7 +162,7 @@ CFLAGS := $(OPT_FLAGS) $(MARCH) -std=gnu11 -fsigned-char -fno-strict-aliasing -f
 # gamestate.ld: the save-state include list (the .game_data/.game_bss ranges), linked as build/hh-gen/gamestate.ld:
 # the same with each overlay's .data/.bss between symbols (tools/handheld/ovl_ld.py; hh_ovl.c: overlay reloads).
 OVL_LD  := build/hh-gen/gamestate.ld
-LDFLAGS := $(MARCH) -no-pie -Wl,--gc-sections -Wl,-Ttext-segment=0x40000000 -Wl,-T,$(OVL_LD) \
+LDFLAGS := $(if $(filter pal-1.0-miyoo,$(VERSION)-$(PLAT)),-Xlinker -u -Xlinker miyoo_guide_screen -Xlinker -u -Xlinker miyoo_guide_packages -Xlinker -u -Xlinker oot_image_action) $(MARCH) -no-pie -Wl,--gc-sections -Wl,-Ttext-segment=0x40000000 -Wl,-T,$(OVL_LD) \
            -Wl,--defsym=_ftext=__executable_start -Wl,--defsym=_fbss=__bss_start \
            -Wl,--defsym=__assets_start=__bss_start -Wl,--defsym=__assets_end=__bss_start
 LIBS    := $(SDL_LIBS) -lz -lm -lpthread -ldl
@@ -306,7 +314,7 @@ all: $(RECIPES_BIN)
 # so they see them through -iquote only.
 HH_PORT_INCLUDES := -Isrc/port/hh/gfx -Ikit/platform $(patsubst -I%,-iquote %,$(filter -I%,$(INCLUDES))) -Isrc/port/hh/shim -iquote $(N64_BUILD_DIR)
 $(BUILD_DIR)/src/port/hh/%.o: CFLAGS := $(filter-out $(INCLUDES) -isystem $(N64_BUILD_DIR),$(CFLAGS)) $(HH_PORT_INCLUDES)
-$(BUILD_DIR)/kit/%.o: CFLAGS := $(filter-out $(INCLUDES) -isystem $(N64_BUILD_DIR),$(CFLAGS)) $(HH_PORT_INCLUDES)
+$(BUILD_DIR)/kit/%.o: CFLAGS := $(filter-out $(INCLUDES) -isystem $(N64_BUILD_DIR),$(CFLAGS)) $(HH_PORT_INCLUDES) $(if $(filter pal-1.0-miyoo,$(VERSION)-$(PLAT)),-I../../kit-guide)
 # The ROM search's stat/readdir on the -m32 proxy: 64-bit inodes (musl on the device always is).
 $(BUILD_DIR)/src/port/hh/hh_convert.o: CFLAGS += -D_FILE_OFFSET_BITS=64
 # glibc (the Miyoo build) shows RTLD_NEXT only under _GNU_SOURCE, and hh_trig.c's own #define comes
@@ -342,3 +350,11 @@ print-%: ; @echo '$*=$($*)'
 
 .PHONY: all objs clean hh-assets
 -include $(DEP_FILES)
+
+# OoT PAL's optional image converter is built from source with the game.
+ifeq ($(VERSION)-$(PLAT),pal-1.0-miyoo)
+all: $(BUILD_DIR)/oot-pal-image-converter
+$(BUILD_DIR)/oot-pal-image-converter: ../tools/guide-converter/converter.c
+	@mkdir -p $(dir $@)
+	$(V)$(CC) $(MARCH) -O2 -Wall -o $@ $<
+endif

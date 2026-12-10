@@ -194,7 +194,7 @@ def main():
     z = Zip(a.out)
     # the game, once: App/<folder>/ (the stock OS and Onion: Apps)
     for f in g['files']:
-        z.add(app + f, open(os.path.join(a.build, f), 'rb').read(), exe=(f == exe))
+        z.add(app + f, open(os.path.join(a.build, f), 'rb').read(), exe=(f == exe or f == "guide/tools/oot-pal-image-converter"))
     z.add(app + 'launch.sh', tpl('launch.sh', **kv), exe=True)
     z.add(app + 'config.json', tpl('app_config.json', **kv))
     z.add(app + 'icon.png', icon)
