@@ -14,14 +14,14 @@ static int guide_font_lineskip(GuideFont *f) { (void)f; return 22; }
 static int guide_font_getstyle(GuideFont *f) { (void)f; return 0; }
 static void guide_font_setstyle(GuideFont *f, int style) { (void)f; (void)style; }
 static int guide_font_size(GuideFont *f, const char *s, int *w, int *h) {
-    (void)f; if (w) *w=miyoo_text_w(s,2); if (h) *h=22; return 0;
+    int scale=f==(GuideFont *)2?1:2; if (w) *w=miyoo_text_w(s,scale); if (h) *h=scale==1?12:22; return 0;
 }
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
 #include "guide/strings.h"
 #include "guide/settings.h"
-static char guide_settings_package[64]="paper-mario-standard";
+static char guide_settings_package[64]="standard";
 static char guide_display_name[128];
 static MiyooGuideImageAction port_image_action;
 static void *port_image_context;
@@ -165,7 +165,7 @@ static void text(SDL_Surface *s, GuideFont *f, int x, int y, int max, const char
     }
     SDL_Rect oldclip, clip={(Sint16)x,(Sint16)y,(Uint16)(max>0?max:0),24};
     guide_clip(s,&clip,&oldclip);
-    miyoo_text(s,x,y+6,2,str,0xf0f0f0); SDL_SetClipRect(s,&oldclip);
+    miyoo_text(s,x,y+(f==(GuideFont *)2?3:6),f==(GuideFont *)2?1:2,str,0xf0f0f0); SDL_SetClipRect(s,&oldclip);
 }
 /* The same 640x480 chrome is shared by lists, details and dialogs. */
 static void ui_frame(SDL_Surface *s) {
@@ -267,6 +267,7 @@ static void ui_footer_action(char out[256],const UiFooterAction *a) {
 }
 enum { UI_FOOTER_X0=15,UI_FOOTER_X1=220,UI_FOOTER_X2=425,UI_FOOTER_SEP1=212,UI_FOOTER_SEP2=417 };
 static int ui_footer(SDL_Surface *s,GuideFont *f,const char *first,const char *second) {
+    f=(GuideFont *)2; /* compact PAL menu glyphs keep translated actions within each column */
     int ox=s?(s->w-640)/2:0,oy=s?(s->h-480)/2:0,valid=1;
     static const int starts[3]={UI_FOOTER_X0,UI_FOOTER_X1,UI_FOOTER_X2};
     static const int widths[3]={190,190,200};
@@ -399,8 +400,7 @@ static int detail_content(SDL_Surface *surface, GuideFont *font, const Entry *e,
 static void draw(SDL_Surface *s, GuideFont *f, const Guide *g, int scroll, int failed,
                  int detail, int detail_scroll, int filter, int menu, int choice,
                  const int *options, int option_count, SDL_Surface *image, Uint32 marquee_elapsed, const char *game_name) {
-    static const char *const completed[]={"Completed","Erledigt","Termines","Completados"};
-    const char *labels[]={gs(GS_ALL),gs(GS_OPEN),gs(GS_BUILD),completed[guide_language]};
+    const char *labels[]={gs(GS_ALL),gs(GS_OPEN),gs(GS_BUILD),gs(GS_COMPLETED)};
     const int ox=(s->w-640)/2, oy=(s->h-480)/2;
     ui_frame(s);
     char position[32];snprintf(position,sizeof position,"%zu/%zu",g->selected+1,g->count);
@@ -429,11 +429,11 @@ static void draw(SDL_Surface *s, GuideFont *f, const Guide *g, int scroll, int f
     if (detail && guide_visible(g,g->selected)) {
 #ifdef GUIDE_HOST_HINTS
         if (image) { SDL_Rect dst={(Sint16)(ox+15),(Sint16)(oy+82),0,0}; SDL_BlitSurface(image,NULL,s,&dst); }
-        if(image && image_is_symbol){static const char *const tag[]={"Category symbol","Kategorie-Symbol","Symbole de categorie","Simbolo de categoria"};text(s,f,ox+15,oy+85+image->h,200,tag[guide_language]);}
+        if(image && image_is_symbol){text(s,f,ox+15,oy+85+image->h,200,gs(GS_SYMBOL));}
         detail_content(s,f,&g->entries[g->selected],ox+(image?235:15),oy+82,detail_scroll,1,image!=NULL);
 #else
         if (image) { SDL_Rect dst={(Sint16)(ox+15),(Sint16)(oy+48-detail_scroll),0,0}; SDL_BlitSurface(image,NULL,s,&dst); }
-        if(image && image_is_symbol){static const char *const tag[]={"Category symbol","Kategorie-Symbol","Symbole de categorie","Simbolo de categoria"};text(s,f,ox+15,oy+51+image->h-detail_scroll,200,tag[guide_language]);}
+        if(image && image_is_symbol){text(s,f,ox+15,oy+51+image->h-detail_scroll,200,gs(GS_SYMBOL));}
         detail_content(s,f,&g->entries[g->selected],ox+15,oy+48,detail_scroll,1,image ? image->h+(image_is_symbol?36:12) : 0);
 #endif
     } else {
@@ -470,7 +470,6 @@ static void draw(SDL_Surface *s, GuideFont *f, const Guide *g, int scroll, int f
 #endif
     else ui_footer(s,f,gs(GS_LIST),gs(GS_SWITCH));
     if (menu) {
-        static const char *const reset[]={"Show all groups","Alle Gruppen anzeigen","Afficher tous les groupes","Mostrar todos los grupos"};
         rect(s,ox+15,oy+48,610,370,0x141f30);
         int start=choice>7?choice-7:0;
         for (int i=start;i<option_count && i<start+8;i++) { int y=oy+66+(i-start)*42, option=options[i]; char line[256];
@@ -478,7 +477,7 @@ static void draw(SDL_Surface *s, GuideFont *f, const Guide *g, int scroll, int f
             if(option<3) snprintf(line,sizeof line,"%s%s",option==filter?"* ":"  ",labels[option]);
             else if(option==4+GUIDE_GROUP_MAX)snprintf(line,sizeof line,"%s%s",filter==3?"* ":"  ",labels[3]);
             else if(option<3+GUIDE_GROUP_MAX)snprintf(line,sizeof line,"[%c]%s %s",(g->hidden_groups&(1u<<(option-3)))?' ':'x',g->exclusive_group==(unsigned)(option-2)?"*":" ",g->groups[option-3].name);
-            else snprintf(line,sizeof line,"%s",reset[guide_language]);
+            else snprintf(line,sizeof line,"%s",gs(GS_SHOW_ALL));
             if(i==choice && option>=3 && option<3+GUIDE_GROUP_MAX) {
                 char mark[8];snprintf(mark,sizeof mark,"[%c]%s",(g->hidden_groups&(1u<<(option-3)))?' ':'x',g->exclusive_group==(unsigned)(option-2)?"*":" ");
                 text(s,f,ox+30,y,45,mark);
@@ -567,10 +566,8 @@ static void guide_add_method_groups(Guide *g) {
        with a registered capability callback. Paper Mario retains its menu. */
     if (auto_query && auto_capability && strcmp(g->game,"paper-mario-pal") && g->group_count+2<=GUIDE_GROUP_MAX) {
         unsigned automatic=g->group_count++, manual=g->group_count++;
-        static const char *const automatic_names[]={"Automatic","Automatisch","Automatique","Automatico"};
-        static const char *const manual_names[]={"Manual","Manuell","Manuel","Manual"};
-        strcpy(g->groups[automatic].id,"method_auto");strcpy(g->groups[automatic].name,automatic_names[guide_language]);
-        strcpy(g->groups[manual].id,"method_manual");strcpy(g->groups[manual].name,manual_names[guide_language]);
+        strcpy(g->groups[automatic].id,"method_auto");strcpy(g->groups[automatic].name,gs(GS_AUTOMATIC));
+        strcpy(g->groups[manual].id,"method_manual");strcpy(g->groups[manual].name,gs(GS_MANUAL));
         for(size_t i=0;i<g->count;i++)g->entries[i].groups|=1u<<(auto_capability(g->entries[i].id)?automatic:manual);
     }
 }
@@ -594,7 +591,7 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
     if(declared_groups && !strcmp(g->game,"paper-mario-pal") && g->group_count>=4 && !strcmp(g->groups[0].id,"merlow")) {
         unsigned manual=GUIDE_GROUP_MAX;
         for(unsigned i=0;i<g->group_count;i++)if(!strcmp(g->groups[i].id,"manual_check"))manual=i;
-        if(manual==GUIDE_GROUP_MAX && g->group_count<GUIDE_GROUP_MAX){manual=g->group_count++;strcpy(g->groups[manual].id,"manual_check");strcpy(g->groups[manual].name,"Manual check");}
+        if(manual==GUIDE_GROUP_MAX && g->group_count<GUIDE_GROUP_MAX){manual=g->group_count++;strcpy(g->groups[manual].id,"manual_check");strcpy(g->groups[manual].name,gs(GS_MANUAL_CHECK));}
         if(manual<GUIDE_GROUP_MAX)for(size_t i=0;i<g->count;i++) if(!auto_query || !auto_capability || !auto_capability(g->entries[i].id)) g->entries[i].groups|=1u<<manual;
     }
     guide_add_method_groups(g);

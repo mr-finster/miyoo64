@@ -314,7 +314,7 @@ all: $(RECIPES_BIN)
 # so they see them through -iquote only.
 HH_PORT_INCLUDES := -Isrc/port/hh/gfx -Ikit/platform $(patsubst -I%,-iquote %,$(filter -I%,$(INCLUDES))) -Isrc/port/hh/shim -iquote $(N64_BUILD_DIR)
 $(BUILD_DIR)/src/port/hh/%.o: CFLAGS := $(filter-out $(INCLUDES) -isystem $(N64_BUILD_DIR),$(CFLAGS)) $(HH_PORT_INCLUDES)
-$(BUILD_DIR)/kit/%.o: CFLAGS := $(filter-out $(INCLUDES) -isystem $(N64_BUILD_DIR),$(CFLAGS)) $(HH_PORT_INCLUDES)
+$(BUILD_DIR)/kit/%.o: CFLAGS := $(filter-out $(INCLUDES) -isystem $(N64_BUILD_DIR),$(CFLAGS)) $(HH_PORT_INCLUDES) $(if $(filter pal-1.0-miyoo,$(VERSION)-$(PLAT)),-I../../kit-guide)
 # The ROM search's stat/readdir on the -m32 proxy: 64-bit inodes (musl on the device always is).
 $(BUILD_DIR)/src/port/hh/hh_convert.o: CFLAGS += -D_FILE_OFFSET_BITS=64
 # glibc (the Miyoo build) shows RTLD_NEXT only under _GNU_SOURCE, and hh_trig.c's own #define comes

@@ -1,0 +1,112 @@
+#group	night	Nachtschwärmer
+#group	magic_bean	Wundererbsen-Geheimnisse
+#group	minigame	Minispiele & Wettkämpfe
+#group	music	Musikalische Geheimnisse
+#group	revisit	Zeitreise & Rückkehr
+#group	reward	Belohnungen & Tauschgeschäfte
+#group-en	night	Night encounters
+#group-en	magic_bean	Magic bean secrets
+#group-en	minigame	Minigames & competitions
+#group-en	music	Musical secrets
+#group-en	revisit	Time travel & revisits
+#group-en	reward	Rewards & trades
+#group-fr	night	Rencontres nocturnes
+#group-fr	magic_bean	Secrets des haricots magiques
+#group-fr	minigame	Mini-jeux et épreuves
+#group-fr	music	Secrets musicaux
+#group-fr	revisit	Voyage dans le temps et retours
+#group-fr	reward	Récompenses et échanges
+GS047	night
+HT001	music
+HT001	reward
+HT002	minigame
+HT002	music
+HT003	night
+HT003	reward
+HT004	night
+HT004	minigame
+GS057	night
+GS059	night
+GS060	night
+GS061	night
+GS062	night
+HT010	minigame
+HT027	reward
+HT015	minigame
+HT005	minigame
+GS079	night
+HT028	minigame
+GS086	night
+GS084	night
+GS087	night
+GS004	revisit
+GS054	night
+GS054	revisit
+GS056	night
+GS056	revisit
+GS064	night
+GS064	revisit
+GS007	revisit
+GS091	night
+GS049	night
+GS049	revisit
+GS053	night
+GS053	revisit
+HT013	minigame
+HT013	revisit
+HT014	magic_bean
+HT014	revisit
+HT017	magic_bean
+HT017	revisit
+GS068	night
+GS068	magic_bean
+GS068	revisit
+GS069	night
+HT012	reward
+GS025	music
+GS072	night
+GS072	revisit
+GS073	night
+GS073	revisit
+GS009	music
+GS009	revisit
+GS077	revisit
+GS080	night
+GS080	revisit
+GS081	night
+GS081	revisit
+GS082	night
+GS082	revisit
+GS063	night
+GS063	revisit
+GS089	revisit
+HT029	magic_bean
+HT029	revisit
+HT030	minigame
+HT030	reward
+GS090	night
+GS090	revisit
+GS052	music
+GS052	revisit
+HT021	music
+HT021	revisit
+HT022	minigame
+HT022	music
+HT022	revisit
+GS075	revisit
+HT018	magic_bean
+HT018	revisit
+GS038	music
+GS093	night
+GS094	night
+HT034	minigame
+GS095	night
+GS096	night
+GS098	night
+GS085	revisit
+HT036	magic_bean
+HT036	revisit
+GS100	night
+GS100	magic_bean
+GS043	music
+GS044	music

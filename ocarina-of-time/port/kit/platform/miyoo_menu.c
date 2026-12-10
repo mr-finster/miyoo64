@@ -29,6 +29,11 @@ extern void miyoo_glyph_extended(unsigned cp, unsigned char rows[11]);
 #include "versions.h"
 #if OOT_PAL
 #include "miyoo_i18n.h"
+#include "miyoo_guide.h"
+#include "guide/guide.h"
+#include <sys/stat.h>
+extern int port_guide_auto_query(void *, const char *);
+extern int port_guide_auto_supported(const char *);
 extern void port_request_reset(void);
 #endif
 #if defined(MIYOO)
@@ -55,8 +60,9 @@ extern void controller_handheld_key(int sym, int down) __attribute__((weak));
 extern int gfx_miyoo_term_pending(void); /* gfx_sdl12.c: the OS has sent SIGTERM (not yet handled) */
 
 #if OOT_PAL
-enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_OPTIONS, I_LANGUAGE, I_RESET, I_EXIT, I_COUNT };
-static const enum miyoo_text_id ITEM[I_COUNT] = { MT_RESUME, MT_SAVE, MT_LOAD, MT_CONTROLS, MT_OPTIONS, MT_LANGUAGE, MT_RESET_GAME, MT_EXIT };
+enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_OPTIONS, I_GUIDE, I_LANGUAGE, I_RESET, I_EXIT, I_COUNT };
+static const enum miyoo_text_id ITEM[I_COUNT] = { MT_RESUME, MT_SAVE, MT_LOAD, MT_CONTROLS, MT_OPTIONS, MT_GUIDE, MT_LANGUAGE, MT_RESET_GAME, MT_EXIT };
+static int guide_available SAVESTATE_EXCLUDE;
 #else
 enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_OPTIONS, I_EXIT, I_COUNT };
 static const char *ITEM[I_COUNT] = { "RESUME", "SAVE STATE", "LOAD STATE", "CONTROLS", "OPTIONS", "EXIT GAME" };
@@ -95,7 +101,16 @@ void miyoo_text(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t c) 
 #if OOT_PAL
     while (*t) {
         uint8_t glyph[11];
-        miyoo_glyph_extended(miyoo_utf8_next(&t), glyph);
+        unsigned cp=miyoo_utf8_next(&t);
+        if (cp==0x153 || cp==0x152) { /* French œ/Œ, in the existing 8-pixel cell. */
+            static const uint8_t oe[8]={0x00,0x00,0x76,0x99,0xf9,0x09,0x76,0x00};
+            static const uint8_t OE[8]={0x7e,0x09,0x09,0x79,0x09,0x09,0x7e,0x00};
+            memset(glyph,0,3); memcpy(glyph+3,cp==0x153?oe:OE,8);
+        } else {
+            if (cp==0x2019) cp='\'';
+            if (cp==0x2013) cp='-';
+            miyoo_glyph_extended(cp, glyph);
+        }
         const uint8_t *g = glyph + 3;
 #else
     for (; *t; t++, x += 8 * k) {
@@ -220,7 +235,7 @@ static void compose_menu(int cur, int confirm) {
     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
 #if OOT_PAL
     /* One extra OoT entry needs another row beyond Paper Mario's 374px panel. */
-    const int pw = 420, ph = 398, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
+    const int pw = 420, ph = guide_available ? 429 : 398, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
 #else
     const int pw = 420, ph = 418, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
 #endif
@@ -230,11 +245,12 @@ static void compose_menu(int cur, int confirm) {
 #if OOT_PAL
     int label_scale = 3;
     for (int i = 0; i < I_COUNT; ++i)
-        while (label_scale > 1 && miyoo_text_w(miyoo_i18n(ITEM[i]), label_scale) > pw - 56) --label_scale;
+        if (i != I_GUIDE || guide_available) while (label_scale > 1 && miyoo_text_w(miyoo_i18n(ITEM[i]), label_scale) > pw - 56) --label_scale;
 #endif
     for (int i = 0; i < I_COUNT; i++) {
 #if OOT_PAL
-        const int cy = py + 92 + i * 31;
+        if (i == I_GUIDE && !guide_available) continue;
+        const int cy = py + 92 + (i - (!guide_available && i > I_GUIDE)) * 31;
         const char *label = miyoo_i18n(ITEM[i]);
         if (i == cur) fill(sDraw, px + 20, cy - 14, pw - 40, 28, 0xFF283038u);
         { /* Paper Mario PAL: selected scale 3, 500 ms pause, 35 ms/pixel marquee. */
@@ -319,6 +335,7 @@ static void shot(void) {
     dump_ppm(sDraw, path);
 }
 
+static void key_script(void);
 static void show(SDL_Surface *screen) {
     if (!screen) return;
     shot();
@@ -348,6 +365,9 @@ static void show(SDL_Surface *screen) {
         SDL_BlitSurface(sDraw, NULL, screen, NULL);
     }
     SDL_Flip(screen);
+#if OOT_PAL
+    if (getenv(HH_ENV("MENU_KEYS"))) key_script();
+#endif
 }
 
 /* A key let go while the menu is up must be let go in the game too (the kit's B6). */
@@ -494,6 +514,9 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
     int cur = I_RESUME, confirm = 0, running = 1, dirty = 1, exiting = 0;
 #if OOT_PAL
     int in_language = 0, sLangChoice = 0;
+    Guide *probe=guide_load_new("guide/content/guide.tsv");
+    guide_available=probe && !strcmp(probe->game,"ocarina-of-time-pal") && !strcmp(probe->guide,"standard");
+    free(probe);
 #endif
 #if OOT_PAL
     sScrollItem = -1;
@@ -532,6 +555,7 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
             case SDLK_DOWN:
                 cur = (cur + 1) % I_COUNT;
 #if OOT_PAL
+                if (!guide_available && cur == I_GUIDE) cur = (cur + 1) % I_COUNT;
                 sScrollItem = -1;
 #endif
                 confirm = 0; dirty = 1;
@@ -539,6 +563,7 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
             case SDLK_UP:
                 cur = (cur + I_COUNT - 1) % I_COUNT;
 #if OOT_PAL
+                if (!guide_available && cur == I_GUIDE) cur = (cur + I_COUNT - 1) % I_COUNT;
                 sScrollItem = -1;
 #endif
                 confirm = 0; dirty = 1;
@@ -567,6 +592,20 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                 if (cur == I_RESUME) running = 0;
                 else if (cur == I_CONTROLS) { sRemapScreen = screen; miyoo_remap_screen(sDraw, sBackup, remap_show, remap_key, remap_close); confirm = 0; dirty = 1; }
                 else if (cur == I_OPTIONS) { sRemapScreen = screen; miyoo_options_screen(sDraw, sBackup, remap_show, remap_key, options_close); confirm = 0; dirty = 1; }
+#if OOT_PAL
+                else if (cur == I_GUIDE && guide_available) {
+                    MiyooGuideConfig cfg={"ocarina-of-time-pal","guide/content",NULL,"guide/progress/oot.txt","guide/settings/oot.ini"};
+                    mkdir("guide/progress",0700); mkdir("guide/settings",0700);
+                    sRemapScreen=screen;
+                    miyoo_guide_set_language(miyoo_i18n_language());
+                    miyoo_guide_set_capability(port_guide_auto_supported);
+                    miyoo_guide_set_auto(port_guide_auto_query,NULL);
+                    int rc=miyoo_guide_screen(sDraw,remap_show,remap_key,options_close,&cfg,"guide/content/guide.tsv",cfg.progress);
+                    miyoo_guide_set_auto(NULL,NULL); miyoo_guide_set_capability(NULL);
+                    if(rc<0){port_request_exit();exiting=1;running=0;}
+                    confirm=0; dirty=1;
+                }
+#endif
                 else if (cur == I_SAVE) {
                     if (confirm || !savestate_slot_valid(sSlot)) { savestate_request_save(sSlot); running = 0; }
                     else { confirm = 1; dirty = 1; }
