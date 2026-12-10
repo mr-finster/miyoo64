@@ -11,8 +11,6 @@
 extern void miyoo_text(SDL_Surface *, int, int, int, const char *, unsigned int);
 typedef int GuideFont;
 static int guide_font_lineskip(GuideFont *f) { (void)f; return 22; }
-static int guide_font_getstyle(GuideFont *f) { (void)f; return 0; }
-static void guide_font_setstyle(GuideFont *f, int style) { (void)f; (void)style; }
 /* The guide uses the menu's glyphs with a slightly narrower fixed advance.
  * Measure and draw one UTF-8 codepoint at a time using the same advance. */
 static int guide_font_advance(GuideFont *f) { return f==(GuideFont *)2 ? 7 : 15; }
@@ -489,10 +487,22 @@ static void draw(SDL_Surface *s, GuideFont *f, const Guide *g, int scroll, int f
             const Entry *e=&g->entries[i]; if (!guide_visible(g,i)) continue;
             if (!have_phase || e->phase!=phase) {
                 if (list_header_fits(y,oy+48,oy+418)) {
-                    int style=guide_font_getstyle(f);
-                    guide_font_setstyle(f,style|1);
-                    text(s,f,ox+18,y,600,e->chapter);
-                    guide_font_setstyle(f,style);
+                    const char *chapter=e->chapter, *p=chapter; int count=0,x=0;
+                    while(*p){(void)miyoo_utf8_next(&p);count++;}
+                    int width=count*22+2;
+                    SDL_Surface *header=SDL_CreateRGBSurface(SDL_SWSURFACE,width,34,s->format->BitsPerPixel,s->format->Rmask,s->format->Gmask,s->format->Bmask,s->format->Amask);
+                    if(header) {
+                        SDL_FillRect(header,NULL,SDL_MapRGB(header->format,0x14,0x1f,0x30));
+                        while(*chapter) {
+                            const char *start=chapter; char glyph[5]; size_t len;
+                            (void)miyoo_utf8_next(&chapter);len=(size_t)(chapter-start);
+                            if(len>4)len=1;
+                            memcpy(glyph,start,len);glyph[len]=0;
+                            miyoo_text(header,x,3,3,glyph,0xf0f0f0);x+=22;
+                        }
+                        SDL_Rect dst={(Sint16)(ox+18),(Sint16)y,(Uint16)(width>600?600:width),34};
+                        SDL_SoftStretch(header,NULL,s,&dst);SDL_FreeSurface(header);
+                    }
                 }
                 y+=LIST_HEADER_HEIGHT; phase=e->phase; have_phase=1;
             }
@@ -527,13 +537,12 @@ static void draw(SDL_Surface *s, GuideFont *f, const Guide *g, int scroll, int f
             ui_row(s,ox+20,y-3,600,39,i==choice);
             if(option<3) snprintf(line,sizeof line,"%s%s",option==filter?"* ":"  ",labels[option]);
             else if(option==4+GUIDE_GROUP_MAX)snprintf(line,sizeof line,"%s%s",filter==3?"* ":"  ",labels[3]);
-            else if(option==5+GUIDE_GROUP_MAX)snprintf(line,sizeof line,"%s",gs(GS_GENERATE_IMAGES));
             else if(option<3+GUIDE_GROUP_MAX)snprintf(line,sizeof line,"[%c]%s %s",(g->hidden_groups&(1u<<(option-3)))?' ':'x',g->exclusive_group==(unsigned)(option-2)?"*":" ",g->groups[option-3].name);
             else snprintf(line,sizeof line,"%s",gs(GS_SHOW_ALL));
             if(i==choice && option>=3 && option<3+GUIDE_GROUP_MAX) {
                 char mark[8];snprintf(mark,sizeof mark,"[%c]%s",(g->hidden_groups&(1u<<(option-3)))?' ':'x',g->exclusive_group==(unsigned)(option-2)?"*":" ");
-                text(s,f,ox+30,y,45,mark);
-                group_marquee_text(s,f,ox+76,y,440,g->groups[option-3].name,marquee_elapsed);
+                text(s,f,ox+30,y,65,mark);
+                group_marquee_text(s,f,ox+100,y,515,g->groups[option-3].name,marquee_elapsed);
             } else text(s,f,ox+30,y,575,line);
         }
 
@@ -552,7 +561,6 @@ static int guide_filter_options(const Guide *g,int *options,unsigned *available)
         if(strcmp(g->groups[i].id,"manual_check") || (groups&(1u<<i)))options[n++]=3+(int)i;
     if(g->group_count)options[n++]=3+GUIDE_GROUP_MAX;
     if(auto_query && auto_capability && strcmp(g->game,"paper-mario-pal"))options[n++]=4+GUIDE_GROUP_MAX;
-    if(port_image_action)options[n++]=5+GUIDE_GROUP_MAX;
     *available=groups;return n;
 }
 static void guide_filter_sanitize(Guide *g,unsigned available) {
@@ -677,21 +685,21 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
             SDLKey k=e.key.keysym.sym;
             if ((k==SDLK_F1 || k==SDLK_F2 || k==SDLK_F3) && key) { key(k,1); dirty=1; continue; }
             if (k==SDLK_ESCAPE || k==SDLK_q) { running=0; break; }
-            if (k==SDLK_RCTRL) { result=3; running=0; break; }
-            int visible=guide_visible(g,g->selected); size_t previous=g->selected; int save=0, old_choice=choice, old_menu=menu;
-            if (menu) {
-                if (guide_filter_back(k)) menu=0;
-                else if (k==SDLK_UP) choice=(choice+option_count-1)%option_count;
-                else if (k==SDLK_DOWN) choice=(choice+1)%option_count;
-                else if (k==SDLK_LALT && options[choice]>=3 && options[choice]<3+GUIDE_GROUP_MAX) {
-                    unsigned selected=(unsigned)(options[choice]-2);g->exclusive_group=(g->exclusive_group==selected)?0:selected;
-                    if(!guide_visible(g,g->selected))guide_move(g,1);
-                    if(guide_settings_save(cfg->settings,guide_settings_package,g->hidden_groups,filter==1,g->exclusive_group))error=1;
-                    save=g->selected!=previous;
+            if (k==SDLK_RCTRL && port_image_action) {
+                int decision=0;
+                ui_notice(surface,f,gs(GS_IMAGE_TITLE),gs(GS_GENERATE_IMAGES),gs(GS_IMAGE_DECIDE));show();
+                while(!decision) {
+                    SDL_Event ie;
+                    if(close_requested && close_requested()){running=0;break;}
+                    while(SDL_PollEvent(&ie)) {
+                        if(ie.type==SDL_QUIT){result=-1;running=0;decision=-1;break;}
+                        if(ie.type==SDL_KEYUP && key)key(ie.key.keysym.sym,0);
+                        if(ie.type==SDL_KEYDOWN && (ie.key.keysym.sym==SDLK_SPACE||ie.key.keysym.sym==SDLK_RETURN)){decision=1;break;}
+                        if(ie.type==SDL_KEYDOWN && (ie.key.keysym.sym==SDLK_LCTRL||ie.key.keysym.sym==SDLK_ESCAPE||ie.key.keysym.sym==SDLK_RCTRL)){decision=-1;break;}
+                    }
+                    if(!decision)SDL_Delay(15);
                 }
-                else if (k==SDLK_SPACE || k==SDLK_RETURN) {
-                    int option=options[choice];
-                    if(option==5+GUIDE_GROUP_MAX && port_image_action) {
+                if(decision==1) {
                         int ack=0;
                         ui_notice(surface,f,gs(GS_IMAGE_TITLE),gs(GS_CREATING_IMAGES),NULL);show();
                         int code=port_image_action(port_image_context);
@@ -706,11 +714,26 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
                             }
                             if(!ack)SDL_Delay(15);
                         }
-                    }
-                    else if(option<3){filter=option;menu=0;guide_set_filter(g,filter==1,"",filter==2?"core":"");}
+                }
+                dirty=1;continue;
+            }
+            int visible=guide_visible(g,g->selected); size_t previous=g->selected; int save=0, old_choice=choice, old_menu=menu;
+            if (menu) {
+                if (guide_filter_back(k)) menu=0;
+                else if (k==SDLK_UP) choice=(choice+option_count-1)%option_count;
+                else if (k==SDLK_DOWN) choice=(choice+1)%option_count;
+                else if (k==SDLK_LALT && options[choice]>=3 && options[choice]<3+GUIDE_GROUP_MAX) {
+                    unsigned selected=(unsigned)(options[choice]-2);g->exclusive_group=(g->exclusive_group==selected)?0:selected;
+                    if(!guide_visible(g,g->selected))guide_move(g,1);
+                    if(guide_settings_save(cfg->settings,guide_settings_package,g->hidden_groups,filter==1,g->exclusive_group))error=1;
+                    save=g->selected!=previous;
+                }
+                else if (k==SDLK_SPACE || k==SDLK_RETURN) {
+                    int option=options[choice];
+                    if(option<3){filter=option;menu=0;guide_set_filter(g,filter==1,"",filter==2?"core":"");}
                     else if(option==4+GUIDE_GROUP_MAX){filter=3;menu=0;guide_set_filter(g,2,"","");}
                     else {if(option==3+GUIDE_GROUP_MAX){g->hidden_groups=0;g->exclusive_group=0;}else g->hidden_groups^=1u<<(option-3);if(!guide_visible(g,g->selected))guide_move(g,1);}
-                    if(option!=5+GUIDE_GROUP_MAX && guide_settings_save(cfg->settings,guide_settings_package,g->hidden_groups,filter==1,g->exclusive_group))error=1;
+                    if(guide_settings_save(cfg->settings,guide_settings_package,g->hidden_groups,filter==1,g->exclusive_group))error=1;
                     save=g->selected!=previous;
                 }
             } else if (k==SDLK_LCTRL) {
