@@ -51,6 +51,7 @@ Switches for `App/PerfectDark/launch.sh`, as `export <switch>` lines before the 
 | `PD_ROTATE=0` | the picture unturned, for an SDL that turns the panel itself |
 | `PD_STEALROWS=0` | the two cores share the 3D rows cut once at an estimate, as before 1.0.10 (default `4`: they take the rows from both ends until they meet, so the core that is ahead draws more; the picture is the same). `PD_STEALROWS=ab PD_ABFRAME=1`: off and on in turn, frame by frame, with an ABF line in the log giving each one's 3D time (for measuring) |
 | `PD_OUTFREQ=<Hz>` | the sound's output rate (default 48000, the OS mixer's own, so the game's 22 kHz is resampled once, in the game; `32000`: as before 1.0.9) |
+| `PD_AUDSRV=0` | the OS's audioserver left at its own priority (default `1`: raised to nice -20 while the game runs, so the sound doesn't break up when the frame rate drops; `2`: SCHED_FIFO) |
 
 ## Known issues
 
