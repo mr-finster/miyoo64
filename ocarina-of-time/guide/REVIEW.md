@@ -42,3 +42,7 @@ rebuilds, unchanged release gates, exhaustive ROM-content comparison and US
 nonregression checks. M5.5 completes final review and publication preparation;
 M6 retains natural rewards, save/savestate synchronization and hardware runtime
 checks. No hardware results for these later changes are claimed here.
+
+The maintainer's later split-PR sketch described OoT as a reader without a
+converter. The current OoT scope includes an optional locally built converter;
+call this out explicitly in the OoT PR and agree its scope with the maintainer.
