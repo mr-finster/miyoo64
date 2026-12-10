@@ -12,9 +12,16 @@
  * PD_AUDRATE=22020 with PD_AUDRATECTL=0 and PD_AUDHEADROOM=0: the step is exactly one frame and
  * the ring a copy of the game's buffers -- the old direct path, bit for bit. */
 #include <stdio.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <pthread.h>
+#include <sched.h>
+#include <unistd.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <dirent.h>
 #include <SDL.h>
 #include <PR/ultratypes.h>
 #include "platform.h"
@@ -81,6 +88,24 @@ volatile u32 g_AudDry SAVESTATE_EXCLUDE, g_AudDrop SAVESTATE_EXCLUDE, g_AudCalls
 volatile u32 g_AudMinFill SAVESTATE_EXCLUDE = 0xffffffff; /* output frames */
 static volatile u32 sReqFrames SAVESTATE_EXCLUDE; /* output frames the card has asked for */
 static volatile u64 sCbUs SAVESTATE_EXCLUDE;      /* when it last asked */
+/* the card's callbacks by their spacing (the PERF line): the longest gap this window (the OS's audio asks in bursts:
+ * ~30 ms is its rhythm; much more is the audio thread late) */
+static volatile u32 sCbMaxUs SAVESTATE_EXCLUDE;
+/* PD_AUDPRIO (default 1, 0: off): the audio thread above the game's own. With PD_PIPE both cores run flat out (the
+ * renderer, the game thread drawing rows while it waits, both spinning when idle), and SDL's audio thread -- a few
+ * microseconds of copying every 10.7 ms -- waits behind them for the CPU: SCHED_FIFO 1 (it sleeps almost all the
+ * time, so it cannot starve anything), or if refused the lowest nice. */
+static void audThreadPrio(void)
+{
+	const char *e = getenv("PD_AUDPRIO");
+	if (e && e[0] == '0') return;
+	struct sched_param sp;
+	memset(&sp, 0, sizeof(sp));
+	sp.sched_priority = 1;
+	const int r = pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp);
+	if (r != 0) setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), -20);
+	fprintf(stderr, "audio: thread priority %s\n", r == 0 ? "SCHED_FIFO 1" : "nice -20 (SCHED_FIFO refused)");
+}
 
 /* PD_AUDHEADROOM=<game frames> (default: one callback, 352 at 32000): the game is told the fill
  * less this (osAiGetLength), so amgrFrame keeps that much more queued (OoT's audiofill). At 60 fps
@@ -128,10 +153,13 @@ void audioSetFrameSteps(s32 steps)
 	else if (++sPeakAge >= 60 / (sPeakSteps > 0 ? sPeakSteps : 1)) { sPeakSteps--; sPeakAge = 0; }
 }
 
+/* PD_AUDSTEPS (default 2): 60 Hz steps of sound kept queued past the slowest recent frame */
+static s32 sAudSteps = -1;
 s32 audioFillMark(void)
 {
 	if (!fillOn()) return 1100;
-	const s32 m = (sPeakSteps + 2) * 368;
+	if (sAudSteps < 0) { const char *e = getenv("PD_AUDSTEPS"); sAudSteps = e && e[0] ? atoi(e) : 2; if (sAudSteps < 0) sAudSteps = 0; if (sAudSteps > 12) sAudSteps = 12; }
+	const s32 m = (sPeakSteps + sAudSteps) * 368;
 	return m > 1100 ? m : 1100;
 }
 
@@ -150,6 +178,15 @@ static void audio_cb(void *ud, Uint8 *stream, int len)
 	__sync_synchronize(); /* the frames the head covers are seen before they are read (the A7 has two cores) */
 	g_AudCalls++;
 	sReqFrames += want;
+	{
+		static int prio;
+		if (!prio) { prio = 1; audThreadPrio(); }
+		const u64 now = sysGetMicroseconds();
+		if (sCbUs && now > sCbUs) {
+			const u32 d = (u32)(now - sCbUs);
+			if (d > sCbMaxUs) sCbMaxUs = d;
+		}
+	}
 	sCbUs = sysGetMicroseconds();
 	sCbFrames = want;
 	if (avail < g_AudMinFill) g_AudMinFill = avail;
@@ -178,6 +215,64 @@ static void audio_cb(void *ud, Uint8 *stream, int len)
 }
 
 static void sleepMs(uint32_t ms) { SDL_Delay(ms); }
+
+/* PD_AUDSRV (default 1; 2: SCHED_FIFO 1; 0: off): the OS's audioserver above the game. With an audioserver
+ * (Onion and the others) the sound goes through libpadsp.so to that process, which mixes and feeds the card. The
+ * game runs at nice -10 (kit hh_priority.c) and both cores are busy while it draws, so the audioserver (nice 0) woke
+ * to the card's need and waited behind the game's threads -- the card ran out: the sound broke up whenever the frame
+ * rate dropped (the game's own ring never ran dry: measured on the real clock, 2 in a minute). Its threads to nice
+ * -20 while the game runs, put back at exit. */
+#define AUDSRV_MAX 16
+static struct { pid_t tid; int nice, pol; struct sched_param sp; } sSrv[AUDSRV_MAX] SAVESTATE_EXCLUDE;
+static int sSrvN SAVESTATE_EXCLUDE;
+static void audSrvRestore(void)
+{
+	for (int i = 0; i < sSrvN; i++) {
+		if (sSrv[i].pol >= 0) sched_setscheduler(sSrv[i].tid, sSrv[i].pol, &sSrv[i].sp);
+		setpriority(PRIO_PROCESS, (id_t)sSrv[i].tid, sSrv[i].nice);
+	}
+	sSrvN = 0;
+}
+static void audSrvBoost(void)
+{
+	const char *e = getenv("PD_AUDSRV");
+	const int mode = e && e[0] ? atoi(e) : 1;
+	if (mode <= 0) return;
+	DIR *d = opendir("/proc");
+	if (!d) return;
+	struct dirent *de;
+	while ((de = readdir(d)) != NULL && sSrvN < AUDSRV_MAX) {
+		if (de->d_name[0] < '1' || de->d_name[0] > '9') continue;
+		char path[64], comm[32] = { 0 };
+		snprintf(path, sizeof(path), "/proc/%s/comm", de->d_name);
+		FILE *f = fopen(path, "r");
+		if (!f) continue;
+		if (!fgets(comm, sizeof(comm), f)) comm[0] = 0;
+		fclose(f);
+		if (strncmp(comm, "audioserver", 11) != 0) continue;
+		snprintf(path, sizeof(path), "/proc/%s/task", de->d_name);
+		DIR *td = opendir(path);
+		if (!td) continue;
+		struct dirent *te;
+		while ((te = readdir(td)) != NULL && sSrvN < AUDSRV_MAX) {
+			if (te->d_name[0] < '1' || te->d_name[0] > '9') continue;
+			const pid_t tid = (pid_t)atoi(te->d_name);
+			errno = 0;
+			const int nv = getpriority(PRIO_PROCESS, (id_t)tid);
+			if (errno) continue;
+			sSrv[sSrvN].tid = tid; sSrv[sSrvN].nice = nv;
+			sSrv[sSrvN].pol = sched_getscheduler(tid);
+			sched_getparam(tid, &sSrv[sSrvN].sp);
+			sSrvN++;
+			setpriority(PRIO_PROCESS, (id_t)tid, -20);
+			if (mode == 2) { struct sched_param sp; memset(&sp, 0, sizeof(sp)); sp.sched_priority = 1; sched_setscheduler(tid, SCHED_FIFO, &sp); }
+		}
+		closedir(td);
+	}
+	closedir(d);
+	if (sSrvN) atexit(audSrvRestore);
+	fprintf(stderr, "audio: audioserver threads boosted: %d (%s)\n", sSrvN, mode == 2 ? "SCHED_FIFO 1" : "nice -20");
+}
 
 /* the kit's savestate.c around a load: fade out, then drop the old timeline's queued sound */
 void port_audio_out_gap(int begin)
@@ -225,6 +320,7 @@ s32 audioInit(void)
 		GAME_RATE, sOutRate, sRateCtl, sStretch, headroom(), audioGain, audioBassCut);
 	sysLogPrintf(LOG_NOTE, "audio: out %d Hz, game %d Hz (PD_OUTFREQ)", sOutRate, GAME_RATE);
 	sOpen = 1;
+	audSrvBoost();
 	SDL_PauseAudio(0);
 	return 0;
 }
@@ -341,10 +437,11 @@ void audioPerfLine(char *buf, u32 size)
 	const u64 us = sCbUs;
 	if (sOpen) SDL_UnlockAudio();
 	const u32 drain = lastUs && us > lastUs ? (u32)((u64)(req - lastReq) * 1000000 / (us - lastUs)) : 0;
-	snprintf(buf, size, "aud dry %u drop %u minfill %d mark %d rate %d cb %u drain %u gaps %u",
+	snprintf(buf, size, "aud dry %u drop %u minfill %d mark %d rate %d cb %u drain %u gaps %u cbmax %.1f",
 		g_AudDry, g_AudDrop, g_AudMinFill == 0xffffffffu ? -1 : (s32)g_AudMinFill, audioFillMark(),
-		sOpen ? sOutRate : 0, calls - lastCalls, drain, gaps - lastGaps);
+		sOpen ? sOutRate : 0, calls - lastCalls, drain, gaps - lastGaps, sCbMaxUs / 1000.0);
 	g_AudMinFill = 0xffffffffu;
+	sCbMaxUs = 0;
 	lastCalls = calls;
 	lastReq = req;
 	lastGaps = gaps;
