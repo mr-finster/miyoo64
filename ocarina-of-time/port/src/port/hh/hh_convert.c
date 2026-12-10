@@ -104,7 +104,13 @@ static void put32(unsigned char* p, uint32_t v) {
     p[0] = (unsigned char)v; p[1] = (unsigned char)(v >> 8); p[2] = (unsigned char)(v >> 16); p[3] = (unsigned char)(v >> 24);
 }
 /* one screen for the whole job; the screen itself draws only when pct, stage or sub line changed */
+#if defined(MIYOO) && OOT_VERSION == PAL_1_0
+static int sGuideRomSearch;
+#endif
 static void progress(const char* stage, int pct) {
+#if defined(MIYOO) && OOT_VERSION == PAL_1_0
+    if (sGuideRomSearch) return;
+#endif
     const char* sub = sRomName[0] ? sRomName : (sLater ? "" : "Looking on the SD card");
     if (sLater)
         HhRomScreen_Progress(sub, "Building the game data", "for this version.", stage, pct, "Just a moment.");
@@ -413,6 +419,20 @@ static int find_rom(Find* fd, const char* root) {
     free(s);
     return found;
 }
+
+#if defined(MIYOO) && OOT_VERSION == PAL_1_0
+/* The guide uses the same verified ROM search as the first-start converter. */
+int port_guide_find_rom(char *path, size_t size) {
+    extern const char *port_save_dir(void);
+    Find fd; int found;
+    sGuideRomSearch=1;
+    found=find_rom(&fd,port_save_dir());
+    sGuideRomSearch=0;
+    if (!found) return fd.why[0] ? -1 : 0;
+    if (snprintf(path,size,"%s",fd.path)>=(int)size) return 0;
+    return 1;
+}
+#endif
 
 /* ------------------------------------------------------------------ Yaz0 */
 static int yaz0(const unsigned char* in, size_t inN, unsigned char* out, size_t outN) {

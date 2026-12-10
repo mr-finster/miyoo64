@@ -217,3 +217,7 @@ Unzip `OcarinaOfTime-miyoo-PERSONAL.zip` onto the card's root. It contains your 
   never ran the launcher; a `launch.log` with no fresh `console.log` means the game didn't start.
 - **No sound:** `launch.log` shows whether `libpadsp.so` was preloaded (it is whenever the OS's
   audioserver runs).
+
+### PAL Guide images
+
+The PAL guide works offline without pictures. To add the optional category images, open the guide, open its filter menu and choose **Add ROM images**. The game searches for the same PAL 1.0 ROM used for first-start setup and reads it locally; z64, v64 and n64 byte orders are accepted. It creates missing files in `guide/images/` without replacing existing pictures. The converter needs the system `sha256sum` command; the guide remains usable if image generation is unavailable. Progress and settings remain in their separate `guide/` folders.

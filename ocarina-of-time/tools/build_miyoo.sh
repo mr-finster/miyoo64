@@ -108,11 +108,14 @@ if [ "$VERSION" = pal-1.0 ]; then
     mkdir -p "$STAGE/guide/content"
     cp guide/content/{guide.tsv,groups.tsv,hints.tsv,translations-en.tsv,translations-fr.tsv,manifest.ini} "$STAGE/guide/content/"
     cp guide/LICENSE "$STAGE/guide/LICENSE"
+    cp ../kit-guide/data/oot-standard-symbols.tsv "$STAGE/guide/content/oot-standard-symbols.tsv"
+    mkdir -p "$STAGE/guide/tools"
+    cp "$B/oot-pal-image-converter" "$STAGE/guide/tools/oot-pal-image-converter"
 fi
 # what the packer adds: the launch scripts (from the templates), the icon (scaled up, image chunks only)
 ICON="$(dirname "$GAME")/$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["icon"])' "$GAME")"
 SHIPPED=("$STAGE/oot" "$STAGE/oot_recipes.bin" "$ICON" miyoo/templates/* "$GAME")
-if [ "$VERSION" = pal-1.0 ]; then SHIPPED+=("$STAGE"/guide/content/* "$STAGE"/guide/LICENSE); fi
+if [ "$VERSION" = pal-1.0 ]; then SHIPPED+=("$STAGE"/guide/content/* "$STAGE"/guide/LICENSE "$STAGE"/guide/tools/*); fi
 
 echo "gate 2: embedded ROM data absent from shipped files"
 python3 - "$B/embedded.bin" "${SHIPPED[@]}" $B/oot_recipes.bin.ops <<'PY'

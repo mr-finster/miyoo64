@@ -519,6 +519,7 @@ static void draw(SDL_Surface *s, GuideFont *f, const Guide *g, int scroll, int f
             ui_row(s,ox+20,y-3,600,39,i==choice);
             if(option<3) snprintf(line,sizeof line,"%s%s",option==filter?"* ":"  ",labels[option]);
             else if(option==4+GUIDE_GROUP_MAX)snprintf(line,sizeof line,"%s%s",filter==3?"* ":"  ",labels[3]);
+            else if(option==5+GUIDE_GROUP_MAX)snprintf(line,sizeof line,"%s",gs(GS_GENERATE_IMAGES));
             else if(option<3+GUIDE_GROUP_MAX)snprintf(line,sizeof line,"[%c]%s %s",(g->hidden_groups&(1u<<(option-3)))?' ':'x',g->exclusive_group==(unsigned)(option-2)?"*":" ",g->groups[option-3].name);
             else snprintf(line,sizeof line,"%s",gs(GS_SHOW_ALL));
             if(i==choice && option>=3 && option<3+GUIDE_GROUP_MAX) {
@@ -542,6 +543,7 @@ static int guide_filter_options(const Guide *g,int *options,unsigned *available)
     for(unsigned i=0;i<g->group_count;i++)options[n++]=3+(int)i;
     if(g->group_count)options[n++]=3+GUIDE_GROUP_MAX;
     if(auto_query && auto_capability && strcmp(g->game,"paper-mario-pal"))options[n++]=4+GUIDE_GROUP_MAX;
+    if(port_image_action)options[n++]=5+GUIDE_GROUP_MAX;
     *available=groups;return n;
 }
 static void guide_filter_sanitize(Guide *g,unsigned available) {
@@ -618,7 +620,7 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
                        int (*close_requested)(void), const MiyooGuideConfig *cfg, const char *tsv,
                        const char *progress) {
     Guide *g=guide_load_new(tsv); GuideFont *f=NULL; int result=0, scroll=0, error=0, progress_writable=1, running=1, dirty=1;
-    int detail=0, filter=0, menu=0, choice=0, detail_scroll[GUIDE_MAX]={0},options[GUIDE_GROUP_MAX+5],option_count;
+    int detail=0, filter=0, menu=0, choice=0, detail_scroll[GUIDE_MAX]={0},options[GUIDE_GROUP_MAX+6],option_count;
     unsigned available=0,declared_groups=0;
     char game_name[128];ui_game_name(cfg?cfg->game_id:NULL,game_name);
     Uint32 marquee_start=SDL_GetTicks(),list_start=marquee_start;int marquee_last=-1,list_last=-1,list_active=0;
@@ -680,10 +682,26 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
                 }
                 else if (k==SDLK_SPACE || k==SDLK_RETURN) {
                     int option=options[choice];
-                    if(option<3){filter=option;menu=0;guide_set_filter(g,filter==1,"",filter==2?"core":"");}
+                    if(option==5+GUIDE_GROUP_MAX && port_image_action) {
+                        int ack=0;
+                        ui_notice(surface,f,gs(GS_IMAGE_TITLE),gs(GS_CREATING_IMAGES),NULL);show();
+                        int code=port_image_action(port_image_context);
+                        ui_notice(surface,f,gs(GS_IMAGE_TITLE),image_port_status(code),gs(GS_CONFIRM));show();
+                        while(!ack) {
+                            SDL_Event ie;
+                            if(close_requested && close_requested()){running=0;break;}
+                            while(SDL_PollEvent(&ie)) {
+                                if(ie.type==SDL_QUIT){result=-1;running=0;ack=1;break;}
+                                if(ie.type==SDL_KEYUP && key)key(ie.key.keysym.sym,0);
+                                if(ie.type==SDL_KEYDOWN && (ie.key.keysym.sym==SDLK_SPACE||ie.key.keysym.sym==SDLK_RETURN||ie.key.keysym.sym==SDLK_LCTRL||ie.key.keysym.sym==SDLK_ESCAPE)){ack=1;break;}
+                            }
+                            if(!ack)SDL_Delay(15);
+                        }
+                    }
+                    else if(option<3){filter=option;menu=0;guide_set_filter(g,filter==1,"",filter==2?"core":"");}
                     else if(option==4+GUIDE_GROUP_MAX){filter=3;menu=0;guide_set_filter(g,2,"","");}
                     else {if(option==3+GUIDE_GROUP_MAX){g->hidden_groups=0;g->exclusive_group=0;}else g->hidden_groups^=1u<<(option-3);if(!guide_visible(g,g->selected))guide_move(g,1);}
-                    if(guide_settings_save(cfg->settings,guide_settings_package,g->hidden_groups,filter==1,g->exclusive_group))error=1;
+                    if(option!=5+GUIDE_GROUP_MAX && guide_settings_save(cfg->settings,guide_settings_package,g->hidden_groups,filter==1,g->exclusive_group))error=1;
                     save=g->selected!=previous;
                 }
             } else if (k==SDLK_LCTRL) {

@@ -32,9 +32,10 @@ static int image_valid(const char *path, int width) {
   h[22]==128 && h[23]==0 && h[24]==0 && h[25]==0 && h[26]==1 && h[27]==0 &&
   h[28]==32 && h[29]==0 && h[30]==0 && h[31]==0 && h[32]==0 && h[33]==0;
 }
+extern int port_guide_find_rom(char *, size_t);
 int oot_image_action(void *context){
- OotImageAdapter *a=context;struct stat st;int status;pid_t pid,got;
- if(!a||!a->converter||!a->rom||!a->output||!a->root)return 5;
+ OotImageAdapter *a=context;struct stat st;int status;pid_t pid,got; char rom_path[512]; const char *rom;
+ if(!a||!a->converter||!a->output||!a->root)return 5;
  if(!image_parent_safe(a))return 6;
  if(!lstat(a->output,&st)){
   if(!S_ISDIR(st.st_mode))return 6;
@@ -46,11 +47,13 @@ int oot_image_action(void *context){
   }
   if(all)return 1;
  }else if(errno!=ENOENT)return 6;
- if(access(a->rom,R_OK))return 2;
+ rom=a->rom;
+ if(!rom || !*rom){int result=port_guide_find_rom(rom_path,sizeof rom_path);if(result<0)return 3;if(!result)return 2;rom=rom_path;}
+ if(access(rom,R_OK))return 2;
  if(lstat(a->converter,&st)||!S_ISREG(st.st_mode)||access(a->converter,X_OK))return 5;
  if(!image_parent_safe(a))return 6;
  if(lstat(a->output,&st)){if(errno!=ENOENT||mkdir(a->output,0700)||lstat(a->output,&st))return 6;}if(!S_ISDIR(st.st_mode))return 6;
- pid=fork();if(pid==0){execl(a->converter,a->converter,a->rom,a->output,(char*)0);_exit(127);}if(pid<0)return 6;
+ pid=fork();if(pid==0){execl(a->converter,a->converter,rom,a->output,(char*)0);_exit(127);}if(pid<0)return 6;
  do{got=waitpid(pid,&status,0);}while(got<0&&errno==EINTR);
  if(got!=pid||!WIFEXITED(status))return 6;
  switch(WEXITSTATUS(status)){case 0:return 0;case 10:return 1;case 2:return 2;case 3:return 3;case 4:return 4;case 127:return 5;default:return 6;}
