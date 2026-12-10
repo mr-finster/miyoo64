@@ -6,15 +6,33 @@
 #include "guide/list_model.h"
 #include "guide/text_layout.h"
 #include <string.h>
+#include "miyoo_i18n.h"
 /* Shared PAL menu font: UTF-8 glyphs and clipping use the same renderer. */
 extern void miyoo_text(SDL_Surface *, int, int, int, const char *, unsigned int);
-extern int miyoo_text_w(const char *, int);
 typedef int GuideFont;
 static int guide_font_lineskip(GuideFont *f) { (void)f; return 22; }
 static int guide_font_getstyle(GuideFont *f) { (void)f; return 0; }
 static void guide_font_setstyle(GuideFont *f, int style) { (void)f; (void)style; }
+/* The guide uses the menu's glyphs with a slightly narrower fixed advance.
+ * Measure and draw one UTF-8 codepoint at a time using the same advance. */
+static int guide_font_advance(GuideFont *f) { return f==(GuideFont *)2 ? 7 : 15; }
 static int guide_font_size(GuideFont *f, const char *s, int *w, int *h) {
-    int scale=f==(GuideFont *)2?1:2; if (w) *w=miyoo_text_w(s,scale); if (h) *h=scale==1?12:22; return 0;
+    int count=0; const char *p=s;
+    while (*p) { (void)miyoo_utf8_next(&p); count++; }
+    if (w) *w=count?(count-1)*guide_font_advance(f)+(f==(GuideFont *)2?8:16):0;
+    if (h) *h=f==(GuideFont *)2?12:22;
+    return 0;
+}
+static void guide_font_draw(SDL_Surface *s, GuideFont *f, int x, int y, const char *str) {
+    int scale=f==(GuideFont *)2?1:2;
+    while (*str) {
+        const char *start=str; char glyph[5]; size_t len;
+        (void)miyoo_utf8_next(&str); len=(size_t)(str-start);
+        if (len>4) len=1;
+        memcpy(glyph,start,len); glyph[len]=0;
+        miyoo_text(s,x,y,scale,glyph,0xf0f0f0);
+        x+=guide_font_advance(f);
+    }
 }
 #include <stdio.h>
 #include <stdlib.h>
@@ -165,7 +183,7 @@ static void text(SDL_Surface *s, GuideFont *f, int x, int y, int max, const char
     }
     SDL_Rect oldclip, clip={(Sint16)x,(Sint16)y,(Uint16)(max>0?max:0),24};
     guide_clip(s,&clip,&oldclip);
-    miyoo_text(s,x,y+(f==(GuideFont *)2?3:6),f==(GuideFont *)2?1:2,str,0xf0f0f0); SDL_SetClipRect(s,&oldclip);
+    guide_font_draw(s,f,x,y+(f==(GuideFont *)2?3:6),str); SDL_SetClipRect(s,&oldclip);
 }
 /* The same 640x480 chrome is shared by lists, details and dialogs. */
 static void ui_frame(SDL_Surface *s) {
@@ -247,7 +265,7 @@ static void ui_footer_parse(UiFooterGroups *groups,const char *line) {
         else if(*p==' '){const char *q=p;while(*q==' ')q++;if(*q==':'){colon=1;p=q+1;}}
         if(colon)kind=ui_key_kind(word);
         if(kind){
-            int group=kind==2||kind==3?0:kind==1||!strcmp(word,"X")?2:1;
+            int group=kind==2||kind==3?0:kind==1||!strcmp(word,"X")||!strcmp(word,"B")?2:1;
             ui_footer_add(groups,group,word,&current);
         } else if(current){size_t used=strlen(current->label);if(used && used+1<sizeof current->label)current->label[used++]=' ';snprintf(current->label+used,sizeof current->label-used,"%s",word);}
     }
@@ -265,12 +283,12 @@ static void ui_footer_action(char out[256],const UiFooterAction *a) {
     else if(!strcmp(label,"Instalar conversor"))label="Inst. conversor";
     snprintf(out,256,"%s: %s",a->key,label);
 }
-enum { UI_FOOTER_X0=15,UI_FOOTER_X1=220,UI_FOOTER_X2=425,UI_FOOTER_SEP1=212,UI_FOOTER_SEP2=417 };
+enum { UI_FOOTER_X0=15,UI_FOOTER_X1=175,UI_FOOTER_X2=380,UI_FOOTER_SEP1=168,UI_FOOTER_SEP2=373 };
 static int ui_footer(SDL_Surface *s,GuideFont *f,const char *first,const char *second) {
-    f=(GuideFont *)2; /* compact PAL menu glyphs keep translated actions within each column */
+    f=(GuideFont *)1; /* Use the same readable glyph size as the guide text. */
     int ox=s?(s->w-640)/2:0,oy=s?(s->h-480)/2:0,valid=1;
     static const int starts[3]={UI_FOOTER_X0,UI_FOOTER_X1,UI_FOOTER_X2};
-    static const int widths[3]={190,190,200};
+    static const int widths[3]={150,190,245};
     UiFooterGroups groups={0};ui_footer_parse(&groups,first);ui_footer_parse(&groups,second);
     if(s){rect(s,ox+UI_FOOTER_SEP1,oy+425,1,45,0x34485e);rect(s,ox+UI_FOOTER_SEP2,oy+425,1,45,0x34485e);}
     for(int col=0;col<3;col++){
@@ -294,9 +312,14 @@ static int ui_footer(SDL_Surface *s,GuideFont *f,const char *first,const char *s
             else snprintf(lines[1],sizeof lines[1],"%.255s",items[rest]);
         }
         for(int row=0;row<2;row++)if(*lines[row]){
-            int pixels=ui_footer_line(NULL,f,0,0,widths[col],lines[row]);
+            GuideFont *line_font=f;
+            int pixels=ui_footer_line(NULL,line_font,0,0,widths[col],lines[row]);
+            if(pixels>widths[col]) {
+                line_font=(GuideFont *)2;
+                pixels=ui_footer_line(NULL,line_font,0,0,widths[col],lines[row]);
+            }
             if(pixels>widths[col])valid=0;
-            if(s)ui_footer_line(s,f,ox+starts[col],oy+425+row*26,widths[col],lines[row]);
+            if(s)ui_footer_line(s,line_font,ox+starts[col],oy+425+row*26,widths[col],lines[row]);
         }
     }
     return valid;
@@ -322,6 +345,7 @@ static void ui_row(SDL_Surface *s,int x,int y,int width,int height,int selected)
 /* Turn the caller-supplied game ID into a readable fallback title. */
 static void ui_game_name(const char *id,char out[128]) {
     size_t i;int upper=1;
+    if (id && !strcmp(id,"ocarina-of-time-pal")) { snprintf(out,128,"Ocarina of Time"); return; }
     for(i=0;id && *id && i<127;id++){unsigned char c=(unsigned char)*id;
         if(c=='-'||c=='_'){out[i++]=' ';upper=1;continue;}
         out[i++]=(char)(upper && c>='a' && c<='z'?c-'a'+'A':c);upper=0;
@@ -342,10 +366,11 @@ static void group_marquee_selection(int old_menu,int old_choice,int menu,int cho
 }
 /* The source rectangle clips the text, without changing the surface clip. */
 static void group_marquee_text(SDL_Surface *s,GuideFont *f,int x,int y,int width,const char *str,Uint32 elapsed) {
-    int full=miyoo_text_w(str,2), offset=group_marquee_offset(full,width,elapsed);
+    int full=0; guide_font_size(f,str,&full,NULL);
+    int offset=group_marquee_offset(full,width,elapsed);
     SDL_Rect oldclip, clip={(Sint16)x,(Sint16)y,(Uint16)width,24};
-    (void)f; guide_clip(s,&clip,&oldclip);
-    miyoo_text(s,x-offset,y+6,2,str,0xf0f0f0); SDL_SetClipRect(s,&oldclip);
+    guide_clip(s,&clip,&oldclip);
+    guide_font_draw(s,f,x-offset,y+6,str); SDL_SetClipRect(s,&oldclip);
 }
 static int measure(const char *s, void *ctx) {
     int width=0; return guide_font_size((GuideFont *)ctx,s,&width,NULL) ? -1 : width;
@@ -406,9 +431,9 @@ static void draw(SDL_Surface *s, GuideFont *f, const Guide *g, int scroll, int f
     char position[32];snprintf(position,sizeof position,"%zu/%zu",g->selected+1,g->count);
     if(menu) ui_title(s,f,gs(GS_FILTER));
     else {
-        text(s,f,ox+15,oy+1,270,game_name);
-        rect(s,ox+295,oy+4,1,17,0x34485e);
-        text(s,f,ox+305,oy+1,320,*guide_display_name?guide_display_name:g->guide);
+        text(s,f,ox+15,oy+1,310,game_name);
+        rect(s,ox+335,oy+4,1,17,0x34485e);
+        text(s,f,ox+345,oy+1,280,*guide_display_name?guide_display_name:g->guide);
         char filter_name[200];snprintf(filter_name,sizeof filter_name,"%s: %s",gs(GS_FILTER_SHORT),g->exclusive_group && g->exclusive_group<=g->group_count?g->groups[g->exclusive_group-1].name:g->hidden_groups?gs(GS_GROUPS):labels[filter]);
         ui_header_progress(s,f,ox,oy,filter_name,position);
     }
