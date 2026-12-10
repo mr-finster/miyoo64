@@ -799,7 +799,7 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
         }
         if(running && menu && options[choice]>=3 && options[choice]<3+GUIDE_GROUP_MAX){
             int width=0;guide_font_size(f,g->groups[options[choice]-3].name,&width,NULL);
-            int offset=group_marquee_offset(width,440,elapsed);
+            int offset=group_marquee_offset(width,515,elapsed);
             if(offset!=marquee_last){marquee_last=offset;dirty=1;}
         }
         if (running && dirty) { draw(surface,f,g,scroll,error,detail,detail_scroll[g->selected],filter,menu,choice,options,option_count,image,elapsed,now-list_start,game_name); show(); dirty=0; }
