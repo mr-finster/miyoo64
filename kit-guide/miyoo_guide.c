@@ -468,11 +468,9 @@ static void draw(SDL_Surface *s, GuideFont *f, const Guide *g, int scroll, int f
     if (detail && guide_visible(g,g->selected)) {
 #ifdef GUIDE_HOST_HINTS
         if (image) { SDL_Rect dst={(Sint16)(ox+15),(Sint16)(oy+82),0,0}; SDL_BlitSurface(image,NULL,s,&dst); }
-        if(image && image_is_symbol){text(s,f,ox+15,oy+85+image->h,200,gs(GS_SYMBOL));}
         detail_content(s,f,&g->entries[g->selected],ox+(image?235:15),oy+82,detail_scroll,1,image!=NULL);
 #else
         if (image) { SDL_Rect dst={(Sint16)(ox+15),(Sint16)(oy+48-detail_scroll),0,0}; SDL_BlitSurface(image,NULL,s,&dst); }
-        if(image && image_is_symbol){text(s,f,ox+15,oy+51+image->h-detail_scroll,200,gs(GS_SYMBOL));}
         detail_content(s,f,&g->entries[g->selected],ox+15,oy+48,detail_scroll,1,image ? image->h+(image_is_symbol?36:12) : 0);
 #endif
     } else {
