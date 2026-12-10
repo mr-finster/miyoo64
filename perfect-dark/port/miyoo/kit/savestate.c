@@ -397,7 +397,9 @@ static int save_write(FILE *f, const SsRange *r, int n) {
 
 /* PD_MAPS=1: the process's mappings in the log at each save (where every pointer in a state may point). */
 extern void hh_game_log_maps(const char *why) __attribute__((weak));
+extern void gfx_savestate_quiesce(void) __attribute__((weak)); /* the renderer's second core idle (PD_OVERLAP) */
 static void save_begin(int slot, SaveJob *j) {
+    if (gfx_savestate_quiesce) gfx_savestate_quiesce();
     SsRange r[SS_MAX_RANGES];
     const int n = layout(r);
     if (hh_game_log_maps) hh_game_log_maps("save");
@@ -521,6 +523,7 @@ static int do_load_file(const char *path, int slot) {
  * any game memory was touched) or a short read (game memory is then partly
  * restored; only a card failing mid-read gets there). */
 static int do_load_file_locked(const char *path, int slot) {
+    if (gfx_savestate_quiesce) gfx_savestate_quiesce();
     SsRange r[SS_MAX_RANGES];
     const int n = layout(r);
     const double t0 = ss_ms();

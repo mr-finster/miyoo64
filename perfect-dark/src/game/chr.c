@@ -3698,6 +3698,9 @@ void chrEmitSparks(struct chrdata *chr, struct prop *prop, s32 hitpart, struct c
 
 void chr0f0260c4(struct model *model, s32 hitpart, struct modelnode *node, struct coord *arg3)
 {
+#ifdef PLATFORM_MIYOO
+	{ extern void videoPipeSync(void); videoPipeSync(); } /* PD_PIPE: the frame in flight may read these vertex colours (rare: a hit) */
+#endif
 	struct modelnode *bestnode = NULL;
 	s32 mindist = 0x7fffffff;
 	s32 bestcoords[3];
@@ -3980,6 +3983,9 @@ void chr0f0260c4(struct model *model, s32 hitpart, struct modelnode *node, struc
  */
 void chrBruise(struct model *model, s32 hitpart, struct modelnode *node, struct coord *arg3)
 {
+#ifdef PLATFORM_MIYOO
+	{ extern void videoPipeSync(void); videoPipeSync(); } /* PD_PIPE: the frame in flight may read these vertex colours (rare: a hit) */
+#endif
 	struct modelnode *bestnode = NULL;
 	bool ok;
 	s32 nodetype;

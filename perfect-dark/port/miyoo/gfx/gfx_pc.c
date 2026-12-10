@@ -9,6 +9,10 @@
 #include <string.h>
 #include <stdbool.h>
 #include <assert.h>
+#include <signal.h>
+#include <sys/mman.h>
+#include <ucontext.h>
+#include <unistd.h>
 
 #ifndef _LANGUAGE_C
 #define _LANGUAGE_C
@@ -5940,9 +5944,120 @@ static int gfx_dl_call_ok(uintptr_t w1) {
     return 0;
 }
 
+/* PD_RACECHK=1 (tests, with PD_PIPE): the game memory each frame's display list read -- vertices, vertex colours,
+ * matrices, movemem data, loaded texture blocks, the display lists' own commands -- with a hash of what was read. The
+ * game thread checks them again before it builds the next frame's list and before it hands that frame over
+ * (gfx_race_check): a region that changed in between is data the game rewrites in place while building a frame, which
+ * a renderer one frame behind would read changed (PD_PIPE_AT=full's differences). Logged once a region. */
+static int sRace SAVESTATE_EXCLUDE = -1;
+#define RACE_N 16384
+static struct RaceReg { const void *p; const void *at; uint32_t len, h; uint8_t kind; } sRaceReg[RACE_N] SAVESTATE_EXCLUDE;
+static int sRaceN SAVESTATE_EXCLUDE, sRaceOver SAVESTATE_EXCLUDE;
+static const void *sRaceAt SAVESTATE_EXCLUDE;
+static uint32_t race_hash(const void *p, uint32_t len) {
+    const uint8_t *b = (const uint8_t *)p; uint32_t h = 2166136261u;
+    for (uint32_t i = 0; i < len; i++) h = (h ^ b[i]) * 16777619u;
+    return h;
+}
+static inline void race_rec(const void *p, uint32_t len, int kind) {
+    if (sRace <= 0 || !p || !len || (uintptr_t)p < PORT_REAL_PTR_MIN) return;
+    if (len > 65536) len = 65536;
+    if (sRaceN >= RACE_N) { sRaceOver++; return; }
+    struct RaceReg *r = &sRaceReg[sRaceN++];
+    r->p = p; r->len = len; r->kind = (uint8_t)kind; r->at = sRaceAt; r->h = race_hash(p, len);
+}
+/* phase 0: before the next list is built (changes there: the logic's), 1: before it is handed over (the build's) */
+void gfx_race_check(int phase) {
+    if (sRace <= 0) return;
+    static const char *const kinds[] = { "VTX", "COL", "MTX", "MOVEMEM", "DL", "TEXBLOCK", "TLUT" };
+    static const void *logged[512]; static int nlog;
+    for (int i = 0; i < sRaceN; i++) {
+        struct RaceReg *r = &sRaceReg[i];
+        const uint32_t h = race_hash(r->p, r->len);
+        if (h == r->h) continue;
+        r->h = h;
+        int seen = 0;
+        for (int k = 0; k < nlog; k++) if (logged[k] == r->p) { seen = 1; break; }
+        if (seen || nlog >= 512) continue;
+        logged[nlog++] = r->p;
+        port_log("RACE %s %s %p len %u (from the command at %p)\n", phase ? "build" : "logic", kinds[r->kind], r->p, (unsigned)r->len, r->at);
+    }
+    if (phase && sRaceOver) { port_log("RACE regions over the table: %d\n", sRaceOver); sRaceOver = 0; }
+}
+/* PD_RACECHK=2: who writes them -- between the two checks the regions' pages are read-only; a write there stops in
+ * race_segv, which logs the writer (pc, lr) when the address is in a region, lets the page be written again and
+ * returns (later writes to that page pass unseen: one writer a page a frame). Other faults go to the handler before. */
+#define RACE_PG 256
+static uintptr_t sRacePg[RACE_PG] SAVESTATE_EXCLUDE;
+static volatile int sRacePgN SAVESTATE_EXCLUDE;
+static struct sigaction sRaceOld SAVESTATE_EXCLUDE;
+static void race_segv(int sig, siginfo_t *si, void *ctx) {
+    const uintptr_t a = (uintptr_t)si->si_addr, pg = a & ~(uintptr_t)4095;
+    for (int i = 0; i < sRacePgN; i++) {
+        if (sRacePg[i] != pg) continue;
+        const ucontext_t *uc = (const ucontext_t *)ctx;
+        for (int k = 0; k < sRaceN; k++) {
+            const struct RaceReg *r = &sRaceReg[k];
+            if (a >= (uintptr_t)r->p && a < (uintptr_t)r->p + r->len) {
+                char b[160];
+                const int n = snprintf(b, sizeof(b), "RACEW write %p (region %p len %u kind %u) pc %08lx lr %08lx\n", (void *)a, r->p,
+                                       (unsigned)r->len, (unsigned)r->kind, (unsigned long)uc->uc_mcontext.arm_pc, (unsigned long)uc->uc_mcontext.arm_lr);
+                if (n > 0) { ssize_t w = write(2, b, (size_t)n); (void)w; }
+                break;
+            }
+        }
+        mprotect((void *)pg, 4096, PROT_READ | PROT_WRITE | PROT_EXEC);
+        sRacePg[i] = 0;
+        return;
+    }
+    if (sRaceOld.sa_flags & SA_SIGINFO) { if (sRaceOld.sa_sigaction) { sRaceOld.sa_sigaction(sig, si, ctx); return; } }
+    else if (sRaceOld.sa_handler != SIG_DFL && sRaceOld.sa_handler != SIG_IGN) { sRaceOld.sa_handler(sig); return; }
+    signal(SIGSEGV, SIG_DFL);
+    raise(SIGSEGV);
+}
+void gfx_race_protect(int on) {
+    if (sRace != 2) return;
+    static int installed;
+    if (!installed) {
+        struct sigaction sa; memset(&sa, 0, sizeof(sa));
+        sa.sa_sigaction = race_segv; sa.sa_flags = SA_SIGINFO | SA_NODEFER;
+        sigaction(SIGSEGV, &sa, &sRaceOld);
+        installed = 1;
+    }
+    if (!on) {
+        for (int i = 0; i < sRacePgN; i++) if (sRacePg[i]) mprotect((void *)sRacePg[i], 4096, PROT_READ | PROT_WRITE | PROT_EXEC);
+        sRacePgN = 0;
+        return;
+    }
+    int n = 0;
+    for (int k = 0; k < sRaceN && n < RACE_PG; k++) {
+        const struct RaceReg *r = &sRaceReg[k];
+        if (r->kind != 1 && r->kind != 3 && r->kind != 0) continue; /* (vertices, colours, movemem: the suspects) */
+        {   /* not the display list and vertex buffers (gfxmemory.c: two, the next frame writes the other) */
+            extern uint8_t *g_GfxBuffers[], *g_VtxBuffers[];
+            const uintptr_t q = (uintptr_t)r->p;
+            if (q >= (uintptr_t)g_GfxBuffers[0] && q < (uintptr_t)g_GfxBuffers[2]) continue;
+            if (q >= (uintptr_t)g_VtxBuffers[0] && q < (uintptr_t)g_VtxBuffers[2]) continue;
+        }
+        for (uintptr_t pg = (uintptr_t)r->p & ~(uintptr_t)4095; pg < (uintptr_t)r->p + r->len && n < RACE_PG; pg += 4096) {
+            int dup = 0;
+            for (int i = 0; i < n; i++) if (sRacePg[i] == pg) { dup = 1; break; }
+            if (!dup) sRacePg[n++] = pg;
+        }
+    }
+    sRacePgN = n;
+    for (int i = 0; i < n; i++) mprotect((void *)sRacePg[i], 4096, PROT_READ);
+}
+static void race_frame_begin(void) {
+    if (sRace < 0) { const char *e = getenv("PD_RACECHK"); sRace = e && e[0] == '1' ? 1 : e && e[0] == '2' ? 2 : 0; }
+    sRaceN = 0;
+}
+
 static void gfx_run_dl(Gfx* cmd) {
+    Gfx *raceSeg = cmd;
     for (;;) {
         uint32_t opcode = cmd->words.w0 >> 24;
+        sRaceAt = cmd;
         sRecent[sRecentN & 63].at = cmd; sRecent[sRecentN & 63].w0 = cmd->words.w0; sRecent[sRecentN & 63].w1 = cmd->words.w1; sRecentN++;
         if (gfx_trace_frames > 0 && gfx_cmd_budget < 4000) {
             port_log("dl %p: %08X %08X\n", cmd, (unsigned) cmd->words.w0, (unsigned) cmd->words.w1);
@@ -5977,6 +6092,12 @@ static void gfx_run_dl(Gfx* cmd) {
                     gfx_scegu_set_sky_pass(cmd->words.w1 == HH_TAG_SKY_BEGIN);
                     break;
                 }
+                if ((cmd->words.w1 & 0xFFFF0000u) == 0x4D420000u) { /* 'MB': PD_MBLURCACHE (menu.c, gfx_soft.c) */
+                    extern void gfx_soft_mblur_tag(uint32_t v);
+                    gfx_flush();
+                    gfx_soft_mblur_tag(cmd->words.w1 & 0xFFFFu);
+                    break;
+                }
                 if (cmd->words.w1 == HH_TAG_FPMODEL_ON || cmd->words.w1 == HH_TAG_FPMODEL_OFF) {
                     extern void gfx_soft_set_fpmodel(bool on);
                     gfx_flush();
@@ -6004,6 +6125,7 @@ static void gfx_run_dl(Gfx* cmd) {
 #else
                 gfx_sp_matrix(C0(16, 8), (const int32_t *) seg_addr(cmd->words.w1));
 #endif
+                race_rec(seg_addr(cmd->words.w1), 64, 2);
                 break;
             case (uint8_t)G_POPMTX:
 #ifdef F3DEX_GBI_2
@@ -6018,6 +6140,7 @@ static void gfx_run_dl(Gfx* cmd) {
 #else
                 gfx_sp_movemem(C0(16, 8), 0, seg_addr(cmd->words.w1));
 #endif
+                race_rec(seg_addr(cmd->words.w1), C0(0, 16) ? C0(0, 16) : 16, 3);
                 break;
             case (uint8_t)G_MOVEWORD:
 #ifdef F3DEX_GBI_2
@@ -6045,6 +6168,14 @@ static void gfx_run_dl(Gfx* cmd) {
                 const Vtx *pv = (const Vtx *) seg_addr(cmd->words.w1);
                 size_t n = C0(0, 16) / sizeof(Vtx), dst = C0(16, 4), k;
                 if (n > MAX_VERTICES - dst) n = MAX_VERTICES - dst;
+                if (sRace > 0 && n) {
+                    race_rec(pv, (uint32_t)(n * sizeof(Vtx)), 0);
+                    if (pd_vtx_colors) {
+                        uint32_t lo = 0xFFFFFFFFu, hi = 0;
+                        for (k = 0; k < n; k++) { const uint32_t c = pv[k].colour & ~3u; if (c < lo) lo = c; if (c > hi) hi = c; }
+                        race_rec(pd_vtx_colors + lo, hi - lo + 4, 1);
+                    }
+                }
                 for (k = 0; k < n; k++) {
                     HVtx *o = &sConv[k];
                     o->v.ob[0] = pv[k].x; o->v.ob[1] = pv[k].y; o->v.ob[2] = pv[k].z;
@@ -6124,11 +6255,14 @@ static void gfx_run_dl(Gfx* cmd) {
                         gfx_dl_depth--;
                     }
                 } else {
+                    race_rec(raceSeg, (uint32_t)((uintptr_t)(cmd + 1) - (uintptr_t)raceSeg), 4);
                     cmd = (Gfx *)seg_addr(cmd->words.w1);
+                    raceSeg = cmd;
                     --cmd; // increase after break
                 }
                 break;
             case (uint8_t)G_ENDDL:
+                race_rec(raceSeg, (uint32_t)((uintptr_t)(cmd + 1) - (uintptr_t)raceSeg), 4);
                 return;
 #ifdef F3DEX_GBI_2
             case G_GEOMETRYMODE:
@@ -6220,6 +6354,8 @@ static void gfx_run_dl(Gfx* cmd) {
                 gfx_dp_set_texture_image(C0(21, 3), C0(19, 2), C0(0, 10), seg_addr(cmd->words.w1));
                 break;
             case G_LOADBLOCK:
+                if (sRace > 0) { const uint32_t sz = rdp.texture_to_load.siz; const uint32_t nt = C1(12, 12) + 1;
+                    race_rec(rdp.texture_to_load.addr, sz == G_IM_SIZ_4b ? nt / 2 : sz == G_IM_SIZ_8b ? nt : sz == G_IM_SIZ_16b ? nt * 2 : nt * 4, 5); }
                 gfx_dp_load_block(C1(24, 3), C0(12, 12), C0(0, 12), C1(12, 12), C1(0, 12));
                 break;
             case G_LOADTILE:
@@ -6232,6 +6368,7 @@ static void gfx_run_dl(Gfx* cmd) {
                 gfx_dp_set_tile_size(C1(24, 3), C0(12, 12), C0(0, 12), C1(12, 12), C1(0, 12));
                 break;
             case G_LOADTLUT:
+                race_rec(rdp.texture_to_load.addr, (C1(14, 10) + 1) * 2 + 64, 6);
                 gfx_dp_load_tlut(C1(24, 3), C1(14, 10), C0(12, 12), C0(0, 12));
                 break;
             case G_SETENVCOLOR:
@@ -6598,6 +6735,7 @@ void gfx_start_frame(void) {
         gfx_texture_cache_reset(false);
     }
     gfx_midframe_resets = 0;
+    race_frame_begin(); /* PD_RACECHK */
     //sceIoWrite(1, "----START FRAME!\n", 18);
     total_t0 = sceKernelLibcClock();
     gfx_wapi->handle_events();
