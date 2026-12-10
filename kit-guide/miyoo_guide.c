@@ -217,7 +217,7 @@ static void ui_arrow(SDL_Surface *s,int x,int y,int direction) {
 }
 static int ui_icon(SDL_Surface *s,GuideFont *f,int x,int y,int kind,const char *word) {
     if(kind==1){int width=0;guide_font_size(f,"SELECT",&width,NULL);if(s){rect(s,x,y+2,width+8,19,0x365b79);text(s,f,x+4,y,width+1,"SELECT");}return width+13;}
-    if(kind==2||kind==3){if(s){ui_arrow(s,x,y,kind==2?0:2);ui_arrow(s,x+13,y,kind==2?1:3);}return 30;}
+    if(kind==2||kind==3){if(s){ui_arrow(s,x,y,kind==2?0:2);ui_arrow(s,x+11,y,kind==2?1:3);}return 26;}
     int used=0;
     for(const char *p=word;*p;p++){
         if(*p=='/'){if(s)text(s,f,x+used,y,12,"/");used+=9;continue;}
@@ -237,10 +237,10 @@ static int ui_footer_line(SDL_Surface *s,GuideFont *f,int x,int y,int max,const 
         if(n && word[n-1]==':'){word[--n]=0;colon=1;}
         else if(*p==' '){const char *q=p;while(*q==' ')q++;if(*q==':'){colon=1;p=q+1;}}
         if(colon)key=ui_key_kind(word);
-        if(key)used+=ui_icon(s,f,x+used,y,key,word);
+        if(key){if(used)used+=10;used+=ui_icon(s,f,x+used,y,key,word);}
         else {
             if(colon && n<sizeof word-1){word[n++]=':';word[n]=0;}
-            int width=0;guide_font_size(f,word,&width,NULL);if(s)text(s,f,x+used,y,max,word);used+=width+4;
+            int width=0;guide_font_size(f,word,&width,NULL);if(s)text(s,f,x+used,y,max,word);used+=width+2;
         }
     }
     if(s)SDL_SetClipRect(s,&old);
@@ -283,12 +283,12 @@ static void ui_footer_action(char out[256],const UiFooterAction *a) {
     else if(!strcmp(label,"Instalar conversor"))label="Inst. conversor";
     snprintf(out,256,"%s: %s",a->key,label);
 }
-enum { UI_FOOTER_X0=15,UI_FOOTER_X1=175,UI_FOOTER_X2=380,UI_FOOTER_SEP1=168,UI_FOOTER_SEP2=373 };
+enum { UI_FOOTER_X0=15,UI_FOOTER_X1=175,UI_FOOTER_X2=370,UI_FOOTER_SEP1=168,UI_FOOTER_SEP2=363 };
 static int ui_footer(SDL_Surface *s,GuideFont *f,const char *first,const char *second) {
     f=(GuideFont *)1; /* Use the same readable glyph size as the guide text. */
     int ox=s?(s->w-640)/2:0,oy=s?(s->h-480)/2:0,valid=1;
     static const int starts[3]={UI_FOOTER_X0,UI_FOOTER_X1,UI_FOOTER_X2};
-    static const int widths[3]={150,190,245};
+    static const int widths[3]={150,180,255};
     UiFooterGroups groups={0};ui_footer_parse(&groups,first);ui_footer_parse(&groups,second);
     if(s){rect(s,ox+UI_FOOTER_SEP1,oy+425,1,45,0x34485e);rect(s,ox+UI_FOOTER_SEP2,oy+425,1,45,0x34485e);}
     for(int col=0;col<3;col++){
@@ -361,6 +361,20 @@ static int group_marquee_offset(int width,int viewport,Uint32 elapsed) {
     if(phase>=700u+travel)return distance;
     return (int)(((unsigned long long)(phase-700u)*30)/1000) & ~1;
 }
+/* Match the PAL menu: 500 ms initial pause, one pixel per 35 ms,
+ * then a 48-step pause before restarting. */
+static int list_marquee_offset(int width,int viewport,Uint32 elapsed) {
+    if(width<=viewport || elapsed<=500u)return 0;
+    int span=width-viewport+24;
+    Uint32 phase=((elapsed-500u)/35u)%(Uint32)(span+48);
+    return phase<(Uint32)span?(int)phase:span;
+}
+static void guide_marquee_draw(SDL_Surface *s,GuideFont *f,int x,int y,int width,const char *str,int offset) {
+    SDL_Rect oldclip,clip={(Sint16)x,(Sint16)y,(Uint16)width,24};
+    guide_clip(s,&clip,&oldclip);
+    guide_font_draw(s,f,x-offset,y+6,str);
+    SDL_SetClipRect(s,&oldclip);
+}
 static void group_marquee_selection(int old_menu,int old_choice,int menu,int choice,Uint32 now,Uint32 *start,int *last) {
     if(menu!=old_menu || choice!=old_choice){*start=now;*last=-1;}
 }
@@ -424,7 +438,7 @@ static int detail_content(SDL_Surface *surface, GuideFont *font, const Entry *e,
 }
 static void draw(SDL_Surface *s, GuideFont *f, const Guide *g, int scroll, int failed,
                  int detail, int detail_scroll, int filter, int menu, int choice,
-                 const int *options, int option_count, SDL_Surface *image, Uint32 marquee_elapsed, const char *game_name) {
+                 const int *options, int option_count, SDL_Surface *image, Uint32 marquee_elapsed, Uint32 list_elapsed, const char *game_name) {
     const char *labels[]={gs(GS_ALL),gs(GS_OPEN),gs(GS_BUILD),gs(GS_COMPLETED)};
     const int ox=(s->w-640)/2, oy=(s->h-480)/2;
     ui_frame(s);
@@ -478,7 +492,11 @@ static void draw(SDL_Surface *s, GuideFont *f, const Guide *g, int scroll, int f
                 ui_row(s,ox+15,y,610,LIST_ROW_HEIGHT-2,i==g->selected);
                 draw_check(s,ox+22,y+10,check_kind(e));
                 if(!e->checked && auto_query && auto_capability && auto_capability(e->id) && auto_mark(e->id)=='?')text(s,f,ox+22,y+9,20,"?");
-                text(s,f,ox+49,y+9,570,e->title);
+                int title_width=0;
+                if(i==g->selected)guide_font_size(f,e->title,&title_width,NULL);
+                if(i==g->selected && title_width>570)
+                    guide_marquee_draw(s,f,ox+49,y+9,570,e->title,list_marquee_offset(title_width,570,list_elapsed));
+                else text(s,f,ox+49,y+9,570,e->title);
 
             }
             y+=LIST_ROW_HEIGHT;
@@ -603,7 +621,8 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
     int detail=0, filter=0, menu=0, choice=0, detail_scroll[GUIDE_MAX]={0},options[GUIDE_GROUP_MAX+5],option_count;
     unsigned available=0,declared_groups=0;
     char game_name[128];ui_game_name(cfg?cfg->game_id:NULL,game_name);
-    Uint32 marquee_start=SDL_GetTicks();int marquee_last=-1;
+    Uint32 marquee_start=SDL_GetTicks(),list_start=marquee_start;int marquee_last=-1,list_last=-1,list_active=0;
+    size_t list_selected=(size_t)-1;
     SDL_Surface *image=NULL;
     if (!g || !cfg || !cfg->game_id || !cfg->settings || strcmp(g->game,cfg->game_id)) { result=1; goto done; }
     { char groups_path[1024];
@@ -714,13 +733,25 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
             scroll=list_keep_visible(g,scroll,370); dirty=1;
             if (save && (!progress_writable || progress_save(g,progress))) error=1;
         }
-        Uint32 elapsed=SDL_GetTicks()-marquee_start;
+        Uint32 now=SDL_GetTicks(),elapsed=now-marquee_start;
+        int list_visible=running && !menu && !detail && g->selected<g->count && guide_visible(g,g->selected);
+        if(!list_visible || !list_active || list_selected!=g->selected) {
+            list_start=now; list_last=-1; list_selected=g->selected;
+        }
+        list_active=list_visible;
+        if(list_visible) {
+            int width=0; guide_font_size(f,g->entries[g->selected].title,&width,NULL);
+            if(width>570) {
+                int offset=list_marquee_offset(width,570,now-list_start);
+                if(offset!=list_last){list_last=offset;dirty=1;}
+            }
+        }
         if(running && menu && options[choice]>=3 && options[choice]<3+GUIDE_GROUP_MAX){
             int width=0;guide_font_size(f,g->groups[options[choice]-3].name,&width,NULL);
             int offset=group_marquee_offset(width,440,elapsed);
             if(offset!=marquee_last){marquee_last=offset;dirty=1;}
         }
-        if (running && dirty) { draw(surface,f,g,scroll,error,detail,detail_scroll[g->selected],filter,menu,choice,options,option_count,image,elapsed,game_name); show(); dirty=0; }
+        if (running && dirty) { draw(surface,f,g,scroll,error,detail,detail_scroll[g->selected],filter,menu,choice,options,option_count,image,elapsed,now-list_start,game_name); show(); dirty=0; }
         if (running) SDL_Delay(15);
     }
 
