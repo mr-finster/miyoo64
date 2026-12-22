@@ -41,5 +41,6 @@ dontsave/pm_tex1_slot+1..dontsave/sGenLog.21801+3	fc79419343c050a6ca1884d1efe6b7
 dontsave/gfx_last_render_ms+0..dontsave+1039707	1dfe7c27d7de18a6b24f5e47c0c7207a60c2d6632c67d25bb2afc61ca329952b	Port state and buffer initializers - kit/gfx_pc.o,kit/gfx_soft.o
 dontsave/gfx_soft_api+87..dontsave/preview+3	c14885bca80e77eb654cc50ed517c0b2088510202549d82ff45ab9601b3fd0fe	Port state and buffer initializers - hhkit/miyoo_i18n.o,hhkit/miyoo_menu.o,hhkit/miyoo_remap.o,kit/gfx_soft.o
 .shstrtab/end->section headers	ffe526eceadeb81783da0e258b8a5d288c539aafadbc987f2873ffc8fa1d7fc6	Section name terminator and section headers - .shstrtab / ELF section headers
+.shstrtab/end->section headers	f817034ac509e41392d4570a0d71dc8205763f6c61732a36614b48bcdc178963	Section name terminator, alignment and section headers - reference toolchain ELF
 cover@154/99567a67f5b52f70dda2afdf8f85e28e66395ad5d40c0a1c365c0266e13af703	25c900f314a98394d206ac464fcba27a7647923c4f75a2b6095968fbadb2c7a0	IDAT from miyoo_pack.boxart(icon.png) - PNG IDAT
 cover@3546/99567a67f5b52f70dda2afdf8f85e28e66395ad5d40c0a1c365c0266e13af703	a2c4d0dfc35738ca8aad2fe8228a16a5854c30eb4f8013b602f2e7576b0b7d1e	IDAT from miyoo_pack.boxart(icon.png) - PNG IDAT

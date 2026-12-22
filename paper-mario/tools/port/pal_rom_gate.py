@@ -42,11 +42,12 @@ def context(row, data, sections, functions):
         target = targets[left]
         if 65 < end-start <= 69 and word(start+65) == functions.get(('.text', target)):
             return f'{left}->{target}', rom_scan.sha(data[start:start+65])
-    if left == 'dontsave/sSub+21' and right == 'dontsave/sStage+0':
+    if left == 'dontsave/sSub+21' and right in ('dontsave/sStage+0', 'dontsave/sStage+1'):
         addr, off, size = sections['.rodata']
-        pos = word(end-1) - addr
+        visible = 1 if right.endswith('+0') else 2
+        pos = word(end-visible) - addr
         if 0 <= pos <= size-16 and data[off+pos:off+pos+16] == b'Reading the ROM\0':
-            return left+'->sStage', rom_scan.sha(data[start:end-1])
+            return left+'->sStage', rom_scan.sha(data[start:end-visible])
     if left == '.ARM.exidx+4' and right.startswith('.init_array+'):
         pointer = sections['.init_array'][1]
         if (pointer > start+8 and pointer < end <= pointer+4
@@ -62,8 +63,12 @@ def context(row, data, sections, functions):
         # Alignment before dontsave varies. Pin both initializers.
         if end-start >= 32 and not any(data[start+16:end-16]):
             return left+'..'+right, rom_scan.sha(data[start:start+16]+data[end-16:end])
-    if left.startswith('.shstrtab+') and right == 'gap' and start+2 == word(32):
-        return '.shstrtab/end->section headers', digest
+    if left.startswith('.shstrtab+') and right == 'gap':
+        _, off, size = sections['.shstrtab']
+        header = word(32)
+        if (start == off+size-2 and 0 <= header-(off+size) <= 3
+                and end == header+44 and not any(data[off+size:header+40])):
+            return '.shstrtab/end->section headers', digest
     return f'{left}..{right}', digest
 
 

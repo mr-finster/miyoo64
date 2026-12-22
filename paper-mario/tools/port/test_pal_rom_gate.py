@@ -77,6 +77,36 @@ class GateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             gate.reviewer(self.rules)
 
+    def test_sstage_pointer_checks_all_bytes(self):
+        prefix = b'x' * 43
+        data = bytearray(prefix + struct.pack('<I', 0x1000) + b'Reading the ROM\0')
+        sections = {'.rodata': (0x1000, 47, 16)}
+        for visible in (1, 2):
+            row = dict(file=gate.BINARY, begin='dontsave/sSub+21',
+                       finish=f'dontsave/sStage+{visible-1}', first=0,
+                       end=43+visible, digest='unknown')
+            self.assertEqual(gate.context(row, data, sections, {}),
+                             ('dontsave/sSub+21->sStage', scan.sha(prefix)))
+            wrong = data.copy()
+            wrong[45] ^= 1
+            self.assertNotEqual(gate.context(row, wrong, sections, {})[0],
+                                'dontsave/sSub+21->sStage')
+
+    def test_section_header_alignment_is_structural(self):
+        for padding in range(4):
+            data = bytearray(160)
+            end_names = 80
+            header = end_names + padding
+            struct.pack_into('<I', data, 32, header)
+            row = dict(file=gate.BINARY, begin='.shstrtab+8', finish='gap',
+                       first=end_names-2, end=header+44, digest='fixture')
+            sections = {'.shstrtab': (0, 70, 10)}
+            self.assertEqual(gate.context(row, data, sections, {})[0],
+                             '.shstrtab/end->section headers')
+            data[header+8] = 1
+            self.assertNotEqual(gate.context(row, data, sections, {})[0],
+                                '.shstrtab/end->section headers')
+
     def test_byte_orders_and_blocks(self):
         raw = bytes(range(40))
         orders = (bytes, scan.swap16, scan.swap32, scan.shape211, scan.shape112)
