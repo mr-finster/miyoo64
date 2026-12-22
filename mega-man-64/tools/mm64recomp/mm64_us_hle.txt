@@ -1,0 +1,83 @@
+# Mega Man 64 (USA): the libultra OS/device functions the runtime replaces, found by our own analysis of the ROM (the
+# call graph from the game code to every function that touches an RCP register or COP0, cut at the library's entry
+# points; each entry point told apart by its arguments, the registers and structures it touches, the constants it
+# writes -- the VI context's fields, the flash commands -- and its callers). name  vram
+hle_osInitialize 8009F688
+hle_osCreateThread 8009B750
+hle_osDestroyThread 8009B820
+hle_osGetThreadPri 8009B900
+hle_osSetThreadPri 8009B920
+hle_osStartThread 8009B9F0
+hle_osStopThread 8009BB10
+hle_osYieldThread 8009BC10
+hle_osCreateMesgQueue 8009A470
+hle_osJamMesg 8009A4A0
+hle_osRecvMesg 8009A5E0
+hle_osSendMesg 8009A710
+hle_osSetEventMesg 8009A840
+hle_osSpTaskLoad 8009A8F0
+hle_osSpTaskStartGo 8009AAFC
+hle_osSpTaskYield 8009AB30
+hle_osSpTaskYielded 8009AB50
+hle_osGetTime 8009BC60
+hle_osSetTimer 8009BCF0
+hle_osGetCount 800A1630
+hle_osSetIntMask 80094460
+hle___osDisableInt 800A02E0
+hle___osRestoreInt 800A0350
+hle_osUnmapTLBAll 8009C200
+hle_osViGetCurrentFramebuffer 8009C250
+hle_osViGetNextFramebuffer 8009C290
+hle_osCreateViManager 8009C2D0
+hle_osViSetEvent 8009C610
+hle_osViSetMode 8009C670
+hle_osViSetSpecialFeatures 8009C6C0
+hle_osViSetYScale 8009C830
+hle_osViSwapBuffer 8009C880
+hle_osViBlack 8009CBE0
+hle_osInvalDCache 80099440
+hle_osInvalICache 800994F0
+hle_osWritebackDCache 80099570
+hle_osWritebackDCacheAll 800995F0
+hle_osVirtualToPhysical 80099BB0
+hle_osAiGetLength 80095840
+hle_osAiGetStatus 80095850
+hle_osAiSetFrequency 80095860
+hle_osAiSetNextBuffer 80095980
+hle_osCreatePiManager 80094500
+hle_osEPiStartDma 80094880
+hle_osCartRomInit 80094920
+hle_osPiStartDma 80094F50
+hle_osContInit 800998A0
+hle_osContStartQuery 80099620
+hle_osContGetQuery 800996A0
+hle_osContStartReadData 800996C0
+hle_osContGetReadData 80099748
+hle___osSiCreateAccessQueue 8009B660
+hle___osSiGetAccess 8009B6B4
+hle___osSiRelAccess 8009B720
+hle___osPfsGetStatus 8009E440
+hle___osContRamRead 8009F150
+hle___osContRamWrite 8009F340
+hle___osMotorAccess 8009CD80
+hle_osMotorInit 8009CEC4
+hle_osFlashInit 80095000
+hle_osFlashReadId 80095110
+hle_osFlashAllErase 80095210
+hle_osFlashSectorErase 80095350
+hle_osFlashWriteBuffer 800954A0
+hle_osFlashWriteArray 80095540
+hle_osFlashReadArray 80095690
+hle_osFlashReadStatus 800A0900
+hle_osFlashClearStatus 800A09A0
+hle_osAfterPreNMI 8009F5B0
+# not replaced: nusys's overlay call nuPiReadRomOverlay(segment by value); its calls give the code overlays
+mm64_ovl_load 80027388
+# hooks: "hook <C function> <function vram> <before vram>": the call <C function>(rdram, ctx) goes into the recompiled
+# function before that instruction (the runtime's game file provides it)
+# nusys's idle loop: with no idle function set, "beqz v0,." spins for good (on the N64 the interrupts cut in)
+hook hh_mm64_hook_idle 8008A02C 8008A0E4
+# nusys's nuGfxTaskAllEndWait: "while (nuGfxTaskSpool) ;" (lw v0, bne v0,zero,.), waiting for the graphics thread to
+# count the frame's tasks done. On the N64 the RSP's interrupt lets that thread in; here nothing preempts a game thread,
+# so a paced run (the device: real time, the graphics task drawn as a coroutine) spun here for good at the first frame
+hook hh_mm64_hook_gfxwait 80092EB0 80092EB8
