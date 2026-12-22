@@ -5,6 +5,7 @@
 #define STDDEF_H
 #endif
 #include_next <stddef.h>
+#endif
 #else
 
 #ifndef STDDEF_H
@@ -30,7 +31,6 @@ typedef unsigned long   size_t;
 #define offsetof(structure, member) ((size_t)&(((structure*)0)->member))
 #endif
 
-#endif
 #endif
 
 #endif

@@ -942,6 +942,10 @@ void Sram_InitSave(FileSelectState* fileSelect, SramContext* sramCtx) {
 #if OOT_PAL
     PRINTF("now_life[%d]=%d\n", gSaveContext.fileNum, fileSelect->health[gSaveContext.fileNum]);
 #endif
+#if defined(MIYOO) && OOT_PAL
+    extern void port_guide_new_file(int slot);
+    port_guide_new_file(gSaveContext.fileNum);
+#endif
 }
 
 void Sram_EraseSave(FileSelectState* fileSelect, SramContext* sramCtx) {
@@ -1003,6 +1007,10 @@ void Sram_CopySave(FileSelectState* fileSelect, SramContext* sramCtx) {
     PRINTF("f_64dd[%d]=%d\n", gSaveContext.fileNum, fileSelect->n64ddFlags[gSaveContext.fileNum]);
     PRINTF("heart_status[%d]=%d\n", gSaveContext.fileNum, fileSelect->defense[gSaveContext.fileNum]);
     PRINTF(T("ＣＯＰＹ終了\n", "Copy end\n"));
+#if defined(MIYOO) && OOT_PAL
+    extern void port_guide_new_file(int slot);
+    port_guide_new_file(fileSelect->copyDestFileIndex);
+#endif
 }
 
 /**

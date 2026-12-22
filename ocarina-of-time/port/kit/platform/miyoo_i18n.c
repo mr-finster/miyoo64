@@ -19,6 +19,7 @@ static const char *const tr[MT_COUNT][4] = {
  [MT_LOAD]={MIYOO_LOAD_4},
  [MT_CONTROLS]={MIYOO_CONTROLS_4},
  [MT_OPTIONS]={"OPTIONS","OPTIONEN","OPTIONS","OPCIONES"},
+ [MT_GUIDE]={"GUIDE","GUIDE","GUIDE","GUÍA"},
  [MT_LANGUAGE]={MIYOO_LANGUAGE_4},
  [MT_EXIT]={MIYOO_EXIT_4},
  [MT_AUTO]={"AUTO","AUTO","AUTO","AUTO"}, [MT_ENGLISH]={"English", "English", "English", "English"},
