@@ -841,6 +841,77 @@ index 86d6340df..19f8903ed 100644
                  src++;
                  dest++;
  
+diff --git a/src/battle/area/omo2/actor/light_bulb.c b/src/battle/area/omo2/actor/light_bulb.c
+index 8d733ceea..5dcf5482e 100644
+--- a/src/battle/area/omo2/actor/light_bulb.c
++++ b/src/battle/area/omo2/actor/light_bulb.c
+@@ -184,7 +184,12 @@ EvtScript N(EVS_ShakeTank) = {
+ 
+ API_CALLABLE(N(SpawnShatterFX)) {
+     s32 i;
++#if defined(PM64_PORT) && defined(VERSION_PAL) && defined(TARGET_HANDHELD)
++    // Give the read-only initializer a symbol in the ROM-derived asset region.
++    static const BulbFragment shards[] = {
++#else
+     BulbFragment shards[] = {
++#endif
+         {
+             .type = 1,
+             .pos = { 117.0f, 102.0f, 0.0f },
+diff --git a/src/battle/battle.c b/src/battle/battle.c
+index 866cf063f..4eb3c70be 100644
+--- a/src/battle/battle.c
++++ b/src/battle/battle.c
+@@ -30,7 +30,7 @@ extern Battle* gCurrentBattlePtr;
+     .dmaDest = battle_area_##id##_VRAM, \
+     .battles = &b_area_##id##_Formations, \
+     .stages = &b_area_##id##_Stages, \
+-    .name = jpName, \
++    .name = BTL_DEBUG_NAME(jpName), \
+ } \
+ 
+ // extended battle area with a dmaTable, used by kzn2 for lava piranha animations
+@@ -41,7 +41,7 @@ extern Battle* gCurrentBattlePtr;
+     .battles = &b_area_##id##_Formations, \
+     .stages = &b_area_##id##_Stages, \
+     .dmaTable = b_area_##id##_dmaTable, \
+-    .name = jpName, \
++    .name = BTL_DEBUG_NAME(jpName), \
+ } \
+ 
+ // auxiliary battle area for omo which contains only additional enemy data
+@@ -49,7 +49,7 @@ extern Battle* gCurrentBattlePtr;
+     .dmaStart = battle_area_##id##_ROM_START, \
+     .dmaEnd = battle_area_##id##_ROM_END, \
+     .dmaDest = battle_area_##id##_VRAM, \
+-    .name = jpName, \
++    .name = BTL_DEBUG_NAME(jpName), \
+ } \
+ 
+ BattleArea gBattleAreas[] = {
+diff --git a/src/battle/battle.h b/src/battle/battle.h
+index 16fa77d63..e1fd3417d 100644
+--- a/src/battle/battle.h
++++ b/src/battle/battle.h
+@@ -224,8 +224,16 @@ typedef struct BattleArea {
+ 
+ extern BattleArea gBattleAreas[0x30];
+ 
+-#define BATTLE(formation, stage, name) { name, ARRAY_COUNT(formation), (Formation*) formation, &stage }
+-#define BATTLE_WITH_SCRIPT(formation, stage, script, name) { name, ARRAY_COUNT(formation), (Formation*) formation, &stage, &script }
++// PAL handheld never displays the SJIS debug labels. Keep the name
++// relocation for ROM recipes and the separate null list terminators.
++#if defined(PM64_PORT) && defined(VERSION_PAL) && defined(TARGET_HANDHELD)
++#define BTL_DEBUG_NAME(name) ""
++#else
++#define BTL_DEBUG_NAME(name) name
++#endif
++
++#define BATTLE(formation, stage, name) { BTL_DEBUG_NAME(name), ARRAY_COUNT(formation), (Formation*) formation, &stage }
++#define BATTLE_WITH_SCRIPT(formation, stage, script, name) { BTL_DEBUG_NAME(name), ARRAY_COUNT(formation), (Formation*) formation, &stage, &script }
+ 
+ #define ACTOR_BY_IDX(_name, _idx, _priority, args...) { .actor = &_name, .home = { .index = _idx }, .priority = _priority, args }
+ #define ACTOR_BY_POS(_name, _pos, _priority, args...) { .actor = &_name, .home = { .vec = &_pos }, .priority = _priority, args }
 diff --git a/src/battle/btl_states_actions.c b/src/battle/btl_states_actions.c
 index 22cbf2bb6..fdb7a712c 100644
 --- a/src/battle/btl_states_actions.c
@@ -937,6 +1008,60 @@ index 481d03230..07548ec83 100644
  
          map->hitAssetCollisionOffset = uncompressedData->collisionOffset;
  
+diff --git a/src/crash_screen.c b/src/crash_screen.c
+index 5309f199d..755b693b4 100644
+--- a/src/crash_screen.c
++++ b/src/crash_screen.c
+@@ -41,6 +41,12 @@ u32 gCrashScreenFont[] = {
+ };
+ #endif
+ 
++#if defined(PM64_PORT) && VERSION_PAL && defined(TARGET_HANDHELD)
++// The port never runs the libultra fault thread (see port_ultra.c).
++#define OMIT_N64_FAULT_THREAD
++#endif
++
++#ifndef OMIT_N64_FAULT_THREAD
+ const char* gFaultCauses[18] = {
+     "Interrupt",
+     "TLB modification",
+@@ -70,6 +76,7 @@ const char* gFPCSRFaultCauses[6] = {
+     "Underflow",
+     "Inexact operation",
+ };
++#endif
+ 
+ void crash_screen_sleep(s32 ms) {
+     u64 cycles = ms * 1000LL * 46875000LL / 1000000ULL;
+@@ -186,6 +193,7 @@ void crash_screen_printf(s32 x, s32 y, const char* fmt, ...) {
+     va_end(args);
+ }
+ 
++#ifndef OMIT_N64_FAULT_THREAD
+ void crash_screen_print_fpr(s32 x, s32 y, s32 regNum, void* addr) {
+     u32 bits = *(u32*)addr;
+     s32 exponent = ((bits & 0x7F800000U) >> 0x17) - 0x7F;
+@@ -313,6 +321,7 @@ void crash_screen_thread_entry(void* unused) {
+ 
+     while (true) {}
+ }
++#endif
+ 
+ void crash_screen_set_draw_info(u16* frameBufPtr, s16 width, s16 height) {
+     gCrashScreen.frameBuf = (u16*)((u32)frameBufPtr | 0xA0000000);
+@@ -324,10 +333,12 @@ void crash_screen_init(void) {
+     gCrashScreen.width = SCREEN_WIDTH;
+     gCrashScreen.height = 16;
+     gCrashScreen.frameBuf = (u16*)((osMemSize | 0xA0000000) - ((SCREEN_WIDTH * SCREEN_HEIGHT) * 2));
++#ifndef OMIT_N64_FAULT_THREAD
+     osCreateMesgQueue(&gCrashScreen.queue, &gCrashScreen.mesg, 1);
+     osCreateThread(&gCrashScreen.thread, THREAD_ID_CRASH, crash_screen_thread_entry, nullptr,
+                    gCrashScreen.stack + sizeof(gCrashScreen.stack), 0x80);
+     osStartThread(&gCrashScreen.thread);
++#endif
+ }
+ 
+ // unused
 diff --git a/src/effects/gfx/quizmo_stage.c b/src/effects/gfx/quizmo_stage.c
 index 1877d07d9..b41ae2587 100644
 --- a/src/effects/gfx/quizmo_stage.c
@@ -1203,7 +1328,7 @@ index c9861224a..c76d4048c 100644
      // load shading data
      dataOffset = (s32)sprite_shading_profiles_data_ROM_START + data + ShadingOffsetsBuffer[0];
 diff --git a/src/evt/evt.c b/src/evt/evt.c
-index 348c585a0..5d2ffe9fa 100644
+index 348c585a0..6e027b8db 100644
 --- a/src/evt/evt.c
 +++ b/src/evt/evt.c
 @@ -975,6 +975,12 @@ ApiStatus evt_handle_exec_wait(Evt* script) {
@@ -1219,7 +1344,26 @@ index 348c585a0..5d2ffe9fa 100644
      start_child_script(script, newSource, 0);
      script->curOpcode = EVT_OP_INTERNAL_FETCH;
      return ApiStatus_FINISH;
-@@ -2036,7 +2042,7 @@ Bytecode* evt_find_label(Evt* script, s32 arg1) {
+@@ -1239,6 +1245,10 @@ ApiStatus evt_handle_print_debug_var(Evt* script);
+ 
+ // TODO: Fake match, seems to be UB for some of the print calls.
+ s32 evt_handle_print_debug_var(Evt* script) {
++#if defined(PM64_PORT) && VERSION_PAL && defined(TARGET_HANDHELD)
++    // Only the unused debug buffer receives this output. Keep opcode completion.
++    (void)script;
++#else
+     Bytecode* args = script->ptrReadPos;
+     s32 var = *args++;
+     s32 flagBitPos;
+@@ -1342,6 +1352,7 @@ s32 evt_handle_print_debug_var(Evt* script) {
+         sprintf(evtDebugPrintBuffer, "         [%d]", var);
+     }
+ 
++#endif
+     return ApiStatus_DONE2;
+ }
+ 
+@@ -2036,7 +2047,7 @@ Bytecode* evt_find_label(Evt* script, s32 arg1) {
      Bytecode* ret = script->ptrReadPos;
      s32 i;
  

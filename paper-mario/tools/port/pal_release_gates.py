@@ -133,6 +133,8 @@ def main(argv=None):
                 if values['__data_start']<=addr<values['__assets_start'] and not values['__start_dontsave']<=addr<values['__stop_dontsave']:
                     assert fields[4].startswith(('stdin','stdout','stderr'))
         subprocess.run(['python3','-B',str(root/'tools/assets/leak_scan.py'),'--rom',str(a.rom),'--assets',str(a.assets),'--budget-kb','48',*[str(files[n]) for n in PACKAGE_MODES]],check=True)
+    subprocess.run(['python3', '-B', str(root/'tools/port/pal_rom_gate.py'), str(a.zip),
+                    str(a.rom), str(a.output.with_suffix('.rom.json'))], check=True)
     result={'status':'PASS','source_provenance':'pinned decomp + exact tracked patch; generated graphs and tracked host/port/packaging sources','compiled_host_port_sources':len(compiled),'pair':meta,'hardware_tested':False,'publication_authorized':False}
     a.output.write_text(json.dumps(result,indent=2)+'\n');print('PAL release gates PASS; hardware and publication approval remain separate.')
 if __name__=='__main__':main()
