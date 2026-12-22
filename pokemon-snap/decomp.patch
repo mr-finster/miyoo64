@@ -1,0 +1,1154 @@
+diff --git a/include/anim_script.h b/include/anim_script.h
+index cbab1ad..77f93ed 100644
+--- a/include/anim_script.h
++++ b/include/anim_script.h
+@@ -137,6 +137,28 @@ typedef struct AnimLinePtr2 {
+ 
+ #define asPlaySoundf(duration, category, id) { ((ANIM_CMD_16 << 25) | ((((category) << 8) | (id)) << 15) | duration) }
+ 
++#ifdef SNAP_PORT
++/* PORT: a script is its lines in a row, each line a static of its own (IDO lays them out in the order they are
++ * written). GCC reorders them (built with -fno-toplevel-reorder for these files: the lines in order) but still
++ * puts a script name declared ahead of the table first; so the first line is an unnamed static in order too,
++ * and the script name an alias of it. */
++#define __ANIMSTR2(x) #x
++#define __ANIMSTR(x) __ANIMSTR2(x)
++#define asBegin_0(script) static AnimLine0 script __attribute__((alias(__ANIMSTR(__ANIMLINENAME)))); static AnimLine0 __ANIMLINENAME =
++#define asBegin_1(script) static AnimLine1 script __attribute__((alias(__ANIMSTR(__ANIMLINENAME)))); static AnimLine1 __ANIMLINENAME =
++#define asBegin_2(script) static AnimLine2 script __attribute__((alias(__ANIMSTR(__ANIMLINENAME)))); static AnimLine2 __ANIMLINENAME =
++#define asBegin_3(script) static AnimLine3 script __attribute__((alias(__ANIMSTR(__ANIMLINENAME)))); static AnimLine3 __ANIMLINENAME =
++#define asBegin_4(script) static AnimLine4 script __attribute__((alias(__ANIMSTR(__ANIMLINENAME)))); static AnimLine4 __ANIMLINENAME =
++#define asBegin_5(script) static AnimLine5 script __attribute__((alias(__ANIMSTR(__ANIMLINENAME)))); static AnimLine5 __ANIMLINENAME =
++#define asBegin_6(script) static AnimLine6 script __attribute__((alias(__ANIMSTR(__ANIMLINENAME)))); static AnimLine6 __ANIMLINENAME =
++#define asBegin_7(script) static AnimLine7 script __attribute__((alias(__ANIMSTR(__ANIMLINENAME)))); static AnimLine7 __ANIMLINENAME =
++#define asBegin_8(script) static AnimLine8 script __attribute__((alias(__ANIMSTR(__ANIMLINENAME)))); static AnimLine8 __ANIMLINENAME =
++#define asBegin_9(script) static AnimLine9 script __attribute__((alias(__ANIMSTR(__ANIMLINENAME)))); static AnimLine9 __ANIMLINENAME =
++#define asBegin_10(script) static AnimLine10 script __attribute__((alias(__ANIMSTR(__ANIMLINENAME)))); static AnimLine10 __ANIMLINENAME =
++#define asBegin_12(script) static AnimLine12 script __attribute__((alias(__ANIMSTR(__ANIMLINENAME)))); static AnimLine12 __ANIMLINENAME =
++#define asBegin_I1(script) static AnimLineI1 script __attribute__((alias(__ANIMSTR(__ANIMLINENAME)))); static AnimLineI1 __ANIMLINENAME =
++#define asBegin_ptr(script) static AnimLinePtr script __attribute__((alias(__ANIMSTR(__ANIMLINENAME)))); static AnimLinePtr __ANIMLINENAME =
++#else
+ #define asBegin_0(script) static AnimLine0 script =
+ #define asBegin_1(script) static AnimLine1 script =
+ #define asBegin_2(script) static AnimLine2 script =
+@@ -151,6 +173,7 @@ typedef struct AnimLinePtr2 {
+ #define asBegin_12(script) static AnimLine12 script =
+ #define asBegin_I1(script) static AnimLineI1 script =
+ #define asBegin_ptr(script) static AnimLinePtr script =
++#endif
+ #define asBegin_ptr2_ns(script) AnimLinePtr2 script =
+ 
+ #define asSetBlock_1(n, param1, val1) static AnimLine1 __ANIMLINENAME = { ((ANIM_CMD_SET_VALUE_LAST << 25) | ((param1) << 15) | n), { val1 } }
+diff --git a/src/app_level/4FE780.c b/src/app_level/4FE780.c
+index d5303a7..7fddc99 100644
+--- a/src/app_level/4FE780.c
++++ b/src/app_level/4FE780.c
+@@ -1,17 +1,36 @@
+ #include "common.h"
+ 
+ extern Sprite D_80388E00_529210;
++#ifdef SNAP_PORT
++/* PORT: the film counter's digits. Each digit sprite's bitmap is split between two labels; the second (its buf, then
++ * actualHeight and LUToffset) is what the code rewrites, and D_8038A034 lists the ten digit images (8x16 RGBA16).
++ * Declared with their types, the relinker keeps the images as the N64's bytes and swaps the two s16 (as UNK_TYPE
++ * words, the images were byte-swapped and actualHeight read 0: the digits came out as stripes). */
++typedef struct {
++    u8* buf;
++    s16 actualHeight;
++    s16 LUToffset;
++} SnapDigitBitmapTail;
++extern SnapDigitBitmapTail D_80388F58_529368;
++extern SnapDigitBitmapTail D_803890B8_5294C8;
++extern SnapDigitBitmapTail D_80389218_529628;
++extern u8* D_8038A034_52A444[];
++#define D_80388F58_529368 D_80388F58_529368.buf
++#define D_803890B8_5294C8 D_803890B8_5294C8.buf
++#define D_80389218_529628 D_80389218_529628.buf
++#else
+ extern UNK_TYPE D_80388F58_529368;
+-extern Sprite D_80388F60_529370;
+ extern UNK_TYPE D_803890B8_5294C8;
+-extern Sprite D_803890C0_5294D0;
+ extern UNK_TYPE D_80389218_529628;
++extern UNK_TYPE D_8038A034_52A444[];
++#endif
++extern Sprite D_80388F60_529370;
++extern Sprite D_803890C0_5294D0;
+ extern Sprite D_80389220_529630;
+ extern s32 D_8038A024_52A434;
+ extern s32 D_8038A028_52A438;
+ extern s32 D_8038A02C_52A43C;
+ extern s32 D_8038A030_52A440;
+-extern UNK_TYPE D_8038A034_52A444[];
+ 
+ // .bss
+ u8 D_803AF8E0_54FCF0[0x250];
+diff --git a/src/app_level/player.c b/src/app_level/player.c
+index bdca3b8..be35be8 100644
+--- a/src/app_level/player.c
++++ b/src/app_level/player.c
+@@ -177,7 +177,12 @@ s32 D_803AE474_54E884;
+ f32 D_803AE478_54E888;
+ f32 D_803AE47C_54E88C;
+ u8 D_803AE480_54E890[0x20];
++#ifdef SNAP_PORT /* PORT: declared 8 bytes, used as a 0x38-byte PokemonTransform store: the rest overwrote gPlayerDObj */
++static u8 PlayerMatrixStoreBuf[0x38] __attribute__((aligned(8)));
++#define PlayerMatrixStore (*(struct DObjDynamicStore*) PlayerMatrixStoreBuf)
++#else
+ struct DObjDynamicStore PlayerMatrixStore; // size 0x38
++#endif
+ u8 D_803AE4A5_54E8B5;
+ u16 D_803AE4A6_54E8B6;
+ u8 D_803AE4A8_54E8B8[0x30];
+diff --git a/src/app_level/pokemon_detect.c b/src/app_level/pokemon_detect.c
+index be633c0..b847932 100644
+--- a/src/app_level/pokemon_detect.c
++++ b/src/app_level/pokemon_detect.c
+@@ -109,11 +109,22 @@ void PokemonDetector_PostProcessImage(u16* fb) {
+         for (i = 0; i < 5; i++) {
+             for (j = 0; j < 5; j++) {
+                 if (i != 0 && i != 4 || j != 0 && j != 4) {
++#ifdef SNAP_PORT /* PORT: an N64 pixel (big-endian); no frame buffer named: the dot is drawn only on the shown picture */
++                    if (fb != NULL)
++                        fb[(117 + i) * SCREEN_WIDTH + (157 + j)] = PORT_BE16(GPACK_RGBA5551(255, 0, 0, 255));
++#else
+                     fb[(117 + i) * SCREEN_WIDTH + (157 + j)] = GPACK_RGBA5551(255, 0, 0, 255);
++#endif
+                 }
+             }
+         }
+         osWritebackDCacheAll();
++#ifdef SNAP_PORT
++        { extern void snap_focus_dot(int on); snap_focus_dot(1); } /* PORT: the picture is already shown: the next one */
++    } else {
++        extern void snap_focus_dot(int on);
++        snap_focus_dot(0);
++#endif
+     }
+ }
+ 
+diff --git a/src/app_render/46270.c b/src/app_render/46270.c
+index bf53f30..e3e1453 100644
+--- a/src/app_render/46270.c
++++ b/src/app_render/46270.c
+@@ -254,6 +254,9 @@ void start_scene_manager(s32 arg0) {
+     viSetScreenOffsets(sp38, sp38, sp34, sp34);
+ 
+     sceneId = SCENE_MAIN_MENU;
++#ifdef SNAP_PORT
++    { extern int snap_start_scene(void); if (snap_start_scene() >= 0) sceneId = snap_start_scene(); } /* PORT: SNAP_SCENE (tests) */
++#endif
+ 
+     while (true) {
+         gtlSetIntervals(1, 1);
+diff --git a/src/app_render/47380.c b/src/app_render/47380.c
+index 2e52c79..44cc715 100644
+--- a/src/app_render/47380.c
++++ b/src/app_render/47380.c
+@@ -245,11 +245,21 @@ extern s32 photo_PokemonCount;
+ 
+ extern Texture** D_800E8EB8;
+ extern UnkEC64Arg3 D_800E9138;
++#ifdef SNAP_PORT /* PORT: the pester ball's and the apple's display lists (a model node's payload), typed as such for
++                  * hh/tools/relink.py: as UNK_PTR* the lists were s32 words and the palettes they load (G_SETTIMG)
++                  * too, byte-swapped: the apple drew as a square of wrong colours */
++extern Gfx* D_800E9168;
++#else
+ extern UNK_PTR* D_800E9168;
++#endif
+ extern AnimCmd** D_800E91C0;
+ extern Texture** D_800EAC58;
+ extern UnkEC64Arg3 D_800EAED0;
++#ifdef SNAP_PORT /* PORT: as D_800E9168 */
++extern Gfx* D_800EAF00;
++#else
+ extern UNK_PTR* D_800EAF00;
++#endif
+ extern AnimCmd** D_800EAF60;
+ extern AnimCmd* D_800EAFB0;
+ extern AnimCmd** D_800EB0C0;
+@@ -938,6 +948,21 @@ void func_8009D21C(s32 bankID, s32* spritesDesc) {
+         return;
+     }
+ 
++#ifdef SNAP_PORT
++    /* PORT: a fresh copy from the ROM, big-endian (the photo re-render in the camera check and the
++     * album loads it again): the table and each sprite's header and frame offsets to host order, as
++     * fx_setupBankID does for the course's banks. Without it the count is a byte-swapped number and the
++     * loop below walks off the end of RDRAM (the crash at the end of the Beach, vi 3041). */
++    spritesDesc[0] = PORT_BE32(spritesDesc[0]);
++    for (i = 1; i <= spritesDesc[0]; i++) {
++        u32* sp;
++        spritesDesc[i] = PORT_BE32(spritesDesc[i]);
++        sp = (u32*) ((u8*) spritesDesc + spritesDesc[i]);
++        for (j = 0; j < 6; j++) sp[j] = PORT_BE32(sp[j]);
++        { s32 n = sp[1] != G_IM_FMT_CI ? (s32) sp[0] : (sp[5] & 1) ? (s32) sp[0] + 1 : 2 * (s32) sp[0];
++          for (j = 0; j < n; j++) sp[6 + j] = PORT_BE32(sp[6 + j]); }
++    }
++#endif
+     fx_SpriteBanksNum[bankID] = *spritesDesc;
+     fx_SpriteBanks[bankID] = (EffectSprites**) (spritesDesc + 1);
+ 
+@@ -1132,6 +1157,9 @@ void func_8009D8A8(OMCamera* cam, PhotoData* photoData) {
+     func_800A1E6C(&sp24);
+ }
+ 
++#ifdef SNAP_PORT
++void snap_photo_dbg(s32 id, void* model, void* textures);
++#endif
+ GObj* func_8009D9A0(PokemonPhotoData* arg0, f32 arg1, UnkEC64Arg3* arg2, Texture*** arg3, void (*arg4)(GObj*)) {
+     GObj* gobj;
+     Unkfunc_8009BDDC* v00;
+@@ -1149,6 +1177,9 @@ GObj* func_8009D9A0(PokemonPhotoData* arg0, f32 arg1, UnkEC64Arg3* arg2, Texture
+     } else {
+         omLinkGObjDL(gobj, arg4, D_800BDF1C, 0x80000000, -1);
+     }
++#ifdef SNAP_PORT
++    snap_photo_dbg(arg0->pokemonID, arg2, arg3);
++#endif
+     anim_func_80010230(gobj, arg2, arg3, NULL, MTX_TYPE_ROTATE_RPY_TRANSLATE_SCALE, 0, 0);
+ 
+     if (arg2) {
+diff --git a/src/app_render/effect.c b/src/app_render/effect.c
+index 1716f70..8d32e82 100644
+--- a/src/app_render/effect.c
++++ b/src/app_render/effect.c
+@@ -33,6 +33,27 @@ void fx_setupBankID(s32 bankID, s32* scriptDesc, s32* spritesDesc) { // TODO str
+         return;
+     }
+ 
++#ifdef SNAP_PORT
++    /* PORT: the banks come from the ROM big-endian: the tables, the sprite headers and each
++     * script's fixed header to host order (the bytecode after it stays as it is: not done yet). */
++    scriptDesc[0] = PORT_BE32(scriptDesc[0]);
++    spritesDesc[0] = PORT_BE32(spritesDesc[0]);
++    for (i = 1; i <= scriptDesc[0]; i++) scriptDesc[i] = PORT_BE32(scriptDesc[i]);
++    for (i = 1; i <= spritesDesc[0]; i++) {
++        u32* sp;
++        spritesDesc[i] = PORT_BE32(spritesDesc[i]);
++        sp = (u32*) ((u8*) spritesDesc + spritesDesc[i]);
++        for (j = 0; j < 6; j++) sp[j] = PORT_BE32(sp[j]);
++        { s32 n = sp[1] != G_IM_FMT_CI ? (s32) sp[0] : (sp[5] & 1) ? (s32) sp[0] + 1 : 2 * (s32) sp[0];
++          for (j = 0; j < n; j++) sp[6 + j] = PORT_BE32(sp[6 + j]); }
++    }
++    for (i = 1; i <= scriptDesc[0]; i++) {
++        u16* h = (u16*) ((u8*) scriptDesc + scriptDesc[i]);
++        u32* w = (u32*) (h + 4);
++        for (j = 0; j < 4; j++) h[j] = PORT_BE16(h[j]);
++        for (j = 0; j < (s32) (offsetof(EffectScript, bytecode) - 8) / 4; j++) w[j] = PORT_BE32(w[j]);
++    }
++#endif
+     fx_ScriptBanksNum[bankID] = *scriptDesc;
+     fx_SpriteBanksNum[bankID] = *spritesDesc;
+     fx_ScriptBanks[bankID] = scriptDesc + 1;
+@@ -656,12 +677,20 @@ Particle* fx_updateStruct(Particle* arg0, Particle* arg1, s32 arg2) {
+                                 break;
+                             case 0xB7:
+                                 temp_s0 = *var_s1++;
++#ifdef SNAP_PORT /* PORT: on the N64, D_800BE204[n] is D_800BE208[n - 1] (the array after it) */
++                                fx_setDistVelDObj(arg0, (DObj*) (temp_s0 != 0 ? D_800BE208[temp_s0 - 1] : D_800BE204[0]));
++#else
+                                 fx_setDistVelDObj(arg0, (DObj*) D_800BE204[temp_s0]);
++#endif
+                                 break;
+                             case 0xB8:
+                                 temp_s0 = *var_s1++;
+                                 var_s1 = func_800A27B0(var_s1, &sp80);
++#ifdef SNAP_PORT /* PORT: on the N64, D_800BE204[n] is D_800BE208[n - 1] (the array after it) */
++                                fx_addDistVelMagDObj(arg0, (DObj*) (temp_s0 != 0 ? D_800BE208[temp_s0 - 1] : D_800BE204[0]), sp80);
++#else
+                                 fx_addDistVelMagDObj(arg0, (DObj*) D_800BE204[temp_s0], sp80);
++#endif
+                                 break;
+                             case 0xB9:
+                                 temp_s0 = *var_s1++;
+diff --git a/src/app_render/score.c b/src/app_render/score.c
+index 17a0d97..c9274f9 100644
+--- a/src/app_render/score.c
++++ b/src/app_render/score.c
+@@ -269,7 +269,11 @@ void func_800A007C(GObj* camObj, PhotoData* photo, u16 arg2, u16* buffer) {
+         for (y = 0; y < 48; y++) {
+             for (x = 0; x < 64; x++) {
+                 pixelIdx = y * 64 + x;
++#ifdef SNAP_PORT /* PORT: the depth images are N64 words, as the renderer writes them (big-endian) */
++                if (PORT_BE16(score_PokemonZBuffer[i][pixelIdx]) != 0xFFFC) {
++#else
+                 if (score_PokemonZBuffer[i][pixelIdx] != 0xFFFC) {
++#endif
+                     score_PixelCountWide[i]++;
+                     if (x >= 17 && x <= 46 && y >= 13 && y <= 34) {
+                         score_PixelCountCenterPartWide[i]++;
+@@ -295,7 +299,11 @@ void func_800A007C(GObj* camObj, PhotoData* photo, u16 arg2, u16* buffer) {
+         for (y = 0; y < 48; y++) {
+             for (x = 0; x < 64; x++) {
+                 pixelIdx = y * 64 + x;
++#ifdef SNAP_PORT /* PORT: as above */
++                if (PORT_BE16(score_PokemonZBuffer[i][pixelIdx]) != 0xFFFC) {
++#else
+                 if (score_PokemonZBuffer[i][pixelIdx] != 0xFFFC) {
++#endif
+                     score_PixelCount[i]++;
+                     if (x >= 30 && x <= 33 && y >= 22 && y <= 25) {
+                         score_PixelCountInCenter[i]++;
+diff --git a/src/beach/5612B0.c b/src/beach/5612B0.c
+index 6b3a78b..ba38b89 100644
+--- a/src/beach/5612B0.c
++++ b/src/beach/5612B0.c
+@@ -48,7 +48,12 @@ void func_beach_802C93B8(GObj* obj) {
+     Pokemon* pokemon = GET_POKEMON(obj);
+ 
+     // TODO: potentially include data
++#ifdef SNAP_PORT
++    InteractionHandler sp18[4];
++    __builtin_memcpy(sp18, D_beach_802CD438, sizeof(sp18)); // PORT: IDO array copy-init
++#else
+     InteractionHandler sp18[4] = D_beach_802CD438;
++#endif
+ 
+     pokemon->transitionGraph = sp18;
+     pokemon->processFlags |= POKEMON_PROCESS_FLAG_MOVEMENT_PAUSED;
+diff --git a/src/more_funcs/5D500.c b/src/more_funcs/5D500.c
+index fdfb658..36d3158 100644
+--- a/src/more_funcs/5D500.c
++++ b/src/more_funcs/5D500.c
+@@ -59,7 +59,13 @@ s32 func_800C0790_5D630(uintptr_t arg0, s32 page_num) {
+     u32 var_v0;
+     u32 temp_v1;
+     u8 temp_t8;
++#ifdef SNAP_PORT /* PORT: an OSIoMesg (20 bytes here): the flash read fills it in (osFlashReadArray), and past these 12
++                  * bytes it overwrote this function's own locals: every save's check against the flash failed, and
++                  * the game said "Data cannot be saved. Please power down and try again." */
++    OSIoMesg mb;
++#else
+     char mb[0xC]; // should be OsIoMesg but can't get stack to work
++#endif
+     s32 new_var;
+ 
+     new_var = D_800E1700_7E5A0;
+diff --git a/src/oaks_lab/8A7360.c b/src/oaks_lab/8A7360.c
+index 849a3ba..b64473e 100644
+--- a/src/oaks_lab/8A7360.c
++++ b/src/oaks_lab/8A7360.c
+@@ -8,7 +8,13 @@ SObj* D_80206B18_9CC338;
+ UIElement* D_80206B1C_9CC33C;
+ UIFrame* D_80206B20_9CC340;
+ u32 D_80206B24_9CC344;
++#ifdef SNAP_PORT
++/* PORT: the game stores and reads [1] too (on the N64, the next 4 bytes, D_80206B2C); here the compiler may put the
++ * dialogue's UIElement pointer there, which the TV picture's bitmap then overwrote (the crash after the name entry) */
++SObj* D_80206B28_9CC348[2];
++#else
+ SObj* D_80206B28_9CC348[1];
++#endif
+ u8 D_80206B2C_9CC34C[0x4];
+ SObj* D_80206B30_9CC350;
+ 
+diff --git a/src/pokemon_album/9A6F70.c b/src/pokemon_album/9A6F70.c
+index fe2b0e7..7c0145b 100644
+--- a/src/pokemon_album/9A6F70.c
++++ b/src/pokemon_album/9A6F70.c
+@@ -117,7 +117,11 @@ s32 album_GetCommentTextWidth(s16* wideStr, char* dst) {
+     dstIndex = 0;
+ 
+     while (srcPtr[srcIndex] != 0) {
++#ifdef SNAP_PORT /* PORT: a comment is a byte string of wide characters, high byte first (as the N64 stores them) */
++        if ((((u8) srcPtr[srcIndex] << 8) | (u8) srcPtr[srcIndex + 1]) == (u16) '　') {
++#else
+         if (*((u16*) (srcPtr + srcIndex)) == '　') {
++#endif
+             // convert wide space to normal space
+             dstPtr[dstIndex] = ' ';
+             dstPtr[dstIndex + 1] = 0;
+@@ -480,6 +484,11 @@ void func_801DE03C_9A828C(bool arg0) {
+     // BUG: this pointer is never assigned
+     SObj* sp4;
+ 
++#ifdef SNAP_PORT
++    /* the N64's stack always held some readable address here and the write hid nothing; a host's stack may hold
++     * anything: a crash when the album opens, or a stray write into the game's memory */
++    return;
++#endif
+     if (arg0) {
+         sp4->sprite.attr &= ~SP_HIDDEN;
+     } else {
+@@ -833,7 +842,11 @@ void func_801DF120_9A9370(bool arg0) {
+         album_BackgroundGObj->data.sobj->sprite.attr |= SP_HIDDEN;
+     }
+ 
++#ifdef SNAP_PORT /* PORT: the array's own entries: [4] is album_BackgroundGObj on the host, broken by the hidden flag */
++    for (i = ARRAY_COUNT(album_CoverTitleSObj) - 1; i >= 0; i--) {
++#else
+     for (i = ARRAY_COUNT(album_CoverTitleSObj) + 1; i >= 0; i--) {
++#endif
+         if (album_CoverTitleSObj[i] != NULL) {
+             if (arg0) {
+                 album_CoverTitleSObj[i]->sprite.attr &= ~SP_HIDDEN;
+@@ -887,8 +900,10 @@ void func_801DF2E0_9A9530(void) {
+     album_CoverTitleSObj[3] = NULL;
+ 
+     // what is going on here?
++#ifndef SNAP_PORT /* PORT: past the array's end. The host's linker puts album_BackgroundGObj there: "Return to Cover" crashed */
+     album_CoverTitleSObj[4] = NULL;
+     album_CoverTitleSObj[5] = NULL;
++#endif
+ }
+ 
+ void album_PrintPhotoDescription(s32 descType, s32 entryIndex) {
+@@ -1188,7 +1203,11 @@ void album_PressedCharacterInGrid(s32 column, s32 row) {
+             case 1:
+                 // right
+                 if (album_CommentCursorPos < 31) {
++#ifdef SNAP_PORT /* PORT: as album_GetCommentTextWidth, high byte first */
++                    comment[album_CommentCursorPos] = (s16) __builtin_bswap16((u16) '　');
++#else
+                     comment[album_CommentCursorPos] = '　';
++#endif
+                     album_CommentCursorPos++;
+                     comment[album_CommentCursorPos] = 0;
+                     if (album_GetCommentTextWidth(comment, 0) >= 169) {
+@@ -1208,8 +1227,13 @@ void album_PressedCharacterInGrid(s32 column, s32 row) {
+ 
+     if (album_CommentCursorPos < 31) {
+         // add character to comment
++#ifdef SNAP_PORT /* PORT: high byte first, as album_GetCommentTextWidth reads it */
++        ((u8*) &comment[album_CommentCursorPos])[0] = album_CharGrids[album_CharGridId][row * 10 + column * 2];
++        ((u8*) &comment[album_CommentCursorPos])[1] = album_CharGrids[album_CharGridId][row * 10 + column * 2 + 1];
++#else
+         comment[album_CommentCursorPos] = (album_CharGrids[album_CharGridId][row * 10 + column * 2] << 8) |
+                                           album_CharGrids[album_CharGridId][row * 10 + column * 2 + 1];
++#endif
+         album_CommentCursorPos++;
+         comment[album_CommentCursorPos] = 0;
+         if (album_GetCommentTextWidth(comment, 0) >= 169) {
+diff --git a/src/sys/anim.c b/src/sys/anim.c
+index 477cd1e..02793c7 100644
+--- a/src/sys/anim.c
++++ b/src/sys/anim.c
+@@ -1,4 +1,7 @@
+ #include "sys/om.h"
++#ifdef SNAP_PORT
++void snap_anim_bad(const char* what, unsigned cmd, const void* at, const void* dobj, const void* gobj, int id, const void* cb);
++#endif
+ #include "sys/anim.h"
+ #include "macros.h"
+ #include "gu.h"
+@@ -512,6 +515,15 @@ void animProcessModelAnimation(DObj* dobj) {
+                 }
+                 break;
+             default:
++#ifdef SNAP_PORT
++                /* PORT: a command this loop doesn't know (data in the wrong byte order or a pointer the relinker
++                 * left wrong) never advances the list, so the game hung here; say where and end the animation */
++                {
++                    snap_anim_bad("model", (unsigned) cmd, dobj->animList, dobj, dobj->obj, dobj->obj ? (int) dobj->obj->id : -1,
++                                  dobj->obj ? (void*) dobj->obj->fnAnimCallback : NULL);
++                    dobj->animList = NULL;
++                }
++#endif
+                 break;
+         }
+     } while (dobj->timeLeft <= 0.0f);
+@@ -1100,6 +1112,22 @@ void animUpdateTextureAnimatedParams(MObj* mobj) {
+                                 interp = 0x100;
+                             }
+ 
++#ifdef SNAP_PORT
++                            /* PORT: the colour is the script's word 0xRRGGBBAA, a number here (not its N64 bytes):
++                             * the same two-lanes-at-a-time blend as the N64's, on the word's bytes by value */
++                            {
++                                u32 iv = *(u32*) &aobj->initialValue, tv = *(u32*) &aobj->targetValue, p;
++
++                                p = (0x100 - interp) * (((iv >> 24) << 16) | ((iv >> 16) & 0xFF)) +
++                                    interp * (((tv >> 24) << 16) | ((tv >> 16) & 0xFF));
++                                color.color.r = p >> 24;
++                                color.color.g = p >> 8;
++                                p = (0x100 - interp) * ((((iv >> 8) & 0xFF) << 16) | (iv & 0xFF)) +
++                                    interp * ((((tv >> 8) & 0xFF) << 16) | (tv & 0xFF));
++                                color.color.b = p >> 24;
++                                color.color.a = p >> 8;
++                            }
++#else
+                             sp34.pack = 0;
+                             sp38.pack = 0;
+ 
+@@ -1126,9 +1154,21 @@ void animUpdateTextureAnimatedParams(MObj* mobj) {
+ 
+                             color.color.b = sp38.color.r;
+                             color.color.a = sp38.color.b;
++#endif
+                             break;
+                         case 1:
++#ifdef SNAP_PORT
++                            {
++                                u32 w = *(u32*) (aobj->invDuration <= aobj->time ? &aobj->targetValue : &aobj->initialValue);
++
++                                color.color.r = w >> 24;
++                                color.color.g = w >> 16;
++                                color.color.b = w >> 8;
++                                color.color.a = w;
++                            }
++#else
+                             color = (aobj->invDuration <= aobj->time ? *(ColorPack*) &aobj->targetValue : *(ColorPack*) &aobj->initialValue);
++#endif
+                             break;
+                     }
+ 
+diff --git a/src/sys/audio.c b/src/sys/audio.c
+index a617f2e..38b512d 100644
+--- a/src/sys/audio.c
++++ b/src/sys/audio.c
+@@ -9,6 +9,14 @@
+ #include "ld_addrs.h"
+ #include "ucode.h"
+ 
++#ifdef SNAP_PORT /* PORT: hh/hh_snap.c */
++int snap_audio_on(void);
++int snap_audio_ticks(void);
++void snap_swap_bankfile(void* file, s32 len);
++void snap_swap_seqfile(void* file, s32 len);
++void snap_swap_cseq(void* data);
++#endif
++
+ #define NUM_DMA_BUFFERS 4
+ #define MAX_BUFFERS 50
+ #define MAX_BUFFER_LENGTH 1024
+@@ -265,7 +273,13 @@ SCClient auClient;
+ OSMesgQueue auGameTickQueue;
+ OSMesgQueue auSPTaskMessageQueue;
+ OSMesgQueue auDMAMessageQueue;
++#ifdef SNAP_PORT
++/* PORT: a slow frame brings its retraces two or three at a time; the N64's audio thread is never that late. With room
++ * for one, the others were lost, and with each a buffer of sound (a 45 ms frame: one in three). */
++OSMesg auGameTickMessages[8];
++#else
+ OSMesg auGameTickMessages[1];
++#endif
+ OSMesg auSPTaskMessages[1];
+ OSMesg auDMAMessages[50];
+ OSIoMesg audDMAIOMesgBuf[MAX_BUFFERS];
+@@ -739,7 +753,11 @@ void stopOsc(void* oscState) {
+ }
+ 
+ void auInit(void) {
++#ifdef SNAP_PORT
++    scAddClient(&auClient, &auGameTickQueue, auGameTickMessages, snap_audio_ticks()); /* PORT: 8 (hh/hh_snap.c) */
++#else
+     scAddClient(&auClient, &auGameTickQueue, auGameTickMessages, 1);
++#endif
+     osCreateMesgQueue(&auDMAMessageQueue, auDMAMessages, 50);
+     osCreateMesgQueue(&auSPTaskMessageQueue, auSPTaskMessages, 1);
+     osSendMesg(&auSPTaskMessageQueue, (OSMesg) NULL, OS_MESG_BLOCK);
+@@ -761,6 +779,9 @@ void auLoadAssets(void) {
+         len = auCurrentSettings.bank2End - auCurrentSettings.bank2Start;
+         bankFile = alHeapAlloc(&auHeap, 1, len);
+         auRomRead((u32) auCurrentSettings.bank2Start, bankFile, len);
++#ifdef SNAP_PORT
++        snap_swap_bankfile(bankFile, len); /* PORT: the bank to host order (hh/hh_snap.c) */
++#endif
+         alBnkfNew(bankFile, auCurrentSettings.table2Start);
+         auSeqBank = bankFile->bankArray[0];
+     }
+@@ -771,6 +792,9 @@ void auLoadAssets(void) {
+         len = auCurrentSettings.bank1End - auCurrentSettings.bank1Start;
+         bankFile = alHeapAlloc(&auHeap, 1, len);
+         auRomRead((u32) auCurrentSettings.bank1Start, bankFile, len);
++#ifdef SNAP_PORT
++        snap_swap_bankfile(bankFile, len); /* PORT: the bank to host order (hh/hh_snap.c) */
++#endif
+         alBnkfNew(bankFile, auCurrentSettings.table1Start);
+         D_800968B8 = bankFile->bankArray[0];
+     }
+@@ -781,10 +805,16 @@ void auLoadAssets(void) {
+     } else {
+         auSeqFile = alHeapAlloc(&auHeap, 1, 4);
+         auRomRead((u32) auCurrentSettings.romSbkStart, auSeqFile, 4);
++#ifdef SNAP_PORT
++        snap_swap_seqfile(auSeqFile, 4); /* PORT: the header to host order (hh/hh_snap.c) */
++#endif
+         tmp = auSeqFile->seqCount * sizeof(ALSeqData) + 4;
+         len = tmp;
+         auSeqFile = alHeapAlloc(&auHeap, 1, len);
+         auRomRead(tmp = (u32) auCurrentSettings.romSbkStart, auSeqFile, len);
++#ifdef SNAP_PORT
++        snap_swap_seqfile(auSeqFile, len); /* PORT: the table to host order (hh/hh_snap.c) */
++#endif
+         alSeqFileNew(auSeqFile, (u8*) auCurrentSettings.romSbkStart);
+     }
+ 
+@@ -844,6 +874,12 @@ void auCreatePlayers(void) {
+         auFrequency = (auFrequency & ~0xf) + 0x10;
+     }
+ 
++#ifdef SNAP_PORT
++    if (!snap_audio_on()) {
++        static ALInstrument sNoSounds; /* PORT: SNAP_AUDIO=0, no sound bank */
++        auSFXPlayer = &sNoSounds;
++    } else
++#endif
+     auSFXPlayer = D_800968B8->instArray[0];
+ 
+     auSoundPlayer = alHeapAlloc(&auHeap, 1, sizeof(ALSndPlayer));
+@@ -913,6 +949,25 @@ void auThreadMain(UNUSED void* arg) {
+     s32 sp70 = 0;
+     s32 startTime;
+ 
++#ifdef SNAP_PORT
++    /* PORT: SNAP_AUDIO=0 (hh/hh_snap.c), no sound. The players are made (empty: no song file, no sound bank), so
++     * the game's sound calls find nothing to play; the thread reports ready and waits forever. */
++    if (!snap_audio_on()) {
++        static ALSeqFile sNoSeqs;
++        static OSMesg sNeverMsg;
++        static OSMesgQueue sNever;
++        auInit();
++        auCurrentSettings = auPublicSettings;
++        bzero(auCurrentSettings.heapBase, auCurrentSettings.heapSize);
++        alHeapInit(&auHeap, auCurrentSettings.heapBase, auCurrentSettings.heapSize);
++        auSeqFile = &sNoSeqs;
++        auCreatePlayers();
++        auPublicSettings = auCurrentSettings;
++        osCreateMesgQueue(&sNever, &sNeverMsg, 1);
++        osSendMesg(&gThreadingQueue, (OSMesg) 1, OS_MESG_NOBLOCK);
++        osRecvMesg(&sNever, NULL, OS_MESG_BLOCK);
++    }
++#endif
+     auInit();
+     auCurrentSettings = auPublicSettings;
+     auLoadAssets();
+@@ -1033,6 +1088,9 @@ void auThreadMain(UNUSED void* arg) {
+                     }
+                     break;
+                 case 2:
++#ifdef SNAP_PORT
++                    snap_swap_cseq(auBGMSeqData[i]); /* PORT: the MIDI header to host order (hh/hh_snap.c) */
++#endif
+                     alCSeqNew(auBGMSequences[i], auBGMSeqData[i]);
+                     alCSPSetSeq(auBGMPlayers[i], auBGMSequences[i]);
+                     alCSPPlay(auBGMPlayers[i]);
+diff --git a/src/sys/dma.c b/src/sys/dma.c
+index b06d91c..cba0a85 100644
+--- a/src/sys/dma.c
++++ b/src/sys/dma.c
+@@ -73,10 +73,23 @@ void dmaLoadOverlay(Overlay* dmaData) {
+     if (dmaData->bssVramEnd - dmaData->bssVramStart != 0) {
+         bzero((void*) dmaData->bssVramStart, dmaData->bssVramEnd - dmaData->bssVramStart);
+     }
++#ifdef SNAP_PORT
++    { /* PORT: the overlay's code and data are linked in: its data and .bss put back as this load leaves them (hh_snap.c) */
++        extern void snap_ovl_reset(u32 romStart), snap_rawfix_load(u32 romStart);
++        snap_ovl_reset(dmaData->romStart);
++        snap_rawfix_load(dmaData->romStart);
++    }
++#endif
+ }
+ 
+ void dmaReadRom(void* romSrc, void* ramDst, u32 nbytes) {
+     dmaCopy(gRomPiHandle, (u32) romSrc, (u32) ramDst, nbytes, OS_READ);
++#ifdef SNAP_PORT
++    { /* PORT: pointers that name this segment's data by its N64 address now point at its native copy (hh_snap.c) */
++        extern void snap_rawfix_load(u32 romStart);
++        snap_rawfix_load((u32) romSrc);
++    }
++#endif
+ }
+ 
+ void dmaWriteRom(void* ramSrc, u32 romDst, u32 nbytes) {
+@@ -90,9 +103,12 @@ void dmaDecodeVPK0(u16* data, u32 size, void (*updateStream)(void), u8* outBuffe
+         csr = data;                 \
+     }
+ 
++#ifndef SNAP_PORT /* PORT: the stream is big-endian; the host swaps (hh/snap_game_prelude.h) */
++#define PORT_BE16(x) (x)
++#endif
+ #define VPK0_READ_USHORT() \
+     tempValue <<= 0x10;    \
+-    tempValue |= *(csr++); \
++    tempValue |= PORT_BE16(*(csr++)); \
+     numBits += 0x10;
+ 
+ #define VPK0_GET_BITS(var, n) \
+@@ -296,6 +312,13 @@ void dmaReadVPK0(u32* rom, u32 ram) {
+     char buf[0x400];
+ 
+     dmaReadVPK0ToBuffer((u32) rom, ram, &buf, sizeof(buf));
++#ifdef SNAP_PORT
++    { /* PORT: the segment's data is linked in (relink.py): put back as it is inflated here (hh_snap.c) */
++        extern void snap_ovl_reset(u32 romStart), snap_rawfix_load(u32 romStart);
++        snap_ovl_reset((u32) rom);
++        snap_rawfix_load((u32) rom);
++    }
++#endif
+ }
+ 
+ void func_80003530(u16* data, u8* outBuffer) {
+diff --git a/src/sys/gtl.c b/src/sys/gtl.c
+index 5b7ed17..e19b5bf 100644
+--- a/src/sys/gtl.c
++++ b/src/sys/gtl.c
+@@ -428,7 +428,11 @@ void gtlLoadUcode(Gfx** dlist, u32 ucodeIdx) {
+         case 0:
+         case 1:
+         case 2:
++#ifdef SNAP_PORT
++            gSPLoadUcode((*dlist)++, 0, 0); // PORT: no microcode (gspF3DEX2_NoN_fifo)
++#else
+             gSPLoadUcodeL((*dlist)++, gspF3DEX2_NoN_fifo);
++#endif
+             break;
+         case 3:
+         case 4:
+@@ -436,7 +440,11 @@ void gtlLoadUcode(Gfx** dlist, u32 ucodeIdx) {
+         case 6:
+         case 7:
+         case 8:
++#ifdef SNAP_PORT
++            gSPLoadUcode((*dlist)++, 0, 0); // PORT: no microcode (gspL3DEX2_fifo)
++#else
+             gSPLoadUcodeL((*dlist)++, gspL3DEX2_fifo);
++#endif
+             break;
+         case 9:
+             break;
+diff --git a/src/sys/main.c b/src/sys/main.c
+index b7bc030..b58b370 100644
+--- a/src/sys/main.c
++++ b/src/sys/main.c
+@@ -148,8 +148,12 @@ void thread1_idle(void* arg) {
+     }
+     osSetThreadPri(NULL, OS_PRIORITY_IDLE);
+ 
++#ifdef SNAP_PORT /* PORT: the idle thread's spin would hold the only CPU: it blocks for good (hh/hh_snap.c) */
++    hh_idle_forever();
++#else
+     while (true) {
+     }
++#endif
+ }
+ 
+ void game_main(void) {
+diff --git a/src/sys/render.c b/src/sys/render.c
+index 38e4e80..a47f69a 100644
+--- a/src/sys/render.c
++++ b/src/sys/render.c
+@@ -978,10 +978,18 @@ void renLoadTextures(DObj* dobj, Gfx** gfxPtr) {
+         // baseDl++;
+ 
+         if (flags & 0x1000) {
++#ifdef SNAP_PORT /* PORT: the word 0xRRGGBBAA from the colour's bytes (.pack is in the host's byte order) */
++            gSPLightColor(gfxPos++, LIGHT_1, (u32) mobj->texture.lightColor1.color.r << 24 | mobj->texture.lightColor1.color.g << 16 | mobj->texture.lightColor1.color.b << 8 | mobj->texture.lightColor1.color.a);
++#else
+             gSPLightColor(gfxPos++, LIGHT_1, mobj->texture.lightColor1.pack);
++#endif
+         }
+         if (flags & 0x2000) {
++#ifdef SNAP_PORT /* PORT: the word 0xRRGGBBAA from the colour's bytes (.pack is in the host's byte order) */
++            gSPLightColor(gfxPos++, LIGHT_2, (u32) mobj->texture.lightColor2.color.r << 24 | mobj->texture.lightColor2.color.g << 16 | mobj->texture.lightColor2.color.b << 8 | mobj->texture.lightColor2.color.a);
++#else
+             gSPLightColor(gfxPos++, LIGHT_2, mobj->texture.lightColor2.pack);
++#endif
+         }
+ 
+         if (flags & (0x200 | 0x10 | 0x08)) {
+diff --git a/src/sys/sched.c b/src/sys/sched.c
+index 05ba775..477c033 100644
+--- a/src/sys/sched.c
++++ b/src/sys/sched.c
+@@ -710,6 +710,16 @@ s32 scExecuteTask(SCTaskInfo* task) {
+                 v1->info.mq = t->info.mq;
+                 v1->fb = t->fb;
+             } else {
++#ifdef SNAP_PORT
++                /* PORT: here the frame's last gfx task has already run when its end arrives (the host draws a task
++                 * at once; the N64's RDP is still busy then, so the end's frame buffer rides on the task and the DP
++                 * handler runs the post-process). Run it here as the DP handler would: without it the Pokemon
++                 * detector (app_level/pokemon_detect.c) never ran, nothing was ever in focus, no photo counted and
++                 * the Beach tutorial kept the camera locked. */
++                if (t->fb != NULL && scPostProcessFunc != NULL) {
++                    scPostProcessFunc((intptr_t) t->fb == -1 ? scNextFrameBuffer : t->fb);
++                }
++#endif
+                 if (t->fb != NULL) {
+                     scSetNextFrameBuffer(t->fb);
+                 }
+diff --git a/src/volcano/charmander/code.c b/src/volcano/charmander/code.c
+index 7c8677d..2a9016b 100644
+--- a/src/volcano/charmander/code.c
++++ b/src/volcano/charmander/code.c
+@@ -454,8 +454,15 @@ POKEMON_FUNC(charmander_HowlingEnded)
+ }
+ 
+ POKEMON_FUNC(charmander_HitOrBurnt)
++#ifdef SNAP_PORT
++    InteractionHandler saved1[2];
++    InteractionHandler saved2[2];
++    __builtin_memcpy(saved1, charmander_tg_FallingDown, sizeof(saved1)); // PORT: IDO array copy-init
++    __builtin_memcpy(saved2, charmander_tg_LyingOnGround, sizeof(saved2)); // PORT: IDO array copy-init
++#else
+     InteractionHandler saved1[2] = charmander_tg_FallingDown;
+     InteractionHandler saved2[2] = charmander_tg_LyingOnGround;
++#endif
+ 
+     cmdSendCommandToLink(LINK_POKEMON, VOLCANO_CMD_ANOTHER_CHARMANDER_HIT, obj);
+     Pokemon_SetAnimation(obj, &charmander_animation_fall);
+@@ -489,7 +496,12 @@ static void nullsub(void) {
+ }
+ 
+ POKEMON_FUNC(charmander_HitByApple)
++#ifdef SNAP_PORT
++    InteractionHandler saved1[2];
++    __builtin_memcpy(saved1, charmander_tg_ShakingHands, sizeof(saved1)); // PORT: IDO array copy-init
++#else
+     InteractionHandler saved1[2] = charmander_tg_ShakingHands;
++#endif
+ 
+     Pokemon_SetAnimation(obj, &charmander_animation_shakehands);
+     Pokemon_StartPathProc(obj, NULL);
+@@ -599,7 +611,12 @@ POKEMON_FUNC(charmander_MoveTurnToPlayer2)
+ }
+ 
+ POKEMON_FUNC(charmander_SummonFriend)
++#ifdef SNAP_PORT
++    InteractionHandler saved1[5];
++    __builtin_memcpy(saved1, charmander_tg_BeingSummoned, sizeof(saved1)); // PORT: IDO array copy-init
++#else
+     InteractionHandler saved1[5] = charmander_tg_BeingSummoned;
++#endif
+ 
+     Pokemon_SetAnimation(obj, &charmander_animation_roar);
+     if (pokemon->behavior == 1) {
+diff --git a/src/volcano/charmeleon/code.c b/src/volcano/charmeleon/code.c
+index 30d5c99..606bc4f 100644
+--- a/src/volcano/charmeleon/code.c
++++ b/src/volcano/charmeleon/code.c
+@@ -554,7 +554,12 @@ POKEMON_FUNC(charmeleon_EvolvedMoveRun)
+ }
+ 
+ POKEMON_FUNC(charmeleon_EvolvedHitByPesterBall)
++#ifdef SNAP_PORT
++    InteractionHandler saved[3];
++    __builtin_memcpy(saved, charmeleon_tg_evolved_Hit, sizeof(saved)); // PORT: IDO array copy-init
++#else
+     InteractionHandler saved[3] = charmeleon_tg_evolved_Hit;
++#endif
+ 
+     Pokemon_SetAnimation(obj, &charmeleon_animation_fall);
+     Pokemon_StartPathProc(obj, NULL);
+@@ -606,7 +611,12 @@ POKEMON_FUNC(charmeleon_EvolvedRunToApple)
+ }
+ 
+ POKEMON_FUNC(charmeleon_EvolvedWithApple)
++#ifdef SNAP_PORT
++    InteractionHandler saved[5];
++    __builtin_memcpy(saved, charmeleon_tg_evolved_WithApple, sizeof(saved)); // PORT: IDO array copy-init
++#else
+     InteractionHandler saved[5] = charmeleon_tg_evolved_WithApple;
++#endif
+ 
+     Pokemon_ForceAnimation(obj, &charmeleon_animation_roar);
+     Pokemon_StartPathProc(obj, charmeleon_EvolvedTurnToApple);
+diff --git a/src/volcano/gate/code.c b/src/volcano/gate/code.c
+index ce44f73..3702a27 100644
+--- a/src/volcano/gate/code.c
++++ b/src/volcano/gate/code.c
+@@ -175,7 +175,12 @@ POKEMON_FUNC(volcano_gate_Cutscene)
+     GObj* camObj;
+     GObj* player;
+     s32 i;
++#ifdef SNAP_PORT
++    u16 sp2C[2];
++    __builtin_memcpy(sp2C, volcano_gate_remainingPokemons, sizeof(sp2C)); // PORT: IDO array copy-init
++#else
+     u16 sp2C[2] = volcano_gate_remainingPokemons;
++#endif
+ 
+     Pokemon_RemovePokemons(sp2C);
+     ohWait(1);
+diff --git a/src/window/847B60.c b/src/window/847B60.c
+index fc5d3d1..0047911 100644
+--- a/src/window/847B60.c
++++ b/src/window/847B60.c
+@@ -154,6 +154,18 @@ bool func_80374714_847EC4(PhotoData* photo, Sprite* sprite) {
+         j = 0;
+         if (width > 0)
+             do {
++#ifdef SNAP_PORT /* PORT: the photo the renderer wrote and the thumbnail (a texture) are N64 pixels (big-endian); the
++                  * odd rows' ^4 is TMEM's word swap, an address swizzle that stays */
++                p0 = PORT_BE16(src[0]);
++                p1 = PORT_BE16(src[1]);
++                p2 = PORT_BE16(src[img->stride]);
++                p3 = PORT_BE16(src[img->stride + 1]);
++                if (row & 1) {
++                    *(u16*) ((uintptr_t) dst ^ 4) = PORT_BE16(AVG_PIXEL(p0, p1, p2, p3));
++                } else {
++                    *dst = PORT_BE16(AVG_PIXEL(p0, p1, p2, p3));
++                }
++#else
+                 p0 = src[0];
+                 p1 = src[1];
+                 p2 = src[img->stride];
+@@ -163,6 +175,7 @@ bool func_80374714_847EC4(PhotoData* photo, Sprite* sprite) {
+                 } else {
+                     *dst = AVG_PIXEL(p0, p1, p2, p3);
+                 }
++#endif
+                 src += 2;
+                 dst++;
+                 j++;
+diff --git a/src/window/8486E0.c b/src/window/8486E0.c
+index a822b0a..36b42db 100644
+--- a/src/window/8486E0.c
++++ b/src/window/8486E0.c
+@@ -50,11 +50,22 @@ char* func_8037501C_8487CC(char* fmt, s32 value) {
+     sprintf(D_803A6FD0_87A780, fmt, value);
+ 
+     for (D_803A6FE0_87A790 = D_803A6FD0_87A780, D_803A700C_87A7BC = D_803A6FE8_87A798; *D_803A6FE0_87A790; D_803A6FE0_87A790++, D_803A700C_87A7BC++) {
++#ifdef SNAP_PORT /* PORT: the wide characters are a byte string (read as char*), high byte first as on the N64: stored as
++                  * host s16s they came out byte-swapped and the PKMN Report's numbers (its list's scores, Special, Size,
++                  * Pose, Same PKMN) were blank */
++        {
++            u16 c = (*D_803A6FE0_87A790 >= '0' && *D_803A6FE0_87A790 <= '9') ? (u16) (*D_803A6FE0_87A790 - '0' + (u16) '０')
++                                                                              : (u16) '　';
++            ((u8*) D_803A700C_87A7BC)[0] = c >> 8;
++            ((u8*) D_803A700C_87A7BC)[1] = c & 0xFF;
++        }
++#else
+         if (*D_803A6FE0_87A790 >= '0' && *D_803A6FE0_87A790 <= '9') {
+             *D_803A700C_87A7BC = *D_803A6FE0_87A790 - '0' + (u16) '０';
+         } else {
+             *D_803A700C_87A7BC = '　';
+         }
++#endif
+     }
+ 
+     *D_803A700C_87A7BC = 0;
+diff --git a/src/window/element.c b/src/window/element.c
+index 97bee11..299ba7f 100644
+--- a/src/window/element.c
++++ b/src/window/element.c
+@@ -130,6 +130,9 @@ void UIElement_FillRect(UIElement* el, s32 x1, s32 y1, s32 x2, s32 y2, s32 r, s3
+         u32* ptr;
+ 
+         val = (r << 0x18) | (g << 0x10) | (b << 8) | a;
++#ifdef SNAP_PORT /* PORT: the image is a texture: its pixels in the N64's byte order (as the renderer reads them) */
++        val = PORT_BE32(val);
++#endif
+         ptr = (u32*) el->image + skipPixels;
+         while (fillHeight > 0) {
+             // clang-format off
+@@ -152,6 +155,9 @@ void UIElement_FillRect(UIElement* el, s32 x1, s32 y1, s32 x2, s32 y2, s32 r, s3
+         } else {
+             val = ((r << 8) & 0xF800) | ((g * 8) & 0x7C0) | ((b >> 2) & 0x3E) | (a & 1);
+         }
++#ifdef SNAP_PORT /* PORT: as above */
++        val = PORT_BE16(val);
++#endif
+ 
+         ptr = (u16*) el->image + skipPixels;
+         while (fillHeight > 0) {
+@@ -217,6 +223,9 @@ void UIElement_FillRectWithBorder(UIElement* el, s32 x1, s32 y1, s32 x2, s32 y2,
+         u32* ptr;
+ 
+         val = (r << 0x18) | (g << 0x10) | (b << 8) | a;
++#ifdef SNAP_PORT /* PORT: the image is a texture: its pixels in the N64's byte order (as the renderer reads them) */
++        val = PORT_BE32(val);
++#endif
+         ptr = (u32*) el->image + el->imageWidth * y1 + x1;
+         while (fillHeight > 0) {
+             // clang-format off
+@@ -239,6 +248,9 @@ void UIElement_FillRectWithBorder(UIElement* el, s32 x1, s32 y1, s32 x2, s32 y2,
+         } else {
+             val = ((r << 8) & 0xF800) | ((g * 8) & 0x7C0) | ((b >> 2) & 0x3E) | (a & 1);
+         }
++#ifdef SNAP_PORT /* PORT: as above */
++        val = PORT_BE16(val);
++#endif
+ 
+         ptr = (u16*) el->image + el->imageWidth * y1 + x1;
+         while (fillHeight > 0) {
+diff --git a/src/window/frame.c b/src/window/frame.c
+index d8dbae0..ae6a284 100644
+--- a/src/window/frame.c
++++ b/src/window/frame.c
+@@ -147,6 +147,9 @@ void UIFrame_GetBackgroundColor(UIFrame* f, ucolor* color) {
+     u16 bg_first_pixel;
+ 
+     bg_first_pixel = *(u16*) (D_803A6A10_87A1C0.sprites[6]->data.sobj->sprite.bitmap->buf);
++#ifdef SNAP_PORT /* PORT: a texel: the N64's bytes */
++    bg_first_pixel = PORT_BE16(bg_first_pixel);
++#endif
+     color->r = (bg_first_pixel >> 8) & 0xF8;
+     color->g = (bg_first_pixel >> 3) & 0xF8;
+     color->b = (bg_first_pixel << 2) & 0xF8;
+diff --git a/src/window/text.c b/src/window/text.c
+index 3189fdc..1a3b45d 100644
+--- a/src/window/text.c
++++ b/src/window/text.c
+@@ -337,18 +337,27 @@ void UIText_MakePalettes(UIText* text, ucolor* fgColor, ucolor* bgColor) {
+         b = (fgColor->b - bgColor->b) * i / 15 + bgColor->b;
+         a = (fgColor->a - bgColor->a) * i / 15 + bgColor->a;
+         UIText_TextPalette[i] = ((r << 8) & 0xF800) | ((g << 3) & 0x7C0) | ((b >> 2) & 0x3E) | ((a != 0) & 0x1);
++#ifdef SNAP_PORT /* PORT: written into a texture as they are: the N64's byte order */
++        UIText_TextPalette[i] = PORT_BE16((u16) UIText_TextPalette[i]);
++#endif
+ 
+         r = (UIText_ShadowColor.r - bgColor->r) * i / 15 + bgColor->r;
+         g = (UIText_ShadowColor.g - bgColor->g) * i / 15 + bgColor->g;
+         b = (UIText_ShadowColor.b - bgColor->b) * i / 15 + bgColor->b;
+         a = (UIText_ShadowColor.a - bgColor->a) * i / 15 + bgColor->a;
+         UIText_ShadowPalette[i] = ((r << 8) & 0xF800) | ((g << 3) & 0x7C0) | ((b >> 2) & 0x3E) | ((a != 0) & 0x1);
++#ifdef SNAP_PORT /* PORT: written into a texture as they are: the N64's byte order */
++        UIText_ShadowPalette[i] = PORT_BE16((u16) UIText_ShadowPalette[i]);
++#endif
+ 
+         r = (fgColor->r - UIText_ShadowColor.r) * i / 15 + UIText_ShadowColor.r;
+         g = (fgColor->g - UIText_ShadowColor.g) * i / 15 + UIText_ShadowColor.g;
+         b = (fgColor->b - UIText_ShadowColor.b) * i / 15 + UIText_ShadowColor.b;
+         a = (fgColor->a - UIText_ShadowColor.a) * i / 15 + UIText_ShadowColor.a;
+         UIText_ShadowedTextPalette[i] = ((r << 8) & 0xF800) | ((g << 3) & 0x7C0) | ((b >> 2) & 0x3E) | ((a != 0) & 0x1);
++#ifdef SNAP_PORT /* PORT: written into a texture as they are: the N64's byte order */
++        UIText_ShadowedTextPalette[i] = PORT_BE16((u16) UIText_ShadowedTextPalette[i]);
++#endif
+     }
+ }
+ 
+@@ -480,7 +489,11 @@ s32 UIText_PrintChar32(UIText* arg0, s32 x, s32 y, s32 ch) {
+ 
+ s32 UIText_Ascii2WideChar(s32 c) {
+     if (c > 0x20 && (u32) c < 0x7F) {
++#ifdef SNAP_PORT /* PORT: the table's u16s by value (its bytes are in the host's order) */
++        c = UIText_AsciiTable[c - 0x21];
++#else
+         c = ((((u8*) UIText_AsciiTable)[(c - 0x21) * 2] << 8) & 0xFF00) | (((u8*) UIText_AsciiTable)[(c - 0x21) * 2 + 1] & 0xFF);
++#endif
+     } else {
+         c = '　';
+     }
+@@ -630,7 +643,11 @@ void UIText_PrintAsciiString(UIText* text, s32* x, s32* y, u8* str) {
+         s32 c = ptr[0];
+ 
+         if (c > 0x20 && c < 0x7F) {
++#ifdef SNAP_PORT /* PORT: as in UIText_Ascii2WideChar */
++            printedChar = UIText_AsciiTable[c - 0x21];
++#else
+             printedChar = ((((u8*) UIText_AsciiTable)[(c - 0x21) * 2] << 8) & 0xFF00) | (((u8*) UIText_AsciiTable)[(c - 0x21) * 2 + 1] & 0xFF);
++#endif
+             if (text->bpp == 4) {
+                 UIText_PrintChar32(text, *x, *y, printedChar);
+             } else {
+diff --git a/src/window/window.h b/src/window/window.h
+index c7490b3..793e9d4 100644
+--- a/src/window/window.h
++++ b/src/window/window.h
+@@ -150,7 +150,11 @@ s32 UIText_GetStringWidth(char*);
+ s32 UIText_GetCharsWidth(void);
+ s32 func_8036D774_840F24(void);
+ void UIText_MakePalettes(UIText*, ucolor*, ucolor*);
++#ifdef SNAP_PORT /* PORT: callers pass string literals */
++void UIText_PrintString(UIText* arg0, s32* arg1, s32* arg2, char* arg3);
++#else
+ void UIText_PrintString(UIText* arg0, s32* arg1, s32* arg2, u8* arg3);
++#endif
+ void UIText_PrintAsciiString(UIText* arg0, s32* arg1, s32* arg2, u8* arg3);
+ void UIText_PrintAsciiString(UIText*, s32*, s32*, u8*);
+ void func_8036EB80_842330(s32);
+diff --git a/ultralib/include/PR/R4300.h b/ultralib/include/PR/R4300.h
+index 791ba03..e06d858 100644
+--- a/ultralib/include/PR/R4300.h
++++ b/ultralib/include/PR/R4300.h
+@@ -62,7 +62,11 @@
+ 
+ #define	K0_TO_K1(x)	((u32)(x)|0xA0000000)	/* kseg0 to kseg1 */
+ #define	K1_TO_K0(x)	((u32)(x)&0x9FFFFFFF)	/* kseg1 to kseg0 */
++#ifdef SNAP_PORT /* PORT: the host's own memory (the binary and its heaps, 0x40000000 up) is not kseg0: kept whole */
++#define	K0_TO_PHYS(x)	((u32)(x) - 0x40000000u < 0x40000000u ? (u32)(x) : (u32)(x)&0x1FFFFFFF)
++#else
+ #define	K0_TO_PHYS(x)	((u32)(x)&0x1FFFFFFF)	/* kseg0 to physical */
++#endif
+ #define	K1_TO_PHYS(x)	((u32)(x)&0x1FFFFFFF)	/* kseg1 to physical */
+ #define	KDM_TO_PHYS(x)	((u32)(x)&0x1FFFFFFF)	/* direct mapped to physical */
+ #define	PHYS_TO_K0(x)	((u32)(x)|0x80000000)	/* physical to kseg0 */
+diff --git a/ultralib/include/PR/rcp.h b/ultralib/include/PR/rcp.h
+index 63ab555..d27629c 100644
+--- a/ultralib/include/PR/rcp.h
++++ b/ultralib/include/PR/rcp.h
+@@ -833,7 +833,12 @@
+  * Common macros
+  */
+ #if defined(_LANGUAGE_C) || defined(_LANGUAGE_C_PLUS_PLUS)
++#ifdef SNAP_PORT /* PORT: no RCP registers on the host (hh/snap/os_snap.c) */
++extern unsigned int snap_io_read(unsigned int addr);
++#define IO_READ(addr) snap_io_read(addr)
++#else
+ #define	IO_READ(addr)       (*(vu32*)PHYS_TO_K1(addr))
++#endif
+ #define	IO_WRITE(addr,data) (*(vu32*)PHYS_TO_K1(addr)=(u32)(data))
+ #define RCP_STAT_PRINT                                              \
+     rmonPrintf("current=%x start=%x end=%x dpstat=%x spstat=%x\n",	\
+diff --git a/ultralib/include/ido/stdarg.h b/ultralib/include/ido/stdarg.h
+index 62f68e0..a8790a8 100644
+--- a/ultralib/include/ido/stdarg.h
++++ b/ultralib/include/ido/stdarg.h
+@@ -1,5 +1,11 @@
+ #ifndef _STDARG_H
+ #define _STDARG_H
++#ifdef SNAP_PORT /* PORT: the host compiler's varargs */
++typedef __builtin_va_list va_list;
++#define va_start(v, p) __builtin_va_start(v, p)
++#define va_arg(v, t) __builtin_va_arg(v, t)
++#define va_end(v) __builtin_va_end(v)
++#else
+ 
+ typedef char *va_list;
+ #define _FP 1
+@@ -30,4 +36,5 @@ typedef char *va_list;
+                                           : __va_stack_arg(list, mode))))[-1]
+ #define va_end(__list)
+ 
++#endif /* SNAP_PORT */
+ #endif /* STDARG_H */
+diff --git a/ultralib/src/gu/cosf.c b/ultralib/src/gu/cosf.c
+index 5037990..76790c6 100644
+--- a/ultralib/src/gu/cosf.c
++++ b/ultralib/src/gu/cosf.c
+@@ -66,6 +66,13 @@ static const fu	zero = {0x00000000};
+  * ====================================================================
+  */
+ 
++#ifdef SNAP_PORT /* PORT: the du constants above are big-endian word pairs, wrong as doubles on the host: its own cos */
++float
++fcos( float x )
++{
++	return (float)__builtin_cos((double)x);
++}
++#else
+ float
+ fcos( float x )
+ {
+@@ -135,3 +142,4 @@ int	ix, xpt;
+ 
+ 	return ( zero.f );
+ }
++#endif
+diff --git a/ultralib/src/gu/sinf.c b/ultralib/src/gu/sinf.c
+index e18ef4f..f8393b9 100644
+--- a/ultralib/src/gu/sinf.c
++++ b/ultralib/src/gu/sinf.c
+@@ -66,6 +66,13 @@ static const fu	zero = {0x00000000};
+  * ====================================================================
+  */
+ 
++#ifdef SNAP_PORT /* PORT: the du constants above are big-endian word pairs, wrong as doubles on the host: its own sin */
++float
++fsin( float x )
++{
++	return (float)__builtin_sin((double)x);
++}
++#else
+ float
+ fsin( float x )
+ {
+@@ -154,4 +161,4 @@ int	ix, xpt;
+ 
+ 	return ( zero.f );
+ }
+-
++#endif

@@ -1,0 +1,13 @@
+{
+  "id": "snap",
+  "title": "Pokemon Snap",
+  "folder": "PokemonSnap",
+  "exe": "snap",
+  "files": ["snap", "snap.rcp"],
+  "icon": "icon.png",
+  "env": "SNAP",
+  "data": "data",
+  "rom": {"name": "Pokemon Snap (USA)", "sha1": "edc7c49cc568c045fe48be0d18011c30f393cbaf", "size": 16777216},
+  "system": "POKEMONSNAP",
+  "minui_tag": "SNAP"
+}
