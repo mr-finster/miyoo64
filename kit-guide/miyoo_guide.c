@@ -905,8 +905,7 @@ again:
                 if(k==SDLK_ESCAPE||k==SDLK_q||k==SDLK_LCTRL){result=2;running=0;break;}
 #if !defined(MIYOO)
                 if(count && k==SDLK_LALT && p[selected].automatic && getenv("GUIDE_HOST_IMAGE_PREVIEW")) {
-                    static const char *const msg[]={"Device required for image generation.","Bilderzeugung benötigt das Gerät.","Appareil requis pour les images.","Se necesita el dispositivo para imágenes."};
-                    ui_notice(surface,f,gs(GS_IMAGE_TITLE),msg[guide_language],gs(GS_CONFIRM));show();
+                    ui_notice(surface,f,gs(GS_IMAGE_TITLE),gs(GS_IMAGE_DEVICE),gs(GS_CONFIRM));show();
                     int ack=0;while(!ack){SDL_Event preview_event;if(close_requested&&close_requested()){result=2;running=0;break;}
                         while(SDL_PollEvent(&preview_event)){if(preview_event.type==SDL_QUIT){result=-1;running=0;ack=1;break;}
                             if(preview_event.type==SDL_KEYUP&&key)key(preview_event.key.keysym.sym,0);
@@ -932,9 +931,7 @@ again:
 #if !defined(MIYOO)
             if(count && p[selected].automatic && getenv("GUIDE_HOST_IMAGE_PREVIEW"))extra=gs(GS_IMAGE_PREVIEW);
 #endif
-            if(count && port_image_action){static const char *const label[]={"Y: Add images","Y: Bilder ergaenzen","Y: Ajouter images","Y: Anadir imagenes"};
-              extra=label[guide_language];
-            }
+            if(count && port_image_action)extra=gs(GS_IMAGE_ADD_KEY);
             ui_footer(surface,f,count?gs(GS_CHOOSE_KEYS):gs(GS_CHOOSE_EMPTY_KEYS),extra);
             show();dirty=0;}
             if(running)SDL_Delay(15);

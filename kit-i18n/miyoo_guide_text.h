@@ -1,7 +1,7 @@
 #ifndef GUIDE_STRINGS_H
 #define GUIDE_STRINGS_H
 #include "miyoo_i18n.h"
-enum { GS_ALL,GS_OPEN,GS_BUILD,GS_EXPERT,GS_EXPLORER,GS_DISCOVER,GS_HINT,GS_SOLUTION,GS_NO_HINT,GS_EMPTY,GS_LIST,GS_DETAIL,GS_DETAIL_HINT,GS_ERROR,GS_FILTER,GS_CHOOSE,GS_CHOOSE_KEYS,GS_SWITCH,GS_SWITCH_SHORT,GS_NO_GUIDES,GS_FILTER_KEYS,GS_FILTER_EXTRA,GS_IMAGE_TITLE,GS_CONFIRM,GS_IMAGE_PREVIEW,GS_GROUPS,GS_CHOOSE_EMPTY_KEYS,GS_FILTER_SHORT,GS_COMPLETED,GS_SHOW_ALL,GS_AUTOMATIC,GS_MANUAL,GS_MANUAL_CHECK,GS_GENERATE_IMAGES,GS_CREATING_IMAGES,GS_IMAGE_DECIDE,GS_IMAGES_ADDED,GS_IMAGES_PRESENT,GS_IMAGES_NO_ROM,GS_IMAGES_WRONG_ROM,GS_IMAGES_NO_SHA,GS_IMAGES_NO_TOOL,GS_IMAGES_FAILED,GS_COUNT };
+enum { GS_ALL,GS_OPEN,GS_BUILD,GS_EXPERT,GS_EXPLORER,GS_DISCOVER,GS_HINT,GS_SOLUTION,GS_NO_HINT,GS_EMPTY,GS_LIST,GS_DETAIL,GS_DETAIL_HINT,GS_ERROR,GS_FILTER,GS_CHOOSE,GS_CHOOSE_KEYS,GS_SWITCH,GS_SWITCH_SHORT,GS_NO_GUIDES,GS_FILTER_KEYS,GS_FILTER_EXTRA,GS_IMAGE_TITLE,GS_CONFIRM,GS_IMAGE_PREVIEW,GS_GROUPS,GS_CHOOSE_EMPTY_KEYS,GS_FILTER_SHORT,GS_COMPLETED,GS_SHOW_ALL,GS_AUTOMATIC,GS_MANUAL,GS_MANUAL_CHECK,GS_GENERATE_IMAGES,GS_CREATING_IMAGES,GS_IMAGE_DECIDE,GS_IMAGES_ADDED,GS_IMAGES_PRESENT,GS_IMAGES_NO_ROM,GS_IMAGES_WRONG_ROM,GS_IMAGES_NO_SHA,GS_IMAGES_NO_TOOL,GS_IMAGES_FAILED,GS_IMAGE_DEVICE,GS_IMAGE_ADD_KEY,GS_COUNT };
 static const char *const guide_strings[GS_COUNT][4]={
  [GS_IMAGES_ADDED]={"Images added.","Bilder ergänzt.","Images ajoutées.","Imágenes añadidas."},
  [GS_IMAGES_PRESENT]={"Images already present.","Bilder bereits vorhanden.","Images déjà présentes.","Imágenes ya presentes."},
@@ -10,6 +10,8 @@ static const char *const guide_strings[GS_COUNT][4]={
  [GS_IMAGES_NO_SHA]={"sha256sum unavailable.","sha256sum fehlt.","sha256sum absent.","Falta sha256sum."},
  [GS_IMAGES_NO_TOOL]={"Converter missing or not executable.","Konverter fehlt oder ist nicht ausführbar.","Convertisseur absent.","Falta el conversor."},
  [GS_IMAGES_FAILED]={"Image generation failed or incomplete.","Bilderzeugung fehlgeschlagen oder unvollständig.","Génération échouée ou incomplète.","Generación fallida o incompleta."},
+ [GS_IMAGE_DEVICE]={"Device required for image generation.","Bilderzeugung benötigt das Gerät.","Appareil requis pour les images.","Se necesita el dispositivo para imágenes."},
+ [GS_IMAGE_ADD_KEY]={"Y: Add images","Y: Bilder ergänzen","Y: Ajouter des images","Y: Añadir imágenes"},
  [GS_IMAGE_DECIDE]={"A: Generate   B: Cancel","A: Erstellen   B: Abbrechen","A: Créer   B: Annuler","A: Crear   B: Cancelar"},
  [GS_GENERATE_IMAGES]={"Add ROM images","ROM-Bilder ergänzen","Ajouter les images ROM","Añadir imágenes ROM"},
  [GS_CREATING_IMAGES]={"Creating images...","Bilder werden erstellt...","Création des images...","Creando imágenes..."},
