@@ -1,0 +1,13 @@
+{
+  "id": "q64",
+  "title": "Quest 64",
+  "folder": "Quest64",
+  "exe": "quest64",
+  "files": ["quest64"],
+  "icon": "icon.png",
+  "env": "Q64",
+  "data": "data",
+  "rom": {"name": "Quest 64 (USA)", "sha1": "91b96e938c6d91699057fad91d726ee5a23ce33a", "size": 16777216},
+  "system": "QUEST64",
+  "minui_tag": "Q64"
+}
