@@ -1,0 +1,818 @@
+diff --git a/doom64/audio.c b/doom64/audio.c
+index c8c8c35..358d3b2 100644
+--- a/doom64/audio.c
++++ b/doom64/audio.c
+@@ -312,6 +312,20 @@ void amCreateAudioMgr(ALSynConfig *config, WessConfig *wessconfig) // 8002E610
+ 
+ 	osCreateMesgQueue(&audDMAMessageQ, audDMAMessageBuf, wess_driver_num_dma_messages);
+ 
++#ifdef PORT
++	{
++		extern int printf(const char *, ...);
++		extern int hh_dbg_env(const char *name);
++		if (hh_dbg_env("D64_AUDCHK"))
++		for (i = 0; i < NUM_OUTPUT_BUFFERS; i++)
++			printf("[audchk] out %d: %p + %d\n", i, (void *)__am.audioInfo[i]->data, maxFrameSize << 2);
++		if (hh_dbg_env("D64_AUDCHK"))
++		for (i = 0; i < NUM_ACMD_LISTS; i++)
++			printf("[audchk] acmd %d: %p + %d\n", i, (void *)__am.ACMDList[i], (int)(wessconfig->maxACMDSize * sizeof(Acmd)));
++		if (hh_dbg_env("D64_AUDCHK"))
++		printf("[audchk] dma buffers %p .. %p, frame %d..%d\n", (void *)dmaBuffs[0].ptr, (void *)dmaBuffs[wess_driver_num_dma_buffers - 1].ptr, minFrameSize, maxFrameSize);
++	}
++#endif
+ 	alInit(&__am.g, config);
+ }
+ 
+@@ -322,6 +336,9 @@ OSTask * wess_work(void) // 8002EB2C
+ 	if (init_completed == 0)
+ 		return (OSTask *)NULL;
+ 
++#ifdef PORT
++	curAcmdList = buf; /* the list belongs to the output buffer (audio.h) */
++#endif
+ 	validTask = __amHandleFrameMsg(__am.audioInfo[buf]);
+ 
+ 	lastInfo = __am.audioInfo[buf];
+@@ -330,12 +347,49 @@ OSTask * wess_work(void) // 8002EB2C
+ 	if (buf == NUM_OUTPUT_BUFFERS)
+ 		buf = 0;
+ 
++#ifndef PORT
+ 	if (validTask)
+ 		curAcmdList ^= 1; /* swap which acmd list you use each frame */
++#endif
+ 
+ 	return validTask;
+ }
+ 
++#ifdef PORT
++/* The audio test counters (hh_plat.c prints them at D64_EXIT_AT): buffers handed to the AI whose audio task had not
++ * run since the buffer's frame was built -- the AI then plays what the buffer held four frames before (a stutter). */
++unsigned int wess_port_aud_frames, wess_port_aud_stale;
++static unsigned char wess_port_ran[NUM_OUTPUT_BUFFERS];
++static int wess_port_index(const AudioInfo *info)
++{
++	int i;
++	for (i = 0; i < NUM_OUTPUT_BUFFERS; i++)
++		if (__am.audioInfo[i] == info)
++			return i;
++	return -1;
++}
++static void wess_port_aud_built(AudioInfo *info)
++{
++	const int i = wess_port_index(info);
++	if (i >= 0)
++		wess_port_ran[i] = 0;
++}
++static void wess_port_aud_check(AudioInfo *info)
++{
++	const int i = wess_port_index(info);
++	wess_port_aud_frames++;
++	if (i >= 0 && !wess_port_ran[i])
++		wess_port_aud_stale++;
++}
++void wess_port_task_ran(OSTask *task) /* hh_plat.c, after an audio task */
++{
++	int i;
++	for (i = 0; i < NUM_OUTPUT_BUFFERS; i++)
++		if (__am.audioInfo[i] != NULL && &__am.audioInfo[i]->task == task)
++			wess_port_ran[i] = 1;
++}
++#endif
++
+ OSTask *__amHandleFrameMsg(AudioInfo *info) // 8002EBD8
+ {
+ 	s16		*audioPtr;
+@@ -353,8 +407,14 @@ OSTask *__amHandleFrameMsg(AudioInfo *info) // 8002EBD8
+ 	/* lastInfo->data is the buffer used in the last audio frame. It should be full. */
+ 	if (lastInfo)
+ 	{
++#ifdef PORT
++		wess_port_aud_check(lastInfo);
++#endif
+ 		osAiSetNextBuffer(lastInfo->data, lastInfo->frameSamples << 2);
+ 	}
++#ifdef PORT
++	wess_port_aud_built(info);
++#endif
+ 
+ 	/* calculate how many samples needed for this frame to keep the DAC full */
+ 	/* this will vary slightly frame to frame, must recalculate every frame */
+@@ -370,8 +430,22 @@ OSTask *__amHandleFrameMsg(AudioInfo *info) // 8002EBD8
+ 	if (info->frameSamples < minFrameSize)
+ 		info->frameSamples = minFrameSize;
+ 
++#ifdef PORT
++	{ extern void hh_d64_audchk(const char *); hh_d64_audchk("the game, before alAudioFrame"); }
++#endif
+ 	cmdp = alAudioFrame(__am.ACMDList[curAcmdList], &cmdLen, audioPtr, info->frameSamples);
++#ifdef PORT
++	{ extern void hh_d64_audchk(const char *); hh_d64_audchk("the game, after alAudioFrame"); }
++#endif
+ 
++#ifdef PORT
++	{
++		extern int printf(const char *, ...);
++		static int n;
++		if ((info->frameSamples > maxFrameSize || maxRSPCmds < cmdLen) && n++ < 20)
++			printf("[audio] frame %d samples (max %d), %d commands (max %d), ai left %d\n", info->frameSamples, maxFrameSize, cmdLen, maxRSPCmds, samplesLeft);
++	}
++#endif
+ 	if (maxRSPCmds < cmdLen)
+ 	{
+ 		wess_error_callback("MAXRSPCMDS", 0, 0);
+@@ -464,6 +538,9 @@ s32 __amDMA(s32 addr, s32 len, void *state) // 8002ED74
+ 	dmaPtr->startAddr = addr;
+ 	dmaPtr->lastFrame = audFrameCt;  /* mark it */
+ 
++#ifdef PORT
++	{ extern void hh_d64_audchk(const char *); hh_d64_audchk("__amDMA, before its DMA"); }
++#endif
+ 	osPiStartDma(&audDMAIOMesgBuf[nextDMA++], OS_MESG_PRI_HIGH, OS_READ,
+ 		(u32)addr, foundBuffer, wess_driver_dma_buffer_length, &audDMAMessageQ);
+ 
+diff --git a/doom64/audio.h b/doom64/audio.h
+index a925b6b..5508b68 100644
+--- a/doom64/audio.h
++++ b/doom64/audio.h
+@@ -21,8 +21,21 @@ typedef struct AudioInfo_s
+     OSTask      task;           /* scheduler structure */
+ } AudioInfo;
+ 
++#ifdef PORT
++/* A command list per output buffer, four of them. The N64 yields a graphics task for the audio task (osSpTaskYield),
++ * so the audio task of a frame always runs before its list is built again two frames on. hh runs it only once the
++ * graphics task is done, and a graphics task spread over several retraces (hh_os.c BK_RSPYIELD, a paced run: the
++ * device) let the ticker build two frames more first: the pending task then ran the half-rewritten list, and its
++ * stale reverb saves landed past the delay line in the voices' filters (TEST1's crash in alAuxBusPull). With the
++ * task queue two deep (sys_msgque_vbi4) at most two tasks wait; the fourth buffer is never one of them.
++ * TEST8: hh yields the graphics task for the audio task now too (hh_os.c osSpTaskYield), as the N64 does; the four
++ * lists stay (a margin, and the same memory layout). */
++#define    NUM_ACMD_LISTS 4
++#define    NUM_OUTPUT_BUFFERS 4
++#else
+ #define    NUM_ACMD_LISTS 2
+ #define    NUM_OUTPUT_BUFFERS 3
++#endif
+ 
+ typedef struct
+ {
+diff --git a/doom64/audio_heap.c b/doom64/audio_heap.c
+index 63af53d..9edd81c 100644
+--- a/doom64/audio_heap.c
++++ b/doom64/audio_heap.c
+@@ -2,5 +2,9 @@
+ #include <ultra64.h>
+ #include "i_main.h"
+ 
++#ifdef PORT
++#define AUDIO_HEAP_SIZE	(0x44800 + 0x20000) /* room for the two more command lists and output buffer (audio.h) */
++#else
+ #define AUDIO_HEAP_SIZE	(0x44800)
++#endif
+ u64 audio_heap[AUDIO_HEAP_SIZE / sizeof(u64)];//80325800
+diff --git a/doom64/d_main.c b/doom64/d_main.c
+index 2f7fe81..3b251dd 100644
+--- a/doom64/d_main.c
++++ b/doom64/d_main.c
+@@ -22,6 +22,12 @@ void D_DoomMain(void) // 800027C0
+ {
+     int exit;
+ 
++#ifdef PORT
++    { /* the Options menus' settings from the last session (hh_d64_settings.c): before S_Init sets the volumes */
++        extern void hh_d64_settings_load(void);
++        hh_d64_settings_load();
++    }
++#endif
+     I_Init();
+     Z_Init();
+     W_Init();
+@@ -35,6 +41,27 @@ void D_DoomMain(void) // 800027C0
+     ticbuttons[0] = 0;
+     oldticbuttons[0] = 0;
+ 
++#ifdef PORT
++    { /* tests: D64_WARP=<map> starts that map on Hurt Me Plenty, past the title and menus */
++        extern char *getenv(const char *);
++        extern int atoi(const char *);
++        char *w = getenv("D64_WARP");
++        if (getenv("D64_FEATURES") != NULL) /* tests: the Features menu unlocked (the N64 reference: GameShark 8005A7D3 0001) */
++            FeaturesUnlocked = true;
++        if (w != NULL && atoi(w) > 0) {
++            /* as the menu's New Game with a Controller Pak: the game note opened (made if missing), so the
++             * intermission offers to save the password to it */
++            if (I_CheckControllerPak() == 0) {
++                if (I_ReadPakFile() != 0)
++                    I_CreatePakFile();
++                if (Pak_Data) { Z_Free(Pak_Data); Pak_Data = NULL; }
++                EnableExpPak = 1;
++            }
++            G_InitNew(sk_medium, atoi(w), ga_nothing);
++            G_RunGame();
++        }
++    }
++#endif
+     D_SplashScreen();
+ 
+     while(true)
+@@ -174,7 +201,13 @@ int MiniLoop(void(*start)(void), void(*stop)(),
+         {
+             if (demoplayback)
+             {
++#ifdef PORT
++                /* PORT: START too, as the N64's code (80002A90: lui 0xff3f, a mask with PAD_START): START during the
++                 * title demo opens the menu at once; the decompilation's mask (0xef3f0000) left it out */
++                if (buttons & (ALL_JPAD|ALL_BUTTONS|PAD_START))
++#else
+                 if (buttons & (ALL_JPAD|ALL_BUTTONS))
++#endif
+                 {
+                     exit = ga_exit;
+                     break;
+diff --git a/doom64/doomdef.h b/doom64/doomdef.h
+index d343034..f9ae21f 100644
+--- a/doom64/doomdef.h
++++ b/doom64/doomdef.h
+@@ -31,7 +31,12 @@ extern u32 cfb[2][SCREEN_WD*SCREEN_HT]; // 8036A000
+ /* Fixes and Version Update Here*/
+ 
+ // NEWS Updates
++#ifdef PORT
++/* the N64 1.0 has four skills: no fifth "Nightmare!" in the skill menu, and passwords as the cartridge makes them */
++#define ENABLE_NIGHTMARE    0
++#else
+ #define ENABLE_NIGHTMARE    1       // Originally Activated in the project [GEC] Master Edition.
++#endif
+ 
+ // FIXES
+ #define FIX_LINEDEFS_DELETION   1   // Fixes for the 'linedef deletion' bug. From PsyDoom
+@@ -58,7 +63,12 @@ extern u32 cfb[2][SCREEN_WD*SCREEN_HT]; // 8036A000
+ #define	NULL	0
+ #endif
+ 
++#ifdef PORT
++#include <stdarg.h>
++int D_vsprintf(char *string, const char *format, va_list argptr);
++#else
+ int D_vsprintf(char *string, const char *format, int *argptr);
++#endif
+ 
+ /* c_convert.c  */
+ void LightGetHSV(int r,int g,int b,int *h,int *s,int *v); // 800020BC
+@@ -572,7 +582,8 @@ fixed_t FixedDiv2(fixed_t a, fixed_t b);
+ //extern fixed_t FixedMul2 (fixed_t a, fixed_t b);// ASM MIPS CODE
+ //extern fixed_t FixedDiv3 (fixed_t a, fixed_t b);// ASM MIPS CODE
+ 
+-#ifdef __BIG_ENDIAN__
++#if defined(__BIG_ENDIAN__) || defined(PORT) /* PORT: a little-endian host reads the WAD as it is */
++#undef __BIG_ENDIAN__
+ #define __BIG_ENDIAN__
+ #endif
+ 
+diff --git a/doom64/f_main.c b/doom64/f_main.c
+index f50b7cf..2bf23fb 100644
+--- a/doom64/f_main.c
++++ b/doom64/f_main.c
+@@ -935,6 +935,12 @@ void BufferedDrawSprite(int type, state_t *state, int rotframe, int color, int x
+ 
+     y1 = (ypos - yoffs) << 2;
+ 
++#ifdef PORT
++    /* PORT: the tile count starts at 0, as the N64's code sets it; the decompilation left it unset, and built -O2 it
++     * held a leftover: the automap with a demon key (the artifacts drawn at its corner) wrote texture rectangles
++     * until the display list ran off the zone heap (MAP13, segfault) */
++    tilecnt = 0;
++#endif
+     if (tiles > 0)
+     {
+         do
+diff --git a/doom64/i_main.c b/doom64/i_main.c
+index b798d48..b0c6efc 100644
+--- a/doom64/i_main.c
++++ b/doom64/i_main.c
+@@ -10,6 +10,13 @@
+ // text for debug
+ #include "graph.h"
+ 
++#ifdef PORT
++/* the waits for the ticker thread (gamepad_system_busy): a yield lets the ticker run only once a retrace has come,
++ * and nothing makes one come while this thread stays runnable without the N64's clock: sleep to the next retrace */
++void hh_yield_vi(void);
++#define osYieldThread() hh_yield_vi()
++#endif
++
+ /*
+  * Symbol genererated by "makerom" to indicate the end of the code segment
+  * in virtual (and physical) memory
+@@ -252,9 +259,13 @@ void I_IdleGameThread(void *arg) // 8000567C
+     osSetThreadPri(&idle_thread, (OSPri)OS_PRIORITY_IDLE);
+ 
+     /* Idle loop... */
++#ifdef PORT
++    hh_idle_forever(); /* the kernel loop idles (hh_os.c) */
++#else
+     do {
+         osYieldThread();
+     } while(TRUE);
++#endif
+ }
+ 
+ void I_Main(void *arg) // 80005710
+@@ -558,10 +569,12 @@ void I_Init(void) // 80005C50
+     D_memset(cfb, 0, ((SCREEN_WD*SCREEN_HT)*sizeof(u32))*2);
+     osViSwapBuffer(cfb);
+ 
++#ifndef PORT /* a spin on the VI register: the swap shows at the next retrace, which this thread's spin would block */
+     if (osViGetCurrentFramebuffer() != cfb) {
+ 		do {
+ 		} while (osViGetCurrentFramebuffer() != cfb);
+ 	}
++#endif
+ 
+     osViBlack(FALSE);
+ 
+@@ -632,7 +645,20 @@ typedef struct
+ 
+ int I_GetControllerData(void) // 800060D0
+ {
++#ifdef PORT
++    /* the word as the N64 reads it: buttons, stick x, stick y */
++    {
++        int v = (gamepad_data->button << 16) | ((u8)gamepad_data->stick_x << 8) | (u8)gamepad_data->stick_y;
++        extern int hh_dbg_env(const char *name);
++        extern int printf(const char *, ...);
++        static int last;
++        if (v != last && hh_dbg_env("D64_PADLOG")) printf("[pad] %08x\n", v);
++        last = v;
++        return v;
++    }
++#else
+     return ((pad_t*)gamepad_data)->pad_data;
++#endif
+ }
+ 
+ void I_CheckGFX(void) // 800060E8
+@@ -793,6 +819,12 @@ void I_DrawFrame(void)  // 80006570
+ 
+ void I_GetScreenGrab(void) // 800066C0
+ {
++#ifdef PORT
++    /* the renderer draws into its own buffer, not cfb: the last picture into both, for the wipes that read it */
++    extern void hh_d64_fb_grab(u32 *dst0, u32 *dst1);
++    hh_d64_fb_grab(cfb[0], cfb[1]);
++    return;
++#endif
+     if ((SystemTickerStatus & ~32) || (sys_msgque_vbi3.validCount != 0)) {
+         osRecvMesg(&sys_msgque_vbi2, (OSMesg *)0, OS_MESG_BLOCK);
+         osJamMesg(&sys_msgque_vbi2, (OSMesg)VID_MSG_KICKSTART, OS_MESG_NOBLOCK);
+@@ -846,6 +878,28 @@ void I_WIPE_MeltScreen(void) // 80006964
+     I_GetScreenGrab();
+     D_memcpy(&cfb[vid_side][0], &cfb[vid_side ^ 1][0], (SCREEN_WD*SCREEN_HT)*sizeof(u32));
+ 
++#ifdef PORT
++    /* PORT: the RDP draws each melt frame over cfb[vid_side] (the picture two swaps back), blending the last picture
++     * (cfb[vid_side ^ 1]) in 2-row strips moved down by yscroll/4 with a red tint (below). The renderer keeps no colour
++     * buffer between frames and its combiner has no TEXEL0 + PRIM, so the strips are blended here as the RDP blends
++     * them (hh_d64_melt_strips) and the frame shows that picture (hh_d64_fb_preload: the frame starts from it). */
++    {
++        extern void hh_d64_melt_strips(u32 *dst, const u32 *src, int yscroll);
++        extern void hh_d64_fb_preload(u32 *src);
++        yscroll = 1;
++        while (true)
++        {
++            D_memcpy(fb, &cfb[vid_side ^ 1][0], (SCREEN_WD*SCREEN_HT)*sizeof(u32));
++            I_ClearFrame();
++            hh_d64_melt_strips(&cfb[vid_side][0], fb, yscroll);
++            hh_d64_fb_preload(&cfb[vid_side][0]);
++            yscroll += 2;
++            if (yscroll >= 160) break;
++            I_DrawFrame();
++        }
++        hh_d64_fb_preload(NULL); /* the last picture is not shown, as on the N64 (its list is dropped) */
++    }
++#else
+     yscroll = 1;
+     while( true )
+     {
+@@ -903,6 +957,7 @@ void I_WIPE_MeltScreen(void) // 80006964
+         I_DrawFrame();
+     }
+ 
++#endif
+     Z_Free(fb);
+     I_WIPE_FadeOutScreen();
+ }
+diff --git a/doom64/m_main.c b/doom64/m_main.c
+index d883867..f2d9d1c 100644
+--- a/doom64/m_main.c
++++ b/doom64/m_main.c
+@@ -196,7 +196,13 @@ menuitem_t Menu_CreateNote[3] = // 8005AB40
+ 
+ //#define MAXFEATURES 5
+ //#define MAXFEATURES 9
++#ifdef PORT
++/* the N64 1.0's Features menu: these five (the reference, Features unlocked); DOOM64-RE's seven more (SECURITY KEYS ..
++ * FILTER) are the PC remaster's and GEC's */
++#define MAXFEATURES 5
++#else
+ #define MAXFEATURES 12
++#endif
+ menuitem_t Menu_Features[MAXFEATURES] = // 8005AB64
+ {
+     { 23, 40, 50},      // WARP TO LEVEL
+@@ -204,6 +210,7 @@ menuitem_t Menu_Features[MAXFEATURES] = // 8005AB64
+     { 25, 40, 70},      // HEALTH BOOST
+     { 27, 40, 80},      // WEAPONS
+     { 37, 40, 90},      // MAP EVERYTHING
++#ifndef PORT
+     //
+     { 26, 40, 100},      // SECURITY KEYS
+     { 31, 40, 110},      // WALL BLOCKING
+@@ -213,6 +220,7 @@ menuitem_t Menu_Features[MAXFEATURES] = // 8005AB64
+     { 48, 40, 140},      // COLORS [GEC] NEW CHEAT CODE
+     { 49, 40, 150},      // FULL BRIGHT [GEC] NEW CHEAT CODE
+     { 50, 40, 160},      // FILTER [GEC] NEW CHEAT CODE
++#endif
+ 
+     // no usados
+ //#define M_TXT26 "SECURITY KEYS"
+@@ -276,6 +284,15 @@ int ActualConfiguration[13] = // 8005A840
+     PAD_L_TRIG, PAD_R_TRIG, PAD_A, PAD_B
+ };
+ 
++#ifdef PORT
++#define PORT_PADCFG(lpos) ActualConfiguration[(lpos) - 1] /* the N64's TempConfiguration[lpos + 12] (see M_ControlPadTicker) */
++/* the Options sub-menus: the port keeps their settings (hh_d64_settings.c) */
++#define PORT_SAVED_NOTE() ST_Message(88, 214, "SETTINGS ARE SAVED", text_alpha | 0xa0a0a000)
++#else
++#define PORT_PADCFG(lpos) TempConfiguration[(lpos) + 12]
++#define PORT_SAVED_NOTE()
++#endif
++
+ int DefaultConfiguration[5][13] = // 8005A840
+ {
+     // Default 1
+@@ -997,7 +1014,11 @@ int M_MenuTicker(void) // 80007E0C
+                         enable_messages = true;
+                         enable_statusbar = true;
+ 
++#ifdef PORT
++                        brightness = 100; /* the port's first-start value (hh_d64_settings.c): the N64's 0 is too dark on the Mini */
++#else
+                         brightness = 0;
++#endif
+                         I_MoveDisplay(0,0);
+                         P_RefreshBrightness();
+                         return ga_nothing;
+@@ -1661,6 +1682,7 @@ void M_VolumeDrawer(void) // 800095B4
+ 
+     ST_DrawSymbol(102, 120, 68, text_alpha | 0xffffff00);
+     ST_DrawSymbol(SfxVolume + 103, 120, 69, text_alpha | 0xffffff00);
++    PORT_SAVED_NOTE();
+ }
+ 
+ void M_ControlStickDrawer(void) // 80009738
+@@ -1682,6 +1704,7 @@ void M_ControlStickDrawer(void) // 80009738
+ 
+     ST_DrawSymbol(102,110,68,text_alpha | 0xffffff00);
+     ST_DrawSymbol(M_SENSITIVITY + 103, 110, 69, text_alpha | 0xffffff00);
++    PORT_SAVED_NOTE();
+ }
+ 
+ void M_DisplayDrawer(void) // 80009884
+@@ -1729,6 +1752,7 @@ void M_DisplayDrawer(void) // 80009884
+     ST_DrawSymbol(brightness + 103, 80, 69, text_alpha | 0xffffff00);
+ 
+     ST_DrawSymbol(Menu_Display[0].x - 37, Menu_Display[cursorpos].y - 9, MenuAnimationTic + 70, text_alpha | 0xffffff00);
++    PORT_SAVED_NOTE();
+ }
+ 
+ void M_DrawBackground(int x, int y, int color, char *name) // 80009A68
+@@ -2583,7 +2607,14 @@ int M_ControlPadTicker(void) // 8000B694
+                     code = *tmpcfg++;
+                     if ((code & buttons) != 0)
+                     {
++#ifdef PORT
++                        /* the N64's [cursorpos + 12] ran past TempConfiguration into ActualConfiguration, the next
++                         * 13 words in its .data; the port's linker puts other data there (on the Mini Menu_Title and
++                         * DefaultConfiguration) */
++                        ActualConfiguration[cursorpos - 1] = code;
++#else
+                         TempConfiguration[cursorpos + 12] = code;
++#endif
+                         S_StartSound(NULL,sfx_switch2);
+                         return 0;
+                     }
+@@ -2618,7 +2649,7 @@ void M_ControlPadDrawer(void) // 8000B988
+                     tmpcfg = TempConfiguration;
+                     do
+                     {
+-                        if ((*tmpcfg & TempConfiguration[lpos + 12]) != 0) break;
++                        if ((*tmpcfg & PORT_PADCFG(lpos)) != 0) break;
+ 
+                         i += 1;
+                         tmpcfg++;
+diff --git a/doom64/m_password.c b/doom64/m_password.c
+index 73831f5..6072534 100644
+--- a/doom64/m_password.c
++++ b/doom64/m_password.c
+@@ -8,6 +8,18 @@
+ char *passwordChar = "bcdfghjklmnpqrstvwxyz0123456789?";    // 8005AC60
+ int passwordTable[10] = { 1, 8, 9, 5, 6, 2, 7, 0, 4, 3 };   // 8005AC80
+ 
++#ifdef PORT
++/* PORT: the checksums are made of 16-bit words read and written as the N64 does, big-endian, so a password is the
++ * cartridge's: "?TJL BDFW BFGV JVVB" and every password from a real Nintendo 64 work here, and the other way round.
++ * The little-endian host read them byte-swapped: a password of TEST1-4 that only checks that way is still taken. */
++#define PW_GET16(p)     ((short)(((p)[0] << 8) | (p)[1]))
++#define PW_SET16(p, v)  ((p)[0] = (byte)((unsigned)(v) >> 8), (p)[1] = (byte)(v))
++#define PW_GET16LE(p)   ((short)(((p)[1] << 8) | (p)[0]))
++#else
++#define PW_GET16(p)     (*(short*)(p))
++#define PW_SET16(p, v)  (*(short*)(p) = (v))
++#endif
++
+ char *hectic_demo = "rvnh3ct1cd3m0???"; // 8005ACA8
+ boolean run_hectic_demo = false;        // 8005A7A0
+ 
+@@ -152,12 +164,12 @@ void M_EncodePassword(byte *buff) // 8000BC10
+     }
+     #endif // ENABLE_NIGHTMARE
+ 
+-    decodebit[0] = (*(short*)&encode[0]);
+-    decodebit[1] = (*(short*)&encode[2]);
+-    decodebit[2] = (*(short*)&encode[4]);
++    decodebit[0] = PW_GET16(&encode[0]);
++    decodebit[1] = PW_GET16(&encode[2]);
++    decodebit[2] = PW_GET16(&encode[4]);
+ 
+-    *(short*)&encode[6] = (~(decodebit[0] + decodebit[1] + decodebit[2]));
+-    *(short*)&encode[8] = (~(decodebit[0] ^ decodebit[1] ^ decodebit[2]));
++    PW_SET16(&encode[6], (~(decodebit[0] + decodebit[1] + decodebit[2])));
++    PW_SET16(&encode[8], (~(decodebit[0] ^ decodebit[1] ^ decodebit[2])));
+ 
+     for(i = 0; i < 10; i++)
+     {
+@@ -292,13 +304,23 @@ int M_DecodePassword(byte *inbuff, int *levelnum, int *skill, player_t *player)
+     // Verify Decoded Password
+     //
+ 
+-    xbit1 = *(short*)&decode[0];
+-    xbit2 = *(short*)&decode[2];
+-    xbit3 = *(short*)&decode[4];
++    xbit1 = PW_GET16(&decode[0]);
++    xbit2 = PW_GET16(&decode[2]);
++    xbit3 = PW_GET16(&decode[4]);
+ 
+     x = ((~((xbit1 + xbit2) + xbit3) << 16) >> 16);
+-    y = *(short*)&decode[6];
++    y = PW_GET16(&decode[6]);
+ 
++#ifdef PORT
++    if ((x != y) || ((short)((~(xbit1 ^ (xbit2 ^ xbit3)) << 16) >> 16) != PW_GET16(&decode[8])))
++    {
++        /* a password of TEST1-4 (checksums byte-swapped) */
++        short l1 = PW_GET16LE(&decode[0]), l2 = PW_GET16LE(&decode[2]), l3 = PW_GET16LE(&decode[4]);
++        if ((short)((~((l1 + l2) + l3) << 16) >> 16) != PW_GET16LE(&decode[6]) ||
++            (short)((~(l1 ^ (l2 ^ l3)) << 16) >> 16) != PW_GET16LE(&decode[8]))
++            return false;
++    }
++#else
+     if(x != y)
+     {
+         return false;
+@@ -311,6 +333,7 @@ int M_DecodePassword(byte *inbuff, int *levelnum, int *skill, player_t *player)
+     {
+         return false;
+     }
++#endif
+ 
+     //
+     // Get Map
+diff --git a/doom64/p_enemy.c b/doom64/p_enemy.c
+index acb9f37..81f826f 100644
+--- a/doom64/p_enemy.c
++++ b/doom64/p_enemy.c
+@@ -1464,6 +1464,9 @@ void A_RectMissile(mobj_t* actor) // 80012B1C
+     if(!actor->target)
+         return;
+ 
++#ifdef PORT
++    count = 0; /* PORT: unset in the decompilation; the Mother Demon's homing missiles are counted from 0 (at most 9) */
++#endif
+     A_FaceTarget(actor);
+     for(mo = mobjhead.next; mo != &mobjhead; mo = mo->next)
+     {
+diff --git a/doom64/p_tick.c b/doom64/p_tick.c
+index 9b7b9e0..6d3796a 100644
+--- a/doom64/p_tick.c
++++ b/doom64/p_tick.c
+@@ -223,6 +223,27 @@ int P_Ticker (void)//80021A00
+ 
+ 	gameaction = ga_nothing;
+ 
++#ifdef PORT
++	{   /* D64_ENDLEVEL=<vi>[:<map>] (tests: the intermission, its password and the Controller Pak save; with a map, the
++	     * exit to it, e.g. 34 for the finale): the map's exit is used at that retrace, as its exit switch would
++	     * (P_ExitLevel, P_SecretExitLevel) */
++	    extern unsigned int hh_vicount;
++	    extern char *getenv(const char *);
++	    extern int atoi(const char *);
++	    extern char *strchr(const char *, int);
++	    static int endvi = -1, endmap;
++	    if (endvi < 0) {
++	        const char *e = getenv("D64_ENDLEVEL");
++	        endvi = e ? atoi(e) : 0;
++	        endmap = (e && strchr(e, ':')) ? atoi(strchr(e, ':') + 1) : 0;
++	    }
++	    if (endvi > 0 && hh_vicount >= (unsigned)endvi) {
++	        endvi = 0;
++	        if (endmap > 0) P_SecretExitLevel(endmap); else P_ExitLevel();
++	    }
++	}
++#endif
++
+ 	//
+ 	// check for pause and cheats
+ 	//
+@@ -310,9 +331,21 @@ extern void T_FadeInBrightness(fadebright_t *fb);
+ extern int start_time;  // 80063390
+ extern int end_time;    // 80063394
+ 
++#ifdef PORT
++int hh_d64_level_live; /* between P_Start and P_Stop: the map's data may be read (the test autopilot, hh_d64_auto.c) */
++#endif
++
+ void P_Start (void) // 80021C50
+ {
+     fadebright_t *fb;
++#ifdef PORT
++    hh_d64_level_live = 1;
++    {   /* the console's level line (tests pair frames with the N64 reference from it) */
++        extern unsigned int hh_vicount;
++        extern int printf(const char *, ...);
++        printf("[level] MAP%02d start: vi %u skill %d\n", gamemap, hh_vicount, (int)gameskill);
++    }
++#endif
+ 
+     DrawerStatus = 1;
+ 
+@@ -344,6 +377,9 @@ void P_Start (void) // 80021C50
+ 
+ void P_Stop (int exit) // 80021D58
+ {
++#ifdef PORT
++    hh_d64_level_live = 0;
++#endif
+     /* [d64] stop plasma buzz */
+ 	S_StopSound(0, sfx_electric);
+ 
+diff --git a/doom64/r_data.c b/doom64/r_data.c
+index 04b05e9..54fa1df 100644
+--- a/doom64/r_data.c
++++ b/doom64/r_data.c
+@@ -37,11 +37,28 @@ void R_InitData (void) // 80023180
+     int i;
+     int val;
+ 
++#ifdef PORT
++    /* PORT: val starts at 0, as in the N64's code (80023180: move s1,zero); the decompilation left it unset. Built
++     * -O2 for the Miyoo it held whatever its register had, and the whole sine table came out shifted: finesine[0] no
++     * longer 0, so R_RenderPlayerView's pitch matrix tipped the camera up at the ceiling while the BSP's view-cone
++     * checks (R_CheckBBox, R_AddLine) culled for a level camera turned the wrong way (MAP01's start, ANG180: viewsin
++     * 29566, viewcos 58730 instead of 0, -65536): no walls or floors, only the ceiling and the sky (TEST3). And the
++     * N64's own sinf (libultra's polynomial, hh_doom64.c): the table is then the N64's to the bit (compared with an
++     * N64's RAM; the C library's sinf differs in 3 of the 10240 entries). */
++    extern float hh_ultra_sinf(float);
++    val = 0;
++    for(i = 0; i < (5*FINEANGLES/4); i++)
++    {
++        finesine[i] = (fixed_t) (hh_ultra_sinf((((f64) val * (f64) PI_VAL) / 8192.0)) * 65536.0);
++        val += 2;
++    }
++#else
+     for(i = 0; i < (5*FINEANGLES/4); i++)
+     {
+         finesine[i] = (fixed_t) (sinf((((f64) val * (f64) PI_VAL) / 8192.0)) * 65536.0);
+         val += 2;
+     }
++#endif
+ 
+ 	R_InitTextures();
+     R_InitSprites();
+diff --git a/doom64/s_sound.c b/doom64/s_sound.c
+index 00f71f6..4f6b712 100644
+--- a/doom64/s_sound.c
++++ b/doom64/s_sound.c
+@@ -3,7 +3,11 @@
+ #include "p_local.h"
+ #include "r_local.h"
+ 
++#ifdef PORT
++#define AUDIO_HEAP_SIZE	(0x44800 + 0x20000) /* room for the two more command lists and output buffer (audio.h) */
++#else
+ #define AUDIO_HEAP_SIZE	(0x44800)
++#endif
+ extern u64 audio_heap[AUDIO_HEAP_SIZE / sizeof(u64)];//80325800
+ 
+ extern char _doom64_wmdSegmentRomStart[], _doom64_wmdSegmentRomEnd[];
+diff --git a/doom64/stdarg.h b/doom64/stdarg.h
+index a4e16f1..b44b59c 100644
+--- a/doom64/stdarg.h
++++ b/doom64/stdarg.h
+@@ -5,6 +5,9 @@
+  * $PSLibId: Run-time Library Release 4.6$
+  */
+ 
++#ifdef PORT
++#include_next <stdarg.h>
++#else
+ #ifndef _STDARG_H
+ #define _STDARG_H
+ 
+@@ -25,3 +28,4 @@
+ typedef void *va_list;
+ 
+ #endif /* _STDARG_H */
++#endif /* PORT */
+diff --git a/doom64/vsprintf.c b/doom64/vsprintf.c
+index a9a41f2..fc85a0f 100644
+--- a/doom64/vsprintf.c
++++ b/doom64/vsprintf.c
+@@ -8,6 +8,15 @@ int mystrlen(char *string) // 80001CE8
+   return rc;
+ }
+ 
++#ifdef PORT
++#include <stdarg.h>
++/* the host's va_list is not a pointer to the stacked words: the host libc formats */
++int vsprintf(char *, const char *, va_list);
++int D_vsprintf(char *string, const char *format, va_list argptr)
++{
++  return vsprintf(string, format, argptr);
++}
++#else
+ int D_vsprintf(char *string, const char *format, int *argptr) // 80001D24
+ {
+   int len, i, div, uselong;
+@@ -121,3 +130,4 @@ int D_vsprintf(char *string, const char *format, int *argptr) // 80001D24
+ 
+   return origstring - string;
+ }
++#endif /* PORT */
+diff --git a/doom64/w_wad.c b/doom64/w_wad.c
+index 27e1ae7..af22e38 100644
+--- a/doom64/w_wad.c
++++ b/doom64/w_wad.c
+@@ -129,6 +129,11 @@ int W_CheckNumForName(char *name, int hibit1, int hibit2) // 8002C0F4 removed un
+ 	lumpinfo_t	*lump_p;
+ 
+ 	/* make the name into two integers for easy compares */
++#ifdef PORT
++	/* the masks clear the high bit of the name's first byte: the word's low byte on a little-endian host */
++	hibit1 = __builtin_bswap32(hibit1);
++	hibit2 = __builtin_bswap32(hibit2);
++#endif
+ 
+ 	*(int *)&name8[4] = 0;
+ 	*(int *)&name8[0] = 0;
+diff --git a/doom64/wessapit.c b/doom64/wessapit.c
+index 476f60e..9b88fd0 100644
+--- a/doom64/wessapit.c
++++ b/doom64/wessapit.c
+@@ -372,6 +372,11 @@ void queue_wess_seq_stoptype(unsigned long sequence_type, enum MuteRelease mrele
+ 
+ 	wess_disable();
+ 
++#ifdef PORT
++	/* PORT: with no sequence playing the release time below was put back from an unset variable: kept as it is */
++	get_millisec = wess_get_mute_release();
++#endif
++
+ 
+ 	/* search for all sequences with this number and turn them off */
+ 	nt = wess_driver_sequences;
+diff --git a/doom64/wessarc.c b/doom64/wessarc.c
+index 64a7f0d..3818ce5 100644
+--- a/doom64/wessarc.c
++++ b/doom64/wessarc.c
+@@ -134,6 +134,10 @@ short GetIntsPerSec(void) // 800353DC
+ 
+ unsigned long CalcPartsPerInt(short ips, short ppq, short qpm) // 800353E4
+ {
++#ifdef PORT
++	/* the 64-bit multiply and divides the MIPS code chains through __ll_mul/__ull_div */
++	return (u32)((((u64)(s64)qpm * (1 << 16)) * (s64)ppq / 60) / ips);
++#else
+ 	register unsigned long arg0;
+ 	register unsigned long ppi;
+ 
+@@ -150,6 +154,7 @@ unsigned long CalcPartsPerInt(short ips, short ppq, short qpm) // 800353E4
+ 	asm("move	%0,$2":"=r"(arg0) : );
+ 	asm("move	%0,$3":"=r"(ppi) : );
+     return (u32) ppi;
++#endif
+ }
+ 
+ long WessInterruptHandler(void) // 80035458

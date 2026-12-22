@@ -1,0 +1,13 @@
+{
+  "id": "doom64",
+  "title": "Doom 64",
+  "folder": "Doom64",
+  "exe": "doom64",
+  "files": ["doom64"],
+  "icon": "icon.png",
+  "env": "D64",
+  "data": "data",
+  "rom": {"name": "Doom 64 (USA) v1.0", "sha1": "799a588d73da3fcce8031026a8187da92b91c817", "size": 8388608},
+  "system": "DOOM64",
+  "minui_tag": "D64"
+}
