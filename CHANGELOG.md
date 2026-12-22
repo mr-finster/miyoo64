@@ -3,6 +3,48 @@
 Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own
 fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
+## 1.7.0 (2026-12-23: Doom 64, Mario Party 3, Mega Man 64, Pokemon Snap, Quest 64)
+
+New: five games, all first betas at version 1.0.0, which makes twenty-one. The other sixteen US zips and the six
+European (PAL) ones are the 1.6.1 zips, unchanged. The All Game Pack (`Miyoo64-all-miyoo.zip`) holds the twenty-one US
+games.
+
+All five have what the other games have: nine save states and the auto save, RESUME GAME after EXIT GAME or a power-off,
+the sleep save's seal, MENU > CONTROLS with what each button does in that game, the Mini v4 / Flip full screen and the
+Flip at 1500 MHz, sound at 48 kHz, and the launchers for Onion (Apps and Ports), MinUI, Allium, spruce and the stock OS.
+EXIT GAME shows SAVING... PLEASE WAIT while it writes. Earlier test builds of each were played on a Miyoo Mini. These
+zips were checked under the emulator from a fresh card (first start, the ROM as .z64, .v64 and .n64, a missing and a
+wrong ROM, saving, EXIT GAME, RESUME GAME, LOAD STATE, the 752x560 panel). Save states from the test builds do not load.
+The games' own saves do.
+
+- New: Doom 64 (USA ROM, version 1.0), 1.0.0, a beta (`Doom64-miyoo.zip`, `App/Doom64`). Built from Erick194's
+  [DOOM64-RE](https://github.com/Erick194/DOOM64-RE) (GPL-3.0, so the `doom-64/` folder is GPL-3.0 as well) on the
+  Pilotwings 64 port's handheld layer. All 32 maps, the menus, the text screens and the whole cast were compared against
+  the N64 game with an exact renderer (angrylion). Passwords work both ways with the cartridge's, the Controller Pak's
+  saves are kept, and the port remembers the Options, with Brightness at 100 to start with (the N64's 0 is very dark on
+  the Mini). Known: the demo behind the title is the heaviest scene and may drop below 30 fps in its busiest parts, a few
+  thin lines at wall corners, and the attract demos drift from the N64's.
+- New: Mario Party 3 (USA ROM), 1.0.0, a beta (`MarioParty3-miyoo.zip`, `App/MarioParty3`). By static recompilation of
+  the player's ROM with [N64Recomp](https://github.com/N64Recomp/N64Recomp) (MIT), as Dr. Mario 64, fed by this
+  project's own analysis of the ROM. No decompilation is used. One player against the computer's. Boards, Story Mode and
+  about ten minigames were compared against an exact N64 renderer, and two Battle Royal games ran from power on to the
+  final results on the test build. Boards scroll at 30 fps, as on the N64. Not checked: the Game Guy room, the results
+  screens and most of the minigames against the N64.
+- New: Mega Man 64 (USA ROM), 1.0.0, a beta (`MegaMan64-miyoo.zip`, `App/MegaMan64`). Static recompilation too. All 148
+  areas, Roll's weapon screens and 13 special weapons were compared against an exact N64 renderer, most of them opened
+  directly and not by playing up to them. Known: a few blue specks on one block of ice under water, a thin line down a
+  tree faced squarely, a few dots in a dark hedge. Not played through: the shop, the story fights and the ending.
+- New: Pokemon Snap (USA ROM), 1.0.0, a beta (`PokemonSnap-miyoo.zip`, `App/PokemonSnap`). Built from
+  [ethteck/pokemonsnap](https://github.com/ethteck/pokemonsnap) on the Pilotwings 64 port's handheld layer. The seven
+  courses, the camera check, Professor Oak's scoring, the report and the album, compared against the N64 game. The same
+  photo gets the same score. Known: PKMN Report > Best Shot with an empty report stops the game (the N64 stops there
+  too), and the camera check counts faster than the N64. Not checked: the gallery with photos, Rainbow Cloud's ending and
+  the credits against the N64, the signs and bonus events. No Transfer Pak and no printer kiosk.
+- New: Quest 64 (USA ROM), 1.0.0, a beta (`Quest64-miyoo.zip`, `App/Quest64`). Static recompilation too. A tour of the
+  game's maps, the four kinds of spell and the boss Solvaring were compared against an exact N64 renderer. The inns save
+  to the game's Controller Pak. Known: on one test the card took about 20 seconds to take EXIT GAME's save, which can
+  happen again. Not checked: the other bosses, the shops and most of the spells.
+
 ## 1.6.1, updated 2026-12-07 (Majora's Mask 1.0.19)
 
 Two fixes for Majora's Mask, swapped into the 1.6.1 release (`MajorasMask-miyoo.zip`, and the All Game Pack

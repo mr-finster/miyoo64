@@ -21,7 +21,7 @@ What this project adds around it:
   - no ROM-derived data in the binary or zip (a leak scan matches every file against the ROM);
   - no host paths or metadata;
   - the exact file list.
-- **Device runs.** Builds are played on a Miyoo Mini Plus. Each game writes a console log with frame timings, memory use and, on a crash, where it happened.
+- **Device runs.** Builds are played on a Miyoo Mini. Each game writes a console log with frame timings, memory use and, on a crash, where it happened.
 
 ## Working with AI
 
