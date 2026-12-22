@@ -35,6 +35,8 @@ static void guide_settings_load(const char *path,const char *id,unsigned *hidden
 static int guide_settings_save(const char *path,const char *id,unsigned hidden,int open,unsigned exclusive) {
  GuideSettings prefs;if(!guide_settings_id(id)||hidden>2147483647UL||exclusive>31||guide_settings_read(path,&prefs)<0)return -1;size_t i;
  for(i=0;i<prefs.count;i++)if(!strcmp(prefs.values[i].id,id))break;
+ if(i<prefs.count && prefs.values[i].hidden==hidden && prefs.values[i].open==!!open && prefs.values[i].exclusive==exclusive)return 0;
+ if(i==prefs.count && !hidden && !open && !exclusive)return 0;
  if(i==prefs.count){if(i==32)return -1;strcpy(prefs.values[i].id,id);prefs.count++;}
  prefs.values[i].hidden=hidden;prefs.values[i].open=open?1:0;prefs.values[i].exclusive=exclusive;
  char tmp[1024];if(snprintf(tmp,sizeof tmp,"%s.tmpXXXXXX",path)>=(int)sizeof tmp)return -1;int fd=mkstemp(tmp);if(fd<0)return -1;FILE*f=fdopen(fd,"w");if(!f){close(fd);unlink(tmp);return -1;}int ok=1;

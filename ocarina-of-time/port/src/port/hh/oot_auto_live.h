@@ -170,7 +170,7 @@ int port_guide_auto_query(void *unused,const char *id) {
  const PlayState *play=(const PlayState *)gHhMainLoop.gameState;
  if(play->msgCtx.msgMode!=MSGMODE_NONE)return -1;
  int capacity=gSaveContext.save.info.playerData.healthCapacity;
- unsigned pieces=(unsigned)gSaveContext.save.info.inventory.questItems >> 28;
+ unsigned pieces=(unsigned)gSaveContext.save.info.inventory.questItems >> QUEST_HEART_PIECE_COUNT;
  if(capacity<0x30 || capacity>0x140 || capacity%16 || pieces>3)return -1;
  int containers=(capacity-0x30)/0x10;
  for(int scene=SCENE_DEKU_TREE_BOSS;scene<=SCENE_SHADOW_TEMPLE_BOSS;scene++)

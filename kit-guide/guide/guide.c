@@ -78,11 +78,43 @@ int progress_archive(const char *path,const char *reason) {
     return 0;
 }
 
-int progress_load(Guide *g,const char *path){FILE *f=fopen(path,"r"); char *line=NULL,*v[3];size_t cap=0,i;ssize_t n;int checked[GUIDE_MAX]={0},selected=-1,seen=0,ok=0;if(!f)return errno==ENOENT?1:-1;
- n=getline(&line,&cap,f);if(n<0)goto done;if(!n||line[n-1]!='\n'||memchr(line,0,n))goto done;line[strcspn(line,"\r\n")]=0;if(!split(line,v,3)||strcmp(v[0],"GUIDE1")||strcmp(v[1],g->game)||strcmp(v[2],g->guide))goto done;
- while((n=getline(&line,&cap,f))>=0){if(!n||line[n-1]!='\n'||memchr(line,0,n))goto done;line[strcspn(line,"\r\n")]=0;if(!split(line,v,2)||!valid(v[1]))goto done;if(!strcmp(v[0],"selected")){if(seen++)goto done;for(i=0;i<g->count;i++)if(!strcmp(g->entries[i].id,v[1]))selected=(int)i;}else if(!strcmp(v[0],"checked")){for(i=0;i<g->count;i++)if(!strcmp(g->entries[i].id,v[1]))checked[i]=1;}else goto done;}
- if(ferror(f)||!seen)goto done;
- for(i=0;i<g->count;i++)g->entries[i].checked=checked[i];
- if(selected>=0)g->selected=(size_t)selected;
- ok=1;
- done: free(line); int failed=ferror(f); if(fclose(f)||failed)return -1; return ok?0:-2; }
+/* 1 missing, -1 I/O error (never replace), -2 malformed, 0 loaded. */
+int progress_load(Guide *g,const char *path) {
+    struct stat st;
+    if(lstat(path,&st))return errno==ENOENT?1:-1;
+    if(!S_ISREG(st.st_mode))return -1;
+    FILE *f=fopen(path,"r");
+    if(!f)return -1;
+    char *line=NULL,*v[3];
+    size_t cap=0;
+    ssize_t n;
+    int checked[GUIDE_MAX]={0},selected=-1,seen=0,header=0,ok=0;
+    while((n=getline(&line,&cap,f))>=0){
+        if(!n || line[n-1]!='\n' || memchr(line,0,n))goto done;
+        line[--n]=0;
+        if(n && line[n-1]=='\r')line[--n]=0;
+        if(!header){
+            if(!split(line,v,3) || strcmp(v[0],"GUIDE1") ||
+               strcmp(v[1],g->game) || strcmp(v[2],g->guide))goto done;
+            header=1;
+            continue;
+        }
+        if(!split(line,v,2) || !valid(v[1]))goto done;
+        int selection=!strcmp(v[0],"selected");
+        if(selection ? seen++ : strcmp(v[0],"checked"))goto done;
+        /* Ignore removed IDs when the guide itself has changed. */
+        for(size_t i=0;i<g->count;i++)if(!strcmp(g->entries[i].id,v[1])){
+            if(selection)selected=(int)i;
+            else checked[i]=1;
+        }
+    }
+    ok=seen && feof(f);
+done:
+    free(line);
+    int failed=ferror(f) || (!feof(f) && n<0);
+    if(fclose(f) || failed)return -1;
+    if(!ok)return -2;
+    for(size_t i=0;i<g->count;i++)g->entries[i].checked=checked[i];
+    if(selected>=0)g->selected=(size_t)selected;
+    return 0;
+}
