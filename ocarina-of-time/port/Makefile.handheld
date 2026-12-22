@@ -354,7 +354,7 @@ print-%: ; @echo '$*=$($*)'
 # OoT PAL's optional image converter is built from source with the game.
 ifeq ($(VERSION)-$(PLAT),pal-1.0-miyoo)
 all: $(BUILD_DIR)/oot-pal-image-converter
-$(BUILD_DIR)/oot-pal-image-converter: ../tools/guide-converter/converter.c
+$(BUILD_DIR)/oot-pal-image-converter: ../tools/guide-converter/converter.c ../tools/guide-converter/image_valid.h
 	@mkdir -p $(dir $@)
 	$(V)$(CC) $(MARCH) -O2 -Wall -o $@ $<
 endif

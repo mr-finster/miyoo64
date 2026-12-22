@@ -5,6 +5,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <errno.h>
+#include <sys/stat.h>
 
 static int valid(const char *s) { return *s && strspn(s,"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-.")==strlen(s); }
 static int split(char *s, char **v, int n) { int i; for(i=0;i<n;i++){ v[i]=s; if(i<n-1){s=strchr(s,'\t'); if(!s)return 0; *s++=0;} } return !strchr(s,'\t'); }
@@ -63,11 +64,25 @@ void guide_filter(Guide *g){guide_set_filter(g,!g->open_only,"","");}
 void guide_toggle(Guide *g){if(!g->count||!guide_visible(g,g->selected))return;g->entries[g->selected].checked=!g->entries[g->selected].checked;if(!guide_visible(g,g->selected))guide_move(g,1);}
 size_t guide_wrap(const char *s,size_t width){size_t i,last=0;if(!width)return 0;for(i=0;s[i]&&i<width&&s[i]!='\n';i++)if(s[i]==' ')last=i; if(s[i]&&s[i]!='\n'&&last)return last;return i;}
 int progress_save(const Guide *g,const char *path){char *tmp=malloc(strlen(path)+12); int fd,ok=0; FILE *f; size_t i; if(!tmp)return -1; sprintf(tmp,"%s.tmpXXXXXX",path); fd=mkstemp(tmp); if(fd<0){free(tmp);return -1;} f=fdopen(fd,"w"); if(!f){close(fd);unlink(tmp);free(tmp);return -1;} if(fprintf(f,"GUIDE1\t%s\t%s\nselected\t%s\n",g->game,g->guide,g->entries[g->selected].id)<0)goto done; for(i=0;i<g->count;i++)if(g->entries[i].checked&&fprintf(f,"checked\t%s\n",g->entries[i].id)<0)goto done; if(fflush(f)||fsync(fd))goto done; ok=1; done: if(fclose(f))ok=0; if(ok&&rename(tmp,path))ok=0; if(!ok)unlink(tmp); free(tmp); return ok?0:-1;}
+/* Single writer on the device. Reserve a fresh name even on FAT (no hard links). */
+int progress_archive(const char *path,const char *reason) {
+    char backup[1300];
+    struct stat st;
+    if(lstat(path,&st))return errno==ENOENT?0:-1;
+    if(!S_ISREG(st.st_mode))return -1;
+    int n=snprintf(backup,sizeof backup,"%s.%s.XXXXXX",path,reason);
+    if(n<0 || n>=(int)sizeof backup)return -1;
+    int fd=mkstemp(backup);
+    if(fd<0)return -1;
+    if(close(fd) || rename(path,backup)){unlink(backup);return -1;}
+    return 0;
+}
+
 int progress_load(Guide *g,const char *path){FILE *f=fopen(path,"r"); char *line=NULL,*v[3];size_t cap=0,i;ssize_t n;int checked[GUIDE_MAX]={0},selected=-1,seen=0,ok=0;if(!f)return errno==ENOENT?1:-1;
- n=getline(&line,&cap,f);if(n<0)goto done;line[strcspn(line,"\r\n")]=0;if(!split(line,v,3)||strcmp(v[0],"GUIDE1")||strcmp(v[1],g->game)||strcmp(v[2],g->guide))goto done;
- while((n=getline(&line,&cap,f))>=0){line[strcspn(line,"\r\n")]=0;if(!split(line,v,2)||!valid(v[1]))goto done;if(!strcmp(v[0],"selected")){if(seen++)goto done;for(i=0;i<g->count;i++)if(!strcmp(g->entries[i].id,v[1]))selected=(int)i;}else if(!strcmp(v[0],"checked")){for(i=0;i<g->count;i++)if(!strcmp(g->entries[i].id,v[1]))checked[i]=1;}else goto done;}
+ n=getline(&line,&cap,f);if(n<0)goto done;if(!n||line[n-1]!='\n'||memchr(line,0,n))goto done;line[strcspn(line,"\r\n")]=0;if(!split(line,v,3)||strcmp(v[0],"GUIDE1")||strcmp(v[1],g->game)||strcmp(v[2],g->guide))goto done;
+ while((n=getline(&line,&cap,f))>=0){if(!n||line[n-1]!='\n'||memchr(line,0,n))goto done;line[strcspn(line,"\r\n")]=0;if(!split(line,v,2)||!valid(v[1]))goto done;if(!strcmp(v[0],"selected")){if(seen++)goto done;for(i=0;i<g->count;i++)if(!strcmp(g->entries[i].id,v[1]))selected=(int)i;}else if(!strcmp(v[0],"checked")){for(i=0;i<g->count;i++)if(!strcmp(g->entries[i].id,v[1]))checked[i]=1;}else goto done;}
  if(ferror(f)||!seen)goto done;
  for(i=0;i<g->count;i++)g->entries[i].checked=checked[i];
  if(selected>=0)g->selected=(size_t)selected;
  ok=1;
- done: free(line); fclose(f); return ok?0:-1; }
+ done: free(line); int failed=ferror(f); if(fclose(f)||failed)return -1; return ok?0:-2; }

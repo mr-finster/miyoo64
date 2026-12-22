@@ -25,16 +25,11 @@ Native converters validate ROM hashes internally, using no external hash program
 These are implementation and limited software-test claims, not device-wide
 hardware certification.
 
-Automatic mappings increased from 368/392 to 391/392: OoT 135/136 and Paper
-Mario 256/256. Paper Mario rules use game symbols instead of opaque constants.
-These counts represent implemented mappings and synthetic adapter validation,
-not natural hardware verification of all entries. OoT HT010 remains manually
-marked: the dig flag is set before collection, the spawned item has no
-identified unique persistent acquisition flag, and the shared heart-piece
-count cannot identify its source. Question for mr-finster: does PAL have an
-existing persistent game state outside the examined En_Tk, EnItem00, Item_Give
-and scene/save paths that uniquely proves actual collection of this piece and
-also restores correctly with ordinary saves and savestates?
+The PAL adapter uses direct flags for 135 entries. For HT010 it checks
+the dig flag, subtracts boss containers from health capacity, includes
+the current partial heart and compares the result with the other 35
+pieces after dialogue. This assumes ordinary game data. It cannot
+identify the source of arbitrary edits to health or flags.
 
 The original separate release candidates and their software evidence predate
 later consolidation and converter changes. M5.4 requires independent clean

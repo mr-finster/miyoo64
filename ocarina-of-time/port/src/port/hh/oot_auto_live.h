@@ -14,11 +14,15 @@ static int port_guide_chest(int scene_id, unsigned mask) {
  return !!((flags & mask) != 0);
 }
 int port_guide_auto_supported(const char *id) {
- return id && (!strcmp(id,"HT005") || !strcmp(id,"HT016") || !strcmp(id,"HT018") || !strcmp(id,"HT021") || !strcmp(id,"HT022") || !strcmp(id,"HT027") || !strcmp(id,"GS056") || !strcmp(id,"GS085") || !strcmp(id,"GS053") || !strcmp(id,"GS058") || !strcmp(id,"GS060") || !strcmp(id,"GS080") || !strcmp(id,"GS081") || !strcmp(id,"GS084") || !strcmp(id,"GS091") || !strcmp(id,"HT004") || !strcmp(id,"HT009") || !strcmp(id,"HT023") || !strcmp(id,"HT028") || !strcmp(id,"HT031") || !strcmp(id,"HT035") || !strcmp(id,"GS001") || !strcmp(id,"GS002") || !strcmp(id,"GS003") || !strcmp(id,"GS004") || !strcmp(id,"GS005") || !strcmp(id,"GS008") || !strcmp(id,"GS009") || !strcmp(id,"GS011") || !strcmp(id,"GS012") || !strcmp(id,"GS027") || !strcmp(id,"GS028") || !strcmp(id,"GS029") || !strcmp(id,"GS014") || !strcmp(id,"GS015") || !strcmp(id,"GS016") || !strcmp(id,"GS017") || !strcmp(id,"GS018") || !strcmp(id,"GS020") || !strcmp(id,"GS021") || !strcmp(id,"GS019") || !strcmp(id,"GS050") || !strcmp(id,"GS089") || !strcmp(id,"GS023") || !strcmp(id,"GS040") || !strcmp(id,"GS041") || !strcmp(id,"GS044") || !strcmp(id,"GS074") || !strcmp(id,"GS075") || !strcmp(id,"GS076") || !strcmp(id,"GS031") || !strcmp(id,"GS034") || !strcmp(id,"GS035") || !strcmp(id,"GS036") || !strcmp(id,"GS037") || !strcmp(id,"GS038") || !strcmp(id,"GS039") || !strcmp(id,"GS071") || !strcmp(id,"GS087") || !strcmp(id,"GS088") || !strcmp(id,"GS092") || !strcmp(id,"GS083") || !strcmp(id,"GS078") || !strcmp(id,"GS079") || !strcmp(id,"GS093") || !strcmp(id,"GS094") || !strcmp(id,"GS098") || !strcmp(id,"GS045") || !strcmp(id,"GS046") || !strcmp(id,"GS049") || !strcmp(id,"GS052") || !strcmp(id,"GS054") || !strcmp(id,"GS063") || !strcmp(id,"GS064") || !strcmp(id,"GS068") || !strcmp(id,"GS077") || !strcmp(id,"GS082") || !strcmp(id,"GS086") || !strcmp(id,"GS090") || !strcmp(id,"GS095") || !strcmp(id,"GS096") || !strcmp(id,"GS057") || !strcmp(id,"GS069") || !strcmp(id,"GS072") || !strcmp(id,"GS073") || !strcmp(id,"GS067") || !strcmp(id,"GS062") || !strcmp(id,"GS059") || !strcmp(id,"GS007") || !strcmp(id,"GS006") || !strcmp(id,"GS061") || !strcmp(id,"GS010") || !strcmp(id,"GS032") || !strcmp(id,"GS033") || !strcmp(id,"GS013") || !strcmp(id,"GS070") || !strcmp(id,"GS030") || !strcmp(id,"GS047") || !strcmp(id,"GS055") || !strcmp(id,"GS048") || !strcmp(id,"GS051") || !strcmp(id,"GS100") || !strcmp(id,"GS043") || !strcmp(id,"GS065") || !strcmp(id,"GS042") || !strcmp(id,"GS066") || !strcmp(id,"GS022") || !strcmp(id,"GS024") || !strcmp(id,"GS025") || !strcmp(id,"GS026") || !strcmp(id,"GS097") || !strcmp(id,"GS099") || !strcmp(id,"HT006") || !strcmp(id,"HT007") || !strcmp(id,"HT008") || !strcmp(id,"HT011") || !strcmp(id,"HT017") || !strcmp(id,"HT019") || !strcmp(id,"HT020") || !strcmp(id,"HT024") || !strcmp(id,"HT025") || !strcmp(id,"HT026") || !strcmp(id,"HT029") || !strcmp(id,"HT030") || !strcmp(id,"HT036") || !strcmp(id,"HT013") || !strcmp(id,"HT014") || !strcmp(id,"HT015") || !strcmp(id,"HT032") || !strcmp(id,"HT033") || !strcmp(id,"HT001") || !strcmp(id,"HT002") || !strcmp(id,"HT003") || !strcmp(id,"HT012") || !strcmp(id,"HT034"));
+ return id && (!strcmp(id,"HT010") || (!strcmp(id,"HT005") || !strcmp(id,"HT016") || !strcmp(id,"HT018") || !strcmp(id,"HT021") || !strcmp(id,"HT022") || !strcmp(id,"HT027") || !strcmp(id,"GS056") || !strcmp(id,"GS085") || !strcmp(id,"GS053") || !strcmp(id,"GS058") || !strcmp(id,"GS060") || !strcmp(id,"GS080") || !strcmp(id,"GS081") || !strcmp(id,"GS084") || !strcmp(id,"GS091") || !strcmp(id,"HT004") || !strcmp(id,"HT009") || !strcmp(id,"HT023") || !strcmp(id,"HT028") || !strcmp(id,"HT031") || !strcmp(id,"HT035") || !strcmp(id,"GS001") || !strcmp(id,"GS002") || !strcmp(id,"GS003") || !strcmp(id,"GS004") || !strcmp(id,"GS005") || !strcmp(id,"GS008") || !strcmp(id,"GS009") || !strcmp(id,"GS011") || !strcmp(id,"GS012") || !strcmp(id,"GS027") || !strcmp(id,"GS028") || !strcmp(id,"GS029") || !strcmp(id,"GS014") || !strcmp(id,"GS015") || !strcmp(id,"GS016") || !strcmp(id,"GS017") || !strcmp(id,"GS018") || !strcmp(id,"GS020") || !strcmp(id,"GS021") || !strcmp(id,"GS019") || !strcmp(id,"GS050") || !strcmp(id,"GS089") || !strcmp(id,"GS023") || !strcmp(id,"GS040") || !strcmp(id,"GS041") || !strcmp(id,"GS044") || !strcmp(id,"GS074") || !strcmp(id,"GS075") || !strcmp(id,"GS076") || !strcmp(id,"GS031") || !strcmp(id,"GS034") || !strcmp(id,"GS035") || !strcmp(id,"GS036") || !strcmp(id,"GS037") || !strcmp(id,"GS038") || !strcmp(id,"GS039") || !strcmp(id,"GS071") || !strcmp(id,"GS087") || !strcmp(id,"GS088") || !strcmp(id,"GS092") || !strcmp(id,"GS083") || !strcmp(id,"GS078") || !strcmp(id,"GS079") || !strcmp(id,"GS093") || !strcmp(id,"GS094") || !strcmp(id,"GS098") || !strcmp(id,"GS045") || !strcmp(id,"GS046") || !strcmp(id,"GS049") || !strcmp(id,"GS052") || !strcmp(id,"GS054") || !strcmp(id,"GS063") || !strcmp(id,"GS064") || !strcmp(id,"GS068") || !strcmp(id,"GS077") || !strcmp(id,"GS082") || !strcmp(id,"GS086") || !strcmp(id,"GS090") || !strcmp(id,"GS095") || !strcmp(id,"GS096") || !strcmp(id,"GS057") || !strcmp(id,"GS069") || !strcmp(id,"GS072") || !strcmp(id,"GS073") || !strcmp(id,"GS067") || !strcmp(id,"GS062") || !strcmp(id,"GS059") || !strcmp(id,"GS007") || !strcmp(id,"GS006") || !strcmp(id,"GS061") || !strcmp(id,"GS010") || !strcmp(id,"GS032") || !strcmp(id,"GS033") || !strcmp(id,"GS013") || !strcmp(id,"GS070") || !strcmp(id,"GS030") || !strcmp(id,"GS047") || !strcmp(id,"GS055") || !strcmp(id,"GS048") || !strcmp(id,"GS051") || !strcmp(id,"GS100") || !strcmp(id,"GS043") || !strcmp(id,"GS065") || !strcmp(id,"GS042") || !strcmp(id,"GS066") || !strcmp(id,"GS022") || !strcmp(id,"GS024") || !strcmp(id,"GS025") || !strcmp(id,"GS026") || !strcmp(id,"GS097") || !strcmp(id,"GS099") || !strcmp(id,"HT006") || !strcmp(id,"HT007") || !strcmp(id,"HT008") || !strcmp(id,"HT011") || !strcmp(id,"HT017") || !strcmp(id,"HT019") || !strcmp(id,"HT020") || !strcmp(id,"HT024") || !strcmp(id,"HT025") || !strcmp(id,"HT026") || !strcmp(id,"HT029") || !strcmp(id,"HT030") || !strcmp(id,"HT036") || !strcmp(id,"HT013") || !strcmp(id,"HT014") || !strcmp(id,"HT015") || !strcmp(id,"HT032") || !strcmp(id,"HT033") || !strcmp(id,"HT001") || !strcmp(id,"HT002") || !strcmp(id,"HT003") || !strcmp(id,"HT012") || !strcmp(id,"HT034")));
 }
-int port_guide_auto_query(void *unused,const char *id) {
- (void)unused;
- if(!port_guide_auto_supported(id) || gHhMainLoop.curInit!=Play_Init || !gHhMainLoop.gameState || (gSaveContext.fileNum<0 || gSaveContext.fileNum>=3))return -1;
+int port_guide_slot(void) {
+ return gHhMainLoop.curInit==Play_Init && gHhMainLoop.gameState &&
+        gSaveContext.gameMode==GAMEMODE_NORMAL && gSaveContext.fileNum>=0 &&
+        gSaveContext.fileNum<3 ? gSaveContext.fileNum : -1;
+}
+
+static int guide_direct_flag(const char *id) {
  if(!strcmp(id,"GS053"))return (GET_GS_FLAGS(14)&0x01)?1:0;
  if(!strcmp(id,"GS058"))return (GET_GS_FLAGS(16)&0x20)?1:0;
  if(!strcmp(id,"GS060"))return (GET_GS_FLAGS(16)&0x02)?1:0;
@@ -154,6 +158,36 @@ int port_guide_auto_query(void *unused,const char *id) {
  if(!strcmp(id,"HT003"))return GET_INFTABLE(INFTABLE_191)?1:0;
  if(!strcmp(id,"HT034"))return !!(GET_INFTABLE(INFTABLE_190));
  return !!(GET_EVENTCHKINF(EVENTCHKINF_SKULLTULA_REWARD_50));
+}
+
+int port_guide_auto_query(void *unused,const char *id) {
+ (void)unused;
+ if(port_guide_slot()<0 || !port_guide_auto_supported(id))return -1;
+ if(strcmp(id,"HT010"))return guide_direct_flag(id);
+ if(!GET_ITEMGETINF(ITEMGETINF_1C))return 0;
+
+ /* Only the inferred reward must wait for delayed direct flags. */
+ const PlayState *play=(const PlayState *)gHhMainLoop.gameState;
+ if(play->msgCtx.msgMode!=MSGMODE_NONE)return -1;
+ int capacity=gSaveContext.save.info.playerData.healthCapacity;
+ unsigned pieces=(unsigned)gSaveContext.save.info.inventory.questItems >> 28;
+ if(capacity<0x30 || capacity>0x140 || capacity%16 || pieces>3)return -1;
+ int containers=(capacity-0x30)/0x10;
+ for(int scene=SCENE_DEKU_TREE_BOSS;scene<=SCENE_SHADOW_TEMPLE_BOSS;scene++)
+     containers-=port_guide_collectible(scene,1u<<0x1F);
+ int total=4*containers+(int)pieces;
+ if(total<1 || total>36)return 0;
+ int known=0;
+ char other[]="HT000";
+ for(int i=1;i<=36;i++){
+     if(i==10)continue;
+     other[3]='0'+i/10;
+     other[4]='0'+i%10;
+     int flag=guide_direct_flag(other);
+     if(flag<0)return -1;
+     known+=!!flag;
+ }
+ return total==known+1;
 }
 
 #endif

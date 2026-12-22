@@ -43,15 +43,7 @@ static MiyooGuideImageAction port_image_action;
 static void *port_image_context;
 void miyoo_guide_set_image_action(MiyooGuideImageAction action,void *context){port_image_action=action;port_image_context=context;}
 static const char *image_port_status(int code) {
- static const char *const messages[][4]={
- {"Images added.","Bilder ergaenzt.","Images ajoutees.","Imagenes anadidas."},
- {"Images already present.","Bilder bereits vorhanden.","Images deja presentes.","Imagenes ya presentes."},
- {"ROM missing or unreadable.","ROM fehlt oder ist nicht lesbar.","ROM absente ou illisible.","ROM ausente o ilegible."},
- {"Wrong ROM revision.","Falsche ROM-Version.","Mauvaise version ROM.","Version ROM incorrecta."},
- {"sha256sum unavailable.","sha256sum fehlt.","sha256sum absent.","Falta sha256sum."},
- {"Converter missing or not executable.","Konverter fehlt oder ist nicht ausfuehrbar.","Convertisseur absent.","Falta el conversor."},
- {"Image generation failed or incomplete.","Bilderzeugung fehlgeschlagen oder unvollstaendig.","Generation echouee ou incomplete.","Generacion fallida o incompleta."}};
- return messages[code>=0&&code<=6?code:6][guide_language];
+ return gs(GS_IMAGES_ADDED + (code>=0 && code<=6 ? code : 6));
 }
 
 
@@ -272,7 +264,7 @@ static void ui_footer_parse(UiFooterGroups *groups,const char *line) {
         else if(*p==' '){const char *q=p;while(*q==' ')q++;if(*q==':'){colon=1;p=q+1;}}
         if(colon)kind=ui_key_kind(word);
         if(kind){
-            int group=kind==2||kind==3?0:kind==1||!strcmp(word,"X")||!strcmp(word,"B")?2:1;
+            int group=kind==2||kind==3?0:kind==1||!strcmp(word,"X")||!strcmp(word,"B")||!strcmp(word,"B/X")?2:1;
             ui_footer_add(groups,group,word,&current);
         } else if(current){size_t used=strlen(current->label);if(used && used+1<sizeof current->label)current->label[used++]=' ';snprintf(current->label+used,sizeof current->label-used,"%s",word);}
     }
@@ -582,6 +574,8 @@ static int guide_last_load(const MiyooGuideConfig *cfg,char id[64]) {
 static int guide_last_save(const MiyooGuideConfig *cfg,const char *id) {
     char path[1024],tmp[1100];struct stat st;int fd,ok;FILE *f;
     if(!guide_last_path(cfg,path) || !id || !*id || strlen(id)>=64 || strspn(id,"abcdefghijklmnopqrstuvwxyz0123456789-_")!=strlen(id) || strspn(cfg->game_id,"abcdefghijklmnopqrstuvwxyz0123456789-_")!=strlen(cfg->game_id))return -1;
+    char current[64];
+    if(guide_last_load(cfg,current) && !strcmp(current,id))return 0;
     if(!lstat(path,&st) && !S_ISREG(st.st_mode))return -1;
     if(snprintf(tmp,sizeof tmp,"%s.tmpXXXXXX",path)>=(int)sizeof tmp)return -1;
     fd=mkstemp(tmp);if(fd<0)return -1;f=fdopen(fd,"w");if(!f){close(fd);unlink(tmp);return -1;}
@@ -660,8 +654,24 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
     guide_add_method_groups(g);
     option_count=guide_filter_options(g,options,&available);
     guide_apply_locale(g,tsv,guide_language);
-    error=progress_load(g,progress)<0;
-    if(error)progress_writable=0;
+    /* The game is paused throughout this modal screen. Resolve again on each open. */
+    char scoped[1200];
+    int slot=cfg->slot;
+    progress_writable=slot>=0;
+    if(progress_writable){
+        int n=snprintf(scoped,sizeof scoped,"%s.slot%d",progress,slot);
+        if(n<0 || n>=(int)sizeof scoped)error=1;
+        else {
+            progress=scoped;
+            int state=progress_load(g,progress);
+            if(state==-2){
+                if(progress_archive(progress,"bad") || progress_save(g,progress))error=1;
+            }else if(state<0)error=1;
+        }
+        if(error)progress_writable=0;
+    }
+    size_t saved_selection=g->selected;
+    int pending=0;
     for(size_t i=0;i<g->count;i++) g->entries[i].auto_done=(auto_mark(g->entries[i].id)=='+');
     { int open; guide_settings_load(cfg->settings,guide_settings_package,&g->hidden_groups,&open,&g->exclusive_group);guide_filter_sanitize(g,available); if(open){filter=1;guide_set_filter(g,1,"","");} else if(!guide_visible(g,g->selected))guide_move(g,1); }
     scroll=list_keep_visible(g,0,370);
@@ -717,7 +727,7 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
                 }
                 dirty=1;continue;
             }
-            int visible=guide_visible(g,g->selected); size_t previous=g->selected; int save=0, old_choice=choice, old_menu=menu;
+            int visible=guide_visible(g,g->selected); int save=0, old_choice=choice, old_menu=menu;
             if (menu) {
                 if (guide_filter_back(k)) menu=0;
                 else if (k==SDLK_UP) choice=(choice+option_count-1)%option_count;
@@ -726,7 +736,7 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
                     unsigned selected=(unsigned)(options[choice]-2);g->exclusive_group=(g->exclusive_group==selected)?0:selected;
                     if(!guide_visible(g,g->selected))guide_move(g,1);
                     if(guide_settings_save(cfg->settings,guide_settings_package,g->hidden_groups,filter==1,g->exclusive_group))error=1;
-                    save=g->selected!=previous;
+
                 }
                 else if (k==SDLK_SPACE || k==SDLK_RETURN) {
                     int option=options[choice];
@@ -734,7 +744,7 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
                     else if(option==4+GUIDE_GROUP_MAX){filter=3;menu=0;guide_set_filter(g,2,"","");}
                     else {if(option==3+GUIDE_GROUP_MAX){g->hidden_groups=0;g->exclusive_group=0;}else g->hidden_groups^=1u<<(option-3);if(!guide_visible(g,g->selected))guide_move(g,1);}
                     if(guide_settings_save(cfg->settings,guide_settings_package,g->hidden_groups,filter==1,g->exclusive_group))error=1;
-                    save=g->selected!=previous;
+
                 }
             } else if (k==SDLK_LCTRL) {
                 if (detail) { detail=0; if (image) { SDL_FreeSurface(image); image=NULL; } } else { running=0; break; }
@@ -749,7 +759,7 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
                     if (max<0) max=0;
                     int v=detail_scroll[g->selected]+(k==SDLK_DOWN?h:-h);
                     detail_scroll[g->selected]=v<0?0:v>max?max:v;
-                } else if (!detail) { guide_move(g,k==SDLK_DOWN?1:-1); save=g->selected!=previous; }
+                } else if (!detail) { guide_move(g,k==SDLK_DOWN?1:-1); }
 #ifdef GUIDE_HOST_HINTS
             } else if (detail && (k==SDLK_m || k==SDLK_LSHIFT)) {
                 hint_expert=!hint_expert; if (!hint_expert) hint_stage=1; detail_scroll[g->selected]=0;
@@ -758,9 +768,10 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
                 detail_scroll[g->selected]=0;
 #endif
             } else if (!detail && (k==SDLK_LEFT || k==SDLK_RIGHT)) {
-                list_jump_chapter(g,k==SDLK_RIGHT?1:-1); save=g->selected!=previous;
+                list_jump_chapter(g,k==SDLK_RIGHT?1:-1);
             } else if (k==SDLK_SPACE || k==SDLK_RETURN) {
-                if (visible) { guide_toggle(g); save=1; }
+                if (visible && progress_writable) { guide_toggle(g); save=1; }
+                else if(visible)error=1;
             } else if (k==SDLK_LSHIFT && !detail) { menu=1; choice=0;for(int i=0;i<option_count;i++)if(options[i]==filter)choice=i; }
             else if (k==SDLK_LALT && visible) {
                 detail=!detail;
@@ -782,7 +793,11 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
             }
             group_marquee_selection(old_menu,old_choice,menu,choice,SDL_GetTicks(),&marquee_start,&marquee_last);
             scroll=list_keep_visible(g,scroll,370); dirty=1;
-            if (save && (!progress_writable || progress_save(g,progress))) error=1;
+            if(save){
+                pending=progress_save(g,progress)!=0;
+                if(pending)error=1;
+                else saved_selection=g->selected;
+            }
         }
         Uint32 now=SDL_GetTicks(),elapsed=now-marquee_start;
         int list_visible=running && !menu && !detail && g->selected<g->count && guide_visible(g,g->selected);
@@ -805,7 +820,8 @@ int miyoo_guide_screen(SDL_Surface *surface, void (*show)(void), void (*key)(int
         if (running && dirty) { draw(surface,f,g,scroll,error,detail,detail_scroll[g->selected],filter,menu,choice,options,option_count,image,elapsed,now-list_start,game_name); show(); dirty=0; }
         if (running) SDL_Delay(15);
     }
-
+    if(progress_writable && (pending || saved_selection!=g->selected) && progress_save(g,progress))
+        fprintf(stderr,"Guide progress save failed: %s\n",progress);
 done:
     /* Discard queued presses even on an opening error; preserve releases and quit. */
     { SDL_Event pending; while (SDL_PollEvent(&pending)) {
@@ -900,8 +916,7 @@ again:
                 }
 #endif
                 if(count && k==SDLK_LALT && port_image_action) {
-                    static const char *const waitmsg[]={"Creating images...","Bilder werden ergaenzt...","Creation des images...","Creando imagenes..."};
-                    ui_notice(surface,f,gs(GS_IMAGE_TITLE),waitmsg[guide_language],NULL);show();
+                    ui_notice(surface,f,gs(GS_IMAGE_TITLE),gs(GS_CREATING_IMAGES),NULL);show();
                     int code=port_image_action(port_image_context);
                     ui_notice(surface,f,gs(GS_IMAGE_TITLE),image_port_status(code),gs(GS_CONFIRM));show();
                     int ack=0;while(!ack){SDL_Event ie;if(close_requested&&close_requested()){result=2;running=0;break;}while(SDL_PollEvent(&ie)){if(ie.type==SDL_QUIT){result=-1;running=0;ack=1;break;}if(ie.type==SDL_KEYUP&&key)key(ie.key.keysym.sym,0);if(ie.type==SDL_KEYDOWN&&(ie.key.keysym.sym==SDLK_SPACE||ie.key.keysym.sym==SDLK_RETURN||ie.key.keysym.sym==SDLK_LCTRL||ie.key.keysym.sym==SDLK_ESCAPE)){ack=1;break;}}if(!ack)SDL_Delay(15);}dirty=1;continue;

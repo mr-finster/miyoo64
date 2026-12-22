@@ -22,7 +22,7 @@ void miyoo_guide_set_capability(int (*supported)(const char *));
 void miyoo_guide_set_auto(int (*query)(void *, const char *), void *ctx);
 void miyoo_guide_set_auto_package(const char *game, const char *guide);
 /* Paths are provided by the calling port; parent directories must exist. */
-typedef struct { const char *game_id, *root, *font, *progress, *settings; } MiyooGuideConfig;
+typedef struct { const char *game_id, *root, *font, *progress, *settings; int slot; /* negative outside gameplay */ } MiyooGuideConfig;
 /* Optional per-port image action: returns a localized status index. */
 typedef int (*MiyooGuideImageAction)(void *context);
 void miyoo_guide_set_image_action(MiyooGuideImageAction action, void *context);

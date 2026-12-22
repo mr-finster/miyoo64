@@ -33,6 +33,12 @@ extern void miyoo_glyph_extended(unsigned cp, unsigned char rows[11]);
 #include "oot_image_adapter.h"
 #include "guide/guide.h"
 #include <sys/stat.h>
+void port_guide_new_file(int slot) {
+    char path[80];
+    snprintf(path,sizeof path,"guide/progress/oot.txt.slot%d",slot);
+    if(progress_archive(path,"old"))fprintf(stderr,"Cannot archive %s\n",path);
+}
+extern int port_guide_slot(void);
 extern int port_guide_auto_query(void *, const char *);
 extern int port_guide_auto_supported(const char *);
 extern void port_request_reset(void);
@@ -595,7 +601,7 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                 else if (cur == I_OPTIONS) { sRemapScreen = screen; miyoo_options_screen(sDraw, sBackup, remap_show, remap_key, options_close); confirm = 0; dirty = 1; }
 #if OOT_PAL
                 else if (cur == I_GUIDE && guide_available) {
-                    MiyooGuideConfig cfg={"ocarina-of-time-pal","guide/content",NULL,"guide/progress/oot.txt","guide/settings/oot.ini"};
+                    MiyooGuideConfig cfg={"ocarina-of-time-pal","guide/content",NULL,"guide/progress/oot.txt","guide/settings/oot.ini",port_guide_slot()};
                     mkdir("guide/progress",0700); mkdir("guide/settings",0700);
                     OotImageAdapter images={"guide/tools/oot-pal-image-converter",NULL,"guide/images","guide"};
                     miyoo_guide_set_shared_images("ocarina-of-time-pal","standard","guide/content/oot-standard-symbols.tsv","guide/images");

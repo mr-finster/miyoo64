@@ -19,19 +19,7 @@ static int image_parent_safe(const OotImageAdapter *a) {
      strcmp(output,a->output) || !realpath(parent,resolved_parent)) return 0;
  return !strcmp(resolved_root,resolved_parent);
 }
-/* The released converter preserves existing files, including corrupt ones.
- * Reject malformed output rather than reporting successful reuse. */
-static int image_valid(const char *path, int width) {
- struct stat st; unsigned char h[54]; FILE *f;
- if(lstat(path,&st)||!S_ISREG(st.st_mode)||st.st_size!=54+width*128*4)return 0;
- f=fopen(path,"rb"); if(!f)return 0;
- int ok=fread(h,1,sizeof h,f)==sizeof h; fclose(f);
- return ok && h[0]=='B' && h[1]=='M' && h[10]==54 && h[11]==0 && h[12]==0 && h[13]==0 &&
-  h[14]==40 && h[15]==0 && h[16]==0 && h[17]==0 &&
-  h[18]==(width&255) && h[19]==(width>>8) && h[20]==0 && h[21]==0 &&
-  h[22]==128 && h[23]==0 && h[24]==0 && h[25]==0 && h[26]==1 && h[27]==0 &&
-  h[28]==32 && h[29]==0 && h[30]==0 && h[31]==0 && h[32]==0 && h[33]==0;
-}
+#include "../../../tools/guide-converter/image_valid.h"
 extern int port_guide_find_rom(char *, size_t);
 int oot_image_action(void *context){
  OotImageAdapter *a=context;struct stat st;int status;pid_t pid,got; char rom_path[512]; const char *rom;
@@ -43,7 +31,8 @@ int oot_image_action(void *context){
   for(int i=0;i<3;i++){
    if(snprintf(path,sizeof path,"%s/%s",a->output,names[i])>=(int)sizeof path)return 6;
    if(lstat(path,&st)){if(errno!=ENOENT)return 6;all=0;continue;}
-   if(!image_valid(path,i==2?216:192))return 6;
+   if(!S_ISREG(st.st_mode))return 6;
+   if(!image_valid(path,i==2?216:192))all=0;
   }
   if(all)return 1;
  }else if(errno!=ENOENT)return 6;
