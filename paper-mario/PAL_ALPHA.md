@@ -15,3 +15,35 @@ Use the pinned pmret/papermario commit ee321921df2debdaae4c9c00426b6ea84f26adb5 
 Mount paper-mario at /work and the user's canonical PAL ROM read-only at /work/refs/papermario/ver/pal/baserom.z64. Before ./configure pal, run `python3 -B tools/port/prepare_splat_provider.py`. It checks the installed splat64 0.31.0 provider and reproduces the exact validated Makefile adapter; it never downloads packages or replaces a different provider. Then run ./configure pal in refs/papermario, and its generated_code_pal / inc_img_bins_pal Ninja targets. Only after that run `python3 -B tools/port/pal_build.py --rom refs/papermario/ver/pal/baserom.z64` from /work.
 
 The build forces game-object recompilation, emits a new nonzero buildstamp, and derives fresh recipes into ignored build/game/pal. No inherited US recipe or runtime cache is reused. Package with miyoo/game-pal-1.0.json and the packer's default launchers, as the US zip (`python3 -B miyoo/tools/miyoo_pack.py miyoo/game-pal-1.0.json --build <dir with pm64 and recipes.bin> -o PaperMarioPAL-miyoo.zip --check`: Onion's Apps and Ports, MinUI with the tag PM64PAL, Allium), run pal_release_gates.py and perform an independent hardware test. The provided historical alpha ZIP is a repackaging of the validated binary, not a fresh build from the new release metadata. Newly built binaries are not claimed to have its exact checksum or hardware validation.
+
+## Exact ROM gate
+
+Run `tools/port/pal_release_gates.py` from a checkout with the repository root
+visible (mount the whole checkout when using Docker). The final ZIP must pass
+both the legacy asset check and `tools/port/pal_rom_gate.py ZIP ROM REPORT`.
+The latter writes a sibling `*.rom.json` during the release check. Use normal
+Python 3 with GNU readelf. Allow several minutes and about 2 GiB of free RAM.
+
+The shared `../tools/rom_scan.py ZIP ROM REPORT --sha256 HASH [--Yay0 N] [--MIO0 N]`
+fails on any match by default. Ports select the decoders and pin counts of
+decoded blocks at least 32 bytes long. PAL requires 2,290 Yay0 blocks.
+The scanner intersects all overlapping 32-byte file windows with all offsets
+in the raw and decoded streams in native, swapped 16/32 and mixed 211/112
+orders. Each member offset counts once, including zero windows. The report
+stores SHA-256, inclusive start intervals and the first matching stream,
+transform and transformed offset. Group ends are exclusive.
+
+Each row of `tools/port/pal_rom_ranges.tsv` covers one connected span of
+overlapping or adjacent matches. Columns give the exact context, SHA-256
+of the span and source rationale. Binary anchors are symbol-relative or
+structural endpoints in App/PaperMarioPAL/pm64. Merged names use the unique
+tik_18_shape key as an anchor. The anonymous compiler table pins the
+preceding 16 bytes. For pointer boundaries the digest covers the fixed
+bytes and the gate verifies the complete pointer against its named target.
+Alignment gaps require a zero interior and pinned edges. Cover rules pin the whole
+packaged PNG and offset. Each rule can be used once. Review changed spans
+against the link map, disassembly or package generator before editing rules.
+Never regenerate approvals from failing output.
+
+Run `python3 -B -m unittest test_pal_rom_gate test_pal_release_package`
+from `tools/port` with a host C compiler.

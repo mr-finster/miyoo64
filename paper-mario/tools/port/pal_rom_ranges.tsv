@@ -1,0 +1,46 @@
+.hash+641...hash+679	b276ff8f65a3e651a0593875e5b740fc157e1020b7d8903c7e667801b4d12aac	ELF dynamic symbol hash chains - ELF .hash
+.hash+996...hash+1030	036c89e40f46569e2dd79596b09f8a7cb1c772899fc86066e4e9ad94ecfb01ea	ELF dynamic symbol hash chains - ELF .hash
+.text/entity_SuperBlockContent_setupGfx+1104...text/entity_SuperBlockContent_setupGfx+1135	cb5125b8b69831fcc288c524b2c90d6a6fbcbc5bb10c1f90d8ab0aaa2a954f61	TLUT command literal pool - src/entity/SuperBlock.c:146
+.text/mac_02_TayceT_MakeItemList+465...text/mac_02_TayceT_MakeItemList+555	b0df7e54800f4de3af4fbbe3b692b1461fb5282831fada275b742e253c684499	Vectorized consumable item indices - area_mac/mac_02/npc/tayce_t.inc.c:167
+.text/mac_02_TayceT_MakeItemList+573...text/mac_02_TayceT_MakeItemList+671	4ae45f4c259d84c69c7f92aa7993610b17d9d4c2e6a875a928b581c202ac6f59	Vectorized consumable item indices - area_mac/mac_02/npc/tayce_t.inc.c:167
+.text/flo_08_FlowerGuard_MakeItemList+465...text/flo_08_FlowerGuard_MakeItemList+555	b0df7e54800f4de3af4fbbe3b692b1461fb5282831fada275b742e253c684499	Vectorized consumable item indices - area_flo/common/ItemChoice_FlowerGuard.inc.c:37 (flo_08)
+.text/flo_08_FlowerGuard_MakeItemList+573...text/flo_08_FlowerGuard_MakeItemList+671	4ae45f4c259d84c69c7f92aa7993610b17d9d4c2e6a875a928b581c202ac6f59	Vectorized consumable item indices - area_flo/common/ItemChoice_FlowerGuard.inc.c:37 (flo_08)
+.text/flo_23_FlowerGuard_MakeItemList+465...text/flo_23_FlowerGuard_MakeItemList+555	b0df7e54800f4de3af4fbbe3b692b1461fb5282831fada275b742e253c684499	Vectorized consumable item indices - area_flo/common/ItemChoice_FlowerGuard.inc.c:37 (flo_23)
+.text/flo_23_FlowerGuard_MakeItemList+573...text/flo_23_FlowerGuard_MakeItemList+671	4ae45f4c259d84c69c7f92aa7993610b17d9d4c2e6a875a928b581c202ac6f59	Vectorized consumable item indices - area_flo/common/ItemChoice_FlowerGuard.inc.c:37 (flo_23)
+.text/flo_25_FlowerGuard_MakeItemList+465...text/flo_25_FlowerGuard_MakeItemList+555	b0df7e54800f4de3af4fbbe3b692b1461fb5282831fada275b742e253c684499	Vectorized consumable item indices - area_flo/common/ItemChoice_FlowerGuard.inc.c:37 (flo_25)
+.text/flo_25_FlowerGuard_MakeItemList+573...text/flo_25_FlowerGuard_MakeItemList+671	4ae45f4c259d84c69c7f92aa7993610b17d9d4c2e6a875a928b581c202ac6f59	Vectorized consumable item indices - area_flo/common/ItemChoice_FlowerGuard.inc.c:37 (flo_25)
+.text/sam_09_CreateConsumableItemList+481...text/sam_09_CreateConsumableItemList+571	b0df7e54800f4de3af4fbbe3b692b1461fb5282831fada275b742e253c684499	Vectorized consumable item indices - area_sam/sam_09/sockets.c:77
+.text/sam_09_CreateConsumableItemList+589...text/sam_09_CreateConsumableItemList+687	4ae45f4c259d84c69c7f92aa7993610b17d9d4c2e6a875a928b581c202ac6f59	Vectorized consumable item indices - area_sam/sam_09/sockets.c:77
+.text/omo_05_MakeAllConsumablesItemList+465...text/omo_05_MakeAllConsumablesItemList+555	b0df7e54800f4de3af4fbbe3b692b1461fb5282831fada275b742e253c684499	Vectorized consumable item indices - area_omo/omo_05/npc.c:50
+.text/omo_05_MakeAllConsumablesItemList+573...text/omo_05_MakeAllConsumablesItemList+671	4ae45f4c259d84c69c7f92aa7993610b17d9d4c2e6a875a928b581c202ac6f59	Vectorized consumable item indices - area_omo/omo_05/npc.c:50
+.text/entity_StarBoxLauncher_setupGfx+528...text/entity_StarBoxLauncher_setupGfx+592	ad6bf4ce87581ae3a17ca692298bd63d8e97d657aa9a89b09dd32ff8106eae7f	TLUT command literal pool - src/entity/sbk_omo/StarBoxLauncher.c:49-54
+.rodata/after-0a0d476d9201840a0e3db7edc6f726b26c9caebdb66d44a5fee24a818860d2c7	10bec490085158a69fbe91d7c2ab6e672e3734b4241600d72da02bfbd1e38842	Compiler switch constants - src/model.c .Lswitch.table.appendGfx_model
+.rodata/tik_18_shape-8	b2da21d4a4c1939b03a840e39c5b6a9099a7cc11e746d07b4837696de303fadd	Required model and collision lookup names - tik_24/settings.c
+.rodata/tik_18_shape+242	498e7f621110948af2e71e6181d6f2e0049d7f87f263c299c89430e065a9f7a2	Required model and collision lookup names - kpa_81-83,100,101,114/main.c and osr_04/assault.c
+.rodata/tik_18_shape+425	a6a650f69b2129ddb4b8695f9e27e6c74fba79298d1d101d54c69135a4884702	Required model and collision lookup names - dgb_00/main.c
+.rodata/tik_18_shape+547	1c00e500353ebfa7650c16d764a347f20dc62cfe181181382d5f500d9d128089	Required model and collision lookup names - pra_06,12,27,28/main.c
+.rodata/tik_18_shape+987	712dab8db8851687900741485ab0522e0d7bf49fd69dca35037b4207a3362670	Required model and collision lookup names - pra_36-39/main.c
+.rodata/NDCPlane+20...rodata/NDCPlane+53	aba79c77f45ab69a898e7fdbd4d6aeea258ae09df5851bfe0b53c7ad63076cab	Clip planes and view vector - gfx_pc.c NDCPlane
+.rodata/NDCPlane+72...rodata/lookat_y.21548+8	dd10379df0f01cc70e85b02c7aac627b58b22165731edfed7d2521de0d5ab11c	Clip planes and view vector - gfx_pc.c NDCPlane / lookat_y
+.rodata/sCmRowS+447->cm_row_m10_rr_b_azd	b51115ada2b0086b7df3bad00273ecacfbaa695510372e3be147dbd965189a7d	Software renderer row masks - gfx_soft.c sCmRowS
+.rodata/sCmRowS+575->cm_row_f8_	b51115ada2b0086b7df3bad00273ecacfbaa695510372e3be147dbd965189a7d	Software renderer row masks - gfx_soft.c sCmRowS / sCmRowF8
+.rodata/ma.42168+1...rodata/t.10574+0	ab9a9330eab97ddb018aff6d31db901d34ce01a1a1fde9b38f98469308da3352	Renderer dispatch tables - gfx_soft.c ma / mb / t.10574
+.ARM.exidx+4->frame_dummy	7c9fa136d4413fa6173637e883b6998d32e1d675f88cddff9dcbcf331820f4b8	Unwind terminator, zero alignment and init pointer boundary - ELF .ARM.exidx to .init_array
+.dynamic/end->.got	17b0761f87b081d5cf10757ccc89f12be355c70e2e29df288b65b30710dcbcd1	Dynamic tags, terminator and GOT boundary - .dynamic to .got
+.data/osTvType+0..dontsave/sRect+1	cbecc2dee7752809c5c8adb1729d8b45e784ae072ed21cd823d5a4d17f04358a	Port state and buffer initializers - port/port_gfx.o,port/port_ultra.o
+dontsave/sRect+15..dontsave/gHandheldDisplayMode+3	3f03f01862bb94811f5f2c71de7742e0d23cc5ed7f5db235865f1170289048f4	Port state and buffer initializers - port/port_gfx.o,port/port_hh.o
+dontsave/sEarlyLanguage+1..dontsave/gfx_sampler_clobbers+3	3df75988020e894b76f18ab78be42fd6e867e8bae55cbe31323c2b437920f1e2	Port state and buffer initializers - kit/gfx_pc.o,port/port_host.o,port/port_state.o
+dontsave/logged.22231+0..dontsave+38631	093046ad91e28454327bf06052a628feb01a2659816772c8193ddc509e0a8bbf	Port state and buffer initializers - kit/gfx_pc.o,kit/gfx_soft.o
+dontsave/sTrMinPx+1..dontsave/sLabelLanguage+3	c17ced651a8a673366d9772241c2d8ef61c7f59d500964a3d15913446c63b0d5	Port state and buffer initializers - hhkit/miyoo_menu.o,hhkit/miyoo_panel.o,hhkit/savestate.o,kit/gfx_soft.o
+dontsave/sLabelScale+1..dontsave/byGame.17378+3	77185b661dd1079cb0899d518c05f4ada22810209465294c521117969b2172af	Port state and buffer initializers - hhkit/miyoo_clock.o,hhkit/miyoo_menu.o,hhkit/miyoo_sleepsave.o,hhkit/miyoo_worker.o,port/port_gfx.o,port/port_host.o,port/port_rom.o
+dontsave/identity_matrix+63..dontsave/sStageRect+10	1eacf82a70d05f6138369a50f1125e75ce397795b562630e6fe2a97a9d0aee02	Port state and buffer initializers - port/port_gfx.o,port/port_input.o,port/port_sdl.o,port/port_segments.o
+dontsave/sFillT+3..dontsave+626703	2c57af205ed8db6bfb2c3a1a91095da5e2aa38f08a596658c15165d4606d6ce8	Port state and buffer initializers - port/port_assets_hh.o,port/port_sdl.o
+dontsave/sSub+21->sStage	48fd2babea78640b66f4ec4f8703678b7cc7546a526b31e90c16752be16fe5ff	Port state and buffer initializers - port/port_assets_hh.o
+dontsave/sLastPct+0..dontsave/pm_ltslots+3	0df0642f59e3f0c35529380631de2fec59cb4905375998853ae1c81b06ac6e2f	Port state and buffer initializers - kit/gfx_pc.o,port/port_assets_hh.o,port/port_audio_out.o,port/port_hh.o,port/port_mixer.o
+dontsave/pm_tex1_slot+1..dontsave/sGenLog.21801+3	fc79419343c050a6ca1884d1efe6b70c169a18af8053a82018309f781c159a3a	Port state and buffer initializers - kit/gfx_pc.o
+dontsave/gfx_last_render_ms+0..dontsave+1039707	1dfe7c27d7de18a6b24f5e47c0c7207a60c2d6632c67d25bb2afc61ca329952b	Port state and buffer initializers - kit/gfx_pc.o,kit/gfx_soft.o
+dontsave/gfx_soft_api+87..dontsave/preview+3	c14885bca80e77eb654cc50ed517c0b2088510202549d82ff45ab9601b3fd0fe	Port state and buffer initializers - hhkit/miyoo_i18n.o,hhkit/miyoo_menu.o,hhkit/miyoo_remap.o,kit/gfx_soft.o
+.shstrtab/end->section headers	ffe526eceadeb81783da0e258b8a5d288c539aafadbc987f2873ffc8fa1d7fc6	Section name terminator and section headers - .shstrtab / ELF section headers
+.shstrtab/end->section headers	f817034ac509e41392d4570a0d71dc8205763f6c61732a36614b48bcdc178963	Section name terminator, alignment and section headers - reference toolchain ELF
+cover@154/99567a67f5b52f70dda2afdf8f85e28e66395ad5d40c0a1c365c0266e13af703	25c900f314a98394d206ac464fcba27a7647923c4f75a2b6095968fbadb2c7a0	IDAT from miyoo_pack.boxart(icon.png) - PNG IDAT
+cover@3546/99567a67f5b52f70dda2afdf8f85e28e66395ad5d40c0a1c365c0266e13af703	a2c4d0dfc35738ca8aad2fe8228a16a5854c30eb4f8013b602f2e7576b0b7d1e	IDAT from miyoo_pack.boxart(icon.png) - PNG IDAT
