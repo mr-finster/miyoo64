@@ -565,20 +565,20 @@ void gfx_miyoo_present_fence(void) {
  * it (640x480, turned), as PPM, written by the present thread after the doubling */
 static void panel_dump(void) {
     static const char *dir SAVESTATE_EXCLUDE;
-#if defined(MP3)
+#if defined(MP3) || defined(Q64)
     static int every SAVESTATE_EXCLUDE = -1, n SAVESTATE_EXCLUDE, from SAVESTATE_EXCLUDE;
     if (every < 0) {
         dir = getenv(HH_ENV("PANELDUMP")); const char *e = getenv(HH_ENV("PANELDUMP_EVERY")); every = e && atoi(e) > 0 ? atoi(e) : 50;
         e = getenv(HH_ENV("PANELDUMP_FROM")); from = e ? atoi(e) : 0; /* the first presented frame dumped */
     }
-#else /* Q64 MM64 DRM */
+#else /* MM64 DRM */
     static int every SAVESTATE_EXCLUDE = -1, n SAVESTATE_EXCLUDE;
     if (every < 0) { dir = getenv(HH_ENV("PANELDUMP")); const char *e = getenv(HH_ENV("PANELDUMP_EVERY")); every = e && atoi(e) > 0 ? atoi(e) : 50; }
 #endif
     if (!dir || !dir[0] || sScreen->format->BitsPerPixel != 32) return;
-#if defined(MP3)
+#if defined(MP3) || defined(Q64)
     if (n++ < from || (n - 1) % every) return;
-#else /* Q64 MM64 DRM */
+#else /* MM64 DRM */
     if (n++ % every) return;
 #endif
     char path[512];
@@ -697,7 +697,7 @@ static void crop_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint
         if (rot) { for (int x = 0; x < W; x++) dst[W - 1 - x] = src[xmap[x]] | 0xFF000000u; }
         else     { for (int x = 0; x < W; x++) dst[x] = src[xmap[x]] | 0xFF000000u; }
     }
-#if defined(MP3) || defined(MM64)
+#if defined(MP3) || defined(MM64) || defined(Q64)
 }
 
 /* The frame's TV-safe box on the whole panel (gfx_pc.c gfx_present_box: the board's 288x216 at x 16, y 12; TEST1 slot 2,
@@ -798,7 +798,7 @@ static void blit_stage_to_screen(void) {
     uint8_t *const pix = (uint8_t *)sScreen->pixels;
     const int pitch = sScreen->pitch;
     const SDL_PixelFormat *f = sScreen->format;
-#if defined(MP3) || defined(MM64)
+#if defined(MP3) || defined(MM64) || defined(Q64)
 #if defined(MP3)
     {   /* The box through a wipe (device report on 1.7.0's test: "between turns the game loses full screen for a moment"): a
          * wipe narrows the scissor from picture to picture, so those pictures (20 between two turns) had no 4:3 box of their
@@ -978,6 +978,33 @@ static void present(void) {
             const volatile uint8_t *const st = (const volatile uint8_t *)(uintptr_t)0x801ACA5Au;
             sPresBox[0] = on && st[0] == 0 && st[1] <= 1 ? 3 : 0;
             sPresBox[1] = 12; sPresBox[2] = 9; sPresBox[3] = 308; sPresBox[4] = 231;
+        }
+#elif defined(Q64)
+        {   /* The game's modes that leave a black frame for the TV's overscan (the halfword at 0x8007B2E0): 2 the START
+             * screens (274x196 of the 320x240), 3 the title with NEW/LOAD/DELETE and 4 the logos and the story (lines 1 to
+             * 223, the logos' columns 10 to 309), 5 the ending. Those parts fill the panel; mode 1, the game itself, draws
+             * the whole frame and is shown whole, and so is a picture with anything drawn above or below the part (the last
+             * game picture as START opens). Q64_TVBOX=0: off */
+            static const int box[4][4] = { {29, 22, 291, 218}, {10, 1, 310, 224}, {10, 1, 310, 224}, {10, 1, 304, 222} };
+            static int on SAVESTATE_EXCLUDE = -1;
+            if (on < 0) { const char *e = getenv("Q64_TVBOX"); on = !(e && e[0] == '0'); }
+            static uint32_t last SAVESTATE_EXCLUDE;
+            uint32_t st = *(const volatile uint32_t *)(uintptr_t)0x8007B2E0u >> 16;
+            const uint32_t now = st;
+            if (st < 2 || st > 5) st = last; /* the mode changes up to two pictures before its last one is shown */
+            sPresBox[0] = 0;
+            if (on && st >= 2 && st <= 5 && rw == BASE_W && rh == BASE_H) {
+                uint32_t any = 0;
+                for (int k = 0; k < 4; k++) sPresBox[1 + k] = box[st - 2][k];
+                for (int y = 0; y < rh; y++) {
+                    if (y >= sPresBox[2] - 1 && y <= sPresBox[4]) { y = sPresBox[4]; continue; }
+                    for (int x = 0; x < rw; x++) any |= fb[y * fw + x];
+                }
+                if (now != st) /* that last one: black at the sides too */
+                    for (int y = sPresBox[2]; y < sPresBox[4]; y++) any |= fb[y * fw] | fb[y * fw + 8] | fb[y * fw + rw - 9] | fb[y * fw + rw - 1];
+                if (!(any & 0xF0F0F0u)) { sPresBox[0] = 3; last = st; }
+                else if (now != st) last = 0;
+            }
         }
 #endif
         sPresentDirect = 0;
