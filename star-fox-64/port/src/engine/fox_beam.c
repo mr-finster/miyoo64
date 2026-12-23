@@ -67,7 +67,7 @@ void PlayerShot_ExplodeBomb(PlayerShot* shot) {
             extern int port_bomb_one_layer(void);
             const f32 portGlow = port_bomb_one_layer() ? 1.5f : 3.0f;
 #else
-            const f32 portGlow = 3.0f;
+#define portGlow 3.0f
 #endif
             if (gGroundSurface == SURFACE_WATER) {
                 Effect_Effect367_Spawn(shot->obj.pos.x, gGroundHeight + 2.0f, shot->obj.pos.z, shot->unk_48 * 0.1f,

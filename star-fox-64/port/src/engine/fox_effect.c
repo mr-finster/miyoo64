@@ -1150,7 +1150,7 @@ void Effect_WaterSpray_SpawnCircle(f32 xPos, f32 yPos, f32 zPos, f32 scale2, f32
 #if defined(TARGET_HANDHELD)
     const s32 step = gPortSprayStep;
 #else
-    const s32 step = 1;
+#define step 1
 #endif
 
     for (yRot = 11.25f, i = 0; i < 16; i += step, yRot += 22.5f * step) {
