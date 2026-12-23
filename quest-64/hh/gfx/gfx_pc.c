@@ -162,6 +162,7 @@ struct RGBA {
  * y=-4 became 65532, its vertices projected off-screen and the whole panel
  * vanished for the frames it straddled the edge (round 6b: "the quadrant
  * loses the buffer"). */
+static float gfx_vpf_x, gfx_vpf_y, gfx_vpf_w, gfx_vpf_h; /* gfx_calc_and_set_viewport */
 struct XYWidthHeight {
     int16_t x, y, width, height;
 } __attribute__((packed, aligned(4)));
@@ -4099,8 +4100,8 @@ static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id
     {
         const float w = cv->_w;
         const float inv = (w > 1e-6f || w < -1e-6f) ? 1.0f / w : 0.0f;
-        out->x = (float)rdp.viewport.x + (cv->_x * inv * 0.5f + 0.5f) * (float)rdp.viewport.width;
-        out->y = (float)rdp.viewport.y + (0.5f - cv->_y * inv * 0.5f) * (float)rdp.viewport.height;
+        out->x = gfx_vpf_x + (cv->_x * inv * 0.5f + 0.5f) * gfx_vpf_w;
+        out->y = gfx_vpf_y + (0.5f - cv->_y * inv * 0.5f) * gfx_vpf_h;
         /* z/w runs -1 (near) .. 1 (far), as the RSP's viewport maps it; the z-buffer is 0..1.
          * The kit passed z/w through, so everything nearer than z/w = 0 (about twice the near
          * plane) clamped to depth 0 and lost its order: the gun against walls, decals (round-24
@@ -4971,8 +4972,8 @@ static void gfx_rdp_raw_vertex(struct LoadedVertex *d, const uint32_t *w, float 
         d->v = t;
     }
     {
-        float ndc_x = (x * RATIO_X - rdp.viewport.x) / rdp.viewport.width * 2.0f - 1.0f;
-        float ndc_y = 1.0f - (y * RATIO_Y - rdp.viewport.y) / rdp.viewport.height * 2.0f;
+        float ndc_x = (x * RATIO_X - gfx_vpf_x) / gfx_vpf_w * 2.0f - 1.0f;
+        float ndc_y = 1.0f - (y * RATIO_Y - gfx_vpf_y) / gfx_vpf_h * 2.0f;
         d->_x = ndc_x * cw;
         d->_y = ndc_y * cw;
         d->_z = 0.999f * cw;
@@ -5324,6 +5325,15 @@ static bool gfx_raw_vp_valid;
 static uint32_t gfx_raw_sc[4];
 static bool gfx_raw_sc_valid;
 
+/* The viewport with its quarter pixels, as the RSP uses it. rdp.viewport holds whole pixels, and Mario Party 3
+ * scrolls a board's spaces, signs and players by moving the viewport 5.25 or 5.5 pixels a picture: cut to whole
+ * pixels they went 5, 6, 5, 6 while the ground under them moved evenly. <GAME>_VPFRAC=0: whole pixels, as before. */
+static void gfx_vpf_set(float x, float y, float w, float h) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("VPFRAC")); on = !(e && e[0] == '0'); }
+    gfx_vpf_x = on ? x : (float) (int16_t) x; gfx_vpf_y = on ? y : (float) (int16_t) y;
+    gfx_vpf_w = on ? w : (float) (int16_t) w; gfx_vpf_h = on ? h : (float) (int16_t) h;
+}
 static void gfx_calc_and_set_viewport(const Vp_t *viewport) {
     // 2 bits fraction
     float width = 2.0f * viewport->vscale[0] / 4.0f;
@@ -5351,6 +5361,7 @@ static void gfx_calc_and_set_viewport(const Vp_t *viewport) {
     rdp.viewport.y = y;
     rdp.viewport.width = width;
     rdp.viewport.height = height;
+    gfx_vpf_set(x, y, width, height);
 
     rdp.viewport_or_scissor_changed = true;
     tri_state.valid = false;
@@ -5474,8 +5485,8 @@ static void gfx_sp_modify_vertex(uint16_t vtx, uint8_t where, uint32_t val) {
             /* the screen point back to clip space through the current viewport, at the vertex's own w */
             const float x = (float) (int16_t) (val >> 16) / 4.0f, y = (float) (int16_t) val / 4.0f;
             const float cw = (d->_w > 1e-6f || d->_w < -1e-6f) ? d->_w : 1.0f;
-            const float ndc_x = (x * RATIO_X - rdp.viewport.x) / rdp.viewport.width * 2.0f - 1.0f;
-            const float ndc_y = 1.0f - (y * RATIO_Y - rdp.viewport.y) / rdp.viewport.height * 2.0f;
+            const float ndc_x = (x * RATIO_X - gfx_vpf_x) / gfx_vpf_w * 2.0f - 1.0f;
+            const float ndc_y = 1.0f - (y * RATIO_Y - gfx_vpf_y) / gfx_vpf_h * 2.0f;
             d->_x = ndc_x * cw;
             d->_y = ndc_y * cw;
             d->_w = cw;
@@ -5612,8 +5623,8 @@ static void gfx_sp_modify_vertex(uint16_t vtx, uint8_t where, uint32_t val) {
             /* the screen point back to clip space through the current viewport, at the vertex's own w */
             const float x = (float) (int16_t) (val >> 16) / 4.0f, y = (float) (int16_t) val / 4.0f;
             const float cw = (d->_w > 1e-6f || d->_w < -1e-6f) ? d->_w : 1.0f;
-            const float ndc_x = (x * RATIO_X - rdp.viewport.x) / rdp.viewport.width * 2.0f - 1.0f;
-            const float ndc_y = 1.0f - (y * RATIO_Y - rdp.viewport.y) / rdp.viewport.height * 2.0f;
+            const float ndc_x = (x * RATIO_X - gfx_vpf_x) / gfx_vpf_w * 2.0f - 1.0f;
+            const float ndc_y = 1.0f - (y * RATIO_Y - gfx_vpf_y) / gfx_vpf_h * 2.0f;
             d->_x = ndc_x * cw;
             d->_y = ndc_y * cw;
             d->_w = cw;
@@ -5689,8 +5700,8 @@ static void gfx_sp_modify_vertex(uint16_t vtx, uint8_t where, uint32_t val) {
             /* the screen point back to clip space through the current viewport, at the vertex's own w */
             const float x = (float) (int16_t) (val >> 16) / 4.0f, y = (float) (int16_t) val / 4.0f;
             const float cw = (d->_w > 1e-6f || d->_w < -1e-6f) ? d->_w : 1.0f;
-            const float ndc_x = (x * RATIO_X - rdp.viewport.x) / rdp.viewport.width * 2.0f - 1.0f;
-            const float ndc_y = 1.0f - (y * RATIO_Y - rdp.viewport.y) / rdp.viewport.height * 2.0f;
+            const float ndc_x = (x * RATIO_X - gfx_vpf_x) / gfx_vpf_w * 2.0f - 1.0f;
+            const float ndc_y = 1.0f - (y * RATIO_Y - gfx_vpf_y) / gfx_vpf_h * 2.0f;
             d->_x = ndc_x * cw;
             d->_y = ndc_y * cw;
             d->_w = cw;

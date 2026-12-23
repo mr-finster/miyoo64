@@ -307,6 +307,7 @@ static void gfx_sdl12_handle_events(void) {
         switch (event.type) {
             case SDL_KEYDOWN:
                 if (event.key.keysym.sym == SDLK_ESCAPE) { /* MENU button */
+                    if (savestate_boot_load_pending()) break; /* nor as the menu's backdrop: the resume is a few frames away */
                     { const u32 t0 = port_time_us();
                       present_acquire();
                       handheld_menu_run(sScreen);
@@ -696,7 +697,7 @@ static void crop_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint
         if (rot) { for (int x = 0; x < W; x++) dst[W - 1 - x] = src[xmap[x]] | 0xFF000000u; }
         else     { for (int x = 0; x < W; x++) dst[x] = src[xmap[x]] | 0xFF000000u; }
     }
-#if defined(MP3)
+#if defined(MP3) || defined(MM64)
 }
 
 /* The frame's TV-safe box on the whole panel (gfx_pc.c gfx_present_box: the board's 288x216 at x 16, y 12; TEST1 slot 2,
@@ -726,6 +727,16 @@ static void sharp_map(uint16_t *idx, uint16_t *wt, int n, int b0, int bn, int sm
         wt[o] = (uint16_t) (f * 256.0f + 0.5f);
     }
 }
+static int box_border_empty(const uint32_t *stage, int sw, int sh, int x0, int y0, int x1, int y1) {
+    uint32_t any = 0;
+    for (int y = 0; y < sh; y++) {
+        const uint32_t *r = stage + (size_t) y * sw;
+        if (y < y0 || y >= y1) for (int x = 0; x < sw; x++) any |= r[x];
+        else { for (int x = 0; x < x0; x++) any |= r[x]; for (int x = x1; x < sw; x++) any |= r[x]; }
+        if (any & 0xFFFFFFu) return 0;
+    }
+    return 1;
+}
 static int box_border_black(const uint32_t *stage, int sw, int sh, int x0, int y0, int x1, int y1) {
     for (int y = 0; y < sh; y++) {
         const uint32_t *r = stage + (size_t) y * sw;
@@ -745,14 +756,14 @@ static int box_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint32
     static uint32_t t0[BASE_W + 1] SAVESTATE_EXCLUDE;
     const int x0 = box[0] * sw / BASE_W, y0 = box[1] * sh / BASE_H, x1 = box[2] * sw / BASE_W, y1 = box[3] * sh / BASE_H;
     if (W > 1280 || H > 960 || sw > BASE_W || x1 - x0 < 64 || y1 - y0 < 48 || x1 > sw || y1 > sh) return 0;
-    if (!box_border_black(stage, sw, sh, x0, y0, x1, y1)) return 0;
+    if (sPresBox[0] != 3 && !box_border_black(stage, sw, sh, x0, y0, x1, y1)) return 0;
     if (mW != W || mH != H || mSw != sw || mSh != sh || mBox[0] != x0 || mBox[1] != y0 || mBox[2] != x1 || mBox[3] != y1) {
         dw = H * 4 / 3; if (dw > W || (W - dw) * 50 <= W) dw = W; /* as fill_frame: a gap of 2% or less, the full width */
         dx = (W - dw) / 2;
         sharp_map(xi, xw, dw, x0, x1 - x0, sw);
         sharp_map(yi, yw, H, y0, y1 - y0, sh);
         mW = W; mH = H; mSw = sw; mSh = sh; mBox[0] = x0; mBox[1] = y0; mBox[2] = x1; mBox[3] = y1;
-        fprintf(stderr, "gfx_sdl12: the frame's %dx%d box at (%d,%d) fills %dx%d of the %dx%d panel (MP3_FILL=0: off)\n",
+        fprintf(stderr, "gfx_sdl12: the frame's %dx%d box at (%d,%d) fills %dx%d of the %dx%d panel\n",
                 x1 - x0, y1 - y0, x0, y0, dw, H, W, H);
     }
     for (int y = 0; y < H; y++) {
@@ -787,7 +798,49 @@ static void blit_stage_to_screen(void) {
     uint8_t *const pix = (uint8_t *)sScreen->pixels;
     const int pitch = sScreen->pitch;
     const SDL_PixelFormat *f = sScreen->format;
+#if defined(MP3) || defined(MM64)
 #if defined(MP3)
+    {   /* The box through a wipe (device report on 1.7.0's test: "between turns the game loses full screen for a moment"): a
+         * wipe narrows the scissor from picture to picture, so those pictures (20 between two turns) had no 4:3 box of their
+         * own and showed at 2x with the TV border, then jumped back. A picture without one keeps the last box as long as
+         * nothing at all is drawn outside it, so a scene that uses the whole frame ends it. MP3_BOXKEEP=0: as before. */
+        static int keep SAVESTATE_EXCLUDE = -1, last[4] SAVESTATE_EXCLUDE, has SAVESTATE_EXCLUDE, held SAVESTATE_EXCLUDE;
+        if (keep < 0) { const char *e = getenv(HH_ENV("BOXKEEP")); keep = !(e && e[0] == '0'); }
+        if (sPresBox[0]) {
+            const int same = has && last[0] == sPresBox[1] && last[1] == sPresBox[2] && last[2] == sPresBox[3] && last[3] == sPresBox[4];
+            for (int k = 0; k < 4; k++) last[k] = sPresBox[1 + k];
+            has = 1;
+            /* a sprite on its way in or out crosses the border a TV hides (the players' panels, the VS sign): the box
+             * stays for up to 60 such pictures; a scene that goes on drawing there is shown whole */
+            if (last[2] <= sw && last[3] <= sh && !box_border_black(stage, sw, sh, last[0], last[1], last[2], last[3])) {
+                if (keep && same && held < 60) { held++; sPresBox[0] = 3; }
+                else { has = 0; held = 60; }
+            } else held = 0;
+        }
+        else if (keep && has) {
+            if (last[2] <= sw && last[3] <= sh && box_border_empty(stage, sw, sh, last[0], last[1], last[2], last[3])) {
+                sPresBox[0] = 2; for (int k = 0; k < 4; k++) sPresBox[1 + k] = last[k];
+            } else has = 0;
+        }
+    }
+    { /* MP3_BOXLOG=1 (tests): one line per presented frame: its box, and the first bright pixel outside it (black: none) */
+        static int bl SAVESTATE_EXCLUDE = -1;
+        extern unsigned int hh_vicount;
+        if (bl < 0) bl = getenv(HH_ENV("BOXLOG")) != NULL;
+        if (bl) {
+            int ox = -1, oy = -1, n = 0;
+            for (int y = 0; y < sh; y++) for (int x = 0; x < sw; x++)
+                if ((x < sPresBox[1] || x >= sPresBox[3] || y < sPresBox[2] || y >= sPresBox[4]) && (stage[y * sw + x] & 0xF0F0F0u)) { if (!n++) { ox = x; oy = y; } }
+            const char *const bd = getenv(HH_ENV("BOXDUMP")); unsigned lo = 0, hi = 0; char dir[256]; /* <dir>:<vi>:<vi>: those as pictures */
+            if (bd && sscanf(bd, "%255[^:]:%u:%u", dir, &lo, &hi) == 3 && hh_vicount >= lo && hh_vicount <= hi) {
+                char path[400]; snprintf(path, sizeof path, "%s/b%06u_%d_%d.ppm", dir, hh_vicount, sPresBox[0], n > 0);
+                FILE *o = fopen(path, "wb");
+                if (o) { fprintf(o, "P6\n%d %d\n255\n", sw, sh); for (int i = 0; i < sw * sh; i++) { putc(stage[i] >> 16 & 255, o); putc(stage[i] >> 8 & 255, o); putc(stage[i] & 255, o); } fclose(o); }
+            }
+            fprintf(stderr, "BOX vi %u box %d %d,%d-%d,%d out %d first %d,%d\n", hh_vicount, sPresBox[0], sPresBox[1], sPresBox[2], sPresBox[3], sPresBox[4], n, ox, oy);
+        }
+    }
+#endif
     if (f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0 && sPresBox[0] &&
         box_fill(pix, pitch, sScreen->w, sScreen->h, rot, stage, sw, sh, sPresBox + 1)) {
         if (sPresSrc && sScreen->w == SCREEN_W && sScreen->h == SCREEN_H) miyoo_menu_overlay_turned(sScreen, rot);
@@ -883,6 +936,14 @@ static int present_thread(void *arg) {
  * convert this one. Present is one frame behind the render at most. */
 static void present(void) {
     int rw = 0, rh = 0;
+    {   /* <GAME>_LOADPIC (as Diddy Kong Racing's, Perfect Dark's ...): RESUME GAME starts the game afresh and loads the state
+         * a few frames in (savestate.c HH_BOOT_LOAD_FRAME). None of those frames reaches the panel, which stays black: they
+         * showed as a flash of the title. LOADPIC=0: as before. */
+        static int sOn SAVESTATE_EXCLUDE = -1, sHidden SAVESTATE_EXCLUDE;
+        if (sOn < 0) { const char *e = getenv(HH_ENV("LOADPIC")); sOn = !(e && e[0] == '0'); }
+        if (sOn && savestate_boot_load_pending()) { sHidden++; return; }
+        if (sHidden > 0) { fprintf(stderr, "loadpic: %d frames before the resume not shown\n", sHidden); sHidden = -1; }
+    }
     uint32_t *fb = gfx_soft_get_framebuffer(&rw, &rh);
     if (!fb || rw <= 0 || rh <= 0) return;
     { /* the game thread only copies the frame out (~0.3 ms); the scale and the flip run on the
@@ -908,6 +969,16 @@ static void present(void) {
         sStageW = rw; sStageH = rh;
 #if defined(MP3)
         { extern int gfx_present_box[5]; memcpy(sPresBox, gfx_present_box, sizeof(sPresBox)); }
+#elif defined(MM64)
+        {   /* The title and the intro (stage 0, areas 0 and 1: the word at 0x801ACA5A): a Servbot waits at the right edge of
+             * the frame, up to 12 pixels of it in view, where the N64's TV hid it (its overscan, about 5% a side). Those
+             * two are cut to the middle 296x222 and fill the panel; the game itself is shown whole. MM64_TVBOX=0: off */
+            static int on SAVESTATE_EXCLUDE = -1;
+            if (on < 0) { const char *e = getenv("MM64_TVBOX"); on = !(e && e[0] == '0'); }
+            const volatile uint8_t *const st = (const volatile uint8_t *)(uintptr_t)0x801ACA5Au;
+            sPresBox[0] = on && st[0] == 0 && st[1] <= 1 ? 3 : 0;
+            sPresBox[1] = 12; sPresBox[2] = 9; sPresBox[3] = 308; sPresBox[4] = 231;
+        }
 #endif
         sPresentDirect = 0;
         sPresentPending = 1;
