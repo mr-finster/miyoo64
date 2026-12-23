@@ -650,10 +650,13 @@ static uint32_t clipToNearW( struct LoadedVertex *dest, const struct LoadedVerte
  * for other microcodes) cut holes in whatever passed close to the camera: the Dam intro's
  * truck (its cab, bumper and wheels at 11-34 units, the near plane at 30) showed the cliff
  * through it where the z64 LLE reference draws it whole. So GoldenEye clips only behind the
- * eye (clipToNearW, w >= W_MIN). BK_NEARCLIP=1 restores the z = -w plane (A/B). */
+ * eye (clipToNearW, w >= W_MIN).
+ * Banjo-Kazooie's is another one, F3DEX 1.21, whose table of clip planes has z = -w: it cuts there. Without the cut the
+ * demo in Clanker's cavern kept a wall of colour across the picture and a tooth in front of Banjo that the N64 cuts
+ * away (compared picture by picture). BK_NEARCLIP=0: uncut, as up to 1.0.6 (A/B). */
 static int gfx_nearclip SAVESTATE_EXCLUDE = -1;
 static inline bool gfx_nearclip_on(void) {
-    if (gfx_nearclip < 0) { const char *e = getenv("BK_NEARCLIP"); gfx_nearclip = (e != NULL && e[0] == '1'); }
+    if (gfx_nearclip < 0) { const char *e = getenv("BK_NEARCLIP"); gfx_nearclip = !(e != NULL && e[0] == '0'); }
     return gfx_nearclip != 0;
 }
 
@@ -5700,6 +5703,12 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
         gfx_flush();
         gfx_n64_w = (int)width;
         gfx_n64_h = (int)width * 3 / 4;
+        { /* The game draws 292x216 and the TV hid the rest; at 4:3 of 292 (219 lines) the last three lines, six on the
+           * panel, stayed black under every picture. Those 216 lines fill the height (1.4% taller). BK_FULLH=0: as before */
+            static int on SAVESTATE_EXCLUDE = -1;
+            if (on < 0) { const char *e = getenv("BK_FULLH"); on = !(e && e[0] == '0'); }
+            if (on && width == 292) gfx_n64_h = 216;
+        }
         if (gfx_raw_vp_valid) gfx_calc_and_set_viewport(&gfx_raw_vp);
         if (gfx_raw_sc_valid) gfx_dp_set_scissor(0, gfx_raw_sc[0], gfx_raw_sc[1], gfx_raw_sc[2], gfx_raw_sc[3]);
         rdp.viewport_or_scissor_changed = true;
