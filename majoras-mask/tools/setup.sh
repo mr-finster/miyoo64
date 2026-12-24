@@ -27,5 +27,6 @@ cp -r "$HERE/hh" .
 make -f hh/Makefile.handheld pack          # build/hh-pack.bin (ROM-derived, local only)
 make -f hh/Makefile.handheld PLAT=miyoo -j4 # build/hh-miyoo/mm
 # the first-start recipe the public zip ships (op numbers only): how the device rebuilds the pack from the ROM
+.venv/bin/python3 -c "import numpy" 2>/dev/null || .venv/bin/python3 -m pip install -q numpy
 .venv/bin/python3 hh/tools/mm_recipes.py baseroms/n64-us/baserom.z64 build/hh-pack.bin build/mm_recipes.bin
 # then, back here: tools/build_miyoo.sh <dir>  ->  MajorasMask-miyoo.zip
