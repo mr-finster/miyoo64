@@ -734,10 +734,12 @@ static void blit_stage_to_screen(void) {
  * fill_frame put it on the panel, unturned (the menu's show() turns it) and opaque, into dst (the panel's w x h, pitch
  * bytes), so the MENU's picture fills the panel as the game does. 0: a 640x480 panel (the menu keeps its 640x480; the
  * Mini's exact 2x) or no frame yet. */
+/* the picture on the panel is an enlarged part of the frame (crop_fill) */
+static int backdrop_filled(void) { return pw64_fill_on() && sStageW >= 320 && sStageH >= 240; }
 int gfx_miyoo_backdrop_size(int *w, int *h) {
     if (!sScreen || sStageW <= 0 || sStageH <= 0) return 0;
     const SDL_PixelFormat *f = sScreen->format;
-    if (!(f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0) || (sScreen->w == SCREEN_W && sScreen->h == SCREEN_H))
+    if (!(f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0) || (sScreen->w == SCREEN_W && sScreen->h == SCREEN_H && !backdrop_filled()))
         return 0;
     *w = sScreen->w; *h = sScreen->h;
     return 1;
@@ -745,6 +747,10 @@ int gfx_miyoo_backdrop_size(int *w, int *h) {
 int gfx_miyoo_backdrop(uint32_t *dst, int w, int h, int pitch) {
     int pw, ph;
     if (!dst || !gfx_miyoo_backdrop_size(&pw, &ph) || w != pw || h != ph || w > 1280 || h > 960) return 0;
+    if (backdrop_filled()) {
+        crop_fill((uint8_t *)dst, pitch, w, h, 0, sPresSrc ? sPresSrc : sStage32, sStageW, sStageH);
+        return 1;
+    }
     fill_frame((uint8_t *)dst, pitch, w, h, 0, sPresSrc ? sPresSrc : sStage32, sStageW, sStageH);
     return 1;
 }
