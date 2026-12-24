@@ -447,6 +447,7 @@ static uint32_t sDeadlineMs SAVESTATE_EXCLUDE;
  * skips here. (MK64's deadline pacer above stays for reference; unused.) */
 static bool gfx_sdl12_start_frame(void) {
     (void)sDeadlineMs;
+    { extern void hh_even_begin(void); hh_even_begin(); } /* hh_even.h: the retrace this picture is begun at */
     sDoRender = true;
     sSkipsInARow = 0;
     sLastFrameMs = SDL_GetTicks();
@@ -802,6 +803,10 @@ void gfx_miyoo_present_now(void) {
     present_release();
 }
 
+#define HH_ENV(name) "TNT_" name
+#define HH_EVEN 1
+#include "hh_even.h"
+
 static int present_thread(void *arg) {
     (void)arg;
     SDL_mutexP(sPresentLock);
@@ -811,10 +816,13 @@ static int present_thread(void *arg) {
         sPresentBusy = 1;
         if (!sPresentDirect) blit_stage_to_screen();
         sPresentDirect = 0;
+        const uint64_t slot = sPresSlot;
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
+        even_wait(slot);                   /* ready early, it goes up at its own refresh (hh_even.h) */
         const uint32_t t0 = port_time_us();
         SDL_Flip(sScreen);
         gPortProfFlipUs += port_time_us() - t0;
+        even_up();
         SDL_mutexP(sPresentLock);
         sPresentBusy = 0;
         SDL_CondBroadcast(sPresentCond);
@@ -858,6 +866,7 @@ static void present(void) {
         }
         sStageW = rw; sStageH = rh;
         sPresentDirect = 0;
+        even_due();
         sPresentPending = 1;
         SDL_CondBroadcast(sPresentCond);
         SDL_mutexV(sPresentLock);

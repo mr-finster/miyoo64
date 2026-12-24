@@ -51,6 +51,7 @@ In `App/NewTetris/data/debug.cfg`, one `TNT_NAME=value` per line (or in `launch.
 
 | Setting | Default | What |
 |---|---|---|
+| `TNT_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for as many as the game gives it (two is an even 30, one is 60); it goes up at most one refresh (17 ms) later |
 | `TNT_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's 36 kHz is resampled once, in the game; `32000`: as before 1.0.1 |
 
 ## Credits and licence
