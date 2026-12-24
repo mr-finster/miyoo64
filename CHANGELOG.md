@@ -3,20 +3,27 @@
 Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own
 fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
-## 1.7.0 (2026-12-23: Doom 64, Mario Party 3, Mega Man 64, Pokemon Snap, Quest 64)
+## 1.7.0 (DATE: eight new games, and speed and fixes for the older ones)
 
-New: five games, all first betas at version 1.0.0, which makes twenty-one. The other sixteen US zips and the six
-European (PAL) ones are the 1.6.1 zips, unchanged. The All Game Pack (`Miyoo64-all-miyoo.zip`) holds the twenty-one US
-games.
+New: Doom 64, Kirby 64, Mario Party 3, Mega Man 64, Pokemon Snap, Quest 64, Wave Race 64 and Yoshi's Story, all first
+betas at version 1.0.0, which makes twenty-four games. Every older game is rebuilt as well. The All Game Pack
+(`Miyoo64-all-miyoo.zip`) holds the twenty-four US games.
 
-All five have what the other games have: nine save states and the auto save, RESUME GAME after EXIT GAME or a power-off,
-the sleep save's seal, MENU > CONTROLS with what each button does in that game, the Mini v4 / Flip full screen and the
-Flip at 1500 MHz, sound at 48 kHz, and the launchers for Onion (Apps and Ports), MinUI, Allium, spruce and the stock OS.
-EXIT GAME shows SAVING... PLEASE WAIT while it writes. Earlier test builds of each were played on a Miyoo Mini. These
-zips were checked under the emulator from a fresh card (first start, the ROM as .z64, .v64 and .n64, a missing and a
-wrong ROM, saving, EXIT GAME, RESUME GAME, LOAD STATE, the 752x560 panel). Save states from the test builds do not load.
-The games' own saves do.
+The new ones have what the other games have: nine save states and the auto save, RESUME GAME after EXIT GAME or a
+power-off, the sleep save's seal, MENU > CONTROLS with what each button does in that game, the Mini v4 / Flip full
+screen and the Flip at 1500 MHz, sound at 48 kHz, and the launchers for Onion (Apps and Ports), MinUI, Allium, spruce
+and the stock OS. EXIT GAME shows SAVING... PLEASE WAIT while it writes. Test builds of each were played on a Miyoo Mini.
+Save states from the test builds do not load. The games' own saves do.
 
+- New: Wave Race 64 (USA ROM), 1.0.0, a beta (`WaveRace64-miyoo.zip`, `App/WaveRace64`). Static recompilation of the
+  player's ROM with [N64Recomp](https://github.com/N64Recomp/N64Recomp). All eight courses were compared against an exact
+  N64 renderer. Races draw up to 30 pictures a second where the N64 draws 20, at the game's own speed.
+- New: Kirby 64 (USA ROM), 1.0.0, a beta (`Kirby64-miyoo.zip`, `App/Kirby64`). Static recompilation too. The opening and
+  levels of several worlds were compared against an exact N64 renderer. Not played by hand to the end: the later levels,
+  most of the bosses and the endings.
+- New: Yoshi's Story (USA ROM), 1.0.0, a beta (`YoshiStory-miyoo.zip`, `App/YoshisStory`). Static recompilation too. The
+  pictures were compared against an exact N64 renderer. Not played by hand to the end: most of the levels past the first
+  page, and three of the bosses.
 - New: Doom 64 (USA ROM, version 1.0), 1.0.0, a beta (`Doom64-miyoo.zip`, `App/Doom64`). Built from Erick194's
   [DOOM64-RE](https://github.com/Erick194/DOOM64-RE) (GPL-3.0, so the `doom-64/` folder is GPL-3.0 as well) on the
   Pilotwings 64 port's handheld layer. All 32 maps, the menus, the text screens and the whole cast were compared against
@@ -28,8 +35,9 @@ The games' own saves do.
   the player's ROM with [N64Recomp](https://github.com/N64Recomp/N64Recomp) (MIT), as Dr. Mario 64, fed by this
   project's own analysis of the ROM. No decompilation is used. One player against the computer's. Boards, Story Mode and
   about ten minigames were compared against an exact N64 renderer, and two Battle Royal games ran from power on to the
-  final results on the test build. Boards scroll at 30 fps, as on the N64. Not checked: the Game Guy room, the results
-  screens and most of the minigames against the N64.
+  final results on the test build. The board view moves an even step at every refresh of the screen (duel boards and
+  zoom-ins at 30 fps, as on the N64). Not checked: the Game Guy room, the results screens and most of the minigames
+  against the N64.
 - New: Mega Man 64 (USA ROM), 1.0.0, a beta (`MegaMan64-miyoo.zip`, `App/MegaMan64`). Static recompilation too. All 148
   areas, Roll's weapon screens and 13 special weapons were compared against an exact N64 renderer, most of them opened
   directly and not by playing up to them. Known: a few blue specks on one block of ice under water, a thin line down a
@@ -44,6 +52,26 @@ The games' own saves do.
   game's maps, the four kinds of spell and the boss Solvaring were compared against an exact N64 renderer. The inns save
   to the game's Controller Pak. Known: on one test the card took about 20 seconds to take EXIT GAME's save, which can
   happen again. Not checked: the other bosses, the shops and most of the spells.
+
+The older games:
+
+- Every game: the app icon fits Onion's menu, where some were cut off at the sides.
+- Banjo-Kazooie BKVER: about 13% less drawing work for the same picture. Walls close to the camera are cut as on the N64,
+  and the picture reaches the bottom edge.
+- Dr. Mario 64 DRMVER: about 22% less drawing work for the same picture. A resume no longer crashes the game.
+- The New Tetris TNTVER: about 15% less drawing work for the same picture.
+- Pilotwings 64 PWVER: about 7% less drawing work for the same picture. The picture behind the menu keeps its full size
+  while the game saves.
+- Ocarina of Time OOTVER and Majora's Mask MMVER: a long load no longer holds the game at 20 fps after a room change.
+- Harvest Moon 64 HMVER: letters and window edges keep every row of pixels.
+- Star Fox 64 SFVER: the Arwing's nose and wings stay whole close to the camera, as on the N64.
+- Banjo-Kazooie, Dr. Mario 64, GoldenEye, Pilotwings 64, Super Mario 64 and The New Tetris: a resume no longer shows a
+  picture of the fresh start first.
+- The European (PAL) versions share one menu in the game's own languages, with a warning before a reset loses unsaved
+  progress. Both from SunnyBoon ([#60](https://github.com/mr-finster/miyoo64/pull/60),
+  [#65](https://github.com/mr-finster/miyoo64/pull/65)).
+
+The drawing figures are counted under the emulator, not timed on a Mini.
 
 ## 1.6.1, updated 2026-12-07 (Majora's Mask 1.0.19)
 
