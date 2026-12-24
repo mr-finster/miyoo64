@@ -87,25 +87,29 @@ static void pace_init(void) {
         uint32_t arg = 0;
         const uint32_t t0 = port_time_us();
         if (ioctl(sFd, FBIO_WAITFORVSYNC, &arg) == 0) {
-            /* a real wait: three in a row, each one refresh of a 50-70 Hz panel apart. One that returns at once
-             * waits for nothing; one that takes two refreshes or a timeout (1.0.4 and before took up to 40 ms) would
-             * hold every frame twice as long: slow motion on the Mini Plus and the Flip (MM_PACE=0 fixed it) */
-            uint32_t t[4];
-            int ok = 1;
+            /* a real wait: each one refresh of a 50-70 Hz panel after the last. One that returns at once waits for
+             * nothing; one that takes two refreshes or a timeout (1.0.4 and before took up to 40 ms) would hold every
+             * frame twice as long: slow motion on the Mini Plus and the Flip (MM_PACE=0 fixed it). Six good ones of
+             * nine: three in a row, as before, lost the wait for a whole session when the starting game missed a single
+             * refresh (a Mini's log of 2026-12-24: 33.45 16.73 16.72 ms) */
+            uint32_t t[10];
+            int good = 0;
+            double sum = 0.0;
             t[0] = port_time_us();
-            for (int i = 1; i < 4; i++) {
+            for (int i = 1; i < 10; i++) {
                 ioctl(sFd, FBIO_WAITFORVSYNC, &arg);
                 t[i] = port_time_us();
-                if (t[i] - t[i - 1] < 14000 || t[i] - t[i - 1] > 20000) ok = 0;
+                const uint32_t d = t[i] - t[i - 1];
+                if (d >= 14000 && d <= 20000) { good++; sum += d; }
             }
-            if (ok) {
+            if (good >= 6) {
                 sMode = PACE_WAIT;
-                sPeriod = (double) (t[3] - t[0]) / 3.0;
-                fprintf(stderr, "pace: %s, FBIO_WAITFORVSYNC works (%.2f ms, then %.2f %.2f %.2f ms)\n", sOn ? "on" : "off",
-                        (t[0] - t0) / 1000.0, (t[1] - t[0]) / 1000.0, (t[2] - t[1]) / 1000.0, (t[3] - t[2]) / 1000.0);
+                sPeriod = sum / good;
+                fprintf(stderr, "pace: %s, FBIO_WAITFORVSYNC works (%.2f ms, then %d of 9 good, %.3f ms)\n", sOn ? "on" : "off",
+                        (t[0] - t0) / 1000.0, good, sPeriod / 1000.0);
                 return;
             }
-            fprintf(stderr, "pace: FBIO_WAITFORVSYNC not a 14-20 ms refresh (%.2f %.2f %.2f ms): not used\n",
+            fprintf(stderr, "pace: FBIO_WAITFORVSYNC not a 14-20 ms refresh (%d of 9; %.2f %.2f %.2f ms): not used\n", good,
                     (t[1] - t[0]) / 1000.0, (t[2] - t[1]) / 1000.0, (t[3] - t[2]) / 1000.0);
         }
         close(sFd);
@@ -220,7 +224,10 @@ void hh_pace_flipped(uint32_t t0, uint32_t t1) {
         sHist[n >= 5 ? 4 : n == 1 ? 0 : n - 1]++;
         if (n > sDivisor) sLate++;
         sFrames++;
-        if (sOn && sSlotT0 != 0) {
+        /* (divisor 1 waits for nothing but the flip itself: a loading screen's slow frames there tripped the guard, and the
+         * whole session after it went unpaced: the same log) */
+        if (sDivisor < 2) { sGuardDt = sGuardHeld = 0.0; sGuardN = 0; }
+        else if (sOn && sSlotT0 != 0) {
             /* The guard (1.0.5): the game waits for the present thread, so pacing that holds frames too long slows
              * the game itself (slow motion on the Mini Plus and the Flip in 1.0.4). Every 30 frames: frames shown
              * at under 80% of the target rate, with the pacing wait and the flip taking over half a target frame
