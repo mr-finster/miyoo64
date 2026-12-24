@@ -119,11 +119,26 @@ def scaled(w, rows, k):
 
 
 def icon_64(d):
-    """The icon at 64x64 at least: a smaller 8-bit RGBA PNG (such as a 32x32 one) is scaled up by a
-    whole factor, nearest neighbour; only the image chunks are kept (no metadata)."""
+    """The icon as the menus take it, 64x64: a smaller 8-bit RGBA PNG (e.g. 32x32) is scaled up by a
+    whole factor, nearest neighbour; one of 128 or 256 is averaged down (Onion's own icons are 74x74,
+    and its menu shows a larger one cut off at the sides); no metadata."""
     w, h, rows = png_rgba(d)
     k = max(1, -(-64 // min(w, h)))
-    return png_write(w * k, h * k, scaled(w, rows, k))
+    if max(w, h) <= 74:
+        return png_write(w * k, h * k, scaled(w, rows, k))
+    k = max(w, h) // 64
+    if w % k or h % k or max(w, h) // k > 74:
+        sys.exit('icon: %dx%d does not scale down to 64x64' % (w, h))
+    out = []
+    for y in range(0, h, k):
+        line = bytearray()
+        for x in range(0, w, k):
+            px = [r[(x + i) * 4:(x + i) * 4 + 4] for r in rows[y:y + k] for i in range(k)]
+            a = sum(p[3] for p in px)
+            line += bytes((sum(p[c] * p[3] for p in px) + a // 2) // a if a else 0 for c in range(3))
+            line.append((a + k * k // 2) // (k * k))
+        out.append(bytes(line))
+    return png_write(w // k, h // k, out)
 
 
 def boxart(d, bw=256, bh=360):
