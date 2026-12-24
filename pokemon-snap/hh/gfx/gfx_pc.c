@@ -143,6 +143,7 @@ static bool gfx_off_fill(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry);
 static bool gfx_off_copy(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, uint8_t tile, int16_t uls, int16_t ult,
                          int16_t dsdx, int16_t dtdy);
 static bool gfx_off_soft;
+static void *gfx_main_z;
 static int gfx_off_ss = 1;          /* samples a pixel across and down in the renderer's offscreen target (gfx_off_draw) */
 static float gfx_off_sub;           /* the scoring renders' 4x4 samples at the RDP's coverage points: a quarter pixel apart
                                      * from the pixel's corner, not from the centres of the quarters (+0.5 sample) */
@@ -3396,6 +3397,28 @@ static inline bool gfx_depth_test_on(void) {
     return true;
 }
 
+#if defined(SNAP)
+/* The closing circle ("You're out of film!", the course's end; func_800A7CC4): the game clears the depth image, draws a
+ * shrinking disc that leaves the colour alone and writes its depth without a compare (Z_UPD without Z_CMP, the only
+ * such draw in the game), then a black sheet behind the disc, depth-tested. The disc is a depth-only draw
+ * (gfx_soft_stencil 5). SNAP_IRIS=0: neither the disc nor the clear, as before. */
+static int gfx_iris_on(void) {
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("SNAP_IRIS"); on = !(e && e[0] == '0'); }
+    return on;
+}
+static void gfx_iris_state(void) {
+    extern int gfx_soft_stencil;
+    const uint32_t l = rdp.other_mode_l;
+    const int m = (rsp.geometry_mode & G_ZBUFFER) && (l & (Z_UPD | Z_CMP | FORCE_BL)) == (Z_UPD | FORCE_BL) &&
+                  gfx_iris_on() ? 5 : 0;
+    if (m != gfx_soft_stencil) {
+        gfx_flush(); /* the batch so far is the other kind */
+        gfx_soft_stencil = m;
+    }
+}
+#endif
+
 /* Set by the game each task (hh_gfx.c): this frame is a front-end screen of 2D-like images on
  * 3D models, drawn with the N64's own texture filter (gfx_soft sN64Filter). */
 int gfx_front_n64filter;
@@ -3433,6 +3456,9 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         gfx_rapi->set_depth_mask(z_upd);
         rendering_state.depth_mask = z_upd;
     }
+#if defined(SNAP)
+    gfx_iris_state();
+#endif
     bool zmode_decal = (rdp.other_mode_l & ZMODE_DEC) == ZMODE_DEC;
     if (zmode_decal != rendering_state.decal_mode) {
         gfx_flush();
@@ -4684,6 +4710,9 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
         gfx_rapi->set_depth_mask(z_upd);
         rendering_state.depth_mask = z_upd;
     }
+#if defined(SNAP)
+    gfx_iris_state();
+#endif
     
     bool zmode_decal = (rdp.other_mode_l & ZMODE_DEC) == ZMODE_DEC;
     if (zmode_decal != rendering_state.decal_mode) {
@@ -5920,6 +5949,14 @@ static void gfx_dp_fill_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t
                  (unsigned) rdp.other_mode_h);
 #endif
 #if defined(SNAP)
+    { /* a frame buffer's depth image cleared again inside the frame (a later camera's): gfx_soft_depth_fill */
+        extern void gfx_soft_depth_fill(int, int, int, int, int, int);
+        if (rdp.z_buf_address != NULL && rdp.color_image_address == rdp.z_buf_address && !gfx_off_soft &&
+            rdp.z_buf_address == gfx_main_z && gfx_iris_on()) {
+            gfx_flush();
+            gfx_soft_depth_fill(ulx >> 2, uly >> 2, lrx >> 2, lry >> 2, SCREEN_WIDTH, SCREEN_HEIGHT);
+        }
+    }
     if (gfx_off_fill(ulx, uly, lrx, lry)) return; /* an offscreen image (or depth image): on RDRAM */
 #endif
     if (rdp.color_image_address == rdp.z_buf_address) {

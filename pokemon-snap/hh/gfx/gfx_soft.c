@@ -5315,6 +5315,10 @@ static uint8_t *sDefTex SAVESTATE_EXCLUDE;      /* DEF_TEXB bytes */
 static uint8_t *sPend SAVESTATE_EXCLUDE;        /* per pixel of the deferring target: pending batch + 1, 0 = none */
 static uint8_t *sPendRow SAVESTATE_EXCLUDE;     /* per row: bit k = maybe pending for batch k */
 static uint8_t *sCovRow SAVESTATE_EXCLUDE;      /* per row: 1 = a cover or a second batch's mark touched it */
+#if defined(SNAP)
+static int sFillLog = -1;
+static bool sZDirty SAVESTATE_EXCLUDE; /* depth written since the last clear (gfx_soft_depth_fill) */
+#endif
 bool gfx_soft_depth_written SAVESTATE_EXCLUDE;  /* a depth-writing batch drew since the frame's depth clear */
 static uint32_t *sDefScratch SAVESTATE_EXCLUDE; /* resolves rasterize here */
 static uint32_t *sDefFB SAVESTATE_EXCLUDE;      /* the target the batches were deferred on */
@@ -5806,6 +5810,9 @@ static void stencil_tri(const SoftVtx *a, const SoftVtx *b, const SoftVtx *c, in
         for (int x = x0; x <= x1; x++, k++, z += zx) {
             if (x == sPickX && y == sPickY) port_log("  PICKST mode %d z %.5f (%u) zb %u\n", mode, z, (unsigned)(z * 65535.0f), (unsigned)sZB[k]);
             /* behind the surface, or z < 0 (never through a float -> unsigned cast: ARM saturates, x86 wraps) */
+#if defined(SNAP)
+            if (mode == 5) { if (z >= 0.0f && z < 1.0f) sZB[k] = (uint16_t)(int32_t)(z * 65535.0f); continue; } /* no compare */
+#endif
             if (z < 0.0f || z * 65535.0f >= (float)sZB[k]) continue;
             if (mode == 4) {
                 sZB[k] = (uint16_t)(int32_t)(z * 65535.0f); /* depth only (GFX_STATE_10000000) */
@@ -5845,6 +5852,9 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
               if (f) fclose(f);
           } }
         for (size_t i = 0; i < num_tris; i++) stencil_tri(&v[i * 3], &v[i * 3 + 1], &v[i * 3 + 2], gfx_soft_stencil);
+#if defined(SNAP)
+        if (gfx_soft_stencil == 5) sZDirty = true;
+#endif
         PROF_END(PROF_R3D);
         return;
     }
@@ -5908,6 +5918,9 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
     if (cover) sDefOp = DEF_OP_COVER;
     tj_mark_batch(v, num_tris); /* BK_TJFILL */
     if (writes_depth) gfx_soft_depth_written = true;
+#if defined(SNAP)
+    if (writes_depth && !sOffActive) sZDirty = true;
+#endif
     uint32_t away = 0; /* BK_RSPYIELD (hh_os.c): time the kernel ran during the polls below, out of this timer */
 #if defined(MIYOO)
     /* the second core: the batch's rows shared (batch_raster), chunk by chunk; not with BK_PICK, the trace or the
@@ -6614,6 +6627,26 @@ static void keep_snapshot(void) {
     sKeepValid = 1;
 }
 #endif
+#if defined(SNAP)
+/* The game's own clear of a frame buffer's depth image (inclusive pixels of a w x h image). The frame's first one finds
+ * the depth clear already; a later camera's (the closing circle's, gfx_pc.c gfx_iris_state) clears what the scene wrote. */
+void gfx_soft_depth_fill(int ulx, int uly, int lrx, int lry, int w, int h) {
+    PEND_FLUSH();
+    if (!sZDirty || sOffActive || !sZB || w <= 0 || h <= 0) return;
+    def_resolve_all();
+    tj_fill(); /* the scene's cracks are found by its depth: filled before it goes */
+    int x0 = ulx * sW / w, x1 = (lrx + 1) * sW / w, y0 = uly * sH / h, y1 = (lry + 1) * sH / h;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > sW) x1 = sW;
+    if (y1 > sH) y1 = sH;
+    if (x1 <= x0 || y1 <= y0) return;
+    if (x0 == 0 && y0 == 0 && x1 == sW && y1 == sH) sZDirty = false;
+    for (int y = y0; y < y1; y++) memset(sZB + (size_t)y * sW + x0, 0xFF, (size_t)(x1 - x0) * 2);
+    if (sFillLog < 0) sFillLog = getenv("SNAP_ZCLEARLOG") != NULL;
+    if (sFillLog) port_log_always("ZCLEAR %d,%d-%d,%d\n", x0, y0, x1, y1);
+}
+#endif
 static void gfx_soft_start_frame(void) {
     if (gfx_soft_zoutint < 0) { const char *e = getenv("SNAP_ZOUTINT"); gfx_soft_zoutint = !(e && e[0] == '0'); } PEND_FLUSH();
 #if defined(MIYOO)
@@ -6641,6 +6674,9 @@ static void gfx_soft_start_frame(void) {
     memset(sNatZB, 0xFF, (size_t)sNatW * sNatH * 2);
     if (sStencil) memset(sStencil, 0, (size_t)sStencilW * sStencilH);
     gfx_soft_depth_written = false; /* every target's depth is cleared here, and only here */
+#if defined(SNAP)
+    sZDirty = false;
+#endif
     if (!sUnified) { /* the internal buffer is unused in unified mode */
         if (!sIntClean) memset(sIntFB, 0, (size_t)sIntW * sIntH * 4);
         memset(sIntZB, 0xFF, (size_t)sIntW * sIntH * 2);
