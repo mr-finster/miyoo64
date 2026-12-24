@@ -82,6 +82,7 @@ In `App/BanjoKazooie/data/debug.cfg`, one `BK_NAME=value` per line (or in `launc
 | `BK_FLIPFILL` | 1 | `0` keeps the 2x picture with a border on a Mini v4 / Flip |
 | `BK_SLEEPSAVE` | 1 | `0`: no auto save at a POWER press or when idle; `BK_SLEEPSAVE_IDLE=<s>` sets the idle time (`0` no idle save) |
 | `BK_DITHER` | 1 | `0`: the picture's colours cut to the panel's without dithering |
+| `BK_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for as many as the game gives it (two is an even 30, one is 60); it goes up at most one refresh (17 ms) later |
 | `BK_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's 22 kHz is resampled once, in the game; `32000`: as before 1.0.3 |
 
 ## Credits and licence
