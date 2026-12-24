@@ -56,6 +56,7 @@ In `App/Quest64/data/debug.cfg`, one `Q64_NAME=value` per line (or in `launch.sh
 | Setting | Default | What |
 |---|---|---|
 | `Q64_FLIPFILL` | 1 | Mini v4 / Flip: `0` gives the 640x480 picture with a border |
+| `Q64_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for as many as the game gives it (two is an even 30, one is 60); it goes up at most one refresh (17 ms) later |
 | `Q64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's rate is resampled once, in the game |
 | `Q64_CPUCLOCK` | | the CPU clock in MHz, instead of the model's default; `0` leaves it alone |
 
