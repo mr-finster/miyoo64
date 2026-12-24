@@ -2,9 +2,11 @@
  * lists). From the Perfect Dark Miyoo port's mixer (port/src/mixer.c, itself after the sm64 PC port's), MP3 removed. The
  * buffer offsets are the library's (n_synthInternals.h: N_AL_MAIN_L_OUT ...). */
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <assert.h>
 #include "hh_mixer.h"
+#include "savestate.h"
 
 #ifdef __SSE4_1__
 #include <immintrin.h>
@@ -582,6 +584,38 @@ void aResampleImpl(uint8_t flags, uint16_t pitch, RESAMPLE_STATE state, uint16_t
     memcpy(state + 8, in, 8 * sizeof(int16_t));
 }
 
+#if HAS_NEON
+/* <GAME>_ENVNEON=0: the scalar loop below */
+static int sEnvNeon SAVESTATE_EXCLUDE = -1;
+static int env_neon_on(void) {
+    if (sEnvNeon < 0) { const char *e = getenv(HH_ENV("ENVNEON")); sEnvNeon = !(e && e[0] == '0'); }
+    return sEnvNeon;
+}
+/* The envelope of the next eight samples (volumes only, sample i in lane i ^ 1 as the buffers have it), the loop's own
+ * steps: t += rate, held at the target from the sample that reaches it. Away from the target the eight are one ramp. */
+static inline int16x8_t env_vol8(int32_t *t, int32_t *rate, int32_t tgt) {
+    static const int32_t ka[4] = { 2, 1, 4, 3 }, kb[4] = { 6, 5, 8, 7 };
+    const int32_t t0 = *t, r = *rate;
+    if (r == 0) {
+        if (t0 <= tgt) *t = tgt;
+        return vdupq_n_s16((int16_t)(*t >> 16));
+    }
+    const int64_t e = (int64_t)t0 + 8 * (int64_t)r;
+    if (e == (int32_t)e && (r > 0 ? e < tgt : e > tgt)) {
+        const int32x4_t b = vdupq_n_s32(t0);
+        *t = (int32_t)e;
+        return vcombine_s16(vshrn_n_s32(vmlaq_n_s32(b, vld1q_s32(ka), r), 16), vshrn_n_s32(vmlaq_n_s32(b, vld1q_s32(kb), r), 16));
+    }
+    int16_t v[8];
+    for (int i = 0; i < 8; i++) {
+        *t = (int32_t)((uint32_t)*t + (uint32_t)*rate);
+        if ((*rate <= 0 && *t <= tgt) || (*rate > 0 && *t >= tgt)) { *t = tgt; *rate = 0; }
+        v[i ^ 1] = (int16_t)(*t >> 16);
+    }
+    return vld1q_s16(v);
+}
+#endif
+
 void aEnvMixerImpl(uint8_t flags, ENVMIX_STATE state, int16_t rvol) {
     int16_t *in = BUF_S16(OFS_BASE);
     int16_t *dry[2] = {BUF_S16(OFS_MAIN_L), BUF_S16(OFS_MAIN_R)};
@@ -628,7 +662,20 @@ void aEnvMixerImpl(uint8_t flags, ENVMIX_STATE state, int16_t rvol) {
     #define XOR 1
     #endif
 
-    for (int i = 0; i < nsamples; ++i) {
+    int i0 = 0;
+#if HAS_NEON
+    /* eight samples a step, the same numbers: vqrdmulh is clamp16((a * b + 0x4000) >> 15); vqdmulh is (a * b) >> 15 (a
+     * gain is never -0x8000: that takes a product of 2^30, -0x8000 squared, which clamps to 0x7FFF); vqadd the clamped sum */
+    if (env_neon_on()) for (; i0 + 8 <= nsamples; i0 += 8) {
+        const int16x8_t s = vld1q_s16(in + i0);
+        const int16x8_t v0 = env_vol8(&t[0], &rate[0], tgt[0]), v1 = env_vol8(&t[1], &rate[1], tgt[1]);
+        vst1q_s16(dry[0] + i0, vqaddq_s16(vld1q_s16(dry[0] + i0), vqdmulhq_s16(s, vqrdmulhq_n_s16(v0, voldry))));
+        vst1q_s16(dry[1] + i0, vqaddq_s16(vld1q_s16(dry[1] + i0), vqdmulhq_s16(s, vqrdmulhq_n_s16(v1, voldry))));
+        vst1q_s16(wet[0] + i0, vqaddq_s16(vld1q_s16(wet[0] + i0), vqdmulhq_s16(s, vqrdmulhq_n_s16(v0, volwet))));
+        vst1q_s16(wet[1] + i0, vqaddq_s16(vld1q_s16(wet[1] + i0), vqdmulhq_s16(s, vqrdmulhq_n_s16(v1, volwet))));
+    }
+#endif
+    for (int i = i0; i < nsamples; ++i) {
         int16_t gain[4];
         int16_t vol[2];
         int16_t *outptr[4];

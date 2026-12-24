@@ -78,8 +78,89 @@ void hle_osEepromLongWrite(uint8_t *rdram, recomp_context *ctx) { (void)rdram; R
 void hle_osMotorInit(uint8_t *rdram, recomp_context *ctx) { (void)rdram; RET(PFS_ERR_NOPACK); }
 void hle___osMotorAccess(uint8_t *rdram, recomp_context *ctx) { (void)rdram; RET(PFS_ERR_NOPACK); }
 
+/* The board's camera (gfx_pc.c gfx_board_cam), only read: its magnification, and the sheet's scroll in quarter pixels
+ * (x, y), both floats the game moves each picture. The board code is one of two overlays at 0x800D6B70: ROM 0xEA790 the
+ * party boards, 0xBE940 the duel boards. 0: no board on the screen, or one made smaller
+ * (the whole-board view); 1 a party board, 2 a duel board. */
+#include "hh_ovl.h"
+int hh_mp3_board_cam(float *z, float *fx, float *fy)
+{
+    union { uint32_t u; float f; } a, b, c;
+    const int i = hh_ovl_live_at(0x800D6B70u);
+    uint32_t za, sa;
+    int kind = 1;
+    if (i < 0) return 0;
+    switch (hh_ovl_table[i].rom) {
+        case 0x0EA790u: za = 0x80101250u; sa = 0x801049F8u; break;
+        case 0x0BE940u: za = 0x80101000u; sa = 0x80104848u; kind = 2; break;
+        default: return 0;
+    }
+    a.u = hh_rd32(za); b.u = hh_rd32(sa); c.u = hh_rd32(sa + 4);
+    if (!(a.f >= 1.0f && a.f < 8.0f) || !(b.f > -30000.0f && b.f < 30000.0f) || !(c.f > -30000.0f && c.f < 30000.0f)) return 0;
+    *z = a.f; *fx = b.f; *fy = c.f;
+    return kind;
+}
+
 /* the graphics task code's __osSpSetPc(0) wrapper: the RSP is the runtime's, nothing to set */
 void hle_mp3_sp_set_pc0(uint8_t *rdram, recomp_context *ctx) { (void)rdram; RET(0); }
+
+/* PICS: one line per scene and per ~10 s of it, for the device's console.log. The PERF line counts graphics tasks, and
+ * this game draws a picture in two to six of them, so its fps and its ms say nothing about the game's speed. Here a
+ * picture is a new buffer shown by the VI. Per picture: "work" = the host time between two pictures that was not slept
+ * (drawing, the game's code, sound), with the 95th and the worst; "draw", "game", "sound+vi" its parts; "steps" how many
+ * retraces the pictures stayed (2 = 30 a second, the game's rate; 3 and more: late, that is the lag). "ovl" is the
+ * game's overlay in hex, "mg" the minigame with that overlay (its number in the ROM's table, STATUS.md has the names). */
+#include "hh_os.h"
+void __attribute__((noinline)) hh_pic_mark(unsigned vicount, unsigned ovl) { __asm__ volatile("" :: "r"(vicount), "r"(ovl)); } /* tests: qemu's plugin counts from one to the next */
+void hh_pic_retrace(unsigned vicount, int new_frame)
+{
+    enum { NB = 64 };
+    static uint32_t a0[HH_ACCT_N] SAVESTATE_EXCLUDE, ovl SAVESTATE_EXCLUDE = ~0u, v0 SAVESTATE_EXCLUDE, vl SAVESTATE_EXCLUDE;
+    static uint32_t n SAVESTATE_EXCLUDE, hist[NB] SAVESTATE_EXCLUDE, steps[5] SAVESTATE_EXCLUDE, mx SAVESTATE_EXCLUDE;
+    static uint64_t sum[4] SAVESTATE_EXCLUDE;
+    static uint32_t p0 SAVESTATE_EXCLUDE;
+    extern uint32_t gfx_presents;
+    static int log SAVESTATE_EXCLUDE = -1;
+    uint32_t cur, d[HH_ACCT_N];
+    int i;
+    if (!new_frame) return;
+    cur = hh_rd32(0x800CE200);
+    hh_pic_mark(vicount, cur);
+    if (log < 0) log = getenv(HH_ENV("PICLOG")) ? atoi(getenv(HH_ENV("PICLOG"))) : 1; /* 0 off, 2 also each picture */
+    if (log == 2) printf("MARK %u %02X\n", vicount, (unsigned)cur);
+    if (!log) return;
+    for (i = 0; i < HH_ACCT_N; i++) { d[i] = hh_os_acct_us[i] - a0[i]; a0[i] = hh_os_acct_us[i]; }
+    if (vicount < vl || vicount - vl > 60) { vl = vicount; if (n == 0) v0 = vicount; return; } /* a load, a pause */
+    if (cur != ovl || vicount - v0 >= 600) {
+        if (n >= 15) {
+            uint32_t c = 0;
+            for (i = 0; i < NB - 1 && (c += hist[i]) * 100 < n * 95; i++) {}
+            printf("PICS ovl %02X mg %u vi %u-%u | %.1f pictures/s | work %.1f ms, 95%% under %d, worst %.1f | draw %.1f game %.1f sound+vi %.1f"
+                   " | steps 1:%u 2:%u 3:%u 4:%u 5+:%u | shown %u\n", (unsigned)ovl, ovl <= 0x40 ? (unsigned)ovl : ovl <= 0x46 ? (unsigned)ovl + 1 : 0, (unsigned)v0, (unsigned)vl,
+                   60.0 * n / (vl > v0 ? vl - v0 : 1), sum[0] / 1000.0 / n, i + 1, mx / 1000.0, sum[1] / 1000.0 / n, sum[2] / 1000.0 / n,
+                   sum[3] / 1000.0 / n, (unsigned)steps[0], (unsigned)steps[1], (unsigned)steps[2], (unsigned)steps[3], (unsigned)steps[4], (unsigned)(gfx_presents - p0));
+        }
+        p0 = gfx_presents;
+        ovl = cur; v0 = vl; n = mx = 0;
+        memset(hist, 0, sizeof hist); memset(steps, 0, sizeof steps); memset(sum, 0, sizeof sum);
+    }
+    {
+        extern uint64_t hh_render_us_total;
+        static uint64_t r0 SAVESTATE_EXCLUDE;
+        const uint32_t st = vicount - vl, draw = (uint32_t)(hh_render_us_total - r0);
+        uint32_t game = 0, work, rest;
+        r0 = hh_render_us_total;
+        for (i = 0; i < 8; i++) game += d[i];
+        work = game + d[HH_ACCT_DRAW] + d[HH_ACCT_SERVICE];
+        rest = work > game + draw ? work - game - draw : 0;
+        if (log == 2) printf("PIC vi %u ovl %02X work %u draw %u game %u svc %u step %u\n", vicount, (unsigned)cur, (unsigned)work, (unsigned)draw, (unsigned)game, (unsigned)rest, (unsigned)st);
+        vl = vicount; n++;
+        sum[0] += work; sum[1] += draw; sum[2] += game; sum[3] += rest;
+        if (work > mx) mx = work;
+        hist[work / 1000 < NB - 1 ? work / 1000 : NB - 1]++;
+        steps[st <= 1 ? 0 : st >= 5 ? 4 : st - 1]++;
+    }
+}
 
 /* every retrace (hh_hw.c): the test pokes and watches */
 void hh_game_vi(unsigned vicount)

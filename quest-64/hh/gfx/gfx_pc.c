@@ -4465,6 +4465,55 @@ static bool gfx_cull_proj(void) {
     return rsp.is_persp || on;
 }
 
+#if defined(MP3) && defined(HH_XRAM)
+/* The picture half way between two of a board's (gfx_half_plan, gfx_sdl12.c half_make): per colour image, the camera its
+ * ground was drawn with and the 8x8 blocks that hold anything that is not the board's: what is drawn as a rectangle or
+ * with another viewport (panels, windows, text), and the player the camera follows, in the middle of the screen. */
+static struct { uint32_t fb; int valid; float z, fx, fy; uint64_t mask[30]; } sHalf[4] SAVESTATE_EXCLUDE, *sHalfCur SAVESTATE_EXCLUDE;
+static int sHalfVp SAVESTATE_EXCLUDE; /* the viewport is the board's */
+static int sHalfPiece SAVESTATE_EXCLUDE; /* the rectangle is a piece of its ground */
+static int gfx_half_on(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("BOARDHALF")); on = !(e && e[0] == '0'); }
+    return on;
+}
+static void gfx_half_mark(float x0, float y0, float x1, float y1) { /* pixels of the 320x240 frame */
+    if (sHalfCur == NULL || !sHalfCur->valid || !(x1 > 0.0f && y1 > 0.0f && x0 < 320.0f && y0 < 240.0f)) return;
+    const int a = x0 < 1.0f ? 0 : (int) (x0 - 1.0f) >> 3, b = x1 > 318.0f ? 39 : (int) (x1 + 1.0f) >> 3;
+    const int c = y0 < 1.0f ? 0 : (int) (y0 - 1.0f) >> 3, d = y1 > 238.0f ? 29 : (int) (y1 + 1.0f) >> 3;
+    const uint64_t m = (~0ull >> (63 - (b - a))) << a;
+    for (int y = c; y <= d; y++) sHalfCur->mask[y] |= m;
+}
+static void gfx_half_cimg(uint32_t fb) { /* a colour image is named: the entry of a new picture in it starts empty */
+    static int n SAVESTATE_EXCLUDE;
+    if (sHalfCur != NULL && sHalfCur->fb == fb) return;
+    int i = 0;
+    while (i < 4 && sHalf[i].fb != fb) i++;
+    if (i == 4) { i = n; n = (n + 1) & 3; }
+    sHalfCur = &sHalf[i];
+    sHalfCur->fb = fb; sHalfCur->valid = 0;
+}
+static int gfx_board_kind SAVESTATE_EXCLUDE; /* a duel board (2) has none: the partner follows the player, outside those blocks */
+static void gfx_half_cam(float z, float fx, float fy) { /* a piece of the ground: this picture is a board's */
+    if (sHalfCur == NULL || !gfx_half_on() || gfx_board_kind != 1) return;
+    if (!sHalfCur->valid) {
+        memset(sHalfCur->mask, 0, sizeof(sHalfCur->mask));
+        sHalfCur->valid = 1;
+        gfx_half_mark(145.0f, 57.0f, 182.0f, 142.0f); /* about twice a player's width */
+    }
+    sHalfCur->z = z; sHalfCur->fx = fx; sHalfCur->fy = fy;
+}
+static void gfx_half_tri(const struct LoadedVertex *const v[3]) { /* a triangle outside the board's viewport */
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    for (int i = 0; i < 3; i++) {
+        if (v[i]->_w < 0.01f) { x0 = y0 = 0.0f; x1 = y1 = 320.0f; break; }
+        const float x = gfx_vpf_x + (v[i]->_x / v[i]->_w * 0.5f + 0.5f) * gfx_vpf_w, y = gfx_vpf_y + (0.5f - v[i]->_y / v[i]->_w * 0.5f) * gfx_vpf_h;
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    gfx_half_mark(x0, y0, x1, y1);
+}
+#endif
 static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
 #if defined(PW64)
     /* Pilotwings 64's projected shadows (uvGfxStateDrawDL): the shadow volume's back faces are drawn into the depth
@@ -4575,6 +4624,9 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
      * triangles wholly beyond gfx_draw_dist_w (perspective only; _w grows with
      * distance). OFF by default (1e30): on DK Jungle it only bought ~17% and
      * the user rejected the pop-in; kept as a desktop tuning knob. */
+#if defined(MP3) && defined(HH_XRAM)
+    if (sHalfCur != NULL && sHalfCur->valid && !sHalfVp) gfx_half_tri((const struct LoadedVertex *const *) v_arr);
+#endif
     if (rsp.is_persp && v1->_w > gfx_draw_dist_w && v2->_w > gfx_draw_dist_w && v3->_w > gfx_draw_dist_w) {
         return;
     }
@@ -5325,6 +5377,47 @@ static bool gfx_raw_vp_valid;
 static uint32_t gfx_raw_sc[4];
 static bool gfx_raw_sc_valid;
 
+#if defined(MP3) && defined(HH_XRAM)
+/* Mario Party 3's boards: the ground is a sheet of 64x48 pieces (drawn as 64x32 and 64x16 texture rectangles), moved and
+ * magnified (x1.3 in a turn) by a camera the game keeps as fractions. A rectangle's corner has quarter pixels only, and
+ * the RDP's T starts at a whole line, so on the way to the screen the ground's height is cut to whole pixels, row by row
+ * of pieces: a diagonal walk of 4.6 across and 2.2 down a picture went 2, 2, 2, 2, 3 down (the N64 does the same), and
+ * the spaces and players, moved by the viewport's quarter pixels, slid on it. Here the piece is drawn where the camera
+ * is, on both axes, and the viewport of the things that stand on it is put at the same fraction (gfx_board_vp).
+ * The camera is only read. MP3_BOARDFRAC=0: as before. */
+int hh_mp3_board_cam(float *z, float *fx, float *fy); /* hh_mp3.c: the magnification, the scroll in quarter pixels of the sheet */
+static int gfx_board_cam(float *z, float *fx, float *fy) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("BOARDFRAC")); on = !(e && e[0] == '0'); }
+    return on ? hh_mp3_board_cam(z, fx, fy) : 0;
+}
+/* At rest at the sheet's own size (x1.0: a camera flight over the board, before and after it) whole pixels are the
+ * sharp picture, and stay as they were: the fraction is for a picture whose camera is not the last picture's. */
+static int gfx_board_rest(float z, float fx, float fy) {
+    static float last[3], now[3]; static uint32_t fb SAVESTATE_EXCLUDE;
+    if (z != 1.0f || sHalfCur == NULL) return 0;
+    if (fb != sHalfCur->fb) { fb = sHalfCur->fb; memcpy(last, now, sizeof(last)); }
+    now[0] = z; now[1] = fx; now[2] = fy;
+    return memcmp(last, now, sizeof(last)) == 0 || last[0] != 1.0f || fabsf(fx - last[1]) > 96.0f || fabsf(fy - last[2]) > 96.0f; /* a cut: as at rest */
+}
+/* an edge the game cut to a quarter pixel, trunc(4z(n + frac)) with n a whole number: n + frac, or -1e9 if it is none */
+static float gfx_board_edge(int32_t edge, float z, float scroll) {
+    const float q = scroll / 4.0f, frac = q - (float) (int) q, zf = z * 4.0f;
+    const float n = ceilf((float) edge / zf - frac - 0.001f);
+    return (int32_t) ((n + frac) * zf + 0.0005f) == edge || (int32_t) ((n + frac) * zf) == edge ? n + frac : -1e9f;
+}
+/* the viewport of the spaces, signs and players: the same scroll, cut to a quarter pixel by the game */
+static void gfx_board_vp(const Vp_t *vp, float *x, float *y) {
+    float z, fx, fy;
+    sHalfVp = 0;
+    if (!gfx_board_cam(&z, &fx, &fy)) return;
+    if (fabsf(fx * z - (float) vp->vtrans[0]) >= 1.01f || fabsf(fy * z - (float) vp->vtrans[1]) >= 1.01f) return;
+    sHalfVp = 1;
+    if (gfx_board_rest(z, fx, fy)) return;
+    *x += (fx * z - (float) vp->vtrans[0]) / 4.0f;
+    *y += (fy * z - (float) vp->vtrans[1]) / 4.0f;
+}
+#endif
 /* The viewport with its quarter pixels, as the RSP uses it. rdp.viewport holds whole pixels, and Mario Party 3
  * scrolls a board's spaces, signs and players by moving the viewport 5.25 or 5.5 pixels a picture: cut to whole
  * pixels they went 5, 6, 5, 6 while the ground under them moved evenly. <GAME>_VPFRAC=0: whole pixels, as before. */
@@ -5350,6 +5443,9 @@ static void gfx_calc_and_set_viewport(const Vp_t *viewport) {
     float y = (viewport->vtrans[1] / 4.0f) - height / 2.0f;
 #else
     float y = SCREEN_HEIGHT - ((viewport->vtrans[1] / 4.0f) + height / 2.0f);
+#endif
+#if defined(MP3) && defined(HH_XRAM)
+    gfx_board_vp(viewport, &x, &y);
 #endif
 
     width *= RATIO_X;
@@ -6374,9 +6470,41 @@ static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lr
     }
 }
 
+#if defined(MP3) && defined(HH_XRAM)
+/* A piece of the ground (gfx_board_cam): its rectangle as whole target pixels, each pixel the piece's whose centre line
+ * is nearest, and S, T there from the camera itself. 0: another rectangle. */
+static int gfx_board_piece(int32_t *ulx, int32_t *uly, int32_t *lrx, int32_t *lry, int16_t dsdx, int16_t dtdy, bool flip, float st[4]) {
+    float z, fx, fy, x, y, h;
+    int px, py;
+    if (flip || dsdx != dtdy || rdp.texture_tile.siz != G_IM_SIZ_16b || rdp.texture_tile.uls != 0 || rdp.texture_tile.ult != 0 ||
+        rdp.texture_tile.lrs != 64 * 4 || (rdp.texture_tile.lrt != 32 * 4 && rdp.texture_tile.lrt != 16 * 4) || !(gfx_board_kind = gfx_board_cam(&z, &fx, &fy)) ||
+        dsdx != (int16_t) (1024.0f / z))
+        return 0;
+    h = rdp.texture_tile.lrt / 4.0f;
+    x = gfx_board_edge(*lrx, z, fx) - 64.0f;
+    y = gfx_board_edge(*lry, z, fy) - h;
+    { static int lg SAVESTATE_EXCLUDE = -1; extern unsigned hh_vicount; if (lg < 0) lg = getenv(HH_ENV("BOARDLOG")) != NULL; /* tests */
+      if (lg) port_log("BOARD vi %u lr %d,%d -> %.3f %.3f z %.4f scroll %.3f %.3f\n", hh_vicount, (int) *lrx, (int) *lry, x, y, z, fx, fy); }
+    if (x < -1e6f || y < -1e6f) return 0;
+    gfx_half_cam(z, fx, fy);
+    sHalfPiece = 1;
+    if (gfx_board_rest(z, fx, fy)) return 0;
+    px = (int) ceilf(x * z - 0.5f); py = (int) ceilf(y * z - 0.5f);
+    *lrx = (int32_t) ceilf((x + 64.0f) * z - 0.5f) * 4; *lry = (int32_t) ceilf((y + h) * z - 0.5f) * 4;
+    if (px < 0) px = 0;
+    if (py < 0) py = 0;
+    *ulx = px * 4; *uly = py * 4;
+    st[0] = ((float) px - x * z) / z; st[1] = ((float) py - y * z) / z; st[2] = st[3] = 1.0f / z;
+    return 1;
+}
+#endif
 static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, uint8_t tile, int16_t uls, int16_t ult, int16_t dsdx, int16_t dtdy, bool flip) {
 #if defined(Q64) || defined(MP3) || defined(MM64)
     const int32_t rect_ulx = ulx; /* before any snapping */
+#endif
+#if defined(MP3) && defined(HH_XRAM)
+    float piece[4] = { 0.0f, 0.0f, 0.0f, 0.0f }; /* a piece of a board's ground: S, T at its first pixel, the step */
+    sHalfPiece = 0;
 #endif
 #if defined(PW64)
     { static int f = -1; if (f < 0) f = getenv(HH_ENV("RECTFLUSH")) != NULL; if (f) gfx_flush(); }
@@ -6433,6 +6561,9 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
         lrx += 1 << 2;
         lry += 1 << 2;
     }
+#if defined(MP3) && defined(HH_XRAM)
+    else if (gfx_board_piece(&ulx, &uly, &lrx, &lry, dsdx, dtdy, flip, piece)) {}
+#endif
     else {
 #if defined(MP3)
 #ifdef PORT_GE_RAWCC
@@ -6492,6 +6623,9 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
         }
     }
     
+#if defined(MP3) && defined(HH_XRAM)
+    if (!sHalfPiece) gfx_half_mark(ulx / 4.0f, uly / 4.0f, lrx / 4.0f, lry / 4.0f);
+#endif
     // uls and ult are S10.5
     // dsdx and dtdy are S5.10
     // lrx, lry, ulx, uly are U10.2
@@ -6520,6 +6654,13 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
         gfx_soft_2d_st[3] = dtdy / 1024.0f;
         gfx_soft_2d_st[0] = uls / 32.0f - ((rect_ulx & 3) / 4.0f) * gfx_soft_2d_st[2];
         gfx_soft_2d_st[1] = ult / 32.0f;
+#if defined(MP3) && defined(HH_XRAM)
+        if (piece[2] != 0.0f) {
+            gfx_soft_2d_step = true;
+            memcpy(gfx_soft_2d_st, piece, sizeof(piece));
+            uls = (int16_t) (piece[0] * 32.0f); ult = (int16_t) (piece[1] * 32.0f);
+        }
+#endif
     }
 #endif
     int16_t width = !flip ? lrx - ulx : lry - uly;
@@ -6665,6 +6806,9 @@ static void gfx_dp_fill_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t
         if (lry >= (SCREEN_HEIGHT - 1) << 2) lry = SCREEN_HEIGHT << 2;
     }
     
+#if defined(MP3) && defined(HH_XRAM)
+    gfx_half_mark(ulx / 4.0f, uly / 4.0f, lrx / 4.0f, lry / 4.0f);
+#endif
     for (int i = 0; i < 2; i++) {
         struct VertexColor* v = &rsp.loaded_vertices_2D[i];
         v->color = rdp.fill_color;
@@ -6732,16 +6876,17 @@ enum { BOX_SLOTS = 4 };
 static uint32_t sBoxFb[BOX_SLOTS] SAVESTATE_EXCLUDE;
 static int16_t sBoxR[BOX_SLOTS][4] SAVESTATE_EXCLUDE; /* x0, y0, x1, y1 (x0 < 0: none) */
 static int sBoxNext SAVESTATE_EXCLUDE;
+static uint8_t sBoxLogo[BOX_SLOTS] SAVESTATE_EXCLUDE; /* the loading picture was drawn there without a box (wipe_box) */
 int gfx_present_box[5] SAVESTATE_EXCLUDE; /* the frame being presented: valid, x0, y0, x1, y1 (gfx_sdl12.c) */
 static int box_slot(uint32_t fb, int make) {
     fb &= 0x1FFFFFFFu;
     for (int i = 0; i < BOX_SLOTS; i++) if (sBoxFb[i] == fb) return i;
     if (!make) return -1;
     const int i = sBoxNext; sBoxNext = (sBoxNext + 1) % BOX_SLOTS;
-    sBoxFb[i] = fb; sBoxR[i][0] = -1;
+    sBoxFb[i] = fb; sBoxR[i][0] = -1; sBoxLogo[i] = 0;
     return i;
 }
-static void box_cimg(uint32_t fb) { const int i = box_slot(fb, 1); sBoxR[i][0] = -1; }
+static void box_cimg(uint32_t fb) { const int i = box_slot(fb, 1); sBoxR[i][0] = -1; sBoxLogo[i] = 0; }
 static void box_scissor(uint32_t ulx, uint32_t uly, uint32_t lrx, uint32_t lry) {
     if (hh_cimg_addr == 0 || hh_cimg_w != 320) return;
     const int x0 = (int) ulx >> 2, y0 = (int) uly >> 2, x1 = (int) lrx >> 2, y1 = (int) lry >> 2;
@@ -6753,27 +6898,98 @@ static void box_scissor(uint32_t ulx, uint32_t uly, uint32_t lrx, uint32_t lry) 
     const int i = box_slot(hh_cimg_addr, 1);
     sBoxR[i][0] = (int16_t) x0; sBoxR[i][1] = (int16_t) y0; sBoxR[i][2] = (int16_t) x1; sBoxR[i][3] = (int16_t) y1;
 }
+/* The loading picture (device report on TEST9: "toad graphic between games changed sizes in and out like the screen wasnt
+ * full"). The wipe before and after a minigame (0x800636D8) closes ten full-width stripes of 24 lines over the scene,
+ * the middle 144 pixels of six of them with a white outline drawing (Toad, a dice block ...) that stays on black while
+ * the next scene loads and goes as that scene's stripes open. The board fills the panel by its box (x2.22), the rules
+ * screen and the minigames use the whole frame (x2), so the drawing shrank by a tenth on the way in and grew on the
+ * way back, in full view. The wipe belongs to the screen, not to the scene: over a scene with a box it is drawn at the
+ * box's scale (0.9), so on the panel it has one size and one place all the way through, as on the N64. A picture with
+ * the drawing and no box (the last of the black ones) does not keep the box before it (sBoxLogo). MP3_WIPEBOX=0: off. */
+#define MP3_WIPE_DL 0x800A26D8u /* the display list every wipe starts with */
+static int sWipe SAVESTATE_EXCLUDE; /* from that list to the next scissor that is not the whole frame */
+static void wipe_box(int32_t *ulx, int32_t *uly, int32_t *lrx, int32_t *lry, int16_t *ds, int16_t *dt) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("WIPEBOX")); on = !(e && e[0] == '0'); }
+    if (!on || hh_cimg_w != 320 || *lry - *uly > 24 * 4) return;
+    if (ds ? *ulx != 88 * 4 || *lrx != 232 * 4 : *ulx != 0 || *lrx != 320 * 4) return;
+    const int i = box_slot(hh_cimg_addr, 0);
+    if (i < 0) return;
+    const int16_t *r = sBoxR[i];
+    if (r[0] < 0) { if (ds) sBoxLogo[i] = 1; return; }
+    const int w = r[2] - r[0], h = r[3] - r[1];
+    *ulx = r[0] * 4 + (*ulx * w + 160) / 320; *lrx = r[0] * 4 + (*lrx * w + 160) / 320;
+    *uly = r[1] * 4 + (*uly * h + 120) / 240; *lry = r[1] * 4 + (*lry * h + 120) / 240;
+    if (ds) { *ds = (int16_t) (*ds * 320 / w); *dt = (int16_t) (*dt * 240 / h); }
+}
 static void box_present(uint32_t fb) {
     static int on = -1;
     if (on < 0) { const char *e = getenv(HH_ENV("FILL")); on = !(e && e[0] == '0'); }
     const int i = on ? box_slot(fb, 0) : -1;
     gfx_present_box[0] = i >= 0 && sBoxR[i][0] >= 0;
     if (gfx_present_box[0]) for (int k = 0; k < 4; k++) gfx_present_box[1 + k] = sBoxR[i][k];
+    else if (i >= 0 && sBoxLogo[i]) gfx_present_box[0] = -1;
 }
+uint32_t gfx_presents SAVESTATE_EXCLUDE; /* pictures handed to the panel, for the PICS line */
+#if defined(HH_XRAM) && defined(MIYOO)
+/* In-between pictures on the boards. The game draws a board 30 times a second; its camera moves up to 6 pixels a picture.
+ * When a new picture is due and the camera has moved, the present thread first shows one half way: the new picture moved
+ * back by half the camera's step, but for the blocks that hold panels, text or the player in the middle (sHalf), where
+ * each pixel is the board's or stays (gfx_sdl12.c half_make). The new picture itself follows at the next retrace, so the
+ * board shows a retrace later and the game is not touched. Paced and behind the clock: no such picture.
+ * MP3_BOARDHALF=0: none. */
+int gfx_half_req SAVESTATE_EXCLUDE; /* for present(): 0 nothing, 1 keep this picture, 2 half way from the kept one, and keep */
+float gfx_half_d[2] SAVESTATE_EXCLUDE; /* the board's step on the screen, pixels */
+uint64_t gfx_half_mask[30] SAVESTATE_EXCLUDE;
+static int gfx_half_plan(uint32_t fb, int new_frame) {
+    extern double hh_os_real_retraces(void);
+    static float z, fx, fy; static int have; /* the kept picture's */
+    static uint64_t m0[30];
+    static double t0;
+    int i = 0;
+    while (i < 4 && !(sHalf[i].valid && ((sHalf[i].fb ^ fb) & 0x1FFFFFFFu) == 0)) i++;
+    if (i == 4 || !gfx_half_on() || gfx_present_box[0] < 1) { have = 0; return 0; }
+    const double t = hh_os_real_retraces();
+    const float dx = (sHalf[i].fx - fx) / 4.0f * z, dy = (sHalf[i].fy - fy) / 4.0f * z, m = fmaxf(fabsf(dx), fabsf(dy));
+    const int half = have && new_frame && sHalf[i].z == z && m > 0.2f && m < 9.0f && (t < 0.0 || t - t0 > 1.5);
+    gfx_half_req = 1 + half;
+    gfx_half_d[0] = dx; gfx_half_d[1] = dy;
+    for (int y = 0; y < 30; y++) { gfx_half_mask[y] = sHalf[i].mask[y] | m0[y]; m0[y] = sHalf[i].mask[y]; }
+    z = sHalf[i].z; fx = sHalf[i].fx; fy = sHalf[i].fy; have = 1; t0 = t;
+    return half;
+}
+#endif
 void gfx_present_fb(uint32_t fb, int new_frame) {
     extern void gfx_soft_pres_load(uint32_t addr, int width);
     extern void gfx_soft_pres_end(void);
+#if defined(HH_XRAM) && defined(MIYOO)
+    { extern void gfx_miyoo_present_kept(void); /* the picture itself, a retrace after the one half way to it */
+      static int own SAVESTATE_EXCLUDE;
+      extern int hh_gfx_vi_black_on(void);
+      if (own && !new_frame && gfx_wapi != NULL && !hh_gfx_vi_black_on()) { own = 0; gfx_drawn_since_present = 0; gfx_presents++; gfx_miyoo_present_kept(); return; }
+      own = 0; gfx_half_req = 0;
+#endif
     if (gfx_wapi == NULL || gfx_in_frame || fb == 0 || (!new_frame && !gfx_drawn_since_present)) return;
     gfx_drawn_since_present = 0;
     box_present(fb);
+#if defined(HH_XRAM) && defined(MIYOO)
+      own = gfx_half_plan(fb, new_frame); }
+#endif
     if (hh_cimg_dirty && hh_cimg_w == 320 && ((fb ^ hh_cimg_addr) & 0x1FFFFFFFu) == 0) {
         /* the buffer shown is the one the target stands for: store it (the game may read it) and show the target */
+        extern int gfx_soft_pres_shadow(uint32_t addr, int width);
         gfx_soft_cimg_store(hh_cimg_addr, hh_cimg_w);
         hh_cimg_dirty = 0;
+        gfx_soft_pres_shadow(hh_cimg_addr, hh_cimg_w);
+        gfx_presents++;
         gfx_wapi->swap_buffers_begin();
         gfx_wapi->swap_buffers_end();
+        gfx_soft_pres_end();
         return;
     }
+    { extern int gfx_soft_pres_same(uint32_t addr, int width);
+      if (!new_frame && gfx_soft_pres_same(fb | 0x80000000u, 320)) return; }
+    gfx_presents++;
     gfx_soft_pres_load(fb | 0x80000000u, 320);
     gfx_wapi->swap_buffers_begin();
     gfx_wapi->swap_buffers_end();
@@ -6815,11 +7031,16 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
 #else /* Q64 MM64 DRM */
             if (hh_cimg_addr != 0) gfx_soft_cimg_store(hh_cimg_addr, hh_cimg_w);
 #endif
+#if defined(MP3)
+            { extern void gfx_soft_cimg_goto(uint32_t addr, int width); gfx_soft_cimg_goto(a, (int) width + 1); }
+#else
             gfx_soft_cimg_load(a, (int) width + 1);
+#endif
             hh_cimg_addr = a;
             hh_cimg_w = (int) width + 1;
         }
 #if defined(MP3)
+        if ((int) width + 1 == 320) gfx_half_cimg(a);
         if ((int) width + 1 == 320) box_cimg(a); /* a new frame in this buffer: its box is named again */
 #endif
     }
@@ -7170,6 +7391,9 @@ static void gfx_run_dl(Gfx* cmd) {
                 break;
             }
             case G_DL:
+#if defined(MP3) && defined(HH_XRAM)
+                if (cmd->words.w1 == MP3_WIPE_DL) sWipe = 1;
+#endif
                 if ((uintptr_t)seg_addr(cmd->words.w1) < PORT_REAL_PTR_MIN) {
                     gfx_log_unresolved("G_DL", cmd->words.w1);
                     if (C0(16, 1) != 0) {
@@ -7435,6 +7659,13 @@ static void gfx_run_dl(Gfx* cmd) {
                 dsdx = C1(16, 16);
                 dtdy = C1(0, 16);
 #endif
+#if defined(MP3) && defined(HH_XRAM)
+                if (sWipe && opcode == G_TEXRECT) {
+                    int16_t ds = (int16_t) dsdx, dt = (int16_t) dtdy;
+                    wipe_box(&ulx, &uly, &lrx, &lry, &ds, &dt);
+                    dsdx = (uint32_t) ds; dtdy = (uint32_t) dt;
+                }
+#endif
                 gfx_dp_texture_rectangle(ulx, uly, lrx, lry, tile, uls, ult, dsdx, dtdy, opcode == G_TEXRECTFLIP);
                 break;
             }
@@ -7450,6 +7681,13 @@ static void gfx_run_dl(Gfx* cmd) {
                 gfx_dp_fill_rectangle(ulx, uly, lrx, lry);
                 break;
             }
+#elif defined(MP3) && defined(HH_XRAM)
+            {
+                int32_t ulx = C1(12, 12), uly = C1(0, 12), lrx = C0(12, 12), lry = C0(0, 12);
+                if (sWipe) wipe_box(&ulx, &uly, &lrx, &lry, NULL, NULL);
+                gfx_dp_fill_rectangle(ulx, uly, lrx, lry);
+                break;
+            }
 #else
                 gfx_dp_fill_rectangle(C1(12, 12), C1(0, 12), C0(12, 12), C0(0, 12));
                 break;
@@ -7458,6 +7696,7 @@ static void gfx_run_dl(Gfx* cmd) {
 #if defined(MP3)
 #if defined(HH_XRAM)
                 box_scissor(C0(12, 12), C0(0, 12), C1(12, 12), C1(0, 12));
+                if (sWipe && (C0(0, 24) != 0 || C1(0, 24) != 0x5003C0)) sWipe = 0;
 #endif
 #endif
                 gfx_dp_set_scissor(C1(24, 2), C0(12, 12), C0(0, 12), C1(12, 12), C1(0, 12));
@@ -7703,6 +7942,9 @@ void gfx_run(Gfx *commands) {
     hh_cimg_addr = 0;
 #endif
 #endif
+#if defined(MP3) && defined(HH_XRAM)
+    sWipe = 0;
+#endif
     gfx_sp_reset();
     gfx_cmd_budget = 0;
     gfx_debug_frame = gfx_trace_frames > 0; /* OOT_TRACE_AT: per-draw state too */
@@ -7726,6 +7968,7 @@ void gfx_run(Gfx *commands) {
 #if defined(MP3)
 #if defined(HH_XRAM)
     if (gfx_present_vi && hh_cimg_addr != 0) { extern void gfx_soft_cimg_keep(void); gfx_soft_cimg_keep(); }
+    else { extern void gfx_soft_cimg_drop(void); gfx_soft_cimg_drop(); }
 #endif
 #endif
     gfx_in_frame = true;

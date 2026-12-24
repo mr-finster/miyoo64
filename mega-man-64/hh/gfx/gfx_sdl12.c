@@ -307,6 +307,7 @@ static void gfx_sdl12_handle_events(void) {
         switch (event.type) {
             case SDL_KEYDOWN:
                 if (event.key.keysym.sym == SDLK_ESCAPE) { /* MENU button */
+                    if (savestate_boot_load_pending()) break; /* nor as the menu's backdrop: the resume is a few frames away */
                     { const u32 t0 = port_time_us();
                       present_acquire();
                       handheld_menu_run(sScreen);
@@ -436,6 +437,9 @@ static uint32_t sDeadlineMs SAVESTATE_EXCLUDE;
  * skips here. (MK64's deadline pacer above stays for reference; unused.) */
 static bool gfx_sdl12_start_frame(void) {
     (void)sDeadlineMs;
+#if HH_EVEN == 1
+    { extern void hh_even_begin(void); hh_even_begin(); } /* hh_even.h: the retrace this picture is begun at */
+#endif
     sDoRender = true;
     sSkipsInARow = 0;
     sLastFrameMs = SDL_GetTicks();
@@ -551,33 +555,62 @@ static SDL_Surface *sStageSurf SAVESTATE_EXCLUDE; /* sStage32 as a surface: the 
  * taken the frame -- its doubling runs under the lock, so taken is done. The notice is then drawn on the screen,
  * turned, instead of on the copy (miyoo_menu_overlay_turned: the same pixels). */
 static const uint32_t *sPresSrc SAVESTATE_EXCLUDE; /* the frame to double: the renderer's, or NULL = sStage32 */
+#if defined(MP3)
+static uint32_t sHalfKeep[BASE_W * BASE_H], sHalfFB[BASE_W * BASE_H];
+#endif
 static int sPresCopy SAVESTATE_EXCLUDE = -1;
 extern void miyoo_menu_overlay_turned(SDL_Surface *screen, int rot);
+#if defined(MP3)
+/* the picture on its way to the panel is the present thread's own (half_job): the renderer's are free, no wait */
+static int pres_own(void) {
+    const uint32_t *const p = __atomic_load_n(&sPresSrc, __ATOMIC_ACQUIRE);
+    return p != NULL && (p == sHalfKeep || p == sHalfFB);
+}
+#endif
 void gfx_miyoo_present_fence(void) {
     if (!sPresentLock) return;
+#if defined(MP3)
+    if (pres_own()) return;
+#endif
+    extern uint32_t hh_fence_us;
+    const uint32_t t0 = port_time_us();
     SDL_mutexP(sPresentLock);
     while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
+    hh_fence_us += port_time_us() - t0;
     if (sPresSrc) { sPresSrc = NULL; sStageW = sStageH = 0; } /* the renderer's frame is about to change */
+    SDL_mutexV(sPresentLock);
+}
+/* As the fence, but only while the present thread has that very picture to read */
+void gfx_miyoo_present_fence_src(const uint32_t *px) {
+    if (!sPresentLock) return;
+#if defined(MP3)
+    if (pres_own()) return;
+#endif
+    SDL_mutexP(sPresentLock);
+    if (sPresSrc == px) {
+        while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
+        sPresSrc = NULL; sStageW = sStageH = 0;
+    }
     SDL_mutexV(sPresentLock);
 }
 /* BK_PANELDUMP=<dir> (tests): every BK_PANELDUMP_EVERY'th presented frame (default 50), the screen as the panel gets
  * it (640x480, turned), as PPM, written by the present thread after the doubling */
 static void panel_dump(void) {
     static const char *dir SAVESTATE_EXCLUDE;
-#if defined(MP3)
+#if defined(MP3) || defined(Q64)
     static int every SAVESTATE_EXCLUDE = -1, n SAVESTATE_EXCLUDE, from SAVESTATE_EXCLUDE;
     if (every < 0) {
         dir = getenv(HH_ENV("PANELDUMP")); const char *e = getenv(HH_ENV("PANELDUMP_EVERY")); every = e && atoi(e) > 0 ? atoi(e) : 50;
         e = getenv(HH_ENV("PANELDUMP_FROM")); from = e ? atoi(e) : 0; /* the first presented frame dumped */
     }
-#else /* Q64 MM64 DRM */
+#else /* MM64 DRM */
     static int every SAVESTATE_EXCLUDE = -1, n SAVESTATE_EXCLUDE;
     if (every < 0) { dir = getenv(HH_ENV("PANELDUMP")); const char *e = getenv(HH_ENV("PANELDUMP_EVERY")); every = e && atoi(e) > 0 ? atoi(e) : 50; }
 #endif
     if (!dir || !dir[0] || sScreen->format->BitsPerPixel != 32) return;
-#if defined(MP3)
+#if defined(MP3) || defined(Q64)
     if (n++ < from || (n - 1) % every) return;
-#else /* Q64 MM64 DRM */
+#else /* MM64 DRM */
     if (n++ % every) return;
 #endif
     char path[512];
@@ -696,7 +729,7 @@ static void crop_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint
         if (rot) { for (int x = 0; x < W; x++) dst[W - 1 - x] = src[xmap[x]] | 0xFF000000u; }
         else     { for (int x = 0; x < W; x++) dst[x] = src[xmap[x]] | 0xFF000000u; }
     }
-#if defined(MP3)
+#if defined(MP3) || defined(MM64) || defined(Q64)
 }
 
 /* The frame's TV-safe box on the whole panel (gfx_pc.c gfx_present_box: the board's 288x216 at x 16, y 12; TEST1 slot 2,
@@ -726,6 +759,16 @@ static void sharp_map(uint16_t *idx, uint16_t *wt, int n, int b0, int bn, int sm
         wt[o] = (uint16_t) (f * 256.0f + 0.5f);
     }
 }
+static int box_border_empty(const uint32_t *stage, int sw, int sh, int x0, int y0, int x1, int y1) {
+    uint32_t any = 0;
+    for (int y = 0; y < sh; y++) {
+        const uint32_t *r = stage + (size_t) y * sw;
+        if (y < y0 || y >= y1) for (int x = 0; x < sw; x++) any |= r[x];
+        else { for (int x = 0; x < x0; x++) any |= r[x]; for (int x = x1; x < sw; x++) any |= r[x]; }
+        if (any & 0xFFFFFFu) return 0;
+    }
+    return 1;
+}
 static int box_border_black(const uint32_t *stage, int sw, int sh, int x0, int y0, int x1, int y1) {
     for (int y = 0; y < sh; y++) {
         const uint32_t *r = stage + (size_t) y * sw;
@@ -745,16 +788,86 @@ static int box_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint32
     static uint32_t t0[BASE_W + 1] SAVESTATE_EXCLUDE;
     const int x0 = box[0] * sw / BASE_W, y0 = box[1] * sh / BASE_H, x1 = box[2] * sw / BASE_W, y1 = box[3] * sh / BASE_H;
     if (W > 1280 || H > 960 || sw > BASE_W || x1 - x0 < 64 || y1 - y0 < 48 || x1 > sw || y1 > sh) return 0;
-    if (!box_border_black(stage, sw, sh, x0, y0, x1, y1)) return 0;
+    if (sPresBox[0] != 3 && !box_border_black(stage, sw, sh, x0, y0, x1, y1)) return 0;
     if (mW != W || mH != H || mSw != sw || mSh != sh || mBox[0] != x0 || mBox[1] != y0 || mBox[2] != x1 || mBox[3] != y1) {
         dw = H * 4 / 3; if (dw > W || (W - dw) * 50 <= W) dw = W; /* as fill_frame: a gap of 2% or less, the full width */
         dx = (W - dw) / 2;
         sharp_map(xi, xw, dw, x0, x1 - x0, sw);
         sharp_map(yi, yw, H, y0, y1 - y0, sh);
         mW = W; mH = H; mSw = sw; mSh = sh; mBox[0] = x0; mBox[1] = y0; mBox[2] = x1; mBox[3] = y1;
-        fprintf(stderr, "gfx_sdl12: the frame's %dx%d box at (%d,%d) fills %dx%d of the %dx%d panel (MP3_FILL=0: off)\n",
+        fprintf(stderr, "gfx_sdl12: the frame's %dx%d box at (%d,%d) fills %dx%d of the %dx%d panel\n",
                 x1 - x0, y1 - y0, x0, y0, dw, H, W, H);
     }
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#if defined(MP3)
+#define BOXNEON_DEF 1
+#else
+#define BOXNEON_DEF 0 /* until those games' pictures are compared: <GAME>_BOXNEON=1 */
+#endif
+    {   /* The same pixels, four at a time (<GAME>_BOXNEON=0: the loop below). The blit runs on the second core while the
+         * game thread waits for it at its next graphics task (gfx_miyoo_present_fence), so it is on the frame's time.
+         * Four output pixels come from two or three neighbouring source pixels: a table look-up picks a and b for the four
+         * (tables in the panel's order, so a turned panel costs nothing), then a + (b - a) w / 256 per channel. */
+        static int on SAVESTATE_EXCLUDE = -1, tW SAVESTATE_EXCLUDE, tDx SAVESTATE_EXCLUDE, tDw SAVESTATE_EXCLUDE, tRot SAVESTATE_EXCLUDE, tKey[4] SAVESTATE_EXCLUDE, ok SAVESTATE_EXCLUDE;
+        static uint8_t ta[1280 / 4][32] SAVESTATE_EXCLUDE; /* a's and b's byte indices */
+        static uint16_t tw[1280 / 4][8] SAVESTATE_EXCLUDE, ts[1280 / 4] SAVESTATE_EXCLUDE;
+        if (on < 0) { const char *e = getenv(HH_ENV("BOXNEON")); on = e ? e[0] != '0' : BOXNEON_DEF; }
+        if (on && (tW != W || tDx != dx || tDw != dw || tRot != rot || tKey[0] != x0 || tKey[1] != x1 || tKey[2] != sw)) {
+            tW = W; tDx = dx; tDw = dw; tRot = rot; tKey[0] = x0; tKey[1] = x1; tKey[2] = sw;
+            ok = (dw & 3) == 0;
+            for (int b = 0; ok && b < dw / 4; b++) {
+                int o[4], lo = 1 << 30;
+                for (int k = 0; k < 4; k++) { o[k] = rot ? dw - 1 - (b * 4 + k) : b * 4 + k; if (xi[o[k]] < lo) lo = xi[o[k]]; }
+                if (lo > sw - 4) lo = sw - 4;
+                ts[b] = (uint16_t) lo;
+                for (int k = 0; k < 4; k++) {
+                    const int a = xi[o[k]] - lo, n = xw[o[k]] ? a + 1 : a;
+                    if (n > 3) ok = 0; /* a shrunk picture: not this way */
+                    for (int c = 0; c < 4; c++) { ta[b][k * 4 + c] = (uint8_t) (a * 4 + c); ta[b][16 + k * 4 + c] = (uint8_t) (n * 4 + c); }
+                    tw[b][k * 2] = tw[b][k * 2 + 1] = xw[o[k]];
+                }
+            }
+        }
+        if (on && ok) {
+            const int left = rot ? W - dx - dw : dx;
+            const uint8x16_t opq = vreinterpretq_u8_u32(vdupq_n_u32(0xFF000000u));
+            for (int y = 0; y < H; y++) {
+                uint32_t *dst = (uint32_t *)(pix + (rot ? H - 1 - y : y) * pitch);
+                const uint32_t *r0 = stage + (size_t) yi[y] * sw, *src = r0;
+                if (yw[y]) { /* a seam row: the two source rows blended */
+                    const uint32_t *r1 = r0 + sw;
+                    const uint16x8_t w = vdupq_n_u16(yw[y]);
+                    int x = x0;
+                    for (; x + 4 <= x1 + 1 && x + 4 <= sw; x += 4) {
+                        const uint8x16_t a = vld1q_u8((const uint8_t *) (r0 + x)), b = vld1q_u8((const uint8_t *) (r1 + x));
+                        const uint16x8_t lo = vmlaq_u16(vshll_n_u8(vget_low_u8(a), 8), vsubl_u8(vget_low_u8(b), vget_low_u8(a)), w);
+                        const uint16x8_t hi = vmlaq_u16(vshll_n_u8(vget_high_u8(a), 8), vsubl_u8(vget_high_u8(b), vget_high_u8(a)), w);
+                        vst1q_u8((uint8_t *) (t0 + x), vcombine_u8(vshrn_n_u16(lo, 8), vshrn_n_u16(hi, 8)));
+                    }
+                    for (; x < x1 + 1 && x < sw; x++) t0[x] = lerp_px(r0[x], r1[x], yw[y]);
+                    src = t0;
+                }
+                for (int x = 0; x < left; x++) dst[x] = 0xFF000000u;
+                for (int x = left + dw; x < W; x++) dst[x] = 0xFF000000u;
+                uint32_t *d = dst + left;
+                for (int b = 0; b < dw / 4; b++, d += 4) {
+                    const uint8x16_t s4 = vld1q_u8((const uint8_t *) (src + ts[b]));
+                    const uint8x8x2_t t = { { vget_low_u8(s4), vget_high_u8(s4) } };
+                    const uint8x16_t ia = vld1q_u8(ta[b]), ib = vld1q_u8(ta[b] + 16);
+                    const uint16x8_t w = vld1q_u16(tw[b]);
+                    const uint8x8_t a0 = vtbl2_u8(t, vget_low_u8(ia)), a1 = vtbl2_u8(t, vget_high_u8(ia));
+                    const uint8x8_t b0 = vtbl2_u8(t, vget_low_u8(ib)), b1 = vtbl2_u8(t, vget_high_u8(ib));
+                    /* two pixels share a half: their weights are lanes 0-1 and 2-3 of w, four channels each */
+                    const uint16x4_t wl = vget_low_u16(w), wh = vget_high_u16(w);
+                    const uint16x8_t w0 = vcombine_u16(vdup_lane_u16(wl, 0), vdup_lane_u16(wl, 2)), w1 = vcombine_u16(vdup_lane_u16(wh, 0), vdup_lane_u16(wh, 2));
+                    const uint16x8_t lo = vmlaq_u16(vshll_n_u8(a0, 8), vsubl_u8(b0, a0), w0), hi = vmlaq_u16(vshll_n_u8(a1, 8), vsubl_u8(b1, a1), w1);
+                    vst1q_u8((uint8_t *) d, vorrq_u8(vcombine_u8(vshrn_n_u16(lo, 8), vshrn_n_u16(hi, 8)), opq));
+                }
+            }
+            return 1;
+        }
+    }
+#endif
     for (int y = 0; y < H; y++) {
         uint32_t *dst = (uint32_t *)(pix + (rot ? H - 1 - y : y) * pitch);
         const uint32_t *r0 = stage + (size_t) yi[y] * sw, *src = r0;
@@ -787,7 +900,50 @@ static void blit_stage_to_screen(void) {
     uint8_t *const pix = (uint8_t *)sScreen->pixels;
     const int pitch = sScreen->pitch;
     const SDL_PixelFormat *f = sScreen->format;
+#if defined(MP3) || defined(MM64) || defined(Q64)
 #if defined(MP3)
+    {   /* The box through a wipe (device report on 1.7.0's test: "between turns the game loses full screen for a moment"): a
+         * wipe narrows the scissor from picture to picture, so those pictures (20 between two turns) had no 4:3 box of their
+         * own and showed at 2x with the TV border, then jumped back. A picture without one keeps the last box as long as
+         * nothing at all is drawn outside it, so a scene that uses the whole frame ends it. MP3_BOXKEEP=0: as before. */
+        static int keep SAVESTATE_EXCLUDE = -1, last[4] SAVESTATE_EXCLUDE, has SAVESTATE_EXCLUDE, held SAVESTATE_EXCLUDE;
+        if (keep < 0) { const char *e = getenv(HH_ENV("BOXKEEP")); keep = !(e && e[0] == '0'); }
+        if (sPresBox[0] < 0) sPresBox[0] = has = 0; /* the loading picture drawn for the whole frame (gfx_pc.c wipe_box) */
+        if (sPresBox[0]) {
+            const int same = has && last[0] == sPresBox[1] && last[1] == sPresBox[2] && last[2] == sPresBox[3] && last[3] == sPresBox[4];
+            for (int k = 0; k < 4; k++) last[k] = sPresBox[1 + k];
+            has = 1;
+            /* a sprite on its way in or out crosses the border a TV hides (the players' panels, the VS sign): the box
+             * stays for up to 60 such pictures; a scene that goes on drawing there is shown whole */
+            if (last[2] <= sw && last[3] <= sh && !box_border_black(stage, sw, sh, last[0], last[1], last[2], last[3])) {
+                if (keep && same && held < 60) { held++; sPresBox[0] = 3; }
+                else { has = 0; held = 60; }
+            } else held = 0;
+        }
+        else if (keep && has) {
+            if (last[2] <= sw && last[3] <= sh && box_border_empty(stage, sw, sh, last[0], last[1], last[2], last[3])) {
+                sPresBox[0] = 2; for (int k = 0; k < 4; k++) sPresBox[1 + k] = last[k];
+            } else has = 0;
+        }
+    }
+    { /* MP3_BOXLOG=1 (tests): one line per presented frame: its box, and the first bright pixel outside it (black: none) */
+        static int bl SAVESTATE_EXCLUDE = -1;
+        extern unsigned int hh_vicount;
+        if (bl < 0) bl = getenv(HH_ENV("BOXLOG")) != NULL;
+        if (bl) {
+            int ox = -1, oy = -1, n = 0;
+            for (int y = 0; y < sh; y++) for (int x = 0; x < sw; x++)
+                if ((x < sPresBox[1] || x >= sPresBox[3] || y < sPresBox[2] || y >= sPresBox[4]) && (stage[y * sw + x] & 0xF0F0F0u)) { if (!n++) { ox = x; oy = y; } }
+            const char *const bd = getenv(HH_ENV("BOXDUMP")); unsigned lo = 0, hi = 0; char dir[256]; /* <dir>:<vi>:<vi>: those as pictures */
+            if (bd && sscanf(bd, "%255[^:]:%u:%u", dir, &lo, &hi) == 3 && hh_vicount >= lo && hh_vicount <= hi) {
+                char path[400]; snprintf(path, sizeof path, "%s/b%06u_%d_%d.ppm", dir, hh_vicount, sPresBox[0], n > 0);
+                FILE *o = fopen(path, "wb");
+                if (o) { fprintf(o, "P6\n%d %d\n255\n", sw, sh); for (int i = 0; i < sw * sh; i++) { putc(stage[i] >> 16 & 255, o); putc(stage[i] >> 8 & 255, o); putc(stage[i] & 255, o); } fclose(o); }
+            }
+            fprintf(stderr, "BOX vi %u box %d %d,%d-%d,%d out %d first %d,%d\n", hh_vicount, sPresBox[0], sPresBox[1], sPresBox[2], sPresBox[3], sPresBox[4], n, ox, oy);
+        }
+    }
+#endif
     if (f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0 && sPresBox[0] &&
         box_fill(pix, pitch, sScreen->w, sScreen->h, rot, stage, sw, sh, sPresBox + 1)) {
         if (sPresSrc && sScreen->w == SCREEN_W && sScreen->h == SCREEN_H) miyoo_menu_overlay_turned(sScreen, rot);
@@ -834,10 +990,17 @@ static void blit_stage_to_screen(void) {
  * fill_frame put it on the panel, unturned (the menu's show() turns it) and opaque, into dst (the panel's w x h, pitch
  * bytes), so the MENU's picture fills the panel as the game does. 0: a 640x480 panel (the menu keeps its 640x480; the
  * Mini's exact 2x) or no frame yet. */
+/* the picture on the panel is an enlarged part of the frame (crop_fill, box_fill) */
+static int backdrop_filled(void) {
+#if defined(MP3) || defined(MM64) || defined(Q64)
+    if (sPresBox[0] > 0) return 1; /* below 0: the loading picture, whole frame (blit_stage_to_screen) */
+#endif
+    return pw64_fill_on() && sStageW >= 320 && sStageH >= 240;
+}
 int gfx_miyoo_backdrop_size(int *w, int *h) {
     if (!sScreen || sStageW <= 0 || sStageH <= 0) return 0;
     const SDL_PixelFormat *f = sScreen->format;
-    if (!(f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0) || (sScreen->w == SCREEN_W && sScreen->h == SCREEN_H))
+    if (!(f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0) || (sScreen->w == SCREEN_W && sScreen->h == SCREEN_H && !backdrop_filled()))
         return 0;
     *w = sScreen->w; *h = sScreen->h;
     return 1;
@@ -845,9 +1008,151 @@ int gfx_miyoo_backdrop_size(int *w, int *h) {
 int gfx_miyoo_backdrop(uint32_t *dst, int w, int h, int pitch) {
     int pw, ph;
     if (!dst || !gfx_miyoo_backdrop_size(&pw, &ph) || w != pw || h != ph || w > 1280 || h > 960) return 0;
+#if defined(MP3) || defined(MM64) || defined(Q64)
+    if (sPresBox[0] > 0 && box_fill((uint8_t *)dst, pitch, w, h, 0, sPresSrc ? sPresSrc : sStage32, sStageW, sStageH, sPresBox + 1)) return 1;
+#endif
+    if (pw64_fill_on() && sStageW >= 320 && sStageH >= 240) {
+        crop_fill((uint8_t *)dst, pitch, w, h, 0, sPresSrc ? sPresSrc : sStage32, sStageW, sStageH);
+        return 1;
+    }
     fill_frame((uint8_t *)dst, pitch, w, h, 0, sPresSrc ? sPresSrc : sStage32, sStageW, sStageH);
     return 1;
 }
+
+/* Even pictures (hh_even.h): a game that wants them, or the count of them only, sets HH_EVEN in its hh_game.h. Wave Race 64,
+ * Kirby 64 and Yoshi's Story have their own times (patches/hh.patch). */
+#if defined(HH_EVEN)
+#include "hh_even.h"
+#endif
+
+#if defined(MP3)
+/* The picture half way between two of a board's (gfx_pc.c gfx_half_plan), made by the present thread from the last one
+ * and the new one. */
+static uint32_t sHalfKeep[BASE_W * BASE_H] __attribute__((aligned(16))) SAVESTATE_EXCLUDE, sHalfFB[BASE_W * BASE_H] __attribute__((aligned(16))) SAVESTATE_EXCLUDE;
+static int sHalfJob SAVESTATE_EXCLUDE, sHalfKept SAVESTATE_EXCLUDE; /* sHalfKept: the box of the kept picture's present, 0 none */
+static float sHalfD[2] SAVESTATE_EXCLUDE;
+static uint64_t sHalfMask[30] SAVESTATE_EXCLUDE;
+/* d[x0..x1): the picture s at (x + mx/128, y + my/128), between its four pixels; a and b: its rows y and y + 1 */
+static void half_row(uint32_t *d, const uint32_t *a, const uint32_t *b, int x0, int x1, int ix, int fx, int fy) {
+    const int w11 = (fx * fy + 64) >> 7, w10 = fx - w11, w01 = fy - w11, w00 = 128 - fx - fy + w11;
+    int x = x0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    const uint8x8_t v00 = vdup_n_u8(w00), v10 = vdup_n_u8(w10), v01 = vdup_n_u8(w01), v11 = vdup_n_u8(w11);
+    for (; x + 3 < x1; x += 4) {
+        const uint8x16_t p = vld1q_u8((const uint8_t *)(a + x + ix)), q = vld1q_u8((const uint8_t *)(a + x + ix + 1));
+        const uint8x16_t r = vld1q_u8((const uint8_t *)(b + x + ix)), t = vld1q_u8((const uint8_t *)(b + x + ix + 1));
+        uint16x8_t l = vmull_u8(vget_low_u8(p), v00), h = vmull_u8(vget_high_u8(p), v00);
+        l = vmlal_u8(l, vget_low_u8(q), v10); h = vmlal_u8(h, vget_high_u8(q), v10);
+        l = vmlal_u8(l, vget_low_u8(r), v01); h = vmlal_u8(h, vget_high_u8(r), v01);
+        l = vmlal_u8(l, vget_low_u8(t), v11); h = vmlal_u8(h, vget_high_u8(t), v11);
+        vst1q_u8((uint8_t *)(d + x), vcombine_u8(vrshrn_n_u16(l, 7), vrshrn_n_u16(h, 7)));
+    }
+#endif
+    for (; x < x1; x++) {
+        const uint32_t p = a[x + ix], q = a[x + ix + 1], r = b[x + ix], t = b[x + ix + 1];
+        const uint32_t e = (((p & 0xFF00FFu) * w00 + (q & 0xFF00FFu) * w10 + (r & 0xFF00FFu) * w01 + (t & 0xFF00FFu) * w11 + 0x400040u) >> 7) & 0xFF00FFu;
+        const uint32_t g = ((((p >> 8) & 0xFF00FFu) * w00 + ((q >> 8) & 0xFF00FFu) * w10 + ((r >> 8) & 0xFF00FFu) * w01 + ((t >> 8) & 0xFF00FFu) * w11 + 0x400040u) >> 7) & 0xFF00FFu;
+        d[x] = e | g << 8;
+    }
+}
+static int half_dist(uint32_t a, uint32_t b) { /* the largest difference of a channel */
+    int m = 0;
+    for (int k = 0; k < 24; k += 8) { const int e = abs((int)(a >> k & 255) - (int)(b >> k & 255)); if (e > m) m = e; }
+    return m;
+}
+/* blocks with something that is not the board's: where the last picture and the new one agree twice as well moved with
+ * the board as in place, the board's (the mean of the two), else the new picture's own pixel */
+static void half_pick(uint32_t *d, const uint32_t *a, const uint32_t *p, const uint32_t *n, int x0, int x1) {
+    int x = x0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    const uint32x4_t rgb = vdupq_n_u32(0xFFFFFFu);
+    for (; x + 3 < x1; x += 4) {
+        const uint8x16_t A = vld1q_u8((const uint8_t *)(a + x)), B = vld1q_u8((const uint8_t *)(d + x));
+        const uint8x16_t P = vld1q_u8((const uint8_t *)(p + x)), N = vld1q_u8((const uint8_t *)(n + x));
+        uint32x4_t w = vandq_u32(vreinterpretq_u32_u8(vabdq_u8(A, B)), rgb), s = vandq_u32(vreinterpretq_u32_u8(vabdq_u8(P, N)), rgb);
+        /* the largest channel in the low byte */
+        w = vreinterpretq_u32_u8(vmaxq_u8(vreinterpretq_u8_u32(w), vmaxq_u8(vreinterpretq_u8_u32(vshrq_n_u32(w, 8)), vreinterpretq_u8_u32(vshrq_n_u32(w, 16)))));
+        s = vreinterpretq_u32_u8(vmaxq_u8(vreinterpretq_u8_u32(s), vmaxq_u8(vreinterpretq_u8_u32(vshrq_n_u32(s, 8)), vreinterpretq_u8_u32(vshrq_n_u32(s, 16)))));
+        const uint32x4_t board = vcltq_u32(vshrq_n_u32(vshlq_n_u32(w, 24), 23), vshrq_n_u32(vshlq_n_u32(s, 24), 24));
+        vst1q_u8((uint8_t *)(d + x), vbslq_u8(vreinterpretq_u8_u32(board), vrhaddq_u8(A, B), N));
+    }
+#endif
+    for (; x < x1; x++) {
+        if (half_dist(a[x], d[x]) * 2 < half_dist(p[x], n[x])) d[x] = (a[x] | d[x]) - (((a[x] ^ d[x]) >> 1) & 0x7F7F7F7Fu);
+        else d[x] = n[x];
+    }
+}
+static void half_make(uint32_t *d, const uint32_t *p, const uint32_t *n, const int *box) {
+    const int X0 = box[0], Y0 = box[1], X1 = box[2], Y1 = box[3];
+    const int hx = (int)lrintf(sHalfD[0] * 64.0f), hy = (int)lrintf(sHalfD[1] * 64.0f); /* half the step, 1/128 pixel */
+    const int bx = hx >> 7, bfx = hx & 127, by = hy >> 7, bfy = hy & 127; /* where the new picture has it */
+    const int ax = (-hx) >> 7, afx = (-hx) & 127, ay = (-hy) >> 7, afy = (-hy) & 127; /* and the last one */
+    static uint32_t t[BASE_W] SAVESTATE_EXCLUDE;
+    int l = X0, r = X1; /* the columns the new picture has; the others came into view and are in the last one only */
+    if (X0 - bx > l) l = X0 - bx;
+    if (X1 - 1 - bx < r) r = X1 - 1 - bx;
+    memcpy(d, n, sizeof(sHalfFB));
+    for (int y = Y0; y < Y1; y++) {
+        uint32_t *const o = d + y * BASE_W;
+        const uint32_t *const nr = n + y * BASE_W, *const pr = p + y * BASE_W;
+        const int yb = y + by, ya = y + ay, inb = yb >= Y0 && yb + 1 < Y1, ina = ya >= Y0 && ya + 1 < Y1;
+        const uint32_t *const a0 = p + (ina ? ya : y) * BASE_W, *const a1 = ina ? a0 + BASE_W : a0;
+        const uint64_t m = sHalfMask[y >> 3];
+        int al = X0, ar = X1;
+        if (X0 - ax > al) al = X0 - ax;
+        if (X1 - 1 - ax < ar) ar = X1 - 1 - ax;
+        if (!inb) { if (ina) half_row(o, a0, a1, al, ar, ax, afx, afy); }
+        else {
+            const uint32_t *const b0 = n + yb * BASE_W;
+            half_row(o, b0, b0 + BASE_W, l, r, bx, bfx, bfy);
+            if (ina && l > X0) half_row(o, a0, a1, al > X0 ? al : X0, l, ax, afx, afy);
+            if (ina && r < X1) half_row(o, a0, a1, r, ar, ax, afx, afy);
+        }
+        for (int c = X0 >> 3; c < (X1 + 7) >> 3; c++) {
+            if (!(m >> c & 1)) continue;
+            int e = c + 1;
+            while (e < 40 && (m >> e & 1)) e++;
+            int x0 = c * 8, x1 = e * 8;
+            if (x0 < X0) x0 = X0;
+            if (x1 > X1) x1 = X1;
+            c = e;
+            /* the strips at the edges, only one picture has: the pixel in place */
+            const int u = x0 > al && x0 > l ? x0 : al > l ? al : l, v0 = ar < r ? ar : r, v = x1 < v0 ? x1 : v0;
+            if (!ina || !inb || u >= v) { memcpy(o + x0, nr + x0, (size_t)(x1 - x0) * 4); continue; }
+            half_row(t, a0, a1, u, v, ax, afx, afy);
+            half_pick(o, t, pr, nr, u, v);
+            if (u > x0) memcpy(o + x0, nr + x0, (size_t)(u - x0) * 4);
+            if (v < x1) memcpy(o + v, nr + v, (size_t)(x1 - v) * 4);
+        }
+    }
+}
+/* the present thread, before the picture is enlarged; the renderer's buffer is free again after it (gfx_miyoo_present_fence) */
+static void half_job(void) {
+    const int job = sHalfJob;
+    sHalfJob = 0;
+    if (job == 3) return; /* the kept picture itself */
+    if (job == 0 || !sPresSrc || sStageW != BASE_W || sStageH != BASE_H) { sHalfKept = 0; return; }
+    const uint32_t *const n = sPresSrc;
+    const uint32_t *show = sHalfKeep;
+    if (job == 2 && sHalfKept && sPresBox[0] >= 1) { half_make(sHalfFB, sHalfKeep, n, sPresBox + 1); show = sHalfFB; }
+    memcpy(sHalfKeep, n, sizeof(sHalfKeep));
+    sHalfKept = 1;
+    __atomic_store_n(&sPresSrc, show, __ATOMIC_RELEASE);
+}
+void gfx_miyoo_present_kept(void) {
+    if (!sPresentLock) return;
+    SDL_mutexP(sPresentLock);
+    while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
+    if (sHalfKept) {
+        extern int gfx_present_box[5];
+        sPresSrc = sHalfKeep; sStageW = BASE_W; sStageH = BASE_H; sHalfJob = 3;
+        memcpy(sPresBox, gfx_present_box, sizeof(sPresBox));
+        sPresentDirect = 0; sPresentPending = 1;
+        SDL_CondBroadcast(sPresentCond);
+    }
+    SDL_mutexV(sPresentLock);
+}
+#endif
 
 /* The staged frame again, with the notification on it, at once: for a notice no later frame will
  * carry (miyoo_menu.c handheld_menu_notify_wait: SAVE FAILED right before the quit). */
@@ -861,17 +1166,37 @@ void gfx_miyoo_present_now(void) {
 
 static int present_thread(void *arg) {
     (void)arg;
+#if defined(MIYOO)
+    { /* made after the game thread took core 0 for its own, this thread had the same pin: the scaling to the panel (Wave Race
+       * 3.7 ms a picture, Mega Man 6.2, PERF pres) ran there and the game waited. Core 1, as was meant. <GAME>_PRESCORE=0: as before. */
+        extern void miyoo_worker_pin_self(int cpu); extern int miyoo_worker_ready(void);
+        const char *e = getenv(HH_ENV("PRESCORE"));
+        if (!(e && e[0] == '0') && miyoo_worker_ready()) miyoo_worker_pin_self(1);
+    }
+#endif
     SDL_mutexP(sPresentLock);
     for (;;) {
         while (!sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
         sPresentPending = 0;
         sPresentBusy = 1;
+#if defined(MP3)
+        half_job();
+#endif
         if (!sPresentDirect) blit_stage_to_screen();
         sPresentDirect = 0;
+#if defined(HH_EVEN)
+        const uint64_t due = sPresSlot;
+#endif
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
+#if defined(HH_EVEN)
+        even_wait(due); /* ready early, it goes up at its own refresh */
+#endif
         const uint32_t t0 = port_time_us();
         SDL_Flip(sScreen);
         gPortProfFlipUs += port_time_us() - t0;
+#if defined(HH_EVEN)
+        even_up();
+#endif
         SDL_mutexP(sPresentLock);
         sPresentBusy = 0;
         SDL_CondBroadcast(sPresentCond);
@@ -883,6 +1208,14 @@ static int present_thread(void *arg) {
  * convert this one. Present is one frame behind the render at most. */
 static void present(void) {
     int rw = 0, rh = 0;
+    {   /* <GAME>_LOADPIC (as Diddy Kong Racing's, Perfect Dark's ...): RESUME GAME starts the game afresh and loads the state
+         * a few frames in (savestate.c HH_BOOT_LOAD_FRAME). None of those frames reaches the panel, which stays black: they
+         * showed as a flash of the title. LOADPIC=0: as before. */
+        static int sOn SAVESTATE_EXCLUDE = -1, sHidden SAVESTATE_EXCLUDE;
+        if (sOn < 0) { const char *e = getenv(HH_ENV("LOADPIC")); sOn = !(e && e[0] == '0'); }
+        if (sOn && savestate_boot_load_pending()) { sHidden++; return; }
+        if (sHidden > 0) { fprintf(stderr, "loadpic: %d frames before the resume not shown\n", sHidden); sHidden = -1; }
+    }
     uint32_t *fb = gfx_soft_get_framebuffer(&rw, &rh);
     if (!fb || rw <= 0 || rh <= 0) return;
     { /* the game thread only copies the frame out (~0.3 ms); the scale and the flip run on the
@@ -897,8 +1230,12 @@ static void present(void) {
             sPresCopy = (e && e[0] == '1') || !(f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0) ||
                         sScreen->w != SCREEN_W || sScreen->h != SCREEN_H; /* a larger panel scales the copy */
         }
+        extern uint32_t hh_fence_us; /* hh_gfx.c: this wait is not drawing */
+        const uint32_t w0 = port_time_us();
         SDL_mutexP(sPresentLock);
         while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
+        const uint32_t held = port_time_us() - w0;
+        hh_fence_us += held;
         if (!sPresCopy && fw == BASE_W && rw == BASE_W && rh == BASE_H) {
             sPresSrc = fb; /* doubled from where the renderer drew it (see sPresSrc) */
         } else {
@@ -908,12 +1245,55 @@ static void present(void) {
         sStageW = rw; sStageH = rh;
 #if defined(MP3)
         { extern int gfx_present_box[5]; memcpy(sPresBox, gfx_present_box, sizeof(sPresBox)); }
+        {   extern int gfx_half_req; extern float gfx_half_d[2]; extern uint64_t gfx_half_mask[30];
+            sHalfJob = gfx_half_req;
+            if (sHalfJob == 2) { memcpy(sHalfD, gfx_half_d, sizeof(sHalfD)); memcpy(sHalfMask, gfx_half_mask, sizeof(sHalfMask)); } }
+#elif defined(MM64)
+        {   /* The title and the intro (stage 0, areas 0 and 1: the word at 0x801ACA5A): a Servbot waits at the right edge of
+             * the frame, up to 12 pixels of it in view, where the N64's TV hid it (its overscan, about 5% a side). Those
+             * two are cut to the middle 296x222 and fill the panel; the game itself is shown whole. MM64_TVBOX=0: off */
+            static int on SAVESTATE_EXCLUDE = -1;
+            if (on < 0) { const char *e = getenv("MM64_TVBOX"); on = !(e && e[0] == '0'); }
+            const volatile uint8_t *const st = (const volatile uint8_t *)(uintptr_t)0x801ACA5Au;
+            sPresBox[0] = on && st[0] == 0 && st[1] <= 1 ? 3 : 0;
+            sPresBox[1] = 12; sPresBox[2] = 9; sPresBox[3] = 308; sPresBox[4] = 231;
+        }
+#elif defined(Q64)
+        {   /* The game's modes that leave a black frame for the TV's overscan (the halfword at 0x8007B2E0): 2 the START
+             * screens (274x196 of the 320x240), 3 the title with NEW/LOAD/DELETE and 4 the logos and the story (lines 1 to
+             * 223, the logos' columns 10 to 309), 5 the ending. Those parts fill the panel; mode 1, the game itself, draws
+             * the whole frame and is shown whole, and so is a picture with anything drawn above or below the part (the last
+             * game picture as START opens). Q64_TVBOX=0: off */
+            static const int box[4][4] = { {29, 22, 291, 218}, {10, 1, 310, 224}, {10, 1, 310, 224}, {10, 1, 304, 222} };
+            static int on SAVESTATE_EXCLUDE = -1;
+            if (on < 0) { const char *e = getenv("Q64_TVBOX"); on = !(e && e[0] == '0'); }
+            static uint32_t last SAVESTATE_EXCLUDE;
+            uint32_t st = *(const volatile uint32_t *)(uintptr_t)0x8007B2E0u >> 16;
+            const uint32_t now = st;
+            if (st < 2 || st > 5) st = last; /* the mode changes up to two pictures before its last one is shown */
+            sPresBox[0] = 0;
+            if (on && st >= 2 && st <= 5 && rw == BASE_W && rh == BASE_H) {
+                uint32_t any = 0;
+                for (int k = 0; k < 4; k++) sPresBox[1 + k] = box[st - 2][k];
+                for (int y = 0; y < rh; y++) {
+                    if (y >= sPresBox[2] - 1 && y <= sPresBox[4]) { y = sPresBox[4]; continue; }
+                    for (int x = 0; x < rw; x++) any |= fb[y * fw + x];
+                }
+                if (now != st) /* that last one: black at the sides too */
+                    for (int y = sPresBox[2]; y < sPresBox[4]; y++) any |= fb[y * fw] | fb[y * fw + 8] | fb[y * fw + rw - 9] | fb[y * fw + rw - 1];
+                if (!(any & 0xF0F0F0u)) { sPresBox[0] = 3; last = st; }
+                else if (now != st) last = 0;
+            }
+        }
 #endif
         sPresentDirect = 0;
+#if defined(HH_EVEN)
+        even_due();
+#endif
         sPresentPending = 1;
         SDL_CondBroadcast(sPresentCond);
         SDL_mutexV(sPresentLock);
-        PORT_PROF_ADD(PROF_PRES, port_time_us() - t0);
+        PORT_PROF_ADD(PROF_PRES, port_time_us() - t0 - held); /* (hh_gfx.c adds the waits) */
     }
 }
 

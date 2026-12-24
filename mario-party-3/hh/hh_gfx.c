@@ -27,6 +27,9 @@ extern struct GfxWindowManagerAPI gfx_sdl; /* gfx_sdl.c (desktop) or gfx_sdl12.c
 uint32_t gPortProfFrame[PROF_COUNT];
 uint32_t gPortProfLast[PROF_COUNT];
 volatile uint32_t gPortProfFlipUs SAVESTATE_EXCLUDE;
+/* all the time a frame's start waited for the screen to take the last one (gfx_sdl12.c gfx_miyoo_present_fence): not
+ * drawing, though it falls inside the drawing's time. PERF counted it as render until 2026-12-24. */
+uint32_t hh_fence_us SAVESTATE_EXCLUDE;
 
 /* gfx_pc.c resets the projection and model-view stacks to this. */
 float identity_matrix[4][4] = {
@@ -403,12 +406,23 @@ static void hh_perf_frame(uint32_t render_us)
                         (unsigned)hh_audio_underruns, (unsigned)hh_audio_overruns, (unsigned)hh_ai_drops,
                         (unsigned)hh_audio_fill_ms(), (unsigned)(hh_rsp_yields - sPerfYields));
 #endif
+#if defined(MIYOO)
+        { extern void hh_audio_snd_line(void); hh_audio_snd_line(); }
+#endif
         sPerfYields = hh_rsp_yields;
 #if defined(MIYOO)
         sPerfSteps = 0;
 #endif
         if (sBench && sBenchFrames > 1) { sBenchTris += gfx_soft_tris; sBenchPx += gfx_soft_span_px; }
         { extern void gfx_soft_census_report(void); gfx_soft_census_report(); }
+#if defined(MIYOO) && defined(HH_EVEN)
+        { /* how many refreshes of the panel the pictures stayed up (gfx/hh_even.h) */
+            extern unsigned hh_shown[4];
+            if (hh_shown[0] + hh_shown[1] + hh_shown[2] + hh_shown[3])
+                port_log_always("SHOWN refreshes 1: %u, 2: %u, 3: %u, more: %u\n", hh_shown[0], hh_shown[1], hh_shown[2], hh_shown[3]);
+            memset(hh_shown, 0, sizeof hh_shown);
+        }
+#endif
         gfx_soft_tris = gfx_soft_span_px = 0;
         sPerfFrames = sPerfRenderUs = sPerfMaxRenderUs = sPerfIntervalUs = sPerfMaxIntervalUs = sPerfIntervals = 0;
         for (i = 0; i < PROF_COUNT; i++)
@@ -430,6 +444,7 @@ static int hh_frame_black; /* osViBlack's state when the game submitted this fra
  * (hh_gfx_before_swap): the fade-in copies it. BK_VIBLACK=0: off. */
 static int sBlackDone;
 void hh_gfx_before_swap(void);
+int hh_gfx_vi_black_on(void) { return hh_frame_black; }
 void hh_gfx_vi_black_apply(void)
 {
     extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
@@ -524,7 +539,10 @@ void hh_gfx_run_task(OSTask *task)
     }
     {   /* BK_RSPYIELD (hh_os.c): the time the kernel ran the audio and the scheduler during this task is not render */
         extern uint32_t hh_rsp_away_us;
-        const uint32_t all = port_time_us() - t0;
+        static uint32_t fence0 SAVESTATE_EXCLUDE;
+        const uint32_t held = hh_fence_us - fence0, full = port_time_us() - t0, all = full > held ? full - held : 0;
+        fence0 = hh_fence_us;
+        PORT_PROF_ADD(PROF_PRES, held);
         hh_perf_frame(all > hh_rsp_away_us ? all - hh_rsp_away_us : 0);
 #if defined(MP3)
         { extern uint64_t hh_render_us_total; hh_render_us_total += all > hh_rsp_away_us ? all - hh_rsp_away_us : 0; }

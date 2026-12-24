@@ -811,6 +811,7 @@ void hh_vi_retrace(u32 vicount)
 #if defined(MP3)
     hh_ftime(vicount, new_frame);
     hh_ovltime(vicount, new_frame);
+    { extern void hh_pic_retrace(unsigned vicount, int new_frame); hh_pic_retrace(vicount, new_frame); }
 #endif
     g_vi_cur_fb = g_vi_next_fb;
 #if defined(MP3)
