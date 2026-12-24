@@ -1,0 +1,13 @@
+{
+  "id": "wr64",
+  "title": "Wave Race 64",
+  "folder": "WaveRace64",
+  "exe": "waverace64",
+  "files": ["waverace64"],
+  "icon": "icon.png",
+  "env": "WR64",
+  "data": "data",
+  "rom": {"name": "Wave Race 64 (USA)", "sha1": "887ab588c2ecc64c52fb2065f06b0a1ee4af13dc", "size": 8388608},
+  "system": "WAVERACE64",
+  "minui_tag": "WR64"
+}

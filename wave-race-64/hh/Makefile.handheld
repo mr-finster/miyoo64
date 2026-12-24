@@ -1,0 +1,20 @@
+# Wave Race 64 (USA) -> Miyoo Mini, by static recompilation of the player's ROM.
+#
+#   make -f Makefile.handheld GEN=<gen dir> PLAT=miyoo -j4    # Miyoo Mini (ARM, SDL 1.2)
+#   make -f Makefile.handheld GEN=<gen dir> PLAT=pc -j4       # 32-bit x86 proxy (headless): fast tests
+#
+# GEN: what tools/wr64recomp/run_recomp.sh made from the ROM (funcs/*.c from N64Recomp, wr64_functable.c, wr64_hle.h,
+# wr64_layout.h). ROM-derived: it stays in the build tree. This directory is the runtime (Makefile.common says what is
+# in it) with the game's own layer: hh_game.h (its id, its env prefix, its defaults) and its hooks (hh_wr64.c).
+
+HH_RELEASE ?= TEST4
+GAME_HH    := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+GAME_NAME  := Wave Race 64
+GAME_ELF   := waverace64
+GAME_TAG   := wr64
+GAME_DEFS  := -DPORT=1 -DQ64=1 -DWR64=1
+GAME_AUDIO_C = 
+GAME_SKIP  = 
+GAME_ASFLAGS = 
+GAME_REC_INC = -DQ64=1 -DWR64=1 -I $(GAME_HH) -I $(HH)
+include $(GAME_HH)/Makefile.common
