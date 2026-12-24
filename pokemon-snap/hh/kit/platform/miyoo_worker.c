@@ -85,12 +85,27 @@ void miyoo_worker_pin_self(int cpu) {
     sched_setaffinity(0, sizeof(set), &set);
 }
 
+/* A thread made after miyoo_worker_start has the game thread's pin (core 0): it may use both cores again. */
+void miyoo_worker_free_self(void) {
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    CPU_SET(0, &set);
+    CPU_SET(1, &set);
+    sched_setaffinity(0, sizeof(set), &set);
+}
+
 static void *worker_main(void *unused) {
     (void) unused;
     miyoo_worker_pin_self(1);
     int seen = 0;
     for (;;) {
-        spin_while_eq(&sSeq, seen, WORKER_SPIN_NS);
+        { /* the same wait, but another thread that wants this core gets it (the present thread, at a picture's end) */
+            const long long end = now_ns() + WORKER_SPIN_NS;
+            while (ld(&sSeq) == seen && now_ns() < end) {
+                for (int i = 0; i < 256 && ld(&sSeq) == seen; i++) cpu_relax();
+                sched_yield();
+            }
+        }
         while (ld(&sSeq) == seen) {   /* idle: sleep until the next run (Dekker with run's store) */
             st(&sWorkerAsleep, 1);
             if (ld(&sSeq) == seen) fwait(&sSeq, seen);

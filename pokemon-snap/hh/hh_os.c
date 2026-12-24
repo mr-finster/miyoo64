@@ -292,6 +292,9 @@ void hh_os_pause_end(void)
     g_pause_t0 = 0;
 }
 
+/* the game's clock later by ns (earlier: negative), by fractions of a millisecond: onto the panel's (gfx/hh_panel.h) */
+void hh_os_shift_clock(long ns) { if (g_paced) g_real_base_ns += (u64)(int64_t)ns; }
+
 u64 hh_os_now(void) { return g_vnow; }
 
 /* ------------------------------------------------------------------------------------ */
