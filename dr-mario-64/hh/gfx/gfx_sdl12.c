@@ -759,6 +759,10 @@ void gfx_miyoo_present_now(void) {
     present_release();
 }
 
+#define HH_ENV(name) "DRM_" name
+#define HH_EVEN 2
+#include "hh_even.h"
+
 static int present_thread(void *arg) {
     (void)arg;
     SDL_mutexP(sPresentLock);
@@ -768,10 +772,13 @@ static int present_thread(void *arg) {
         sPresentBusy = 1;
         if (!sPresentDirect) blit_stage_to_screen();
         sPresentDirect = 0;
+        const uint64_t slot = sPresSlot;
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
+        even_wait(slot);                   /* ready early, it goes up at its own refresh (hh_even.h) */
         const uint32_t t0 = port_time_us();
         SDL_Flip(sScreen);
         gPortProfFlipUs += port_time_us() - t0;
+        even_up();
         SDL_mutexP(sPresentLock);
         sPresentBusy = 0;
         SDL_CondBroadcast(sPresentCond);
@@ -815,6 +822,7 @@ static void present(void) {
         }
         sStageW = rw; sStageH = rh;
         sPresentDirect = 0;
+        even_due();
         sPresentPending = 1;
         SDL_CondBroadcast(sPresentCond);
         SDL_mutexV(sPresentLock);

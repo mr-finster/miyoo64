@@ -57,6 +57,7 @@ In `App/DrMario64/data/debug.cfg`, one `DRM_NAME=value` per line (or in `launch.
 |---|---|---|
 | `DRM_BILINEAR` | 0 | `1`: smooth (bilinear) texture filtering instead of sharp |
 | `DRM_FLIPFILL` | 1 | Mini v4 / Flip: `0` gives the 640x480 picture with a border |
+| `DRM_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, and a second time when the game has put the falling capsule in, which can hold the game to 30 pictures a second while one falls. With `1` it goes up once, whole, evenly up to 60 a second |
 | `DRM_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's rate is resampled once, in the game |
 | `DRM_CPUCLOCK` | | the CPU clock in MHz, instead of the model's default; `0` leaves it alone |
 

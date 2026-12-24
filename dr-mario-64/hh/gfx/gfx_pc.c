@@ -6047,8 +6047,25 @@ extern void gfx_soft_cimg_load(uint32_t addr, int width), gfx_soft_cimg_store(ui
  * the CPU into the buffer its gfx task just drew, after the task: the picture was presented at the task's end, so the
  * capsule never reached the screen and the pills looked as if they did not drop (TEST3 report). At each retrace the
  * shown buffer is compared with what the last task left in it (a sum of its words); a change (the CPU drew) loads the
- * buffer back into the target and presents it again, as the N64's VI scans RAM. DRM_CPUDRAW=0: off. */
+ * buffer back into the target and presents it again, as the N64's VI scans RAM. DRM_CPUDRAW=0: off.
+ * So with a capsule in the air every picture went up twice, without it and with it: 120 flips a second for a panel of 60, and
+ * against a simulated panel the game waited for them at 30 pictures a second (the owner's logs of a real one: 30 to 42, with
+ * the drawing at 13 to 19 ms and 7 ms of sleep). Now the picture is held at the task's end and goes up once, whole, at the
+ * retrace that brings it, as on the N64; one no retrace brings goes up when the next task begins, or three retraces on.
+ * DRM_PANEL=0: as before (hh_even.h). */
 static uint32_t gfx_cpu_draw_sum SAVESTATE_EXCLUDE;
+static int gfx_held SAVESTATE_EXCLUDE; /* the target's picture is not shown yet: retraces since + 1 */
+static int gfx_hold_on(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("DRM_PANEL"); on = !(e && e[0] == '0'); }
+    return on;
+}
+void gfx_present_held(void) { /* hh_gfx.c, before a task */
+    if (!gfx_held || gfx_in_frame || gfx_wapi == NULL) return;
+    gfx_held = 0;
+    gfx_wapi->swap_buffers_begin();
+    gfx_wapi->swap_buffers_end();
+}
 static uint32_t gfx_cimg_sum(uint32_t addr) {
     const uint32_t *p = (const uint32_t *)hh_xa(addr);
     uint32_t a = 0, b = 0;
@@ -6059,10 +6076,14 @@ void gfx_vi_cpu_draw(uint32_t fb) {
     static int on = -1;
     static const char *cpudump;
     if (on < 0) { const char *e = getenv("DRM_CPUDRAW"); on = !(e && e[0] == '0'); cpudump = getenv("DRM_CPUDRAWDUMP"); }
-    if (!on || gfx_in_frame || gfx_wapi == NULL || hh_cimg_w != 320 || (fb | 0x80000000u) != (hh_cimg_addr | 0x80000000u))
+    if (gfx_in_frame || gfx_wapi == NULL) return;
+    if (!on || hh_cimg_w != 320 || (fb | 0x80000000u) != (hh_cimg_addr | 0x80000000u)) {
+        if (gfx_held && ++gfx_held > 3) gfx_present_held();
         return;
+    }
     const uint32_t sum = gfx_cimg_sum(hh_cimg_addr);
-    if (sum == gfx_cpu_draw_sum) return;
+    if (sum == gfx_cpu_draw_sum) { gfx_present_held(); return; }
+    gfx_held = 0;
     gfx_cpu_draw_sum = sum;
     gfx_soft_cimg_load(hh_cimg_addr, 320);
     if (cpudump && cpudump[0]) { /* DRM_CPUDRAWDUMP=<dir> (tests): each re-presented picture as <dir>/cd<vi>.ppm */
@@ -6846,7 +6867,8 @@ void gfx_run(Gfx *commands) {
      * is shown -- a task that drew an off-screen image (the game's background snapshot) is not */
     if (hh_cimg_addr != 0) gfx_soft_cimg_store(hh_cimg_addr, hh_cimg_w);
     if (hh_cimg_w == 320) gfx_cpu_draw_sum = gfx_cimg_sum(hh_cimg_addr);
-    if (hh_cimg_w == 320)
+    if (hh_cimg_w == 320 && gfx_hold_on()) gfx_held = 1;
+    else if (hh_cimg_w == 320)
 #endif
     gfx_wapi->swap_buffers_begin();
     //double t1 = gfx_wapi->get_time();
