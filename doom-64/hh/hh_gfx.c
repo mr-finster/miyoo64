@@ -27,6 +27,9 @@ extern struct GfxWindowManagerAPI gfx_sdl; /* gfx_sdl.c (desktop) or gfx_sdl12.c
 uint32_t gPortProfFrame[PROF_COUNT];
 uint32_t gPortProfLast[PROF_COUNT];
 volatile uint32_t gPortProfFlipUs SAVESTATE_EXCLUDE;
+/* all the time a frame's start waited for the screen to take the last one (gfx_sdl12.c gfx_miyoo_present_fence): not
+ * drawing, though it falls inside the drawing's time. PERF counted it as render until 2026-12-24. */
+uint32_t hh_fence_us SAVESTATE_EXCLUDE;
 
 /* gfx_pc.c resets the projection and model-view stacks to this. */
 float identity_matrix[4][4] = {
@@ -382,6 +385,9 @@ static void hh_perf_frame(uint32_t render_us)
                         (unsigned)hh_audio_underruns, (unsigned)hh_audio_overruns, (unsigned)hh_ai_drops,
                         (unsigned)hh_audio_fill_ms(), (unsigned)(hh_rsp_yields - sPerfYields));
 #endif
+#if defined(MIYOO)
+        { extern void hh_audio_snd_line(void); hh_audio_snd_line(); }
+#endif
         sPerfYields = hh_rsp_yields;
 #if defined(MIYOO)
         sPerfSteps = 0;
@@ -537,7 +543,10 @@ void hh_gfx_run_task(OSTask *task)
     }
     {   /* BK_RSPYIELD (hh_os.c): the time the kernel ran the audio and the scheduler during this task is not render */
         extern uint32_t hh_rsp_away_us;
-        const uint32_t all = port_time_us() - t0;
+        static uint32_t fence0 SAVESTATE_EXCLUDE;
+        const uint32_t held = hh_fence_us - fence0, full = port_time_us() - t0, all = full > held ? full - held : 0;
+        fence0 = hh_fence_us;
+        PORT_PROF_ADD(PROF_PRES, held);
         hh_perf_frame(all > hh_rsp_away_us ? all - hh_rsp_away_us : 0);
     }
 #if defined(MIYOO)

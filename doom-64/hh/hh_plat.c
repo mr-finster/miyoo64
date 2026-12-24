@@ -86,6 +86,7 @@ void hh_plat_rsp_task(OSTask *task)
         uintptr_t p = (uintptr_t)task->t.data_ptr;
         if (p != 0 && p < 0x20000000u)
             p |= 0x80000000u;
+        { extern int wess_port_task_done(OSTask *); if (wess_port_task_done(task)) return; } /* mixed at its buffer's handover */
         g_audio_tasks++;
         { extern void hh_d64_audchk(const char *); hh_d64_audchk("before the audio task"); }
 #if defined(TARGET_MIYOO)
@@ -103,6 +104,15 @@ void hh_plat_rsp_task(OSTask *task)
         { extern void hh_d64_audchk(const char *); hh_d64_audchk("the audio task"); }
         { extern void wess_port_task_ran(OSTask *); wess_port_task_ran(task); }
     }
+}
+
+/* A buffer goes to the AI and its list has not been mixed (doom64/audio.c wess_port_aud_check): now. 1: done */
+int hh_d64_aud_late(OSTask *task)
+{
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("D64_AUDLATE"); on = !(e && e[0] == '0'); }
+    if (on) hh_plat_rsp_task(task);
+    return on;
 }
 
 static unsigned int sLastFrameVi SAVESTATE_EXCLUDE; /* the retrace of the last new frame */
@@ -170,10 +180,10 @@ void hh_plat_vi(u32 vicount, int new_frame)
             gfx_wm_shutdown(); /* the next bench run gets a clean screen */
         }
         {
-            extern unsigned int wess_port_aud_frames, wess_port_aud_stale;
+            extern unsigned int wess_port_aud_frames, wess_port_aud_stale, wess_port_aud_late;
             extern uint32_t hh_rsp_audyields;
-            printf("[audio] buffers to the AI %u, of them not yet mixed (stale) %u; graphics tasks yielded to audio %u\n",
-                   wess_port_aud_frames, wess_port_aud_stale, (unsigned)hh_rsp_audyields);
+            printf("[audio] buffers to the AI %u, of them not yet mixed (stale) %u, mixed at the handover %u; graphics tasks yielded to audio %u\n",
+                   wess_port_aud_frames, wess_port_aud_stale, wess_port_aud_late, (unsigned)hh_rsp_audyields);
         }
         printf("[plat] BK_EXIT_AT %u reached\n", g_exit_at);
         fflush(stdout);

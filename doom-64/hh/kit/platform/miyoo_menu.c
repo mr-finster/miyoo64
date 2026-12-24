@@ -114,10 +114,11 @@ extern int gfx_miyoo_backdrop_size(int *w, int *h); /* gfx_sdl12.c: the frame as
 extern int gfx_miyoo_backdrop(uint32_t *dst, int w, int h, int pitch);
 
 /* The last game frame, dimmed to 40%, doubled to the screen -- on a larger Mini v4 / Flip panel (752x560) the frame as
- * the game showed it there, the whole panel (gfx_miyoo_backdrop), the menu drawn at its centre. */
+ * the game showed it there, the whole panel (gfx_miyoo_backdrop), the menu drawn at its centre. The same on
+ * every panel when the game's picture is enlarged to fill it: from the plain frame it shrank behind the menu and SAVING. */
 static void snapshot_game_frame(void) {
     int w = 0, h = 0;
-    if (gfx_miyoo_backdrop_size(&w, &h) && (w != SCREEN_W || h != SCREEN_H) && menu_size(w, h) &&
+    if (gfx_miyoo_backdrop_size(&w, &h) && menu_size(w, h) &&
         gfx_miyoo_backdrop((uint32_t *)sBackup->pixels, w, h, sBackup->pitch)) {
         for (int y = 0; y < h; y++) {
             uint32_t *d = (uint32_t *)((uint8_t *)sBackup->pixels + y * sBackup->pitch);

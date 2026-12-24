@@ -307,6 +307,7 @@ static void gfx_sdl12_handle_events(void) {
         switch (event.type) {
             case SDL_KEYDOWN:
                 if (event.key.keysym.sym == SDLK_ESCAPE) { /* MENU button */
+                    if (savestate_boot_load_pending()) break; /* nor as the menu's backdrop: the resume is a few frames away */
                     { const u32 t0 = port_time_us();
                       present_acquire();
                       handheld_menu_run(sScreen);
@@ -555,8 +556,11 @@ static int sPresCopy SAVESTATE_EXCLUDE = -1;
 extern void miyoo_menu_overlay_turned(SDL_Surface *screen, int rot);
 void gfx_miyoo_present_fence(void) {
     if (!sPresentLock) return;
+    extern uint32_t hh_fence_us;
+    const uint32_t t0 = port_time_us();
     SDL_mutexP(sPresentLock);
     while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
+    hh_fence_us += port_time_us() - t0;
     if (sPresSrc) { sPresSrc = NULL; sStageW = sStageH = 0; } /* the renderer's frame is about to change */
     SDL_mutexV(sPresentLock);
 }
@@ -738,10 +742,17 @@ static void blit_stage_to_screen(void) {
  * fill_frame put it on the panel, unturned (the menu's show() turns it) and opaque, into dst (the panel's w x h, pitch
  * bytes), so the MENU's picture fills the panel as the game does. 0: a 640x480 panel (the menu keeps its 640x480; the
  * Mini's exact 2x) or no frame yet. */
+/* the picture on the panel is an enlarged part of the frame (crop_fill, box_fill) */
+static int backdrop_filled(void) {
+#if defined(MP3)
+    if (sPresBox[0]) return 1;
+#endif
+    return pw64_fill_on() && sStageW >= 320 && sStageH >= 240;
+}
 int gfx_miyoo_backdrop_size(int *w, int *h) {
     if (!sScreen || sStageW <= 0 || sStageH <= 0) return 0;
     const SDL_PixelFormat *f = sScreen->format;
-    if (!(f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0) || (sScreen->w == SCREEN_W && sScreen->h == SCREEN_H))
+    if (!(f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0) || (sScreen->w == SCREEN_W && sScreen->h == SCREEN_H && !backdrop_filled()))
         return 0;
     *w = sScreen->w; *h = sScreen->h;
     return 1;
@@ -749,6 +760,13 @@ int gfx_miyoo_backdrop_size(int *w, int *h) {
 int gfx_miyoo_backdrop(uint32_t *dst, int w, int h, int pitch) {
     int pw, ph;
     if (!dst || !gfx_miyoo_backdrop_size(&pw, &ph) || w != pw || h != ph || w > 1280 || h > 960) return 0;
+#if defined(MP3)
+    if (sPresBox[0] && box_fill((uint8_t *)dst, pitch, w, h, 0, sPresSrc ? sPresSrc : sStage32, sStageW, sStageH, sPresBox + 1)) return 1;
+#endif
+    if (pw64_fill_on() && sStageW >= 320 && sStageH >= 240) {
+        crop_fill((uint8_t *)dst, pitch, w, h, 0, sPresSrc ? sPresSrc : sStage32, sStageW, sStageH);
+        return 1;
+    }
     fill_frame((uint8_t *)dst, pitch, w, h, 0, sPresSrc ? sPresSrc : sStage32, sStageW, sStageH);
     return 1;
 }
@@ -765,6 +783,14 @@ void gfx_miyoo_present_now(void) {
 
 static int present_thread(void *arg) {
     (void)arg;
+#if defined(MIYOO)
+    { /* made after the game thread took core 0 for its own, this thread had the same pin: the scaling to the panel (Wave Race
+       * 3.7 ms a picture, Mega Man 6.2, PERF pres) ran there and the game waited. Core 1, as was meant. <GAME>_PRESCORE=0: as before. */
+        extern void miyoo_worker_pin_self(int cpu); extern int miyoo_worker_ready(void);
+        const char *e = getenv(HH_ENV("PRESCORE"));
+        if (!(e && e[0] == '0') && miyoo_worker_ready()) miyoo_worker_pin_self(1);
+    }
+#endif
     SDL_mutexP(sPresentLock);
     for (;;) {
         while (!sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
@@ -787,6 +813,14 @@ static int present_thread(void *arg) {
  * convert this one. Present is one frame behind the render at most. */
 static void present(void) {
     int rw = 0, rh = 0;
+    {   /* <GAME>_LOADPIC (as Diddy Kong Racing's, Perfect Dark's ...): RESUME GAME starts the game afresh and loads the state
+         * a few frames in (savestate.c HH_BOOT_LOAD_FRAME). None of those frames reaches the panel, which stays black: they
+         * showed as a flash of the title. LOADPIC=0: as before. */
+        static int sOn SAVESTATE_EXCLUDE = -1, sHidden SAVESTATE_EXCLUDE;
+        if (sOn < 0) { const char *e = getenv("D64_LOADPIC"); sOn = !(e && e[0] == '0'); }
+        if (sOn && savestate_boot_load_pending()) { sHidden++; return; }
+        if (sHidden > 0) { fprintf(stderr, "loadpic: %d frames before the resume not shown\n", sHidden); sHidden = -1; }
+    }
     uint32_t *fb = gfx_soft_get_framebuffer(&rw, &rh);
     if (!fb || rw <= 0 || rh <= 0) return;
     { /* the game thread only copies the frame out (~0.3 ms); the scale and the flip run on the
@@ -801,8 +835,12 @@ static void present(void) {
             sPresCopy = (e && e[0] == '1') || !(f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0) ||
                         sScreen->w != SCREEN_W || sScreen->h != SCREEN_H; /* a larger panel scales the copy */
         }
+        extern uint32_t hh_fence_us; /* hh_gfx.c: this wait is not drawing */
+        const uint32_t w0 = port_time_us();
         SDL_mutexP(sPresentLock);
         while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
+        const uint32_t held = port_time_us() - w0;
+        hh_fence_us += held;
         if (!sPresCopy && fw == BASE_W && rw == BASE_W && rh == BASE_H) {
             sPresSrc = fb; /* doubled from where the renderer drew it (see sPresSrc) */
         } else {
@@ -814,7 +852,7 @@ static void present(void) {
         sPresentPending = 1;
         SDL_CondBroadcast(sPresentCond);
         SDL_mutexV(sPresentLock);
-        PORT_PROF_ADD(PROF_PRES, port_time_us() - t0);
+        PORT_PROF_ADD(PROF_PRES, port_time_us() - t0 - held); /* (hh_gfx.c adds the waits) */
     }
 }
 

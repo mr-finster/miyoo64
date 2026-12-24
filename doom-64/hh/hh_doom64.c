@@ -375,3 +375,19 @@ float hh_ultra_sinf(float x)
         return x;
     return 0.0f;
 }
+
+/* The title's intro and the demos in real time (called by MiniLoop once a step, in place of a picture when it returns 1).
+ * *late is how many retraces the demo is behind; a step is two. At most two steps in a row go undrawn, and what is
+ * more than a second behind (a menu, a load) is dropped. The game's own steps are the same ones, each run once.
+ * D64_DEMOSKIP=0: every step drawn, as before. */
+int hh_demo_skip(s32 *late)
+{
+    static int on = -1, run;
+    static unsigned skipped, logged;
+    if (on < 0) { const char *e = getenv("D64_DEMOSKIP"); on = !(e && e[0] == '0'); }
+    if (*late > 60) *late = 60;
+    if (!on || *late < 2 || run >= 2) { run = 0; return 0; }
+    *late -= 2; run++; skipped++;
+    if (skipped >= logged * 2 + 1) { logged = skipped; fprintf(stderr, "[d64] %u demo steps not drawn to keep time with the music\n", skipped); }
+    return 1;
+}

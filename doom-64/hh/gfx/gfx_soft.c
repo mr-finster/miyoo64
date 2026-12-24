@@ -2008,6 +2008,8 @@ typedef struct {
     bool pshade;                                  /* colours are c/w: perspective-correct per span */
     float32x4_t dp, dc, dk;                       /* BK_SPANVEC: { uwdx, vwdx, swdx, zdx }, { cbdx, cgdx, crdx, cadx }, K's */
     int zsk;                                      /* BK_ZSKIP: tests left this triangle (see hot_row_lean_body); 0: none */
+    const uint8_t *hid;                           /* D64_ROWZ: a byte for each span of the row, set: wholly hidden; NULL: not tested */
+    float32x4_t nwh, nswdy; float32x2_t nuvdy; int32x4_t nda, ndk; uint32x2_t nrep; bool nclamp; /* D64_ROWFAST (nr_pick) */
 } HotTri;
 static int sHotRow SAVESTATE_EXCLUDE = -1;
 static inline __attribute__((always_inline)) void hot_row_body(const HotTri *h, const bool vk, const bool nl, int idx, int x, int xe,
@@ -2915,11 +2917,63 @@ static int sLeanAsm SAVESTATE_EXCLUDE = -1; /* default (and BK_LEANASM=0): LEAN_
  * alone without a depth test, draws no span here: BUILDLOG 2026-10-07.) */
 static int sSpanVec SAVESTATE_EXCLUDE = -1; /* BK_SPANVEC */
 static int sZSkip SAVESTATE_EXCLUDE = -1;   /* BK_ZSKIP */
+/* D64_ROWZ (default 1): BK_ZSKIP's test for all of a row's spans before anything else of the row is set up. In the forest
+ * of Snap's intro 45% of the depth-tested rows are hidden from end to end (the leaves are drawn over a near tree), and
+ * each cost its interpolated start (nine to thirteen values), the call, the row function's own set-up and a test a span.
+ * The same test on the same values: the span's start depth stepped by zdx * 16 as the row function steps it, its 24.8
+ * ends clamped to 16 bits, against the farthest depth stored under the span plus the decal window. hid[k]: span k is
+ * hidden (the row function steps over it); returns true when all are. The caller keeps |zdx| < 1/4 and the triangle's
+ * depths inside [-1/2, 3/2], so nothing here needs the clamp to [-1, 2] and no span is span_zq_far's. D64_ROWZ=0: off. Same pixels. */
+#define ROWZ_SPANS 64
+static int sRowZ SAVESTATE_EXCLUDE = -1;
+static inline __attribute__((always_inline)) bool row_hidden(const uint16_t *zp, int n, float zf, float zdx, int32_t zdq, int zbias, uint8_t *hid) {
+    float32x2_t z = vdup_n_f32(zf);
+    const float32x2_t step = vdup_n_f32(zdx * (float)PERSP_SPAN);
+    const uint16x4_t bias = vdup_n_u16((uint16_t)zbias);
+    int32x2_t off = vset_lane_s32((PERSP_SPAN - 1) * zdq, vdup_n_s32(0), 1);
+    uint16x4_t all = vdup_n_u16(0xFFFF);
+    do {
+        const int s = n < PERSP_SPAN ? n : PERSP_SPAN;
+        uint16x4_t m4;
+        if (s >= 8) {
+            const uint16x8_t m8 = vmaxq_u16(vld1q_u16(zp), vld1q_u16(zp + s - 8));
+            m4 = vmax_u16(vget_low_u16(m8), vget_high_u16(m8));
+        } else if (s >= 4) m4 = vmax_u16(vld1_u16(zp), vld1_u16(zp + s - 4));
+        else {
+            m4 = vld1_dup_u16(zp);
+            if (s > 1) m4 = vmax_u16(vld1_dup_u16(zp + 1), vmax_u16(m4, vld1_dup_u16(zp + s - 1)));
+        }
+        if (s < PERSP_SPAN) off = vset_lane_s32((s - 1) * zdq, off, 1);
+        m4 = vpmax_u16(m4, m4); m4 = vpmax_u16(m4, m4);
+        const int32x2_t e = vadd_s32(vcvt_s32_f32(vmul_n_f32(z, 65535.0f * 256.0f)), off);
+        uint16x4_t zn = vqshrun_n_s32(vcombine_s32(e, e), 8); /* clamp16_sh8 */
+        zn = vpmin_u16(zn, zn);
+        const uint16x4_t h = vcgt_u16(zn, vqadd_u16(m4, bias));
+        vst1_lane_u8(hid, vreinterpret_u8_u16(h), 0); hid++;
+        all = vand_u16(all, h);
+        zp += s; n -= s; z = vadd_f32(z, step);
+    } while (n > 0);
+    return vget_lane_u32(vreinterpret_u32_u16(all), 0) != 0;
+}
+/* D64_ROWQ (default 1): a lean row's start values (u/w, v/w, 1/w, z; the shade; K) interpolated as NEON vectors and passed
+ * as they are, in place of up to thirteen floats built one by one, passed on the stack and gathered into the same vectors
+ * by the row function. The same products and sums in the same order, lane by lane (see BK_SPANVEC). D64_ROWQ=0: off. */
+static int sRowQ SAVESTATE_EXCLUDE = -1;
+/* D64_ROWE (default 1; needs D64_ROWQ): the lean rows' ends and barycentrics with the three edges as the lanes of one
+ * vector. TRI_ROW_ENDS spends ~190 instructions a row on them (one to three divides, a dozen VFP compares each of which
+ * waits for its flags). Here: the same row bases b_i (the same operations), each edge's crossing -b_i / d_i as
+ * b_i * (-1 / d_i) in 16.16, the larger of the left edges' and the smaller of the right ones', and the snap's test of the
+ * first pixel (b_i + o * d_i >= 0 on all three) with one transfer. The product differs from the divide by a few 1e-5 of a
+ * pixel at most inside the box, so the two can only disagree when the crossing is that near a whole pixel: a row with
+ * a crossing within 1e-3 of one, or whose first pixel fails the test, takes TRI_ROW_ENDS itself. b_i + o * d_i are then the
+ * start's barycentrics, the values the scalar code builds again. The same ends, the same pixels. D64_ROWE=0: off. */
+static int sRowE SAVESTATE_EXCLUDE = -1;
 static inline __attribute__((always_inline)) void hot_row_lean_body(const HotTri *h, const int kind, const bool nl, const int PV,
                                                                     int idx, int x, int xe,
                                                                     float zf, float cr, float cg, float cb, float ca,
                                                                     float uw, float vw, float sw, float rw, float ckr,
-                                                                    float ckg, float ckb, float cka) {
+                                                                    float ckg, float ckb, float cka,
+                                                                    const float32x4_t P0, const float32x4_t C0, const float32x4_t K0) {
     const bool vk = kind == 1, blend = kind == 2; /* 0: texture x shade, 1: K + (S - K) * T, 2: texture x shade blended */
     const int ws = h->ws, wt = h->wt;
     const uint16x4_t v255 = vdup_n_u16(255);
@@ -2947,10 +3001,13 @@ static inline __attribute__((always_inline)) void hot_row_lean_body(const HotTri
     float an_r = 0.0f, an_g = 0.0f, an_b = 0.0f, an_a = 0.0f;               /* and PSHADE colour/w */
     float kn_r = 0.0f, kn_g = 0.0f, kn_b = 0.0f, kn_a = 0.0f;               /* and K/w */
     /* BK_SPANVEC's state (PV): P = { u/w, v/w, 1/w, z }, C and K = { b, g, r, a }; the carried ends uvn, cn, kn */
-    float32x4_t P = { uw, vw, sw, zf }, C = { cb, cg, cr, ca }, K = { ckb, ckg, ckr, cka };
+    float32x4_t P, C, K;
+    if (PV == 2) { P = P0; C = C0; K = K0; }
+    else { P = (float32x4_t){ uw, vw, sw, zf }; C = (float32x4_t){ cb, cg, cr, ca }; K = (float32x4_t){ ckb, ckg, ckr, cka }; }
     float32x2_t uvn = vdup_n_f32(0.0f);
     float32x4_t cn = vdupq_n_f32(0.0f), kn = cn;
-    bool rw_stale = false; /* BK_ZSKIP: rw is the skipped spans' end 1/w, not computed yet */
+    bool rw_stale = PV == 2 && h->persp; /* BK_ZSKIP: rw is the skipped spans' end 1/w, not computed yet (D64_ROWQ: the row's) */
+    const uint8_t *hid = h->hid; /* D64_ROWZ */
     while (x < xe) {
         int span = xe - x;
         if (span > PERSP_SPAN) span = PERSP_SPAN;
@@ -2962,11 +3019,18 @@ static inline __attribute__((always_inline)) void hot_row_lean_body(const HotTri
             if (vk) Kn = vmlaq_f32(K, h->dk, fs4);
             zf = vgetq_lane_f32(P, 3);
         }
+        if (PV && hid && *hid++) {
+            idx += span; x += span;
+            P = Pn; C = Cn; K = Kn;
+            rw_stale = h->persp;
+            first = true;
+            continue;
+        }
         /* (int32_t)(clamp(zf, -1, 2) * (65535 * 256)): the clamp as vmax/vmin, the same value but for NaN (then both 0) */
         int32_t zq = vget_lane_s32(vcvt_s32_f32(vmul_n_f32(vmin_f32(vmax_f32(vdup_n_f32(zf), vdup_n_f32(-1.0f)),
                                                                      vdup_n_f32(2.0f)), 65535.0f * 256.0f)), 0);
         if (span_z_out(zf)) zq = span_zq_far(zf, h->zdx, span, h->zdq); /* BK_NEARW (span_zq_far) */
-        if (h->zsk > 0) { /* BK_ZSKIP (above): h->zsk > 0 only for depth-tested rows */
+        if (!(PV && hid) && h->zsk > 0) { /* BK_ZSKIP (above): h->zsk > 0 only for depth-tested rows */
             const int64_t zl = (int64_t)zq + (int64_t)(span - 1) * h->zdq;
             const uint16_t *const zp = h->zb + idx;
             int zmax;
@@ -3321,26 +3385,262 @@ static inline __attribute__((always_inline)) void hot_row_lean_body(const HotTri
         x += span;
     }
 }
+#define ROWQ_0 vdupq_n_f32(0.0f), vdupq_n_f32(0.0f), vdupq_n_f32(0.0f)
 #define HOT_ROW_LEAN_FNS(SUF, PV)                                                                       \
 static void __attribute__((noinline)) hot_row_lean##SUF(const HotTri *h, int idx, int x, int xe, float zf, float cr, float cg, \
                                                    float cb, float ca, float uw, float vw, float sw, float rw) {   \
-    if (h->nlod) hot_row_lean_body(h, 0, true, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f); \
-    else hot_row_lean_body(h, 0, false, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f); \
+    if (h->nlod) hot_row_lean_body(h, 0, true, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f, ROWQ_0); \
+    else hot_row_lean_body(h, 0, false, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f, ROWQ_0); \
 }                                                                                                       \
 static void __attribute__((noinline)) hot_row_blend_lean##SUF(const HotTri *h, int idx, int x, int xe, float zf, float cr, \
                                                          float cg, float cb, float ca, float uw, float vw, float sw, float rw) { \
-    if (h->nlod) hot_row_lean_body(h, 2, true, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f); \
-    else hot_row_lean_body(h, 2, false, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f); \
+    if (h->nlod) hot_row_lean_body(h, 2, true, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f, ROWQ_0); \
+    else hot_row_lean_body(h, 2, false, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f, ROWQ_0); \
 }                                                                                                       \
 static void __attribute__((noinline)) hot_row_vk_lean##SUF(const HotTri *h, int idx, int x, int xe, float zf, float cr, \
                                                       float cg, float cb, float ca, float uw, float vw, float sw, float rw, \
                                                       float ckr, float ckg, float ckb, float cka) {            \
-    if (h->nlod) hot_row_lean_body(h, 1, true, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, ckr, ckg, ckb, cka); \
-    else hot_row_lean_body(h, 1, false, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, ckr, ckg, ckb, cka); \
+    if (h->nlod) hot_row_lean_body(h, 1, true, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, ckr, ckg, ckb, cka, ROWQ_0); \
+    else hot_row_lean_body(h, 1, false, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, ckr, ckg, ckb, cka, ROWQ_0); \
 }
 HOT_ROW_LEAN_FNS(, 0)
 HOT_ROW_LEAN_FNS(_v, 1) /* BK_SPANVEC */
+static void __attribute__((noinline)) hot_row_lean_q(const HotTri *h, int idx, int x, int xe, float32x4_t P, float32x4_t C) {
+    if (h->nlod) hot_row_lean_body(h, 0, true, 2, idx, x, xe, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, P, C, vdupq_n_f32(0.0f));
+    else hot_row_lean_body(h, 0, false, 2, idx, x, xe, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, P, C, vdupq_n_f32(0.0f));
+}
+static void __attribute__((noinline)) hot_row_vk_lean_q(const HotTri *h, int idx, int x, int xe, float32x4_t P, float32x4_t C, float32x4_t K) {
+    if (h->nlod) hot_row_lean_body(h, 1, true, 2, idx, x, xe, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, P, C, K);
+    else hot_row_lean_body(h, 1, false, 2, idx, x, xe, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, P, C, K);
+}
+static void __attribute__((noinline)) hot_row_blend_lean_q(const HotTri *h, int idx, int x, int xe, float32x4_t P, float32x4_t C) {
+    if (h->nlod) hot_row_lean_body(h, 2, true, 2, idx, x, xe, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, P, C, vdupq_n_f32(0.0f));
+    else hot_row_lean_body(h, 2, false, 2, idx, x, xe, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, P, C, vdupq_n_f32(0.0f));
+}
 #undef HOT_ROW_LEAN_FNS
+/* D64_ROWFAST (default 1): row functions of their own for the kinds of triangle that fill the picture: perspective, a 32-bit
+ * texture with power-of-two sizes, bilinear, no decal bias, not the RDP's level pick. In Snap's forest a span is 8 pixels
+ * long and hot_row_lean_body set each up with ~420 instructions, more than its pixels took: ~25 questions about the
+ * triangle, a dozen moves of one float from NEON to the core and back, three to five divides. Here a span's set-up stays on
+ * NEON until its texel coordinates are integers:
+ *   - 1/w by the VFP's own divide (nr_rcp: the same quotient, the same x > 1e-12 choice), nothing through the core;
+ *   - a short span's (end - start) / n as q = d * (1/n), then q + (d - q n) (1/n) with the two fused multiply-adds: the
+ *     quotient rounded correctly, so the divide's own value (checked for n = 1..15 over all 2^23 mantissas);
+ *   - the mip level from the same products as the general function's, two at a time, and one transfer (lean_mip_lf after it);
+ *   - the range test of the coordinates and, on a clamped axis, lean_axis_in's test of the span's ends in one more
+ *     each; a clamped span with a tap outside takes the same loop with u, v held to the image (BK_CLAMPSPAN's argument).
+ * A span outside the common case (a coordinate past 16000, a step past 1000, two levels of a texture one texel wide) goes to the general function, which starts afresh from the same state (as after a hidden span).
+ * The pixel loops are TBQ_LOOP's with u, v and their fractions on NEON and, where shade and K are constant, those taken once;
+ * a cut-out pixel's alpha is tested after the lerp only (four clear taps lerp to 0, under any amin). A cut-out span's
+ * wholly clear texels are not looked for first (span_clear): it cost more than the few it found.
+ * The same operations on the same values: the same pixels. D64_ROWFAST=0: the general functions. */
+static int sRowFast SAVESTATE_EXCLUDE = -1;
+static inline __attribute__((always_inline)) float32x2_t nr_rcp(float32x2_t x) { /* lane 0: lean_rcp_w */
+    float32x2_t r;
+    __asm__("vmov d7, %P1\n\tvdiv.f32 s14, %2, s14\n\tvmov %P0, d7" : "=w"(r) : "w"(x), "t"(1.0f) : "d7");
+    return vreinterpret_f32_u32(vand_u32(vreinterpret_u32_f32(r), vcgt_f32(x, vdup_n_f32(1e-12f))));
+}
+static const float kNrInv[8] = { 1.0f, 0.5f, 0.25f, 0.125f, 0.0625f, 0.03125f, 0.015625f, 0.0078125f };
+static const float kNrN[PERSP_SPAN + 1] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
+/* T from the quad at uv (biased by -0x8000) */
+#define NR_BIL                                                                                          \
+        {   int32_t u_, v_; tbq_uv2(uc, &u_, &v_);                                                      \
+            const int cb_ = (u_ >> 14) & qmu4, rb0_ = (v_ >> qk) & qmv, rb1_ = ((v_ + 0x10000) >> qk) & qmv; \
+            TBQ_PAIRB(q8, rb0_, rb1_, cb_, qmu4, X8, Y8)                                                \
+            const uint16x4_t fr_ = vreinterpret_u16_u32(vand_u32(vshr_n_u32(vreinterpret_u32_s32(uc), 8), vdup_n_u32(0xff))); \
+            const uint16x8_t H_ = vshrq_n_u16(vmlaq_lane_u16(vshll_n_u8(X8, 8), vsubl_u8(Y8, X8), fr_, 0), 8); \
+            T = vshr_n_u16(vmla_lane_u16(vshl_n_u16(vget_low_u16(H_), 8), vsub_u16(vget_high_u16(H_), vget_low_u16(H_)), fr_, 2), 8); }
+/* the nearest texel; two levels' nearest texels lerped */
+#define NR_NEAR                                                                                         \
+        {   int32_t u_, v_; tbq_uv2(uc, &u_, &v_);                                                      \
+            T = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vld1_dup_u32((const uint32_t *)(q8 + ((v_ >> qk) & qmv) + ((u_ >> 14) & qmu4)))))); }
+#define NR_TRI                                                                                          \
+        {   int32_t u_, v_; tbq_uv2(uc, &u_, &v_);                                                      \
+            const uint16x8_t L_ = vmovl_u8(vreinterpret_u8_u32(vld1_lane_u32((const uint32_t *)(q8b + ((v_ >> qkt) & qmvb) + ((u_ >> 15) & qmu4b)), \
+                vld1_dup_u32((const uint32_t *)(q8 + ((v_ >> qk) & qmv) + ((u_ >> 14) & qmu4))), 1)));     \
+            T = vshr_n_u16(vmla_u16(vshl_n_u16(vget_low_u16(L_), 8), vsub_u16(vget_high_u16(L_), vget_low_u16(L_)), vmf), 8); }
+/* the span's pixels. In scope: the constants of nr_row, uv, duv, zq, zdq, acc, dacc, kacc, dkacc, fe, ze, s */
+#define NR_LOOP(TEXEL, CL)                                                                              \
+        for (int i = -s; i < 0; i++, uv = vadd_s32(uv, duv), zq += zdq, acc = flat ? acc : vaddq_s32(acc, dacc), \
+                                     kacc = vk && !flat ? vaddq_s32(kacc, dkacc) : kacc) {              \
+            const int uz = zt ? clamp16_sh8(zq) : 0;                                                    \
+            if (zt && uz > ze[i]) continue;                                                             \
+            const int32x2_t uc = (CL) ? vmin_s32(vmax_s32(uv, clo), chi) : uv;                          \
+            uint16x4_t T, M;                                                                            \
+            TEXEL                                                                                       \
+            const uint16x4_t S = flat ? S0 : vmin_u16(vqshrun_n_s32(acc, 16), v255);                    \
+            if (vk) {                                                                                   \
+                const uint16x4_t Kv = flat ? K0 : vmin_u16(vqshrun_n_s32(kacc, 16), v255);              \
+                const uint16x4_t q = lean_div255(vmul_u16(flat ? SK0 : vabd_u16(S, Kv), T));            \
+                M = vbsl_u16(flat ? SG0 : vcge_u16(S, Kv), vadd_u16(Kv, q), vsub_u16(Kv, q));           \
+            } else M = lean_div255(vmul_u16(T, S));                                                     \
+            if (kind >= 2) {                                                                            \
+                const int fa = vget_lane_u16(M, 3);                                                     \
+                if (fa < amin) continue;                                                                \
+                if (fa < blim) {                                                                        \
+                    const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vld1_dup_u32(fe + i)))); \
+                    M = lean_div255(vmla_n_u16(vmul_n_u16(M, (uint16_t)fa), D, (uint16_t)(255 - fa)));  \
+                }                                                                                       \
+            }                                                                                           \
+            vst1_lane_u32(fe + i, vorr_u32(vreinterpret_u32_u8(vtbl1_u8(vreinterpret_u8_u16(M), ix)), a255), 0); \
+            if (zt && dm) ze[i] = (uint16_t)uz;                                                         \
+        }
+/* kind 0: texture x shade, 1: K + (S - K) T, 2, 3: those blended or cut by the product's alpha */
+static inline __attribute__((always_inline)) void nr_row(const HotTri *h, const int kind, const bool mip, const bool psh, const bool zt,
+                                                         const bool dm, const bool flat, int idx, int n, float32x4_t P, float32x4_t C, float32x4_t K) {
+    const bool vk = kind & 1;
+    uint32_t *fe = h->fbuf + idx;
+    uint16_t *ze = h->zb + idx;
+    const uint8_t *hid = h->hid;
+    const uint16x4_t v255 = vdup_n_u16(255);
+    const uint8x8_t ix = vcreate_u8(0xffffffffff040200ull);
+    const uint32x2_t a255 = vdup_n_u32(0xFF000000u);
+#if defined(AMIN_CUT)
+    const int amin = AMIN_OF(h->amin), blim = BLIM_OF(h->amin); (void)amin; (void)blim;
+#else
+    const int amin = h->amin, blim = 255; (void)amin; (void)blim;
+#endif
+    const int32_t zdq = h->zdq;
+    const SoftTex *const tex = h->tex;
+    float32x2_t rw = vdup_n_f32(0.0f), uva = rw;
+    float32x4_t ca = C, ka = K;
+    uint16x4_t S0 = v255, K0 = v255, SK0 = v255, SG0 = v255;
+    if (flat) {
+        S0 = vmin_u16(vqshrun_n_s32(vcvtq_n_s32_f32(C, 16), 16), v255);
+        if (vk) { K0 = vmin_u16(vqshrun_n_s32(vcvtq_n_s32_f32(K, 16), 16), v255); SK0 = vabd_u16(S0, K0); SG0 = vcge_u16(S0, K0); }
+    }
+    bool first = true;
+    do {
+        const int s = n < PERSP_SPAN ? n : PERSP_SPAN;
+        const float32x2_t fs = vld1_dup_f32(&kNrN[s]);
+        const float32x4_t Pn = vmlaq_lane_f32(P, h->dp, fs, 0);
+        const float32x4_t Cn = flat ? C : vmlaq_lane_f32(C, h->dc, fs, 0), Kn = vk && !flat ? vmlaq_lane_f32(K, h->dk, fs, 0) : K;
+        if (zt && *hid++) { first = true; goto next; }
+        {
+        if (first) {
+            rw = nr_rcp(vget_high_f32(P));
+            uva = vmul_lane_f32(vget_low_f32(P), rw, 0);
+            if (psh) { ca = vmulq_lane_f32(C, rw, 0); if (vk) ka = vmulq_lane_f32(K, rw, 0); }
+        }
+        const float32x2_t rwb = nr_rcp(vget_high_f32(Pn)), uvn = vmul_lane_f32(vget_low_f32(Pn), rwb, 0), d = vsub_f32(uvn, uva);
+        const float32x2_t is = vld1_dup_f32(&kLeanRcp[s]);
+        float32x2_t duvf = vmul_lane_f32(d, is, 0);
+        if (s < PERSP_SPAN) duvf = vfma_f32(duvf, vfms_f32(d, duvf, fs), is); /* d / s */
+        const uint8_t *q8 = (const uint8_t *)h->texpx, *q8b = q8;
+        int mu = h->tmask_u, mv = h->tmask_v;
+        bool bil = true, tri = false;
+        uint32_t mf = 0;
+        float32x4_t wh = h->nwh;
+        if (mip) { /* the general function's pick (hot_row_body's) */
+            const float32x2_t dx = vmul_f32(duvf, vget_low_f32(wh));
+            const float32x2_t dy = vmul_f32(vmul_lane_f32(vmls_lane_f32(h->nuvdy, uva, vget_low_f32(h->nswdy), 0), rw, 0), vget_low_f32(wh));
+            float32x2_t r2 = vpadd_f32(vmul_f32(dx, dx), vmul_f32(dy, dy));
+            r2 = vmul_f32(vpmax_f32(r2, r2), vget_high_f32(h->nswdy));
+            int lvl; uint32_t fr;
+            lean_mip_lf(vget_lane_u32(vreinterpret_u32_f32(r2), 0), &lvl, &fr);
+            if (lvl >= tex->nlev - 1) { lvl = tex->nlev - 1; fr = 0; }
+            const bool tl = sTrilin;
+            if (!tl && fr >= 192u) { lvl++; fr = 0; }
+            tri = tl ? fr > 0u : fr > 64u;
+            q8 = (const uint8_t *)tex->lev[lvl];
+            mu = h->tmu_l0 >> lvl; mv = h->tmv_l0 >> lvl;
+            if (tri) { q8b = (const uint8_t *)tex->lev[lvl + 1]; mf = tl ? fr : (fr - 64u) * 2u; }
+            bil = lvl == 0 && !tri;
+            wh = vmulq_lane_f32(wh, vld1_dup_f32(&kNrInv[lvl]), 0);
+        }
+        const float32x4_t F = vmulq_f32(vcombine_f32(uva, duvf), wh);
+        const int32x4_t fx = vcvtq_n_s32_f32(F, 16);
+        int32x2_t uv = vget_low_s32(fx);
+        const int32x2_t duv = vget_high_s32(fx);
+        if (bil) uv = vsub_s32(uv, vdup_n_s32(0x8000));
+        static const float lim[4] = { 16000.0f, 16000.0f, 1000.0f, 1000.0f };
+        const uint32x4_t in4 = vcaleq_f32(F, vld1q_f32(lim));
+        const uint32x2_t in2 = vand_u32(vget_low_u32(in4), vget_high_u32(in4));
+        bool cl = false;
+        int32x2_t clo = vdup_n_s32(0), chi = clo;
+        if (h->nclamp) { /* the span's ends inside [0, size - 1 << 16) (nearest: [0, size << 16)) on a clamped axis? */
+            const int32x2_t e = vmla_n_s32(uv, duv, s - 1);
+            const int32x2_t top = vshl_n_s32(vadd_s32(vset_lane_s32(mv, vdup_n_s32(mu), 1), vdup_n_s32(bil ? 0 : 1)), 16);
+            const uint32x2_t in = vand_u32(vcge_s32(vmin_s32(uv, e), vdup_n_s32(0)), vclt_s32(vmax_s32(uv, e), top));
+            const uint32x2_t in3 = vorr_u32(in, h->nrep);
+            cl = vget_lane_u32(vpmin_u32(in3, in3), 0) == 0;
+            clo = vand_s32(vreinterpret_s32_u32(h->nrep), vdup_n_s32(INT32_MIN));
+            chi = vbsl_s32(h->nrep, vdup_n_s32(INT32_MAX), bil ? top : vsub_s32(top, vdup_n_s32(1)));
+        }
+        if (vget_lane_u32(vpmin_u32(in2, in2), 0) == 0 || (tri && mu == 0)) {
+            ((HotTri *)h)->hid = NULL;
+            const int ix_ = (int)(fe - h->fbuf);
+            if (kind == 1 || kind == 3) hot_row_vk_lean_q(h, ix_, 0, s, P, C, K);
+            else if (kind == 2) hot_row_blend_lean_q(h, ix_, 0, s, P, C);
+            else hot_row_lean_q(h, ix_, 0, s, P, C);
+            first = true;
+            goto next;
+        }
+        int32x4_t acc, dacc = h->nda, kacc = vdupq_n_s32(0), dkacc = h->ndk;
+        if (psh) {
+            const float32x4_t cb = vmulq_lane_f32(Cn, rwb, 0);
+            acc = vcvtq_n_s32_f32(ca, 16);
+            dacc = vcvtq_n_s32_f32(vmulq_lane_f32(vsubq_f32(cb, ca), is, 0), 16);
+            ca = cb;
+            if (vk) {
+                const float32x4_t kb = vmulq_lane_f32(Kn, rwb, 0);
+                kacc = vcvtq_n_s32_f32(ka, 16);
+                dkacc = vcvtq_n_s32_f32(vmulq_lane_f32(vsubq_f32(kb, ka), is, 0), 16);
+                ka = kb;
+            }
+        } else {
+            acc = vcvtq_n_s32_f32(C, 16);
+            if (vk) kacc = vcvtq_n_s32_f32(K, 16);
+        }
+        int32_t zq = 0;
+        if (zt) zq = vget_lane_s32(vcvt_s32_f32(vmul_n_f32(vget_high_f32(P), 65535.0f * 256.0f)), 1); /* z in [-1, 2] (rowz) */
+        rw = rwb; uva = uvn; first = false;
+        {
+            const int sl = 31 - __builtin_clz((unsigned)mu + 1u), qk = 14 - sl, qmu4 = mu << 2, qmv = mv << (sl + 2);
+            fe += s; ze += s;
+            if (!mip || __builtin_expect(bil, 1)) { if (__builtin_expect(cl, 0)) { NR_LOOP(NR_BIL, 1) } else { NR_LOOP(NR_BIL, 0) } }
+            else if (tri) {
+                const int qkt = qk + 2, qmu4b = (mu >> 1) << 2, qmvb = (mv >> 1) << (sl + 1);
+                const uint16x4_t vmf = vdup_n_u16((uint16_t)mf);
+                if (cl) { NR_LOOP(NR_TRI, 1) } else { NR_LOOP(NR_TRI, 0) }
+            } else if (cl) { NR_LOOP(NR_NEAR, 1) } else { NR_LOOP(NR_NEAR, 0) }
+            fe -= s; ze -= s;
+        }
+        }
+    next:
+        fe += s; ze += s; n -= s;
+        P = Pn; C = Cn; K = Kn;
+    } while (n > 0);
+}
+#define NR_FN(NAME, KIND, MIP, PSH, ZT, DM, FLAT)                                                       \
+static void __attribute__((noinline)) NAME(const HotTri *h, int idx, int n, float32x4_t P, float32x4_t C, float32x4_t K) { \
+    nr_row(h, KIND, MIP, PSH, ZT, DM, FLAT, idx, n, P, C, K);                                           \
+}
+typedef void (*NrFn)(const HotTri *h, int idx, int n, float32x4_t P, float32x4_t C, float32x4_t K);
+NR_FN(nr_cm, 0, false, false, false, false, false)   /* walls and floors: no depth test */
+NR_FN(nr_vk, 1, false, false, false, false, false)
+NR_FN(nr_flat, 0, false, false, false, false, true)
+#undef NR_FN
+/* the triangle's row function, or NULL (the general ones); sets the HotTri fields only nr_row reads */
+static NrFn nr_pick(HotTri *h, int kind, bool flat, bool rowz) {
+    if (sRowFast < 0) { const char *e = getenv("D64_ROWFAST"); sRowFast = !(e && e[0] == '0'); }
+    if (sRowFast <= 0 || !h->persp || h->t16 || h->nlod || !h->bilin_l0 || h->zbias || !h->bilpair || sBilSpan <= 0 || h->tmu_l0 < 0 ||
+        h->tmv_l0 < 0 || h->tw_l0 != h->tex->w || h->th_l0 != h->tex->h || h->ztest != rowz || (kind && h->texa) || sSpanVec <= 0 ||
+        (h->ws != WRAP_REPEAT && h->ws != WRAP_CLAMP) || (h->wt != WRAP_REPEAT && h->wt != WRAP_CLAMP) || (h->ztest && gfx_soft_zoutint == 0))
+        return NULL;
+    if (kind >= 2 && (!h->a_tex || (kind == 2 && !h->a_in))) return NULL;
+    NrFn f = NULL;
+    if (h->ztest || h->mip || h->pshade) return NULL;
+    f = kind == 0 ? flat ? nr_flat : nr_cm : kind == 1 ? nr_vk : NULL;
+    if (!f) return NULL;
+    const float w = (float)h->tex->w, t = (float)h->tex->h;
+    h->nwh = (float32x4_t){ w, t, w, t };
+    h->nuvdy = (float32x2_t){ h->uwdy, h->vwdy }; h->nswdy = (float32x4_t){ h->swdy, h->swdy, sMipScale, sMipScale };
+    h->nda = (int32x4_t){ h->bdq, h->gdq, h->rdq, h->adq }; h->ndk = (int32x4_t){ h->kdq_b, h->kdq_g, h->kdq_r, h->kdq_a };
+    h->nclamp = h->ws == WRAP_CLAMP || h->wt == WRAP_CLAMP;
+    h->nrep = (uint32x2_t){ h->ws == WRAP_CLAMP ? 0u : ~0u, h->wt == WRAP_CLAMP ? 0u : ~0u };
+    return f;
+}
 /* BK_LEANTRI (2026-10-01): a hot triangle's whole row loop in one function as well. raster_tri_body called
  * hot_row_lean once a row -- thirteen arguments moved, the callee's prologue (nine core and eight VFP registers
  * saved), the HotTri's fields reloaded -- and GoldenEye's triangles are small (the Dam: ~1,500 a frame at ~65 px,
@@ -3441,7 +3741,7 @@ static inline __attribute__((always_inline)) int hot_tri_lean_body(const HotTri 
         const int idx = y * t->sw + xs;
         float rw = 0.0f;
         if (t->persp) rw = lean_rcp_w(sw);
-        hot_row_lean_body(h, kind, h->nlod, 0, idx, xs, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, ckr, ckg, ckb, cka);
+        hot_row_lean_body(h, kind, h->nlod, 0, idx, xs, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, ckr, ckg, ckb, cka, ROWQ_0);
     }
     return (int)tri_px;
 }
@@ -4316,6 +4616,9 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
         ht.dp = (float32x4_t){ uwdx, vwdx, swdx, zdx }; ht.dc = (float32x4_t){ cbdx, cgdx, crdx, cadx };
         ht.dk = (float32x4_t){ ckbdx, ckgdx, ckrdx, ckadx };
         ht.zsk = sZSkip > 0 && ztest ? 4 : 0; /* BK_ZSKIP: depth-tested rows only */
+        ht.hid = NULL;
+        if (sRowZ < 0) { const char *e = getenv("D64_ROWZ"); sRowZ = !(e && e[0] == '0'); }
+        if (sRowQ < 0) { const char *e = getenv("D64_ROWQ"); sRowQ = !(e && e[0] == '0'); }
     }
 #endif
     uint32_t tri_px = 0; /* span pixels of this triangle (<= 57,600); folded into the global once below */
@@ -4334,6 +4637,19 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
         return hotvk ? hot_tri_vk_lean(&ht, &lt) : hotblend ? hot_tri_blend_lean(&ht, &lt) : hot_tri_lean(&ht, &lt);
     }
     const bool spanvec = sSpanVec > 0; /* BK_SPANVEC: the lean rows' _v set-up (set with the HotTri, read with it) */
+    const bool leanrow = spanvec && sLeanRow && (hotrow || hotnoz || hotblend || (hotvk && sLeanVk));
+    const bool rowz = leanrow && sRowZ > 0 && sZSkip > 0 && ztest && zdx > -0.25f && zdx < 0.25f && z0 > -0.5f && z0 < 1.5f &&
+                      z1 > -0.5f && z1 < 1.5f && z2 > -0.5f && z2 < 1.5f && maxx - minx <= PERSP_SPAN * ROWZ_SPANS; /* D64_ROWZ */
+    const bool rowq = leanrow && sRowQ > 0; /* D64_ROWQ */
+    uint8_t hid[ROWZ_SPANS];
+    float32x4_t qp0, qp1, qp2, qc0, qc1, qc2, qk0, qk1, qk2;
+    NrFn nr = NULL;
+    if (rowq) {
+        nr = nr_pick(&ht, hotvk ? sUseAlpha ? 3 : 1 : hotblend ? 2 : 0, flat && ckrdx == 0.0f && ckgdx == 0.0f && ckbdx == 0.0f && ckadx == 0.0f, rowz);
+        qp0 = (float32x4_t){ uw0, vw0, iw0, z0 }; qp1 = (float32x4_t){ uw1, vw1, iw1, z1 }; qp2 = (float32x4_t){ uw2, vw2, iw2, z2 };
+        qc0 = (float32x4_t){ bl0, g0, r0, a0 }; qc1 = (float32x4_t){ bl1, g1, r1, a1 }; qc2 = (float32x4_t){ bl2, g2, r2, a2 };
+        qk0 = (float32x4_t){ kb0, kg0, kr0, ka0 }; qk1 = (float32x4_t){ kb1, kg1, kr1, ka1 }; qk2 = (float32x4_t){ kb2, kg2, kr2, ka2 };
+    }
     if (sFastRows < 0) { const char *e = getenv("D64_FASTROWS"); sFastRows = e && e[0] == '1'; } /* default off (2026-10-10) */
     if (sFastRows > 0 && !sAaCover && !eskip && sLeanRow && (hotrow || hotnoz || hotblend || (hotvk && sLeanVk))) { /* BK_FASTROWS */
         FastRows fr;
@@ -4371,10 +4687,64 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
             split = true;
         }
     }
-    for (int y = y0; y < yend; y++) {
 #else
-    for (int y = y0; y < maxy; y++) {
+    const int yend = maxy;
 #endif
+    int yn = y0;
+#if defined(HH_CM_NEON)
+    if (sRowE < 0) { const char *e = getenv("D64_ROWE"); sRowE = !(e && e[0] == '0'); }
+    if (rowq && sRowE > 0 && !own && !eskip && (ek0 || w0dx == 0.0f) && (ek1 || w1dx == 0.0f) && (ek2 || w2dx == 0.0f) && maxx - minx < 1024) { /* D64_ROWE */
+        const float32x4_t EC = { e0c, e1c, e2c, 0.0f }, EX = { e0x, e1x, e2x, 0.0f }, EY = { e0y, e1y, e2y, 0.0f };
+        const float32x4_t INV = vdupq_n_f32(inv_area), WDX = { w0dx, w1dx, w2dx, 0.0f };
+        /* a flat edge (d_i = 0) and the fourth lane: a left edge whose first pixel is 0 */
+        const float32x4_t NRD = { ek0 ? -1.0f / w0dx : 0.0f, ek1 ? -1.0f / w1dx : 0.0f, ek2 ? -1.0f / w2dx : 0.0f, 0.0f };
+        const float32x4_t BIAS = { !ek0 ? -0.5f : ek0 > 0 ? -1e-5f : 1e-5f, !ek1 ? -0.5f : ek1 > 0 ? -1e-5f : 1e-5f, !ek2 ? -0.5f : ek2 > 0 ? -1e-5f : 1e-5f, -0.5f };
+        const uint32x4_t LM = { ek0 >= 0 ? ~0u : 0u, ek1 >= 0 ? ~0u : 0u, ek2 >= 0 ? ~0u : 0u, ~0u };
+        const float32x4_t CV = { cv0, cv1, cv2, 0.0f }; /* D64_AACOVER: the ends are the moved edges', the values the triangle's */
+        const int32x4_t NW = vdupq_n_s32(minx - maxx);
+        float32x4_t PY = vdupq_n_f32((float)yn + 0.5f);
+        for (; yn < yend; yn++, PY = vaddq_f32(PY, vdupq_n_f32(1.0f))) {
+            const int y = yn;
+            const float32x4_t B = vmulq_f32(vmlsq_f32(EC, vsubq_f32(PY, EY), EX), INV);
+            const float32x4_t BC = vaddq_f32(B, CV);
+            const int32x4_t F = vcvtq_n_s32_f32(vmlaq_f32(BIAS, BC, NRD), 16); /* saturates far outside the box */
+            const uint32x4_t near = vcltq_u32(vandq_u32(vreinterpretq_u32_s32(vaddq_s32(F, vdupq_n_s32(64))), vdupq_n_u32(0xFFFF)), vdupq_n_u32(128));
+            const int32x4_t A = vaddq_s32(vshrq_n_s32(F, 16), vdupq_n_s32(1));
+            const int32x4_t L = vandq_s32(A, vreinterpretq_s32_u32(LM));                    /* a left edge's first pixel, or 0 */
+            const int32x4_t R = vbslq_s32(LM, NW, vmaxq_s32(vnegq_s32(A), NW));             /* -(a right edge's end), or -width */
+            int32x2_t E = vpmax_s32(vpmax_s32(vget_low_s32(L), vget_high_s32(L)), vpmax_s32(vget_low_s32(R), vget_high_s32(R)));
+            const float32x2_t o = vcvt_f32_s32(E);
+            float32x4_t W = vmlaq_lane_f32(B, WDX, o, 0);
+            const uint32x4_t bad = vorrq_u32(near, vcltq_f32(vmlaq_lane_f32(BC, WDX, o, 0), vdupq_n_f32(0.0f)));
+            const uint32x2_t bad2 = vorr_u32(vget_low_u32(bad), vget_high_u32(bad));
+            int xs = minx + vget_lane_s32(E, 0), xe = minx - vget_lane_s32(E, 1);
+            if (vget_lane_u32(vpmax_u32(bad2, bad2), 0)) {
+                int a = 0, b = 0;
+                do { TRI_ROW_ENDS() a = xs; b = xe; } while (0);
+                if (a >= b) continue;
+                xs = a; xe = b;
+                W = vmlaq_n_f32(B, WDX, (float)(xs - minx));
+            } else if (xs >= xe) continue;
+            if (sDefOp != DEF_OP_NONE && def_row(y, xs, xe)) continue;
+            tri_px += (uint32_t)(xe - xs);
+            const float32x2_t Wl = vget_low_f32(W), Wh = vget_high_f32(W);
+#define ROWE_AT(a) vmlaq_lane_f32(vmlaq_lane_f32(vmulq_lane_f32(a##0, Wl, 0), a##1, Wl, 1), a##2, Wh, 0)
+            const float32x4_t P = ROWE_AT(qp);
+            if (rowz) {
+                ht.hid = NULL; ht.zsk = 0;
+                if (row_hidden(zb + y * sW + xs, xe - xs, vgetq_lane_f32(P, 3), zdx, zdq, zbias, hid)) continue;
+                ht.hid = hid;
+            }
+            const float32x4_t C = flat ? qc0 : ROWE_AT(qc);
+            if (nr) nr(&ht, y * sW + xs, xe - xs, P, C, vk ? ROWE_AT(qk) : C);
+            else if (hotvk) hot_row_vk_lean_q(&ht, y * sW + xs, xs, xe, P, C, ROWE_AT(qk));
+            else if (hotblend) hot_row_blend_lean_q(&ht, y * sW + xs, xs, xe, P, C);
+            else hot_row_lean_q(&ht, y * sW + xs, xs, xe, P, C);
+#undef ROWE_AT
+        }
+    }
+#endif
+    for (int y = yn; y < yend; y++) {
         TRI_ROW_ENDS()
         if (sDefOp != DEF_OP_NONE && def_row(y, xs, xe)) continue;
         tri_px += (uint32_t)(xe - xs); /* fill/overdraw proxy (before z-reject) */
@@ -4386,6 +4756,23 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
         float w2 = b2 + o * w2dx;
 
         float zf = w0*z0 + w1*z1 + w2*z2;
+#if defined(HH_CM_NEON)
+        if (rowz) {
+            ht.hid = NULL; ht.zsk = 0;
+            if (row_hidden(zb + y * sW + xs, xe - xs, zf, zdx, zdq, zbias, hid)) continue;
+            ht.hid = hid;
+        }
+        if (rowq) {
+#define ROWQ_AT(a) vmlaq_n_f32(vmlaq_n_f32(vmulq_n_f32(a##0, w0), a##1, w1), a##2, w2)
+            const float32x4_t P = ROWQ_AT(qp), C = flat ? qc0 : ROWQ_AT(qc);
+            if (nr) nr(&ht, y * sW + xs, xe - xs, P, C, vk ? ROWQ_AT(qk) : C);
+            else if (hotvk) hot_row_vk_lean_q(&ht, y * sW + xs, xs, xe, P, C, ROWQ_AT(qk));
+            else if (hotblend) hot_row_blend_lean_q(&ht, y * sW + xs, xs, xe, P, C);
+            else hot_row_lean_q(&ht, y * sW + xs, xs, xe, P, C);
+#undef ROWQ_AT
+            continue;
+        }
+#endif
         float cr, cg, cb, ca;
         if (flat) { cr = r0; cg = g0; cb = bl0; ca = a0; } /* constant: no barycentric build */
         else { cr = w0*r0 + w1*r1 + w2*r2; cg = w0*g0 + w1*g1 + w2*g2; cb = w0*bl0 + w1*bl1 + w2*bl2; ca = w0*a0 + w1*a1 + w2*a2; }

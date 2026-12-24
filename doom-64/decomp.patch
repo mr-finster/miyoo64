@@ -1,5 +1,5 @@
 diff --git a/doom64/audio.c b/doom64/audio.c
-index c8c8c35..358d3b2 100644
+index c8c8c35..09e26df 100644
 --- a/doom64/audio.c
 +++ b/doom64/audio.c
 @@ -312,6 +312,20 @@ void amCreateAudioMgr(ALSynConfig *config, WessConfig *wessconfig) // 8002E610
@@ -33,7 +33,7 @@ index c8c8c35..358d3b2 100644
  	validTask = __amHandleFrameMsg(__am.audioInfo[buf]);
  
  	lastInfo = __am.audioInfo[buf];
-@@ -330,12 +347,49 @@ OSTask * wess_work(void) // 8002EB2C
+@@ -330,12 +347,67 @@ OSTask * wess_work(void) // 8002EB2C
  	if (buf == NUM_OUTPUT_BUFFERS)
  		buf = 0;
  
@@ -48,7 +48,7 @@ index c8c8c35..358d3b2 100644
 +#ifdef PORT
 +/* The audio test counters (hh_plat.c prints them at D64_EXIT_AT): buffers handed to the AI whose audio task had not
 + * run since the buffer's frame was built -- the AI then plays what the buffer held four frames before (a stutter). */
-+unsigned int wess_port_aud_frames, wess_port_aud_stale;
++unsigned int wess_port_aud_frames, wess_port_aud_stale, wess_port_aud_late;
 +static unsigned char wess_port_ran[NUM_OUTPUT_BUFFERS];
 +static int wess_port_index(const AudioInfo *info)
 +{
@@ -69,7 +69,25 @@ index c8c8c35..358d3b2 100644
 +	const int i = wess_port_index(info);
 +	wess_port_aud_frames++;
 +	if (i >= 0 && !wess_port_ran[i])
-+		wess_port_aud_stale++;
++	{
++		/* Two retraces handled in one go after a long picture: the scheduler (i_main.c) starts a list at one retrace and
++		 * hands its buffer over at the next, with no time between them here, so the buffer went out with the sound of
++		 * four frames before. The N64's RSP had mixed it by then. The list is mixed now, in its place in the order;
++		 * the scheduler's own start of it then does nothing (wess_port_task_done). D64_AUDLATE=0: as before. */
++		extern int hh_d64_aud_late(OSTask *task);
++		if (hh_d64_aud_late((OSTask *)&__am.audioInfo[i]->task))
++			wess_port_aud_late++;
++		else
++			wess_port_aud_stale++;
++	}
++}
++int wess_port_task_done(OSTask *task) /* hh_plat.c, before an audio task: it was mixed at its buffer's handover */
++{
++	int i;
++	for (i = 0; i < NUM_OUTPUT_BUFFERS; i++)
++		if (__am.audioInfo[i] != NULL && &__am.audioInfo[i]->task == task)
++			return wess_port_ran[i];
++	return 0;
 +}
 +void wess_port_task_ran(OSTask *task) /* hh_plat.c, after an audio task */
 +{
@@ -83,7 +101,7 @@ index c8c8c35..358d3b2 100644
  OSTask *__amHandleFrameMsg(AudioInfo *info) // 8002EBD8
  {
  	s16		*audioPtr;
-@@ -353,8 +407,14 @@ OSTask *__amHandleFrameMsg(AudioInfo *info) // 8002EBD8
+@@ -353,8 +425,14 @@ OSTask *__amHandleFrameMsg(AudioInfo *info) // 8002EBD8
  	/* lastInfo->data is the buffer used in the last audio frame. It should be full. */
  	if (lastInfo)
  	{
@@ -98,7 +116,7 @@ index c8c8c35..358d3b2 100644
  
  	/* calculate how many samples needed for this frame to keep the DAC full */
  	/* this will vary slightly frame to frame, must recalculate every frame */
-@@ -370,8 +430,22 @@ OSTask *__amHandleFrameMsg(AudioInfo *info) // 8002EBD8
+@@ -370,8 +448,22 @@ OSTask *__amHandleFrameMsg(AudioInfo *info) // 8002EBD8
  	if (info->frameSamples < minFrameSize)
  		info->frameSamples = minFrameSize;
  
@@ -121,7 +139,7 @@ index c8c8c35..358d3b2 100644
  	if (maxRSPCmds < cmdLen)
  	{
  		wess_error_callback("MAXRSPCMDS", 0, 0);
-@@ -464,6 +538,9 @@ s32 __amDMA(s32 addr, s32 len, void *state) // 8002ED74
+@@ -464,6 +556,9 @@ s32 __amDMA(s32 addr, s32 len, void *state) // 8002ED74
  	dmaPtr->startAddr = addr;
  	dmaPtr->lastFrame = audFrameCt;  /* mark it */
  
@@ -172,7 +190,7 @@ index 63af53d..9edd81c 100644
 +#endif
  u64 audio_heap[AUDIO_HEAP_SIZE / sizeof(u64)];//80325800
 diff --git a/doom64/d_main.c b/doom64/d_main.c
-index 2f7fe81..3b251dd 100644
+index 2f7fe81..0811470 100644
 --- a/doom64/d_main.c
 +++ b/doom64/d_main.c
 @@ -22,6 +22,12 @@ void D_DoomMain(void) // 800027C0
@@ -216,7 +234,29 @@ index 2f7fe81..3b251dd 100644
      D_SplashScreen();
  
      while(true)
-@@ -174,7 +201,13 @@ int MiniLoop(void(*start)(void), void(*stop)(),
+@@ -130,6 +157,11 @@ void M_ClearRandom(void) // 80002980
+ 	rndindex = prndindex = 0;
+ }
+ 
++#ifdef PORT
++extern s32 port_demo_late;      /* i_main.c: retraces the demo is behind the clock */
++extern int hh_demo_skip(s32 *late); /* hh_doom64.c: 1 = run this step without drawing it */
++#endif
++
+ /*
+ ===============
+ =
+@@ -158,6 +190,9 @@ int MiniLoop(void(*start)(void), void(*stop)(),
+ 
+ 	drawsync1 = 0;
+ 	drawsync2 = vsync;
++#ifdef PORT
++	port_demo_late = 0;
++#endif
+ 
+ 	while (true)
+ 	{
+@@ -174,7 +209,13 @@ int MiniLoop(void(*start)(void), void(*stop)(),
          {
              if (demoplayback)
              {
@@ -230,6 +270,23 @@ index 2f7fe81..3b251dd 100644
                  {
                      exit = ga_exit;
                      break;
+@@ -209,6 +250,16 @@ int MiniLoop(void(*start)(void), void(*stop)(),
+             if (exit != ga_nothing)
+                 break;
+ 
++#ifdef PORT
++            /* PORT: a demo (the title's intro too) steps two retraces a picture whatever the picture took, so where a
++             * picture took longer the intro ran late: on the Mini a quarter, and its music ended before the logo.
++             * The steps it is behind by are run without drawing them */
++            if (demoplayback && hh_demo_skip(&port_demo_late))
++            {
++                gamevbls = gametic;
++                continue;
++            }
++#endif
+             drawer();
+         }
+ 
 diff --git a/doom64/doomdef.h b/doom64/doomdef.h
 index d343034..f9ae21f 100644
 --- a/doom64/doomdef.h
@@ -288,7 +345,7 @@ index f50b7cf..2bf23fb 100644
      {
          do
 diff --git a/doom64/i_main.c b/doom64/i_main.c
-index b798d48..b0c6efc 100644
+index b798d48..3fb57ba 100644
 --- a/doom64/i_main.c
 +++ b/doom64/i_main.c
 @@ -10,6 +10,13 @@
@@ -305,7 +362,17 @@ index b798d48..b0c6efc 100644
  /*
   * Symbol genererated by "makerom" to indicate the end of the code segment
   * in virtual (and physical) memory
-@@ -252,9 +259,13 @@ void I_IdleGameThread(void *arg) // 8000567C
+@@ -199,6 +206,9 @@ char Game_Name[16] = // 8005A790
+ 
+ boolean disabledrawing = false; // 8005A720
+ 
++#ifdef PORT
++s32 port_demo_late; /* PORT: see MiniLoop */
++#endif
+ s32 vsync = 0;              // 8005A724
+ s32 drawsync2 = 0;          // 8005A728
+ s32 drawsync1 = 0;          // 8005A72C
+@@ -252,9 +262,13 @@ void I_IdleGameThread(void *arg) // 8000567C
      osSetThreadPri(&idle_thread, (OSPri)OS_PRIORITY_IDLE);
  
      /* Idle loop... */
@@ -319,7 +386,17 @@ index b798d48..b0c6efc 100644
  }
  
  void I_Main(void *arg) // 80005710
-@@ -558,10 +569,12 @@ void I_Init(void) // 80005C50
+@@ -459,6 +473,9 @@ void I_SystemTicker(void *arg) // 80005730
+ 
+                         if (demoplayback || demorecording)
+                         {
++#ifdef PORT
++                            port_demo_late += vsync - (drawsync2 + 2); /* retraces the demo falls behind (MiniLoop) */
++#endif
+                             vsync = drawsync2 + 2;
+                         }
+ 
+@@ -558,10 +575,12 @@ void I_Init(void) // 80005C50
      D_memset(cfb, 0, ((SCREEN_WD*SCREEN_HT)*sizeof(u32))*2);
      osViSwapBuffer(cfb);
  
@@ -332,7 +409,7 @@ index b798d48..b0c6efc 100644
  
      osViBlack(FALSE);
  
-@@ -632,7 +645,20 @@ typedef struct
+@@ -632,7 +651,20 @@ typedef struct
  
  int I_GetControllerData(void) // 800060D0
  {
@@ -353,7 +430,7 @@ index b798d48..b0c6efc 100644
  }
  
  void I_CheckGFX(void) // 800060E8
-@@ -793,6 +819,12 @@ void I_DrawFrame(void)  // 80006570
+@@ -793,6 +825,12 @@ void I_DrawFrame(void)  // 80006570
  
  void I_GetScreenGrab(void) // 800066C0
  {
@@ -366,7 +443,7 @@ index b798d48..b0c6efc 100644
      if ((SystemTickerStatus & ~32) || (sys_msgque_vbi3.validCount != 0)) {
          osRecvMesg(&sys_msgque_vbi2, (OSMesg *)0, OS_MESG_BLOCK);
          osJamMesg(&sys_msgque_vbi2, (OSMesg)VID_MSG_KICKSTART, OS_MESG_NOBLOCK);
-@@ -846,6 +878,28 @@ void I_WIPE_MeltScreen(void) // 80006964
+@@ -846,6 +884,28 @@ void I_WIPE_MeltScreen(void) // 80006964
      I_GetScreenGrab();
      D_memcpy(&cfb[vid_side][0], &cfb[vid_side ^ 1][0], (SCREEN_WD*SCREEN_HT)*sizeof(u32));
  
@@ -395,7 +472,7 @@ index b798d48..b0c6efc 100644
      yscroll = 1;
      while( true )
      {
-@@ -903,6 +957,7 @@ void I_WIPE_MeltScreen(void) // 80006964
+@@ -903,6 +963,7 @@ void I_WIPE_MeltScreen(void) // 80006964
          I_DrawFrame();
      }
  
