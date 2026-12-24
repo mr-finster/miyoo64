@@ -681,7 +681,7 @@ index b06d91c..cba0a85 100644
  
  void func_80003530(u16* data, u8* outBuffer) {
 diff --git a/src/sys/gtl.c b/src/sys/gtl.c
-index 5b7ed17..e19b5bf 100644
+index 5b7ed17..276fd90 100644
 --- a/src/sys/gtl.c
 +++ b/src/sys/gtl.c
 @@ -428,7 +428,11 @@ void gtlLoadUcode(Gfx** dlist, u32 ucodeIdx) {
@@ -708,6 +708,52 @@ index 5b7ed17..e19b5bf 100644
              break;
          case 9:
              break;
+@@ -696,6 +704,12 @@ void func_80006878(void) {
+     }
+ }
+ 
++#ifdef SNAP_PORT /* PORT: hh/hh_rate.c */
++void hh_rate_scene(void);
++void hh_rate_turn(void);
++int hh_rate_draw(unsigned counter, int interval);
++int hh_rate_start(int interval, int got);
++#endif
+ void gtlMain(FnBundle* arg0) {
+     s32 i;
+ 
+@@ -717,6 +731,9 @@ void gtlMain(FnBundle* arg0) {
+         gtlD_8004A918[i] = 0;
+     }
+ 
++#ifdef SNAP_PORT
++    hh_rate_scene();
++#endif
+     if (arg0->unk00 & 1) {
+         while (true) {
+             func_80006878();
+@@ -756,6 +773,9 @@ void gtlMain(FnBundle* arg0) {
+             }
+             while (osRecvMesg(&gtlGameTickQueue, NULL, OS_MESG_NOBLOCK) != -1) {
+             }
++#ifdef SNAP_PORT
++            hh_rate_turn();
++#endif
+ 
+             gtlTimestamp = osGetCount();
+             arg0->fnUpdate(arg0);
+@@ -765,7 +785,12 @@ void gtlMain(FnBundle* arg0) {
+                 break;
+             }
+ 
++#ifdef SNAP_PORT
++            if (hh_rate_draw(gtlFrameCounter, gtlDrawFrameInterval) &&
++                hh_rate_start(gtlDrawFrameInterval, gtlSwitchContext(1))) { /* PORT: an even picture rate. SNAP_STEADY=0: the game's test */
++#else
+             if (gtlFrameCounter % gtlDrawFrameInterval == 0 && gtlSwitchContext(1)) {
++#endif
+                 gtlTimestamp = osGetCount();
+                 arg0->fnDraw(arg0);
+                 gtlDrawnFrameCounter += 1;
 diff --git a/src/sys/main.c b/src/sys/main.c
 index b7bc030..b58b370 100644
 --- a/src/sys/main.c

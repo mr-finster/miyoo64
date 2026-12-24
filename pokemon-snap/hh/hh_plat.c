@@ -184,9 +184,6 @@ void hh_plat_audio_out(const void *pcm, u32 len, u32 rate)
     hh_audio_push(pcm, len, rate);
 }
 
-#if defined(TARGET_MIYOO)
-int hh_minstep(void) { return 1; }
-#endif
 
 /* hh_os_run, once a frame with the game threads parked: the kit's save/load/the power-off resume requests. */
 #if defined(TARGET_MIYOO)
@@ -310,6 +307,7 @@ void hh_frame_hook(void)
         } else {
             sWaiting = 0;
             hh_os_pause_begin();
+            { extern void gfx_soft_state_keep(void) __attribute__((weak)); if (gfx_soft_state_keep != NULL) gfx_soft_state_keep(); }
             savestate_check();
             hh_os_pause_end();
         }

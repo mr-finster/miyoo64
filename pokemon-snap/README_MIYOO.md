@@ -55,6 +55,8 @@ In `App/PokemonSnap/data/debug.cfg`, one `SNAP_NAME=value` per line (or in `laun
 | `SNAP_OUTFREQ` | 48000 | the sound's output rate in Hz (the OS mixer's own) |
 | `SNAP_AUDIO` | 1 | `0`: no sound at all (the game's audio thread only reports ready) |
 | `SNAP_FLIPFILL` | 1 | `0`: on a Mini v4 / Flip, the 640x480 picture as on a Mini |
+| `SNAP_STEADY` | 1 | `0`: the intro, title and main menu draw whenever they can, 20 to 60 pictures a second. With `1` a scene that can't hold 60 stays at an even 30 |
+| `SNAP_PQ` | 1 | `0`: the cores split each batch of triangles and wait for each other at its end |
 | `SNAP_CPUCLOCK` | | the CPU clock in MHz; `0` leaves it alone |
 
 Test switches (not for play): `SNAP_SCENE=<n>` starts in a scene (`include/enums.h`: 0 the Beach), `SNAP_PADSCRIPT`,

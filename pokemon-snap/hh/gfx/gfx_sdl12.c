@@ -777,6 +777,23 @@ void gfx_miyoo_present_now(void) {
     present_release();
 }
 
+/* When a picture is due (hh_rate.c hh_rate_slot), and the panel's refreshes for it. SNAP_PANEL=0: every picture as soon as it
+ * is ready. */
+#include "hh_panel.h"
+static uint64_t sPresSlot SAVESTATE_EXCLUDE;
+static int sPresSteady SAVESTATE_EXCLUDE = -1;
+unsigned hh_shown[4] SAVESTATE_EXCLUDE;
+static void present_due(void) {
+    extern uint64_t hh_rate_slot(void);
+    if (sPresSteady < 0) {
+        const char *e = getenv(HH_ENV("PANEL")), *k = getenv(HH_ENV("STEADY"));
+        sPresSteady = !(e && e[0] == '0') && !(k && k[0] == '0');
+    }
+    sPresSlot = sPresSteady ? hh_rate_slot() : 0;
+    if (sPresSlot) panel_follow(sPresSlot);
+    else hh_panel_ppm = 0; /* the game's clock is not held to the panel's then */
+}
+
 static int present_thread(void *arg) {
     (void)arg;
 #if defined(MIYOO)
@@ -794,10 +811,23 @@ static int present_thread(void *arg) {
         sPresentBusy = 1;
         if (!sPresentDirect) blit_stage_to_screen();
         sPresentDirect = 0;
+        const uint64_t slot = sPresSlot;
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
+        if (slot) panel_wait(slot); /* hh_panel.h: ready early, it goes up at its own refresh (hh_rate.c) */
         const uint32_t t0 = port_time_us();
         SDL_Flip(sScreen);
         gPortProfFlipUs += port_time_us() - t0;
+        if (sPresSteady) {
+            static uint64_t was SAVESTATE_EXCLUDE;
+            uint64_t t;
+            panel_up();
+            t = hh_host_ns();
+            if (was) { /* how long the picture before was up, in refreshes (hh_gfx.c SHOWN) */
+                const unsigned ms = (unsigned)((t - was) / 1000000u);
+                hh_shown[ms < 25 ? 0 : ms < 42 ? 1 : ms < 59 ? 2 : 3]++;
+            }
+            was = t;
+        }
         SDL_mutexP(sPresentLock);
         sPresentBusy = 0;
         SDL_CondBroadcast(sPresentCond);
@@ -844,6 +874,7 @@ static void present(void) {
             for (int y = 0; y < rh; y++) memcpy(sStage32 + y * rw, fb + y * fw, (size_t)rw * 4);
         }
         sStageW = rw; sStageH = rh;
+        present_due();
         sPresentDirect = 0;
         sPresentPending = 1;
         SDL_CondBroadcast(sPresentCond);

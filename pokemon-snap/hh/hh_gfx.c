@@ -360,7 +360,7 @@ static void hh_perf_frame(uint32_t render_us)
         extern int miyoo_clock_mhz(void), hh_uncap(void), hh_minstep(void);
         /* the minimum frame step in force here (hh_plat.c: minstep=1 in the missions, 2 on the title stage) and
          * the mean step of the window's frames (retraces a frame: 2.00 under the cap, 1.00 to 2.00 with minstep 1) */
-        const int ms_now = 1;
+        const int ms_now = hh_minstep();
         port_log_always("PERF stage %d 3d %dx%d | fps %.1f iv %.1f max %.1f | render %.1f max %.1f | r3d %.1f r2d %.1f "
                         "tex %.1f clr %.1f pres %.1f gfx %.1f | sleep %.1f | tris %u kpx %.1f | aud dry %u over %u drop %u fill %u yield %u"
                         " | wk %s batch %.1f split %.1f kpx %.1f jobs %.1f sleeps %.2f | cpu %d MHz uncap %s aud %.1f"
@@ -390,6 +390,21 @@ static void hh_perf_frame(uint32_t render_us)
 #endif
 #if defined(MIYOO)
         { extern void hh_audio_snd_line(void); hh_audio_snd_line(); }
+        { /* the pictures by how long they were up (gfx_sdl12.c): at an even 30 all of them two refreshes */
+            extern unsigned hh_shown[4];
+            if (hh_shown[0] + hh_shown[1] + hh_shown[2] + hh_shown[3])
+                port_log_always("SHOWN refreshes 1: %u, 2: %u, 3: %u, more: %u\n", hh_shown[0], hh_shown[1], hh_shown[2], hh_shown[3]);
+            memset(hh_shown, 0, sizeof hh_shown);
+        }
+        { /* the picture queue (gfx_soft.c SNAP_PQ), a frame: drawn, batches, the game thread's time after its own rows (with what
+           * it got of the other's), the second core's time without a batch, the times it took more rows, the times one gave the
+           * other rows at the end; the rows left to the game thread */
+            extern unsigned gfx_soft_pq_n, gfx_soft_pq_wait, gfx_soft_pq_starve, gfx_soft_pq_strip, gfx_soft_pq_row, gfx_soft_pq_cmds, gfx_soft_pq_gave;
+            if (gfx_soft_pq_n)
+                port_log_always("QUEUE %.2f batches %.0f wait %.2f ms starve %.2f ms took %.1f gave %.1f rows %u\n", gfx_soft_pq_n / n, gfx_soft_pq_cmds / n,
+                                gfx_soft_pq_wait / n / 1000.0f, gfx_soft_pq_starve / n / 1000.0f, gfx_soft_pq_strip / n, gfx_soft_pq_gave / n, gfx_soft_pq_row / gfx_soft_pq_n);
+            gfx_soft_pq_n = gfx_soft_pq_wait = gfx_soft_pq_starve = gfx_soft_pq_strip = gfx_soft_pq_gave = gfx_soft_pq_row = gfx_soft_pq_cmds = 0;
+        }
 #endif
         sPerfYields = hh_rsp_yields;
 #if defined(MIYOO)
