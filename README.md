@@ -1,6 +1,6 @@
 <h1 align="center">Miyoo64</h1>
 
-<p align="center"><b>Twenty-one N64 games running natively on the Miyoo Mini family, built from the decompilation projects and, for four, by static recompilation.</b></p>
+<p align="center"><b>Twenty-four N64 games running natively on the Miyoo Mini family, built from the decompilation projects and, for seven, by static recompilation.</b></p>
 
 <p align="center">
   <a href="https://github.com/mr-finster/miyoo64/releases/latest"><img src="https://img.shields.io/github/v/release/mr-finster/miyoo64" alt="Latest release"></a>
@@ -23,7 +23,7 @@
 
 ## About
 
-Native ports of twenty-one N64 games to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip). No emulation: each game's C code, rebuilt by its decompilation community (for Dr. Mario 64, Mario Party 3, Mega Man 64 and Quest 64, recompiled from your own ROM by N64Recomp), runs on the Mini's ARM CPU and is drawn by a software renderer that uses both of its cores. Every game has save states (9 slots and an auto save), the same in-game menu (MENU: resume, save, load, exit), and picks up where you left off after a power-off.
+Native ports of twenty-four N64 games to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip). No emulation: each game's C code, rebuilt by its decompilation community (for Dr. Mario 64, Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64 and Yoshi's Story, recompiled from your own ROM by N64Recomp), runs on the Mini's ARM CPU and is drawn by a software renderer that uses both of its cores. Every game has save states (9 slots and an auto save), the same in-game menu (MENU: resume, save, load, exit), and picks up where you left off after a power-off.
 
 Miyoo64 is made together with other people who port N64 games to the Mini. mr-finster started it and made the [website](https://miyoo-n64.pages.dev), and works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project. [cacuracaptors](https://github.com/cacuracaptors) (Kooky), who made the first Mario Kart 64 for the Mini and their own Ocarina of Time port ([oot-miyoomini](https://github.com/cacuracaptors/oot-miyoomini)), brought Ocarina of Time's 30 fps, its modern controls and the two-core drawing ideas the other games now share. SunnyBoon brought the European versions of Paper Mario and Star Fox 64 (Lylat Wars) and many fixes, and ksielick the fix for the sound's crackle in every game. See [Contributors](#contributors); pull requests are welcome.
 
@@ -56,6 +56,9 @@ European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong R
 | Mega Man 64 | 🧪 Beta (1.0.0) | New: every area compared against the N64, the special weapons, the game's own saves; static recompilation, no decompilation; known issues in its [README](mega-man-64/README.md#known-issues) |
 | Pokemon Snap | 🧪 Beta (1.0.0) | New: the seven courses, Professor Oak's scoring, the report and the album; known issues in its [README](pokemon-snap/README.md#known-issues) |
 | Quest 64 | 🧪 Beta (1.0.0) | New: the towns, fields, battles and spells, saves at the inns; static recompilation, no decompilation; known issues in its [README](quest-64/README.md#known-issues) |
+| Wave Race 64 | 🧪 Beta (1.0.0) | New: all eight courses, the championship, time trials and stunt mode; races at 30 fps where the N64 draws 20, at the game's own speed; static recompilation, no decompilation; known issues in its [README](wave-race-64/README.md#known-issues) |
+| Kirby 64 | 🧪 Beta (1.0.0) | New: the levels, every ability and mix, the map, the mini-games and the theatre; static recompilation, no decompilation; known issues in its [README](kirby-64/README.md#known-issues) |
+| Yoshi's Story | 🧪 Beta (1.0.0) | New: the whole story, trial mode and practice; levels at 60 fps, as on the N64; static recompilation, no decompilation; known issues in its [README](yoshis-story/README.md#known-issues) |
 
 Every game has 9 save-state slots plus an auto save, and picks up where you left off after a power-off, also when the Mini sleeps and then powers itself off ([Sleep and wake](docs/SLEEP-AND-WAKE.md)). Super Smash Bros. can take a save from an emulator or a flash cart ([how](super-smash-bros/README_MIYOO.md#bringing-a-save-from-an-emulator-or-a-flash-cart)).
 
@@ -84,6 +87,9 @@ On the Mini v4 and Mini Flip (752x560 screens) every game fills the whole screen
 | Mega Man 64 | [mega-man-64](mega-man-64/) | No decompilation: your ROM, statically recompiled by [N64Recomp](https://github.com/N64Recomp/N64Recomp) |
 | Pokemon Snap | [pokemon-snap](pokemon-snap/) | [ethteck/pokemonsnap](https://github.com/ethteck/pokemonsnap) |
 | Quest 64 | [quest-64](quest-64/) | No decompilation: your ROM, statically recompiled by [N64Recomp](https://github.com/N64Recomp/N64Recomp) |
+| Wave Race 64 | [wave-race-64](wave-race-64/) | No decompilation: your ROM, statically recompiled by [N64Recomp](https://github.com/N64Recomp/N64Recomp) |
+| Kirby 64: The Crystal Shards | [kirby-64](kirby-64/) | No decompilation: your ROM, statically recompiled by [N64Recomp](https://github.com/N64Recomp/N64Recomp) |
+| Yoshi's Story | [yoshis-story](yoshis-story/) | No decompilation: your ROM, statically recompiled by [N64Recomp](https://github.com/N64Recomp/N64Recomp) |
 
 Each folder is one game and builds on its own.
 
@@ -130,6 +136,9 @@ Each game checks the dump and refuses any other version (the screen says which o
 | Mega Man 64 | `App/MegaMan64/` | Mega Man 64 (USA) | `f24fe0aff01aec018e2dd558ec4f076cf328129f` |
 | Pokemon Snap | `App/PokemonSnap/` | Pokemon Snap (USA) | `edc7c49cc568c045fe48be0d18011c30f393cbaf` |
 | Quest 64 | `App/Quest64/` | Quest 64 (USA) | `91b96e938c6d91699057fad91d726ee5a23ce33a` |
+| Wave Race 64 | `App/WaveRace64/` | Wave Race 64 (USA), the first version (rev 0) | `887ab588c2ecc64c52fb2065f06b0a1ee4af13dc` |
+| Kirby 64 | `App/Kirby64/` | Kirby 64: The Crystal Shards (USA) | `6cea2d46b929a3bb347b060a77fccc83526fb855` |
+| Yoshi's Story | `App/YoshisStory/` | Yoshi's Story (USA) | `b13072fef6c6df48c07d8822c01e5bc59036f6da` |
 
 The SHA-1 is of the big-endian `.z64` byte order; `.v64` and `.n64` dumps of the same ROM are
 converted. Besides `App/<Game>/rom.z64`, each game also looks in `Roms/N64/` and anywhere on the
@@ -169,7 +178,10 @@ Each game's own button layout is in its folder's README:
 [Mario Party 3](mario-party-3/README.md#controls),
 [Mega Man 64](mega-man-64/README.md#controls),
 [Pokemon Snap](pokemon-snap/README.md#controls),
-[Quest 64](quest-64/README.md#controls).
+[Quest 64](quest-64/README.md#controls),
+[Wave Race 64](wave-race-64/README.md#controls),
+[Kirby 64](kirby-64/README.md#controls),
+[Yoshi's Story](yoshis-story/README.md#controls).
 
 **MENU > CONTROLS** shows that layout: each N64 button with the Miyoo button that gives it. Pick a row with A,
 then press the Miyoo button you want for it; if that button already does something else, the screen offers to
@@ -179,7 +191,7 @@ buttons. MENU and the d-pad cannot be changed, so the menu is always reachable.
 
 ## How it's built
 
-Each game is its decompilation project's C code (for the four without one, N64Recomp's C of your own ROM's code) compiled for the Mini's ARM CPU, with a port layer per game: a software renderer descended from the Super Mario 64 PC port's Fast3D (reworked to split each frame's drawing across both cores), audio through the Mini's SDL 1.2, and a shared kit for the panel, the game menu, save states and the CPU clock (which it puts back after the Mini sleeps: [Sleep and wake](docs/SLEEP-AND-WAKE.md)). On first start each game rebuilds its data from your ROM using recipes (numbers only, no game data) shipped in the zip.
+Each game is its decompilation project's C code (for the seven without one, N64Recomp's C of your own ROM's code) compiled for the Mini's ARM CPU, with a port layer per game: a software renderer descended from the Super Mario 64 PC port's Fast3D (reworked to split each frame's drawing across both cores), audio through the Mini's SDL 1.2, and a shared kit for the panel, the game menu, save states and the CPU clock (which it puts back after the Mini sleeps: [Sleep and wake](docs/SLEEP-AND-WAKE.md)). On first start each game rebuilds its data from your ROM using recipes (numbers only, no game data) shipped in the zip.
 
 ## Build it yourself
 
@@ -230,7 +242,10 @@ The steps for each game are in its README, under "Building the Miyoo zip":
 [Mario Party 3](mario-party-3/README.md#building-the-miyoo-zip),
 [Mega Man 64](mega-man-64/README.md#building-the-miyoo-zip),
 [Pokemon Snap](pokemon-snap/README.md#building-the-miyoo-zip),
-[Quest 64](quest-64/README.md#building-the-miyoo-zip).
+[Quest 64](quest-64/README.md#building-the-miyoo-zip),
+[Wave Race 64](wave-race-64/README.md#building-the-miyoo-zip),
+[Kirby 64](kirby-64/README.md#building-the-miyoo-zip),
+[Yoshi's Story](yoshis-story/README.md#building-the-miyoo-zip).
 
 ## How it's made
 
@@ -248,7 +263,7 @@ are kept next to it.
 ### Contributors
 
 - **mr-finster** ([mr-finster](https://github.com/mr-finster)): started Miyoo64 and made the
-  [website](https://miyoo-n64.pages.dev): the ports of all twenty-one games, their renderers, the game menu and save
+  [website](https://miyoo-n64.pages.dev): the ports of all twenty-four games, their renderers, the game menu and save
   states, and the releases; works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project
 - **[cacuracaptors](https://github.com/cacuracaptors)** (Kooky): the first Mario Kart 64 for the Mini
   ([mk64-miyoomini](https://github.com/cacuracaptors/mk64-miyoomini)), then Ocarina of Time's 30 fps frame interpolation, its
@@ -300,8 +315,8 @@ Built on the work of the decompilation communities:
 - Dr. Mario 64: no decompilation; the player's ROM is statically recompiled by
   [N64Recomp](https://github.com/N64Recomp/N64Recomp) (Mr-Wiseguy and contributors, MIT), on the Pilotwings 64 port's
   handheld layer
-- Mario Party 3, Mega Man 64 and Quest 64: no decompilation; [N64Recomp](https://github.com/N64Recomp/N64Recomp)
-  (MIT) on the player's ROM, as Dr. Mario 64, on its handheld layer
+- Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64 and Yoshi's Story: no decompilation;
+  [N64Recomp](https://github.com/N64Recomp/N64Recomp) (MIT) on the player's ROM, as Dr. Mario 64, on its handheld layer
 - Doom 64: [Erick194/DOOM64-RE](https://github.com/Erick194/DOOM64-RE) (GPL-3.0), with
   [decompals/ultralib](https://github.com/decompals/ultralib), on the Pilotwings 64 port's handheld layer
 - Pokemon Snap: [ethteck/pokemonsnap](https://github.com/ethteck/pokemonsnap), on the Pilotwings 64 port's handheld layer
