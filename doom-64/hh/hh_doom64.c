@@ -391,3 +391,33 @@ int hh_demo_skip(s32 *late)
     if (skipped >= logged * 2 + 1) { logged = skipped; fprintf(stderr, "[d64] %u demo steps not drawn to keep time with the music\n", skipped); }
     return 1;
 }
+
+/* Even pictures (D64_PANEL, gfx/hh_panel.h). The game begins a picture at a retrace (I_SystemTicker's kick), two after the one
+ * before, and holds that well; but each went up as soon as it was drawn, at the next refresh or the one after it as its drawing
+ * took 14 ms or 18, and stayed up for 1, 2 or 3 refreshes at an average of 30 a second. Now a picture goes up a fixed number of
+ * refreshes after its kick: two -- or one, for the shorter input delay, where the drawing leaves room for it: once 120 in a row
+ * took under 17 ms, until four take over 19 (each of those stays off the panel a refresh longer). Where that comes within 20 s
+ * the next try waits for twice as many, up to 960. A picture that misses its refresh goes up at the next one; the one after it
+ * is counted from its own kick, so nothing carries on. */
+static unsigned sKickVi SAVESTATE_EXCLUDE, sDrawVi SAVESTATE_EXCLUDE;
+static int sAfter SAVESTATE_EXCLUDE = 2, sEarly SAVESTATE_EXCLUDE, sLate SAVESTATE_EXCLUDE, sWait SAVESTATE_EXCLUDE = 120, sSince SAVESTATE_EXCLUDE;
+void hh_d64_kick(void) { extern unsigned int hh_vicount; sKickVi = hh_vicount; } /* i_main.c: the next picture may begin */
+void hh_d64_draw(void) { sDrawVi = sKickVi; } /* hh_gfx.c: its drawing begins (the kick after it may come before its end) */
+
+/* gfx_sdl12.c, a picture ready: the host time (ns) it is due on the panel; 0 = at once */
+uint64_t hh_d64_slot(void)
+{
+    extern unsigned long long hh_host_ns(void);
+    extern uint64_t hh_vi_host_ns(unsigned v);
+    const uint64_t now = hh_host_ns(), from = sDrawVi ? hh_vi_host_ns(sDrawVi) : 0;
+    if (!from || now < from || now - from > 200000000u) { sEarly = sLate = 0; sAfter = 2; return 0; } /* (a load, a state) */
+    if (sSince < 100000) sSince++;
+    if (now - from > 19000000u) {
+        sEarly = 0;
+        if (sAfter == 1 && ++sLate >= 4) { sAfter = 2; sWait = sSince >= 600 ? 120 : sWait < 480 ? sWait * 2 : 960; }
+    } else if (now - from < 17000000u && ++sEarly >= sWait) {
+        sLate = 0;
+        if (sAfter == 2) { sAfter = 1; sSince = 0; }
+    }
+    return hh_vi_host_ns(sDrawVi + (unsigned)sAfter);
+}

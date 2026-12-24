@@ -781,6 +781,20 @@ void gfx_miyoo_present_now(void) {
     present_release();
 }
 
+/* When a picture is due (hh_doom64.c hh_d64_slot), and the panel's refreshes for it. D64_PANEL=0: every picture as soon as it
+ * is ready. The count of how long each stayed up runs either way. */
+#include "hh_panel.h"
+static uint64_t sPresSlot SAVESTATE_EXCLUDE;
+static int sPresEven SAVESTATE_EXCLUDE = -1;
+unsigned hh_shown[4] SAVESTATE_EXCLUDE;
+static void present_due(void) {
+    extern uint64_t hh_d64_slot(void);
+    if (sPresEven < 0) { const char *e = getenv(HH_ENV("PANEL")); sPresEven = !(e && e[0] == '0'); }
+    sPresSlot = sPresEven ? hh_d64_slot() : 0;
+    if (sPresSlot) panel_follow(sPresSlot);
+    else hh_panel_ppm = 0; /* the game's clock is not held to the panel's then */
+}
+
 static int present_thread(void *arg) {
     (void)arg;
 #if defined(MIYOO)
@@ -796,12 +810,26 @@ static int present_thread(void *arg) {
         while (!sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
         sPresentPending = 0;
         sPresentBusy = 1;
+        const uint64_t slot = sPresSlot;
         if (!sPresentDirect) blit_stage_to_screen();
         sPresentDirect = 0;
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
+        if (slot || sPanMode < 0) panel_wait(slot); /* hh_panel.h: ready early, it goes up at its own refresh */
         const uint32_t t0 = port_time_us();
         SDL_Flip(sScreen);
         gPortProfFlipUs += port_time_us() - t0;
+        {
+            static uint64_t was SAVESTATE_EXCLUDE;
+            uint64_t t;
+            if (sPresEven > 0) panel_up();
+            else if (sPanSim0) panel_sim_refresh(); /* (tests: the old way on the same panel) */
+            t = hh_host_ns();
+            if (was) { /* how long the picture before was up, in refreshes (hh_gfx.c SHOWN) */
+                const unsigned ms = (unsigned)((t - was) / 1000000u);
+                hh_shown[ms < 25 ? 0 : ms < 42 ? 1 : ms < 59 ? 2 : 3]++;
+            }
+            was = t;
+        }
         SDL_mutexP(sPresentLock);
         sPresentBusy = 0;
         SDL_CondBroadcast(sPresentCond);
@@ -849,6 +877,7 @@ static void present(void) {
         }
         sStageW = rw; sStageH = rh;
         sPresentDirect = 0;
+        present_due();
         sPresentPending = 1;
         SDL_CondBroadcast(sPresentCond);
         SDL_mutexV(sPresentLock);

@@ -387,6 +387,12 @@ static void hh_perf_frame(uint32_t render_us)
 #endif
 #if defined(MIYOO)
         { extern void hh_audio_snd_line(void); hh_audio_snd_line(); }
+        { /* how many refreshes of the panel the pictures stayed up (gfx/gfx_sdl12.c): 2 each is an even 30 */
+            extern unsigned hh_shown[4];
+            if (hh_shown[0] + hh_shown[1] + hh_shown[2] + hh_shown[3])
+                port_log_always("SHOWN refreshes 1: %u, 2: %u, 3: %u, more: %u\n", hh_shown[0], hh_shown[1], hh_shown[2], hh_shown[3]);
+            memset(hh_shown, 0, sizeof hh_shown);
+        }
         { /* the picture queue (gfx_soft.c D64_PQ), a frame: drawn, batches, the game thread's time after its own rows (with what
            * it got of the other's), the second core's time without a batch, the times it took more rows, the times one gave the
            * other rows at the end; the rows left to the game thread */
@@ -515,6 +521,7 @@ void hh_gfx_run_task(OSTask *task)
                 if (f < 0) { const char *e = getenv("D64_N64FILTER"); f = e && e[0] == '1'; }
                 gfx_front_n64filter = f;
             }
+            { extern void hh_d64_draw(void); hh_d64_draw(); }
             gfx_start_frame();
             gfx_run(dl);
             gfx_end_frame();

@@ -56,6 +56,7 @@ In `App/Doom64/data/debug.cfg`, one `D64_NAME=value` per line (or in `launch.sh`
 | Setting | Default | What |
 |---|---|---|
 | `D64_FLIPFILL` | 1 | Mini v4 / Flip: `0` gives the 640x480 picture with a border |
+| `D64_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, for 1, 2 or 3 refreshes of the panel by turns. With `1` each one that is ready in time stays up for two (an even 30); it goes up at most one refresh (17 ms) later |
 | `D64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's rate is resampled once, in the game |
 | `D64_CPUCLOCK` | | the CPU clock in MHz, instead of the model's default; `0` leaves it alone |
 

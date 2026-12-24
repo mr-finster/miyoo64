@@ -386,8 +386,11 @@ index b798d48..3fb57ba 100644
  }
  
  void I_Main(void *arg) // 80005710
-@@ -459,6 +473,9 @@ void I_SystemTicker(void *arg) // 80005730
+@@ -459,6 +473,12 @@ void I_SystemTicker(void *arg) // 80005730
  
++#ifdef PORT
++                        { extern void hh_d64_kick(void); hh_d64_kick(); } /* its refresh on the panel is counted from here (D64_PANEL) */
++#endif
                          if (demoplayback || demorecording)
                          {
 +#ifdef PORT
@@ -396,7 +399,7 @@ index b798d48..3fb57ba 100644
                              vsync = drawsync2 + 2;
                          }
  
-@@ -558,10 +575,12 @@ void I_Init(void) // 80005C50
+@@ -558,10 +578,12 @@ void I_Init(void) // 80005C50
      D_memset(cfb, 0, ((SCREEN_WD*SCREEN_HT)*sizeof(u32))*2);
      osViSwapBuffer(cfb);
  
@@ -409,7 +412,7 @@ index b798d48..3fb57ba 100644
  
      osViBlack(FALSE);
  
-@@ -632,7 +651,20 @@ typedef struct
+@@ -632,7 +654,20 @@ typedef struct
  
  int I_GetControllerData(void) // 800060D0
  {
@@ -430,7 +433,7 @@ index b798d48..3fb57ba 100644
  }
  
  void I_CheckGFX(void) // 800060E8
-@@ -793,6 +825,12 @@ void I_DrawFrame(void)  // 80006570
+@@ -793,6 +828,12 @@ void I_DrawFrame(void)  // 80006570
  
  void I_GetScreenGrab(void) // 800066C0
  {
@@ -443,7 +446,7 @@ index b798d48..3fb57ba 100644
      if ((SystemTickerStatus & ~32) || (sys_msgque_vbi3.validCount != 0)) {
          osRecvMesg(&sys_msgque_vbi2, (OSMesg *)0, OS_MESG_BLOCK);
          osJamMesg(&sys_msgque_vbi2, (OSMesg)VID_MSG_KICKSTART, OS_MESG_NOBLOCK);
-@@ -846,6 +884,28 @@ void I_WIPE_MeltScreen(void) // 80006964
+@@ -846,6 +887,28 @@ void I_WIPE_MeltScreen(void) // 80006964
      I_GetScreenGrab();
      D_memcpy(&cfb[vid_side][0], &cfb[vid_side ^ 1][0], (SCREEN_WD*SCREEN_HT)*sizeof(u32));
  
@@ -472,7 +475,7 @@ index b798d48..3fb57ba 100644
      yscroll = 1;
      while( true )
      {
-@@ -903,6 +963,7 @@ void I_WIPE_MeltScreen(void) // 80006964
+@@ -903,6 +966,7 @@ void I_WIPE_MeltScreen(void) // 80006964
          I_DrawFrame();
      }
  
