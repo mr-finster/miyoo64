@@ -1,0 +1,21 @@
+# Yoshi's Story (USA) -> Miyoo Mini, by static recompilation of the player's ROM.
+#
+#   make -f Makefile.handheld GEN=<gen dir> PLAT=miyoo -j4    # Miyoo Mini (ARM, SDL 1.2)
+#   make -f Makefile.handheld GEN=<gen dir> PLAT=pc -j4       # 32-bit x86 proxy (headless): fast tests
+#
+# GEN: what tools/ysrecomp/run_recomp.sh made from the ROM (funcs/*.c from N64Recomp, ys_functable.c, ys_hle.h,
+# ys_layout.h). ROM-derived: it stays in the build tree. This directory is the runtime (Makefile.common says what is
+# in it) with the game's own layer: hh_game.h (its id, its env prefix, its defaults), its hooks (hh_ys.c) and its
+# audio microcode (hh_ys_audio.c).
+
+HH_RELEASE ?= TEST2
+GAME_HH    := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+GAME_NAME  := Yoshi Story
+GAME_ELF   := yoshistory
+GAME_TAG   := ys
+GAME_DEFS  := -DF3DEX_GBI=1 -DPORT=1 -DQ64=1 -DYS=1
+GAME_AUDIO_C = 
+GAME_SKIP  = 
+GAME_ASFLAGS = 
+GAME_REC_INC = -DQ64=1 -DYS=1 -I $(GAME_HH) -I $(HH)
+include $(GAME_HH)/Makefile.common

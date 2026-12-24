@@ -1,0 +1,64 @@
+# Yoshi's Story (USA): the libultra OS/device functions the runtime replaces (name vram), found in the ROM by
+# masked-signature matches against the same functions of Quest 64 (the same library build) and, for the EEPROM, the
+# Rumble Pak and the game's own device code, by the registers and structures they touch.
+hle_osVirtualToPhysical 80085f60
+hle_osSendMesg 80082210
+hle_osGetTime 8008b920
+hle_osViSwapBuffer 8008b230
+hle_osContStartReadData 80085c60
+hle_osContGetReadData 80085cec
+hle_osRecvMesg 800824b0
+hle_osViSetMode 80087010
+hle_osViSetSpecialFeatures 8008d3f0
+hle_osSpTaskYield 80086860
+hle_osSpTaskLoad 80082a6c
+hle_osSpTaskStartGo 80082bd4
+hle_osCreateMesgQueue 8008ae20
+hle_osSetEventMesg 80089d70
+hle_osViSetEvent 8008d5b0
+hle_osCreateThread 80085b10
+hle_osStartThread 80090cc0
+hle_osSpTaskYielded 8008b780
+hle_osWritebackDCacheAll 80090710
+hle_osCreateViManager 80090e20
+hle_osViBlack 800867a0
+hle_osViGetCurrentFramebuffer 800914f0
+hle_osCreatePiManager 800894a0
+hle_osSetThreadPri 8008b130
+hle_osInitialize 80086060
+hle_osContInit 80085140
+hle___osPfsGetStatus 8008e240
+hle_osInvalDCache 8008aed0
+hle_osPiStartDma 800891d0
+hle_osEPiStartDma 8008ab60
+hle_osInvalICache 8008ae50
+hle_osAiSetFrequency 8008be00
+hle_osAiGetLength 8008eee0
+hle___osDisableInt 8008cd40
+hle___osRestoreInt 8008cd60
+hle_osGetCount 800883c0
+hle___osSiCreateAccessQueue 80085500
+hle___osSiGetAccess 80085550
+hle___osSiRelAccess 80085594
+hle_osWritebackDCache 80085fe0
+hle_osGetThreadPri 8008b210
+hle_osGetThreadId 80086880
+hle_osSetTimer 8008f6d0
+hle___osContRamRead 80090750
+hle___osContRamWrite 8008f1e0
+hle_osJamMesg 8008afe0
+hle_osSetIntMask 800825f0
+hle_osContSetCh 8008dc30
+hle_osContStartQuery 80089df0
+hle_osCartRomInit 80089630
+hle_osYieldThread 8008f0f0
+# by their structure (the PIF's EEPROM commands; osEepromProbe gives the kind of chip)
+hle_osEepromWrite 800855c0
+hle_osEepromProbe 80089130
+hle_osEepromRead 80091190
+# the game's own (hh_ys.c): the audio's osAiSetNextBuffer, the boot code's check word and the
+# overlay loader
+hle_ys_ai_set_next 8000ad10
+hle_ys_boot_word 8006f500
+hle_ys_ovl_load 80081744
+hle_ys_show_thread 80071974
