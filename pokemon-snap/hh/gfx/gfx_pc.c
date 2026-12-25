@@ -2170,6 +2170,7 @@ extern bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, in
  * offset: the sea's tile 1 sits half a texel off in both axes. Used where it is exact to
  * sample tile 1 bilinearly there: filtered and unshifted. BK_BLENDFRAC=0: whole texels (A/B). */
 static int gfx_blendfrac SAVESTATE_EXCLUDE = -1;
+static int gfx_blendwrap SAVESTATE_EXCLUDE = -1;
 
 /* Cycle 1 mixes TEXEL0 and TEXEL1 (OoT's room/water/effect combiners): bind a
  * cached pre-blend of both tiles as the one texture. Returns its id (0 = draw
@@ -2243,9 +2244,15 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     key[8] = krgb[0] | (krgb[1] << 8) | (krgb[2] << 16) | ((uint32_t) ka << 24);
     key[9] = n0->texture_id;
     key[10] = n1->texture_id;
-    /* tile 1 filtered as the RDP filters it (bilinear unless G_TF_POINT), clamped as it says */
+    /* tile 1 filtered as the RDP filters it (bilinear unless G_TF_POINT), clamped as it says: a tile larger than its mask
+     * repeats inside it (Pokemon Snap's Rainbow Cloud: a 64x64 image on a 319x703 tile; clamped at 64 the clouds had
+     * boxes in them). SNAP_BLENDWRAP=0: the clamp bit alone, as before. */
+    if (gfx_blendwrap < 0) { const char *e = getenv("SNAP_BLENDWRAP"); gfx_blendwrap = !(e && e[0] == '0'); }
+    const uint8_t cs1 = gfx_tile_cm(rdp.tiles[1].cms, rdp.tiles[1].masks, rdp.tiles[1].uls, rdp.tiles[1].lrs),
+                  ct1 = gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt);
     const int filt1 = ((rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT ? 1 : 0) |
-                      ((rdp.tiles[1].cms & G_TX_CLAMP) ? 2 : 0) | ((rdp.tiles[1].cmt & G_TX_CLAMP) ? 4 : 0);
+                      ((gfx_blendwrap ? cs1 : rdp.tiles[1].cms) & G_TX_CLAMP ? 2 : 0) |
+                      ((gfx_blendwrap ? ct1 : rdp.tiles[1].cmt) & G_TX_CLAMP ? 4 : 0);
     if (gfx_blendfrac < 0) { const char *e = getenv("SNAP_BLENDFRAC"); gfx_blendfrac = !(e && e[0] == '0'); }
     if (gfx_blendfrac && (filt1 & 1) && gfx_tile1_shift(false) == 0 && gfx_tile1_shift(true) == 0) {
         dq_s = (int) (rdp.texture_tile.uls & 3) - (int) (rdp.tiles[1].uls & 3);
