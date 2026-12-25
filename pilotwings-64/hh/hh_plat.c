@@ -291,6 +291,7 @@ void hh_frame_hook(void)
         } else {
             sWaiting = 0;
             hh_os_pause_begin();
+            { extern void gfx_soft_state_keep(void) __attribute__((weak)); if (gfx_soft_state_keep != NULL) gfx_soft_state_keep(); }
             savestate_check();
             hh_os_pause_end();
         }

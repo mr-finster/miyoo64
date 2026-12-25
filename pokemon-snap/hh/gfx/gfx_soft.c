@@ -7682,6 +7682,10 @@ static void pend_flush_at(const char *f) {
 }
 static void pend_flush(void) {
     if (sHoldN == 0) return;
+    /* gfx_iris_state sets the iris mode for the new batch before that batch's state calls flush this older one: held
+     * draws are never in that mode (gfx_soft_draw_triangles), so they are drawn as what they are */
+    const int sten = gfx_soft_stencil;
+    gfx_soft_stencil = 0;
     const int n = sHoldN;
     sHoldN = 0;
 #if defined(HH_PQ)
@@ -7689,12 +7693,14 @@ static void pend_flush(void) {
         sHoldPq = false;
         gfx_soft_pend_batches++;
         pq_push(n);
+        gfx_soft_stencil = sten;
         if (sUnloadPend) { sUnloadPend = false; sCurShader = NULL; }
         return;
     }
 #endif
     gfx_soft_pend_batches++;
     gfx_soft_draw_triangles_now((float *)sHold, (size_t)n * sizeof(SoftVtx) / sizeof(float) * 3, (size_t)n);
+    gfx_soft_stencil = sten;
     if (sUnloadPend) { sUnloadPend = false; sCurShader = NULL; } /* the unload the held draws came before */
 }
 static void gfx_soft_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t num_tris) {

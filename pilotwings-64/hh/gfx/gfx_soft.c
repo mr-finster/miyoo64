@@ -26,7 +26,24 @@
 extern uint32_t port_time_us(void);
 static void pend_flush(void);
 static void pend_flush_at(const char *f);
+/* The picture queue (PW64_PQ, see "the picture queue" near the end; from the Wave Race 64 port). The state a triangle is
+ * drawn with is each thread's own, so the two cores can be at different batches: RTL marks it (RTX stands where
+ * SAVESTATE_EXCLUDE did: a thread's own variables are never in a state; gfx_soft_state_keep carries those that were).
+ * PEND_FLUSH: the held triangles into the queue and the queue drawn, before anything that reads or changes the picture;
+ * PEND_ONLY: a change of state alone, the queue goes on; pend_tex: a texture changes, drawn first if the queue uses it. */
+#if defined(PW64) && defined(MIYOO)
+#define HH_PQ 1
+#define RTL __thread
+#define RTX
+static void pq_drain(void);
+#define PEND_ONLY() pend_flush_at(__func__)
+#define PEND_FLUSH() do { pend_flush_at(__func__); pq_drain(); } while (0)
+#else
+#define RTL
+#define RTX SAVESTATE_EXCLUDE
+#define PEND_ONLY() pend_flush_at(__func__)
 #define PEND_FLUSH() pend_flush_at(__func__)
+#endif
 /* BK_SPLIT (gfx_soft_draw_triangles): the coalesced triangles drawn before any other call */
 extern void port_log(const char *fmt, ...);
 #define PROF_BEGIN() const u32 _pt0 = port_time_us()
@@ -60,9 +77,9 @@ typedef struct { float u, v; uint8_t r, g, b, a; float x, y, z; float invw; uint
 /* -------------------------------------------------------------- framebuffer --- */
 /* Current target (aliases of the native or internal buffers, see the frame
  * section). All excluded from savestates: they describe live allocations. */
-static uint32_t *sFB SAVESTATE_EXCLUDE;  /* ARGB8888 (malloc'd -- keep live over load) */
-static uint16_t *sZB SAVESTATE_EXCLUDE;  /* 0..65535, larger = farther (malloc'd) */
-static int sW SAVESTATE_EXCLUDE, sH SAVESTATE_EXCLUDE;
+static RTL uint32_t *sFB RTX;  /* ARGB8888 (malloc'd -- keep live over load) */
+static RTL uint16_t *sZB RTX;  /* 0..65535, larger = farther (malloc'd) */
+static RTL int sW RTX, sH RTX;
 static uint32_t *sNatFB SAVESTATE_EXCLUDE; /* native target (defined with the frame section) */
 
 
@@ -166,21 +183,21 @@ static inline uint32_t texel_at(const void *px, bool is16, int idx) {
  * hit it around the 4-minute mark; it looked like save states "slowly
  * corrupting textures" because those were the long sessions. */
 static uint32_t sNextTexId SAVESTATE_EXCLUDE = 1; /* 0 = none */
-static uint32_t sBoundTex[2] SAVESTATE_EXCLUDE;   /* per tile */
+static RTL uint32_t sBoundTex[2] RTX;   /* per tile */
 static int sTexUploadTile SAVESTATE_EXCLUDE;      /* tile targeted by the next upload (select_texture) */
 
 static inline uint32_t argb(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
     return ((uint32_t)a << 24) | ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
 }
 
-static uint32_t gfx_soft_new_texture(void) { PEND_FLUSH();
+static uint32_t gfx_soft_new_texture(void) { PEND_ONLY();
     if (sNextTexId >= MAX_TEXTURES) return 0;
     return sNextTexId++;
 }
 
 static void gfx_soft_select_texture(int tile, uint32_t texture_id) {
     if (tile < 0 || tile > 1) return;
-    if (sBoundTex[tile] != texture_id) PEND_FLUSH(); /* (the same binding: the held draws read it too) */
+    if (sBoundTex[tile] != texture_id) PEND_ONLY(); /* (the same binding: the held draws read it too) */
     sBoundTex[tile] = texture_id;
     sTexUploadTile = tile;
 }
@@ -353,7 +370,13 @@ static void rebuild_mips(SoftTex *t) {
     }
 }
 
-static void gfx_soft_upload_texture(const uint8_t *buf, int width, int height, unsigned int type) { PEND_FLUSH();
+#if defined(HH_PQ)
+static uint32_t sTexUse[MAX_TEXTURES] SAVESTATE_EXCLUDE, sPqEpoch SAVESTATE_EXCLUDE = 1; /* the queue a texture was last drawn from */
+static inline void pend_tex(uint32_t id) { PEND_ONLY(); if (id < MAX_TEXTURES && sTexUse[id] == sPqEpoch) pq_drain(); }
+#else
+static inline void pend_tex(uint32_t id) { (void)id; PEND_FLUSH(); }
+#endif
+static void gfx_soft_upload_texture(const uint8_t *buf, int width, int height, unsigned int type) { pend_tex(sBoundTex[sTexUploadTile]);
     PROF_BEGIN();
     uint32_t id = sBoundTex[sTexUploadTile];
     if (id == 0 || id >= MAX_TEXTURES || width <= 0 || height <= 0) return;
@@ -411,12 +434,13 @@ static void gfx_soft_set_sampler_parameters(int tile, bool linear, uint32_t cms,
     if (tile < 0 || tile > 1) return;
     uint32_t id = sBoundTex[tile];
     if (id && id < MAX_TEXTURES) {
-        if (sTex[id].wrap_s != ((cms & G_TX_CLAMP) ? WRAP_CLAMP : WRAP_REPEAT) ||
-            sTex[id].wrap_t != ((cmt & G_TX_CLAMP) ? WRAP_CLAMP : WRAP_REPEAT)) PEND_FLUSH(); /* (unchanged: no draw) */
         /* Same mapping as gfx_scegu's gfx_cm_to_opengl: CLAMP -> clamp, everything
          * else (incl. G_TX_MIRROR — the mirror copy is baked in doubled) -> repeat. */
-        sTex[id].wrap_s = (cms & G_TX_CLAMP) ? WRAP_CLAMP : WRAP_REPEAT;
-        sTex[id].wrap_t = (cmt & G_TX_CLAMP) ? WRAP_CLAMP : WRAP_REPEAT;
+        const uint8_t ws = (cms & G_TX_CLAMP) ? WRAP_CLAMP : WRAP_REPEAT, wt = (cmt & G_TX_CLAMP) ? WRAP_CLAMP : WRAP_REPEAT;
+        if (sTex[id].wrap_s == ws && sTex[id].wrap_t == wt) return; /* (unchanged: no draw) */
+        PEND_ONLY(); /* the queue's batches have their own (PqCmd.tex) */
+        sTex[id].wrap_s = ws;
+        sTex[id].wrap_t = wt;
     }
 }
 
@@ -829,7 +853,7 @@ struct ShaderProgram { uint32_t shader_id; struct CCFeatures cc; bool rgb_tex, r
 #define MAX_SHADERS 64
 static struct ShaderProgram sShaders[MAX_SHADERS];
 static int sNumShaders;
-static struct ShaderProgram *sCurShader SAVESTATE_EXCLUDE;
+static RTL struct ShaderProgram *sCurShader RTX;
 
 static bool gfx_soft_z_is_from_0_to_1(void) { return true; }
 /* With draws held (BK_SPLIT): an unload is applied at the next flush, and a load of the same program after it is no
@@ -843,10 +867,11 @@ static void gfx_soft_unload_shader(struct ShaderProgram *old) {
 }
 static void gfx_soft_load_shader(struct ShaderProgram *p) {
     if (sUnloadPend) { sUnloadPend = false; if (p == sCurShader) return; }
-    if (p != sCurShader) PEND_FLUSH();
+    if (p != sCurShader) PEND_ONLY();
     sCurShader = p;
 }
-static struct ShaderProgram *gfx_soft_create_and_load_new_shader(uint32_t shader_id) { PEND_FLUSH();
+static struct ShaderProgram *gfx_soft_create_and_load_new_shader(uint32_t shader_id) { PEND_ONLY();
+    if (sNumShaders >= MAX_SHADERS) PEND_FLUSH(); /* the last one is rewritten */
     struct ShaderProgram *p = &sShaders[sNumShaders < MAX_SHADERS ? sNumShaders++ : MAX_SHADERS - 1];
     p->shader_id = shader_id;
     gfx_cc_get_features(shader_id, &p->cc);
@@ -877,20 +902,20 @@ static void gfx_soft_shader_get_info(struct ShaderProgram *p, uint8_t *num_input
  * gfx_pc sends only changes, so a backend that started on kept testing and writing depth until
  * the first depth-on draw. The intro never draws with depth: the gun barrel's backdrop wrote
  * z 0.57 and Bond (z 0.995, no Z_CMP) failed against it -- missing from the barrel (round 17). */
-static bool sDepthTest = false, sDepthMask = false, sZDecal, sUseAlpha;
-static int sVpX, sVpY, sVpW, sVpH;
-static int sScX0, sScY0, sScX1, sScY1;
-static bool sTexAdd;       /* GE ADD: texel + shade */
-static bool sTexLerp;      /* out = K + (vertex - K) * texel: OoT's (A - K) * TEXEL0 + K tints */
-static int sLerpR, sLerpG, sLerpB;
-static bool sForceIn;      /* 2-cycle: the vertex colour carries cycle 2, always modulate */
-static bool sUiMode;       /* HUD/menu triangles (game UI tags): never bilinear; area-filtered when squeezed */
+static RTL bool sDepthTest = false, sDepthMask = false, sZDecal, sUseAlpha;
+static RTL int sVpX, sVpY, sVpW, sVpH;
+static RTL int sScX0, sScY0, sScX1, sScY1;
+static RTL bool sTexAdd;       /* GE ADD: texel + shade */
+static RTL bool sTexLerp;      /* out = K + (vertex - K) * texel: OoT's (A - K) * TEXEL0 + K tints */
+static RTL int sLerpR, sLerpG, sLerpB;
+static RTL bool sForceIn;      /* 2-cycle: the vertex colour carries cycle 2, always modulate */
+static RTL bool sUiMode;       /* HUD/menu triangles (game UI tags): never bilinear; area-filtered when squeezed */
 /* The N64's own filter (gfx_scegu_set_n64_filter): bilinear however far the texture is minified,
  * and mipmaps only where the game turns the RDP's LOD on (sTexLod) -- for screens of 2D-like
  * images on 3D models (GoldenEye's legal page and folder screens), where the world's mipmaps
  * thicken thin strokes and the magnified-only bilinear breaks them into dots. */
-static bool sN64Filter, sTexLod;
-static int sMaxLevel; /* gSPTexture's level (mip levels - 1) of a G_TL_LOD draw, 0 otherwise (gfx_scegu_set_lod_level) */
+static RTL bool sN64Filter, sTexLod;
+static RTL int sMaxLevel; /* gSPTexture's level (mip levels - 1) of a G_TL_LOD draw, 0 otherwise (gfx_scegu_set_lod_level) */
 
 /* BK_MIPLOD (2026-10-03, the reference sweep's Runway shutter and Depot containers): which mip level a span reads.
  * The old pick (0) took log2 of the longer texel-step vector a 16-pixel span and read the NEAREST texel of each level
@@ -1047,9 +1072,9 @@ static inline __attribute__((always_inline)) void n64_lod_tiles_lean(int32_t lod
     else { *t1 = ltil; *t2 = ltil + 1; *lf = (uint32_t)((lod << 3) >> ltil) & 0xffu; }
 }
 
-static void gfx_soft_set_depth_test(bool d) { if (d != sDepthTest) PEND_FLUSH(); sDepthTest = d; }
-static void gfx_soft_set_depth_mask(bool m) { if (m != sDepthMask) PEND_FLUSH(); sDepthMask = m; }
-static void gfx_soft_set_zmode_decal(bool d) { PEND_FLUSH(); sZDecal = d; }
+static void gfx_soft_set_depth_test(bool d) { if (d != sDepthTest) PEND_ONLY(); sDepthTest = d; }
+static void gfx_soft_set_depth_mask(bool m) { if (m != sDepthMask) PEND_ONLY(); sDepthMask = m; }
+static void gfx_soft_set_zmode_decal(bool d) { PEND_ONLY(); sZDecal = d; }
 /* The decal depth window (16-bit depth units). 4 suits most ports; Pilotwings 64's runway markings are separate meshes
  * over far-away runways, where depth steps are coarse: PW64 widens it (PW64_DECALBIAS=<n>). */
 static int gfx_soft_decal_bias(void) {
@@ -1064,7 +1089,7 @@ static int gfx_soft_decal_bias(void) {
     }
     return b;
 }
-static void gfx_soft_set_use_alpha(bool a) { PEND_FLUSH(); sUseAlpha = a; }
+static void gfx_soft_set_use_alpha(bool a) { PEND_ONLY(); sUseAlpha = a; }
 #if defined(Q64) || defined(MP3) || defined(MM64)
 /* The RDP's own window: a ZMODE_DEC pixel passes within dz of the stored depth, dz the triangle's |dz/dx| + |dz/dy|
  * rounded up to the next power of two (in 15-bit depth units, two of these). The fixed 4 is too narrow for a flat
@@ -1106,18 +1131,18 @@ static bool decal_near_on(void) {
     return on != 0;
 }
 #endif
-static bool sOwnTri SAVESTATE_EXCLUDE; /* gfx_soft_set_own_edges (BK_FILLRULE, see own_edge) */
+static RTL bool sOwnTri RTX; /* gfx_soft_set_own_edges (BK_FILLRULE, see own_edge) */
 /* BK_FILLRULE: gfx_pc says when the draw is blended or alpha-tested without AA_EN (see own_edge) */
-void gfx_soft_set_own_edges(bool on) { PEND_FLUSH(); sOwnTri = on; }
+void gfx_soft_set_own_edges(bool on) { PEND_ONLY(); sOwnTri = on; }
 extern int gfx_trace_frames;
 static bool sSkyPass; /* half-resolution sky (gfx_scegu_set_sky_pass) */
 static int sSkyFull[8];  /* the full-resolution viewport/scissor the pass stands in for */
-static void gfx_soft_set_viewport(int x, int y, int w, int h) { PEND_FLUSH();
+static void gfx_soft_set_viewport(int x, int y, int w, int h) { PEND_ONLY();
     if (sSkyPass) { sSkyFull[0] = x; sSkyFull[1] = y; sSkyFull[2] = w; sSkyFull[3] = h; x /= 2; y /= 2; w = (w + 1) / 2; h = (h + 1) / 2; }
     sVpX=x; sVpY=y; sVpW=w; sVpH=h;
     if (gfx_trace_frames > 0) port_log("  soft: viewport %d,%d %dx%d (target %dx%d %s)\n", x, y, w, h, sW, sH, sFB == sNatFB ? "native" : "internal");
 }
-static void gfx_soft_set_scissor(int x, int y, int w, int h) { PEND_FLUSH();
+static void gfx_soft_set_scissor(int x, int y, int w, int h) { PEND_ONLY();
     if (sSkyPass) { sSkyFull[4] = x; sSkyFull[5] = y; sSkyFull[6] = w; sSkyFull[7] = h; x /= 2; y /= 2; w = (w + 1) / 2; h = (h + 1) / 2; }
     sScX0 = x < 0 ? 0 : x; sScY0 = y < 0 ? 0 : y;
     sScX1 = (x + w > sW) ? sW : x + w; sScY1 = (y + h > sH) ? sH : y + h;
@@ -1170,6 +1195,9 @@ static inline int div255(int x) { return (x + 1 + (x >> 8)) >> 8; }
 typedef struct AlphaRowsTag { uint32_t id, gen; int w, h, full; int16_t lo[256], hi[256]; } AlphaRows;
 static AlphaRows sARows[AROWS_N] SAVESTATE_EXCLUDE;
 static unsigned sARowsNext SAVESTATE_EXCLUDE;
+#if defined(HH_PQ)
+static uint32_t sARowsUse[AROWS_N] SAVESTATE_EXCLUDE; /* the queue an entry was last drawn from */
+#endif
 static int sSpanSkip SAVESTATE_EXCLUDE = -1;
 uint32_t gfx_soft_spanskip_spans SAVESTATE_EXCLUDE, gfx_soft_spanskip_px SAVESTATE_EXCLUDE; /* BK_TILECENSUS */
 #if defined(MIYOO)
@@ -1202,6 +1230,8 @@ static __thread int tlRowLo, tlRowHi = 0x7fffffff;
  * alpha off for an opaque triangle, the mixed cut. The game thread's globals sUseAlpha / sCvgMixed are left
  * alone while the body runs. */
 static __thread bool tlAlphaOff, tlCvgMixed;
+static __thread uint32_t tlPqPx; /* its span pixels */
+static __thread int tlPq;        /* drawing a band of the picture queue: 1 the game thread, 2 the worker */
 #define SPANSKIP_ADD(n)                                                                                 \
     do {                                                                                                \
         if (tlSplit) { tlSplit->skip_spans++; tlSplit->skip_px += (uint32_t)(n); }                      \
@@ -1219,6 +1249,14 @@ static const AlphaRows *alpha_rows(uint32_t id, const SoftTex *t) {
     AlphaRows *r = &sARows[at[id]];
     if (r->id == id && r->gen == sTexGen[id] && r->w == t->w && r->h == t->h)
         return r->full ? NULL : r; /* opaque in every texel: no span is ever clear */
+#if defined(HH_PQ)
+    if (r->id == id) { if (sARowsUse[at[id]] == sPqEpoch) pq_drain(); } /* not a table the queue draws with */
+    else { /* all of them: the queue first */
+        int k = 0;
+        while (k < AROWS_N && sARowsUse[sARowsNext % AROWS_N] == sPqEpoch) { sARowsNext++; k++; }
+        if (k == AROWS_N) pq_drain();
+    }
+#endif
     if (r->id != id) { at[id] = (uint8_t)(sARowsNext % AROWS_N); r = &sARows[sARowsNext++ % AROWS_N]; } /* (a rewritten texture keeps its entry) */
     r->id = id; r->gen = sTexGen[id]; r->w = t->w; r->h = t->h;
     int full = 1;
@@ -2518,13 +2556,13 @@ vk_mip_blend_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t
 /* Deferred backgrounds (round 24; see def_record below): raster_tri's per-row hook (declared here for the lean
  * triangle rows; see raster_tri_body). */
 enum { DEF_OP_NONE, DEF_OP_MARK, DEF_OP_COVER, DEF_OP_DIRECT, DEF_OP_RESOLVE };
-static int sDefOp SAVESTATE_EXCLUDE;
+static RTL int sDefOp RTX;
 static bool def_row(int y, int xs, int xe); /* true: draw nothing on this row */
 /* BK_TJFILL (see tj_fill): the pixels of the draws that may leave one unwritten or write it without depth, marked a
  * byte a pixel (sTjMask) by tj_mark_batch -- each triangle's rows by the pixel-centre rule, computed there, nothing in
  * the span loops; sTjRow: the rows to clear. */
 static bool sPhase3D SAVESTATE_EXCLUDE; /* (the frame section) */
-extern bool gfx_soft_depth_written;     /* (the deferred backgrounds) */
+extern RTL bool gfx_soft_depth_written;     /* (the deferred backgrounds) */
 static uint8_t *sTjMask SAVESTATE_EXCLUDE, *sTjRow SAVESTATE_EXCLUDE;
 static int sTjMaskW SAVESTATE_EXCLUDE, sTjMaskH SAVESTATE_EXCLUDE;
 #if defined(MM64)
@@ -5310,7 +5348,7 @@ static uint32_t __attribute__((noinline)) fast_rows_blend(const HotTri *h, const
  * before span setup (the caller keeps the 3D-only profiling counters). */
 /* Deferred backgrounds (round 24; see def_record below): raster_tri's per-row hook. With sDefOp set,
  * every row's final span [xs, xe) -- the pixels the row draws, exactly -- goes to def_row first. */
-static const SoftTex *sTexOverride SAVESTATE_EXCLUDE; /* a resolve's copy of its batch's texture */
+static RTL const SoftTex *sTexOverride RTX; /* a resolve's copy of its batch's texture */
 /* The RDP's detail texture (round 32, BK_DETAILGRAIN; gfx_pc.c gfx_tri_rebuild_state_detail): GoldenEye's
  * ground (the Runway, the Dam, both Surfaces, the Depot) draws in detail mode with the TRILERP combiner,
  * (TEXEL1 - TEXEL0) * LOD_FRACTION + TEXEL0, where magnified TEXEL0 is tile 0 (the grain: the Runway's
@@ -5433,8 +5471,14 @@ unsigned gfx_soft_split_tris SAVESTATE_EXCLUDE; /* triangles split (hh_gfx.c's P
 uint32_t gfx_soft_split_wpx SAVESTATE_EXCLUDE;  /* the span pixels the worker's shares drew */
 static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z);
 static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z);
+#if defined(HH_PQ)
+static void split_state_save(void), split_state_load(void);
+#endif
 static void split_job(void *arg) {
     SplitJob *const j = (SplitJob *)arg;
+#if defined(HH_PQ)
+    split_state_load(); /* the state is each thread's own (RTL) */
+#endif
     j->skip_spans = j->skip_px = 0;
     tlSplit = j;
     tlRowLo = j->ylo;
@@ -5482,6 +5526,9 @@ static void split_poller(void *unused) {
 }
 /* the game thread: hand the share over (starting a poller if none is running) */
 static void split_post(SplitJob *j) {
+#if defined(HH_PQ)
+    split_state_save();
+#endif
     sPollJob = j;
     for (;;) {
         if (poll_cas(0, 1)) return;
@@ -6928,9 +6975,32 @@ static void rs_load(const RastState *r) {
     sVpX = r->vpx; sVpY = r->vpy; sVpW = r->vpw; sVpH = r->vph;
     sScX0 = r->scx0; sScY0 = r->scy0; sScX1 = r->scx1; sScY1 = r->scy1;
     sLerpR = r->lerp_r; sLerpG = r->lerp_g; sLerpB = r->lerp_b;
+    #if defined(HH_PQ)
+    /* shared, and changed only between pictures: not written while the other core may read them */
+    if (gfx_soft_bilinear != r->bilinear) gfx_soft_bilinear = r->bilinear;
+    if (gfx_soft_magbilin != r->magbilin) gfx_soft_magbilin = r->magbilin;
+    if (sGateScale != r->gate_scale) sGateScale = r->gate_scale;
+    if (sMipScale != r->mip_scale) sMipScale = r->mip_scale;
+    sCurShader = r->shader;
+#else
     gfx_soft_bilinear = r->bilinear; gfx_soft_magbilin = r->magbilin;
     sGateScale = r->gate_scale; sMipScale = r->mip_scale; sCurShader = r->shader;
+#endif
 }
+#if defined(HH_PQ)
+static RastState sRsKept; /* in a save state, as the variables themselves were (RTL): gfx_soft_state_keep */
+static RTL uint8_t sDefId RTX;        /* DEF_OP_MARK / DEF_OP_RESOLVE: the batch's id */
+/* a share's state, for the second core (one share at a time) */
+static struct { RastState st; uint32_t t0, t1, *fb; uint16_t *zb; const SoftTex *ov; int w, h, op; uint8_t id; bool dw; } sSplitSt SAVESTATE_EXCLUDE;
+static void split_state_save(void) {
+    rs_save(&sSplitSt.st); sSplitSt.t0 = sBoundTex[0]; sSplitSt.t1 = sBoundTex[1]; sSplitSt.fb = sFB; sSplitSt.zb = sZB; sSplitSt.ov = sTexOverride;
+    sSplitSt.w = sW; sSplitSt.h = sH; sSplitSt.op = sDefOp; sSplitSt.id = sDefId; sSplitSt.dw = gfx_soft_depth_written;
+}
+static void split_state_load(void) {
+    rs_load(&sSplitSt.st); sBoundTex[0] = sSplitSt.t0; sBoundTex[1] = sSplitSt.t1; sFB = sSplitSt.fb; sZB = sSplitSt.zb; sTexOverride = sSplitSt.ov;
+    sW = sSplitSt.w; sH = sSplitSt.h; sDefOp = sSplitSt.op; sDefId = sSplitSt.id; gfx_soft_depth_written = sSplitSt.dw;
+}
+#endif
 typedef struct {
     RastState st;
     struct ShaderProgram shader; /* copies: shaders and textures can change before the resolve */
@@ -6938,27 +7008,29 @@ typedef struct {
     bool has_shader, has_tex;
     int vtx0, ntris;
 } DefBatch;
-static DefBatch sDef[DEF_MAX] SAVESTATE_EXCLUDE;
-static int sDefN SAVESTATE_EXCLUDE, sDefVtxN SAVESTATE_EXCLUDE;
-static size_t sDefTexN SAVESTATE_EXCLUDE;
-static SoftVtx sDefVtx[DEF_VTX] SAVESTATE_EXCLUDE;
+static RTL DefBatch sDef[DEF_MAX] RTX;
+static RTL int sDefN RTX, sDefVtxN RTX;
+static RTL size_t sDefTexN RTX;
+static RTL SoftVtx sDefVtx[DEF_VTX] RTX;
 static uint8_t *sDefTex SAVESTATE_EXCLUDE;      /* DEF_TEXB bytes */
 static uint8_t *sPend SAVESTATE_EXCLUDE;        /* per pixel of the deferring target: pending batch + 1, 0 = none */
 static uint8_t *sPendRow SAVESTATE_EXCLUDE;     /* per row: bit k = maybe pending for batch k */
 static uint8_t *sCovRow SAVESTATE_EXCLUDE;      /* per row: 1 = a cover or a second batch's mark touched it */
-bool gfx_soft_depth_written SAVESTATE_EXCLUDE;  /* a depth-writing batch drew since the frame's depth clear */
+RTL bool gfx_soft_depth_written RTX;  /* a depth-writing batch drew since the frame's depth clear */
 static uint32_t *sDefScratch SAVESTATE_EXCLUDE; /* resolves rasterize here */
-static uint32_t *sDefFB SAVESTATE_EXCLUDE;      /* the target the batches were deferred on */
+static RTL uint32_t *sDefFB RTX;      /* the target the batches were deferred on */
 static int sDefCap SAVESTATE_EXCLUDE, sDefRows SAVESTATE_EXCLUDE, sDefW SAVESTATE_EXCLUDE;
+#if !defined(HH_PQ)
 static uint8_t sDefId SAVESTATE_EXCLUDE;        /* DEF_OP_MARK / DEF_OP_RESOLVE: the batch's id */
+#endif
 int gfx_soft_defer SAVESTATE_EXCLUDE = -1;      /* BK_DEFER=0: draw every batch at once (A/B) */
 uint32_t gfx_soft_defer_px SAVESTATE_EXCLUDE;   /* sky pixels a resolve drew (tests) */
 /* Where the world covers little of the sky (the Cradle: nearly all of it shows) deferring only
  * costs: a frame whose resolves drew over 3/4 of the pixels it marked turns deferral off for the
  * next DEF_REST frames, then it is tried again. Either way every pixel is the same. */
 #define DEF_REST 8
-static uint32_t sDefMarkPx SAVESTATE_EXCLUDE, sDefDrawPx SAVESTATE_EXCLUDE; /* this frame */
-static int sDefRest SAVESTATE_EXCLUDE;
+static RTL uint32_t sDefMarkPx RTX, sDefDrawPx RTX; /* this frame */
+static RTL int sDefRest RTX;
 
 static bool def_row(int y, int xs, int xe) {
     uint8_t *const p = sPend + y * sDefW;
@@ -7271,6 +7343,10 @@ static bool def_record(const SoftVtx *v, size_t ntris) {
     DefBatch *d = &sDef[sDefN];
     const size_t tex_mark = sDefTexN;
     d->has_tex = sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1]);
+#if defined(HH_PQ)
+    if (tlPq) { if (d->has_tex) d->tex = *sTexOverride; } /* (the queue is drawn before a texture it uses changes) */
+    else
+#endif
     if (d->has_tex && !def_copy_tex(&sTex[sBoundTex[0]], &d->tex)) { sDefTexN = tex_mark; return false; }
     d->has_shader = sCurShader != NULL;
     if (sCurShader) d->shader = *sCurShader;
@@ -7329,7 +7405,11 @@ static void def_raster(int k, int ry0, int ry1) {
     sFB = fb;
     sTexOverride = NULL;
     rs_load(&cur);
-    gfx_soft_span_px += px; gfx_soft_defer_px += px; sDefDrawPx += px;
+#if defined(HH_PQ)
+    if (tlPq) tlPqPx += px; else
+#endif
+    { gfx_soft_span_px += px; gfx_soft_defer_px += px; }
+    sDefDrawPx += px;
     for (int y = ry0; y < ry1; y++) {
         if (!(sPendRow[y] & bit)) continue;
         if (!sCovRow[y]) { sPendRow[y] &= (uint8_t)~bit; continue; } /* drawn in place */
@@ -7353,6 +7433,11 @@ static void def_raster(int k, int ry0, int ry1) {
 static void def_resolve_rows(int y0, int y1) {
     if (y0 < 0) y0 = 0;
     if (y1 > sH) y1 = sH;
+#if defined(HH_PQ)
+    if (y0 < tlRowLo) y0 = tlRowLo; /* a band of the picture queue: its own rows */
+    if (y1 > tlRowHi) y1 = tlRowHi;
+    if (y0 >= y1) return;
+#endif
     for (int k = 0; k < sDefN; k++) {
         const uint8_t id = (uint8_t)(k + 1), bit = (uint8_t)(1u << k);
         int run = -1;
@@ -7386,7 +7471,11 @@ static void def_resolve_all(void) {
     uint32_t *const fb = sFB; const int w = sW, h = sH;
     if (sDefFB != sFB) { sFB = sDefFB; sW = sDefW; sH = sDefRows; }
     def_resolve_rows(0, sH);
+#if defined(HH_PQ)
+    { const int a = tlRowLo, b = tlRowHi < sH ? tlRowHi : sH; if (b > a) memset(sCovRow + a, 0, (size_t)(b - a)); }
+#else
     memset(sCovRow, 0, (size_t)sH);
+#endif
     sFB = fb; sW = w; sH = h;
     sDefN = 0; sDefVtxN = 0; sDefTexN = 0; sDefFB = NULL;
 }
@@ -7400,7 +7489,7 @@ void gfx_scegu_set_sky_pass(bool on);
 static bool sFpModel SAVESTATE_EXCLUDE;
 static unsigned long sFpSkyN SAVESTATE_EXCLUDE;
 static void fp_sky_report(void) { fprintf(stderr, "[soft] BK_FPSKYCOUNT: %lu first-person batches kept off the sky pass\n", sFpSkyN); }
-void gfx_soft_set_fpmodel(bool on) { PEND_FLUSH();
+void gfx_soft_set_fpmodel(bool on) { PEND_ONLY();
     static int sCount SAVESTATE_EXCLUDE = -1;
     if (sCount < 0) { sCount = getenv(HH_ENV("FPSKYCOUNT")) != NULL; if (sCount) atexit(fp_sky_report); }
     sFpModel = on;
@@ -7449,7 +7538,13 @@ static void __attribute__((noinline)) tj_mark_batch(const SoftVtx *v, size_t num
         const float sbc = c->y > b->y ? (c->x - b->x) / (c->y - b->y) : 0.0f;
         int y = a->y > 0.5f ? (int)(a->y - 0.5f) : 0;
         if ((float)y + 0.5f < a->y) y++;
+#if defined(HH_PQ)
+        if (y < tlRowLo) y = tlRowLo;
+        const int yend = tlRowHi < sH ? tlRowHi : sH;
+        for (; y < yend; y++) {
+#else
         for (; y < sH; y++) {
+#endif
             const float yc = (float)y + 0.5f;
             if (yc > c->y) break;
             const float xl = a->x + (yc - a->y) * sac;
@@ -7716,7 +7811,7 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
 }
 /* gfx_pc tells us when a batch is real perspective geometry (the sky quads
  * also render on the internal target but must not count as "3D present"). */
-void gfx_scegu_note_persp(void) { PEND_FLUSH(); sHad3D = true; }
+void gfx_scegu_note_persp(void) { PEND_ONLY(); sHad3D = true; }
 
 /* 2D path (HUD, menus, logo): gfx_pc.c emits PSP GU_SPRITES — TWO corners per
  * rect in a VertexColor {s16 u,v; RGBA; u16 x,y,z}: screen pixels + TEXEL UVs
@@ -8834,17 +8929,29 @@ static void gfx_soft_end_frame(void) { PEND_FLUSH();
     if (miyoo_worker_ready()) split_stop(); /* the second core sleeps until the next frame's first big triangle */
 #endif
 }
+#if defined(HH_PQ)
+/* The save states (hh_plat.c, before savestate_check; gfx_pc.c gfx_savestate_fixup, after a load): the render state is the
+ * thread's own, outside a state's memory, so a copy in it goes along. What a state never held stays as it is. */
+void gfx_soft_state_keep(void) { PEND_FLUSH(); rs_save(&sRsKept); }
+void gfx_soft_state_loaded(void) {
+    RastState now;
+    rs_save(&now);
+    sRsKept.shader = now.shader; sRsKept.own = now.own;
+    sRsKept.bilinear = now.bilinear; sRsKept.magbilin = now.magbilin; sRsKept.gate_scale = now.gate_scale; sRsKept.mip_scale = now.mip_scale;
+    rs_load(&sRsKept);
+}
+#endif
 static void gfx_soft_finish_render(void) { PEND_FLUSH(); }
 
 /* -------------------------------------------------------------- shims --- */
 /* gfx_pc.c calls these sceGu/texman helpers directly; software equivalents. */
-void gfx_scegu_set_cull_mode(uint32_t cull) { PEND_FLUSH(); (void)cull; /* GE-only API; winding cull lives in gfx_sp_tri1 */ }
-void gfx_scegu_set_texfunc_add(bool on) { PEND_FLUSH(); sTexAdd = on; }
-void gfx_scegu_reset_texfunc_add(void) { PEND_FLUSH(); sTexAdd = false; }
-void gfx_scegu_set_force_in(bool on) { PEND_FLUSH(); sForceIn = on; }
-void gfx_scegu_set_n64_filter(bool on, bool tex_lod) { PEND_FLUSH(); sN64Filter = on; sTexLod = tex_lod; }
-void gfx_scegu_set_lod_level(int max_level) { if (max_level != sMaxLevel) PEND_FLUSH(); sMaxLevel = max_level; }
-void gfx_scegu_set_ui_mode(bool on) { PEND_FLUSH();
+void gfx_scegu_set_cull_mode(uint32_t cull) { PEND_ONLY(); (void)cull; /* GE-only API; winding cull lives in gfx_sp_tri1 */ }
+void gfx_scegu_set_texfunc_add(bool on) { PEND_ONLY(); sTexAdd = on; }
+void gfx_scegu_reset_texfunc_add(void) { PEND_ONLY(); sTexAdd = false; }
+void gfx_scegu_set_force_in(bool on) { PEND_ONLY(); sForceIn = on; }
+void gfx_scegu_set_n64_filter(bool on, bool tex_lod) { PEND_ONLY(); sN64Filter = on; sTexLod = tex_lod; }
+void gfx_scegu_set_lod_level(int max_level) { if (max_level != sMaxLevel) PEND_ONLY(); sMaxLevel = max_level; }
+void gfx_scegu_set_ui_mode(bool on) { PEND_ONLY();
     sUiMode = on;
     if (gfx_soft_hud_box < 0) { const char *e = getenv(HH_ENV("HUDFILTER")); gfx_soft_hud_box = !(e && e[0] == '0'); }
 }
@@ -8883,7 +8990,7 @@ void gfx_soft_draw_bg(const void *img, int img_w, int img_h, int fmt, const uint
     sNatDirty = true;
     PROF_END(PROF_R2D);
 }
-void gfx_scegu_set_tex_lerp(bool on, uint8_t r, uint8_t g, uint8_t b) { PEND_FLUSH(); sTexLerp = on; sLerpR = r; sLerpG = g; sLerpB = b; }
+void gfx_scegu_set_tex_lerp(bool on, uint8_t r, uint8_t g, uint8_t b) { PEND_ONLY(); sTexLerp = on; sLerpR = r; sLerpG = g; sLerpB = b; }
 
 /* Half-resolution sky. OoT draws the skybox first, over the whole screen, and
  * the world then covers most of it: ~57k of the frame's ~190k 3D pixels in
@@ -9283,8 +9390,8 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
     }
     return true;
 }
-void gfx_scegu_sync_pending(void) { PEND_FLUSH(); }
-void gfx_scegu_upload_texture(const uint8_t *buf, int w, int h, unsigned int type) { PEND_FLUSH(); gfx_soft_upload_texture(buf, w, h, type); }
+void gfx_scegu_sync_pending(void) { PEND_ONLY(); }
+void gfx_scegu_upload_texture(const uint8_t *buf, int w, int h, unsigned int type) { PEND_ONLY(); gfx_soft_upload_texture(buf, w, h, type); }
 int  gfx_vram_space_available(void) { return 1; }
 
 int  texman_usage_percent(void) { return (int)(sArenaUsed * 100 / TEXARENA_SZ); }
@@ -9297,7 +9404,7 @@ int  texman_can_hold(unsigned int num, unsigned int bytes) {
     if (gfx_soft_mips) need += need / 3u;
     return sArenaUsed + need <= TEXARENA_SZ;
 }
-void texman_bind_tex(unsigned int num) { PEND_FLUSH(); sBoundTex[sTexUploadTile] = num; }
+void texman_bind_tex(unsigned int num) { PEND_ONLY(); sBoundTex[sTexUploadTile] = num; }
 /* The cache reset (gfx_texture_cache_reset). Ids restart at 1, so the bound ids and everything keyed by
  * an id (the alpha-row table, the tile-1 samples: id + generation) must not match the new textures that
  * take them: the bindings are dropped and every generation moves on (round 20; gfx_cache_epoch). */
@@ -9316,6 +9423,9 @@ void texman_clear(void) { PEND_FLUSH();
  * while the game builds the next display list). The stub here was why the
  * transition wipe drew see-through and the Jumbotrons were blank. */
 void port_fb_copy_request(int x, int y, int w, int h, uint16_t *target) {
+#if defined(HH_PQ)
+    pq_drain();
+#endif
     def_resolve_all();
     /* Always read the NATIVE (presented, composited) target -- the internal
      * 3D buffer is cleared once composited and may be a different size. */
@@ -9363,6 +9473,306 @@ void gfx_soft_dump_ppm(const char *path) { PEND_FLUSH();
  * ~300 a frame, all on the game thread before. The same triangles in the same order with the same state: the same
  * pixels. Only 3D, depth-tested or blended draws outside the deferred-background and sky paths (those keep their
  * per-draw handling). BK_SPLIT=old: every draw at once, as before. */
+#if defined(HH_PQ)
+static bool sHoldPq SAVESTATE_EXCLUDE; /* the held triangles are in the queue's vertices */
+/* ------------------------------------------------------------------------------------------------ the picture queue ---
+ * PW64_PQ (from the Doom 64 port, D64_PQ; first the Wave Race 64 port's). The scenery is a few hundred to a thousand
+ * triangles a picture in small batches, one texture each. The batch split above shares each batch as it comes: the second core waited through the display
+ * list and the vertices, and at every batch one core waited for the other. Here the batches are kept, each with the state it
+ * was given (pq_push), and drawn by rows. The second core starts at once on the lower half, a batch behind the game thread,
+ * which goes on with the display list; whenever it has caught up it takes PQ_STEP more rows (their batches so far, then all
+ * of its rows on). When something needs the picture (pq_drain: the 2D phase, the picture's end, a change of a texture in
+ * use) the game thread draws the rows that are left, and the core that is done first gets, at the other's next batch, the
+ * half of the rows (by the work left in them) it still has to do. Every row's pixels are drawn by the same code from the same
+ * values in the same order as before, whichever core does it (raster_tri with a y scissor, as the batch split has it): the
+ * same picture to the bit.
+ * PW64_PQ=0: the batch split. */
+#define PQ_CMDS 1024
+#define PQ_VTX (3 * 6144)
+typedef struct {
+    RastState st;
+    uint32_t tex0, tex1, fill;
+    const AlphaRows *arows;
+    bool has_tex;
+    SoftTex tex;                /* its texture as it was: the same texels can be drawn repeated and clamped in one picture */
+    int v0, n;
+    short y0, y1;               /* the rows its triangles touch */
+    float cost;                 /* about its work on each of them (pixels, and the set-up) */
+    bool clear;                 /* the target's rows to fill, no triangles */
+} PqCmd;
+static PqCmd *sPqCmd SAVESTATE_EXCLUDE;      /* PQ_CMDS batches */
+static SoftVtx *sPqVtx SAVESTATE_EXCLUDE;    /* PQ_VTX of them */
+static int sPqW SAVESTATE_EXCLUDE, sPqV SAVESTATE_EXCLUDE;      /* the game thread's: batches and vertices in */
+static volatile int sPqN SAVESTATE_EXCLUDE;                     /* batches the second core may draw */
+static volatile int sPqEnd SAVESTATE_EXCLUDE;                   /* no more come */
+static volatile int sPqTop SAVESTATE_EXCLUDE;                   /* the rows above it are nobody's yet; 0 = none left */
+static int sPqFirst SAVESTATE_EXCLUDE;                          /* the second core's first row (sPqTop may be taken before it starts) */
+/* the end: index 0 the game thread, 1 the second core */
+static volatile int sPqIdle[2] SAVESTATE_EXCLUDE;               /* done with its rows */
+static volatile int sPqAsk[2] SAVESTATE_EXCLUDE;                /* asked for rows: 1 the question, 2 the answer in sPqGive */
+static struct { int lo, hi, i; bool dw; } sPqGive[2] SAVESTATE_EXCLUDE;
+#define PQ_STEP 24
+static struct { uint32_t *fb; uint16_t *zb; int w, h; bool dw; } sPqT SAVESTATE_EXCLUDE; /* the target; depth written before */
+static uint32_t sPqStarve SAVESTATE_EXCLUDE, sPqTook SAVESTATE_EXCLUDE, sPqWpx SAVESTATE_EXCLUDE; /* the second core's (read after its job): time without a batch, strips, pixels */
+static uint32_t sPqGave SAVESTATE_EXCLUDE;
+static __thread uint32_t tlPqGiven; /* times it gave rows away */
+static uint32_t sPqAway SAVESTATE_EXCLUDE; /* the audio's turns inside a drain, out of the drawing's time */
+static uint32_t sPqSkipN SAVESTATE_EXCLUDE, sPqSkipPx SAVESTATE_EXCLUDE;
+unsigned gfx_soft_pq_n SAVESTATE_EXCLUDE, gfx_soft_pq_wait SAVESTATE_EXCLUDE, gfx_soft_pq_starve SAVESTATE_EXCLUDE, gfx_soft_pq_strip SAVESTATE_EXCLUDE,
+         gfx_soft_pq_row SAVESTATE_EXCLUDE, gfx_soft_pq_cmds SAVESTATE_EXCLUDE, gfx_soft_pq_gave SAVESTATE_EXCLUDE; /* hh_gfx.c's QUEUE line reads and clears them */
+extern int gfx_soft_holdlog, gfx_soft_census_on;
+static int sPqOn SAVESTATE_EXCLUDE = -1;
+static bool pq_ready(void) {
+    if (sPqOn < 0) {
+        const char *e = getenv("PW64_PQ"), *h = getenv("PW64_HALFSKY"), *o = getenv("PW64_SPLIT");
+        sPqOn = !(e && e[0] == '0') && !(h && h[0] > '0') && !(o && strcmp(o, "old") == 0) && !getenv("PW64_PICK") && !getenv("PW64_PXCENSUS");
+        if (sPqOn) {
+            sPqCmd = (PqCmd *)malloc(PQ_CMDS * sizeof(PqCmd)); sPqVtx = (SoftVtx *)malloc(PQ_VTX * sizeof(SoftVtx));
+            sPqOn = sPqCmd && sPqVtx;
+        }
+    }
+    return sPqOn && sPhase3D && sUnified && !sSkyPass && !gfx_soft_stencil && gfx_trace_frames <= 0 && !gfx_soft_holdlog && miyoo_worker_ready();
+}
+static void pq_batch(const PqCmd *c) {
+    const SoftVtx *v = &sPqVtx[c->v0];
+    const int n = c->n;
+    bool cover = false;
+    if (c->clear) {
+        const int a = tlRowLo, b = tlRowHi < sH ? tlRowHi : sH;
+        if (b > a) fill32(sFB + a * sW, c->fill, (b - a) * sW);
+        return;
+    }
+    if (c->y0 >= tlRowHi || c->y1 <= tlRowLo) { /* nothing of it here; its depth counts (tj_mark_batch, def_record) */
+        if (c->st.depth_test && c->st.depth_mask) gfx_soft_depth_written = true;
+        return;
+    }
+    rs_load(&c->st);
+    sBoundTex[0] = c->tex0; sBoundTex[1] = c->tex1;
+    tlSplit->arows = c->arows;
+    sTexOverride = c->has_tex ? &c->tex : NULL;
+    if (gfx_soft_defer) { /* as gfx_soft_draw_triangles_now */
+        if (!sUseAlpha && !sDepthTest && !sDepthMask && def_record(v, (size_t)n)) { sTexOverride = NULL; return; }
+        if (sDefN) {
+            if (sUseAlpha) { def_resolve_batch(v, (size_t)n); sTexOverride = c->has_tex ? &c->tex : NULL; }
+            else cover = sFB == sDefFB;
+        }
+    }
+    if (cover) sDefOp = DEF_OP_COVER;
+    tj_mark_batch(v, (size_t)n, 0);
+    if (sDepthTest && sDepthMask) gfx_soft_depth_written = true;
+    const float lo = (float)tlRowLo - 1.0f, hi = (float)tlRowHi + 1.0f;
+    for (int i = 0; i < n; i++, v += 3) {
+        if ((v[0].y < lo && v[1].y < lo && v[2].y < lo) || (v[0].y > hi && v[1].y > hi && v[2].y > hi)) continue;
+        const int px = raster_tri(&v[0], &v[1], &v[2], true);
+        if (px > 0) tlPqPx += (uint32_t)px;
+        if (tlPq == 1 && (sPollWork += (uint32_t)(px > 0 ? px : 0) + 64u) >= 8192u && hh_rsp_poll != NULL) { sPollWork = 0; sPqAway += hh_rsp_poll(); }
+    }
+    sDefOp = DEF_OP_NONE; sTexOverride = NULL;
+}
+static void pq_band_begin(int lo, int hi) {
+    sFB = sPqT.fb; sZB = sPqT.zb; sW = sPqT.w; sH = sPqT.h;
+    gfx_soft_depth_written = sPqT.dw;
+    sDefRest = 0; sDefOp = DEF_OP_NONE; sTexOverride = NULL;
+    tlRowLo = lo; tlRowHi = hi;
+}
+static void pq_band_end(void) { def_resolve_all(); }
+/* the row that halves the work of the batches i..n-1 in the rows lo..hi-1; -1 = too little to share */
+static int pq_half(int i, int n, int lo, int hi) {
+    float w[32], sum = 0.0f, half = 0.0f;
+    const int step = (hi - lo + 31) / 32;
+    if (hi - lo < 8) return -1;
+    memset(w, 0, sizeof w);
+    for (; i < n; i++) {
+        const PqCmd *const c = &sPqCmd[i];
+        int a = c->y0 > lo ? c->y0 : lo, b = c->y1 < hi ? c->y1 : hi;
+        if (c->clear || a >= b) continue;
+        a = (a - lo) / step; b = (b - 1 - lo) / step;
+        for (; a <= b; a++) w[a] += c->cost;
+    }
+    for (int k = 0; k < 32; k++) sum += w[k];
+    if (sum * (float)step < 3000.0f) return -1;
+    for (int k = 0; k < 32; k++) {
+        half += w[k];
+        if (half * 2.0f >= sum) { const int m = lo + (k + 1) * step; return m < hi ? m : hi - 1; }
+    }
+    return -1;
+}
+/* the batches i.. of the rows lo..hi-1 to the end, as far as this core keeps them */
+static void pq_range(int me, int lo, int hi, int i) {
+    const int n = __atomic_load_n(&sPqN, __ATOMIC_ACQUIRE); /* (no more come) */
+    tlRowLo = lo; tlRowHi = hi;
+    while (i < n) {
+        if (__atomic_load_n(&sPqAsk[me], __ATOMIC_ACQUIRE) == 1) {
+            const int m = pq_half(i, n, tlRowLo, tlRowHi);
+            if (m > 0) {
+                def_resolve_all(); /* of all its rows, before some go */
+                sPqGive[me].lo = tlRowLo; sPqGive[me].hi = m; sPqGive[me].i = i; sPqGive[me].dw = gfx_soft_depth_written;
+                tlRowLo = m;
+                __atomic_store_n(&sPqIdle[me ^ 1], 0, __ATOMIC_RELEASE);
+                __atomic_store_n(&sPqAsk[me], 2, __ATOMIC_RELEASE);
+                tlPqGiven++;
+            }
+        }
+        pq_batch(&sPqCmd[i++]);
+    }
+    pq_band_end();
+}
+/* this core's rows are done: the half of what the other still has, until it has nothing to share */
+static __attribute__((noinline)) bool pq_ask(int me) {
+    const int o = me ^ 1;
+    unsigned n = 0;
+    __atomic_store_n(&sPqIdle[me], 1, __ATOMIC_RELEASE);
+    __atomic_store_n(&sPqAsk[o], 1, __ATOMIC_RELEASE);
+    for (;;) {
+        const bool idle = __atomic_load_n(&sPqIdle[o], __ATOMIC_ACQUIRE) != 0; /* read first: an answer before it is then seen */
+        if (__atomic_load_n(&sPqAsk[o], __ATOMIC_ACQUIRE) == 2) break;
+        if (idle) return false;
+        split_relax();
+        if ((++n & 127u) == 0) sched_yield();
+    }
+    pq_band_begin(sPqGive[o].lo, sPqGive[o].hi);
+    gfx_soft_depth_written = sPqGive[o].dw;
+    return true;
+}
+static void pq_finish(int me) { while (pq_ask(me)) pq_range(me, tlRowLo, tlRowHi, sPqGive[me ^ 1].i); }
+/* the second core waits for a batch after the first i: how many there are, 0 when no more come, -1 when there are rows to
+ * take meanwhile (a function of its own, so that a profile tells the wait from the work) */
+static __attribute__((noinline)) int pq_next(int i, uint32_t *starve) {
+    uint32_t t0 = 0;
+    unsigned n = 0;
+    for (;;) {
+        const bool end = __atomic_load_n(&sPqEnd, __ATOMIC_ACQUIRE) != 0; /* read first: what came before it is then seen */
+        const int have = __atomic_load_n(&sPqN, __ATOMIC_ACQUIRE);
+        if (i < have || end) { if (t0) *starve += port_time_us() - t0; return i < have ? have : 0; }
+        if (n >= 64 && __atomic_load_n(&sPqTop, __ATOMIC_RELAXED) > 0) { if (t0) *starve += port_time_us() - t0; return -1; }
+        if (!t0) t0 = port_time_us() | 1u;
+        split_relax();
+        if ((++n & 127u) == 0) sched_yield(); /* the present thread may want this core */
+    }
+}
+static void pq_worker(void *unused) {
+    SplitJob job;
+    int i = 0, have, lo = sPqFirst;
+    uint32_t starve = 0, took = 0;
+    (void)unused;
+    memset(&job, 0, sizeof job);
+    tlSplit = &job; tlPq = 2; tlPqPx = 0; tlPqGiven = 0;
+    pq_band_begin(lo, sPqT.h);
+    while ((have = pq_next(i, &starve)) != 0) {
+        if (have < 0) { /* caught up: more rows */
+            int t = lo;
+            const int l = lo > PQ_STEP + PQ_STEP / 2 ? lo - PQ_STEP : 0;
+            if (!__atomic_compare_exchange_n(&sPqTop, &t, l, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) continue; /* (the game thread took them) */
+            def_resolve_all();
+            pq_band_begin(l, lo);
+            for (int k = 0; k < i; k++) pq_batch(&sPqCmd[k]);
+            pq_band_end();
+            lo = l; tlRowLo = lo; tlRowHi = sPqT.h; /* the depth-written flag is the same: of the same batches */
+            took++;
+            continue;
+        }
+        while (i < have && !__atomic_load_n(&sPqEnd, __ATOMIC_RELAXED)) pq_batch(&sPqCmd[i++]);
+        if (i < have) break; /* the end: pq_range shares the rest */
+    }
+    while (!__atomic_load_n(&sPqEnd, __ATOMIC_ACQUIRE)) split_relax();
+    pq_range(1, lo, sPqT.h, i);
+    pq_finish(1);
+    sPqStarve = starve; sPqTook = took; sPqGave = tlPqGiven; sPqWpx = tlPqPx; sPqSkipN = job.skip_spans; sPqSkipPx = job.skip_px;
+    tlRowLo = 0; tlRowHi = 0x7fffffff;
+    tlSplit = NULL; tlPq = 0;
+}
+/* the held triangles (at the queue's end) as a batch with the state they were given */
+static void pq_push(int n) {
+    PqCmd *c;
+    const AlphaRows *rows = NULL;
+    if (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])) {
+        const uint32_t id = sBoundTex[0];
+        const SoftVtx *const held = &sPqVtx[sPqV];
+        if (id < MAX_TEXTURES && sUseAlpha && sCurShader->a_tex && sTex[id].valid) {
+            rows = alpha_rows(id, &sTex[id]); /* may draw the queue first, to take the place of a table in use */
+            if (sPqW == 0 && held != sPqVtx) memmove(sPqVtx, held, (size_t)n * 3 * sizeof *held);
+            if (rows) sARowsUse[rows - sARows] = sPqEpoch;
+        }
+        for (int i = 0; i < 2; i++) if (sBoundTex[i] < MAX_TEXTURES) sTexUse[sBoundTex[i]] = sPqEpoch;
+    }
+    if (sPqW == 0) { /* the first: the target, and the second core starts */
+        if (gfx_soft_defer < 0) { const char *e = getenv("PW64_DEFER"); gfx_soft_defer = !(e && e[0] == '0'); }
+        if (sCmNoZ < 0) sCmNoZ = !(getenv("PW64_CMNOZ") && getenv("PW64_CMNOZ")[0] == '0');
+        def_resolve_all();
+        if (!def_buffers()) gfx_soft_defer = 0;
+        sPqT.fb = sFB; sPqT.zb = sZB; sPqT.w = sW; sPqT.h = sH; sPqT.dw = gfx_soft_depth_written;
+        sPqTop = sPqFirst = sH / 2; sPqEnd = 0; sPqN = 0;
+        sPqIdle[0] = sPqIdle[1] = 0; sPqAsk[0] = sPqAsk[1] = 0;
+        split_stop();
+        miyoo_worker_run(pq_worker, NULL);
+    }
+    if (sNatStale && sFB == sNatFB) { /* the picture's clear, by rows too */
+        c = &sPqCmd[sPqW++];
+        memset(c, 0, sizeof *c);
+        c->clear = true; c->fill = sNatFill;
+        sNatStale = false;
+    }
+    c = &sPqCmd[sPqW++];
+    rs_save(&c->st);
+    c->tex0 = sBoundTex[0]; c->tex1 = sBoundTex[1];
+    c->clear = false;
+    c->v0 = sPqV; c->n = n;
+    c->arows = rows;
+    c->has_tex = sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1]);
+    if (c->has_tex) c->tex = sTex[sBoundTex[0]];
+    {
+        const SoftVtx *v = &sPqVtx[sPqV];
+        float a = 1e9f, b = -1e9f, px = 0.0f; bool nan = false;
+        for (int i = 0; i < n * 3; i++) { const float y = v[i].y; if (y < a) a = y; if (y > b) b = y; if (y != y) nan = true; }
+        for (int i = 0; i < n * 3; i += 3) px += fabsf((v[i + 1].x - v[i].x) * (v[i + 2].y - v[i].y) - (v[i + 2].x - v[i].x) * (v[i + 1].y - v[i].y));
+        px *= 0.5f; if (!(px < (float)(sW * sH))) px = (float)(sW * sH);
+        if (nan) { a = 0.0f; b = 1e4f; }
+        c->y0 = (short)(a < 1.0f ? 0 : a > 10000.0f ? 10000 : (int)a - 1);
+        c->y1 = (short)(b < 0.0f ? 0 : b > 10000.0f ? 10000 : (int)b + 2);
+        c->cost = c->y1 > c->y0 ? (px + 60.0f * (float)n) / (float)(c->y1 - c->y0) : 0.0f;
+    }
+    gfx_soft_tris += (uint32_t)n;
+    sPqV += n * 3;
+    __atomic_store_n(&sPqN, sPqW, __ATOMIC_RELEASE);
+}
+/* everything kept is drawn: both cores on it */
+static void pq_drain(void) {
+    SplitJob job;
+    RastState st;
+    uint32_t t0, tw, b0, b1;
+    bool dw = sPqT.dw;
+    if (sPqW == 0 || tlPq) return;
+    t0 = port_time_us();
+    sPqAway = 0;
+    rs_save(&st); b0 = sBoundTex[0]; b1 = sBoundTex[1];
+    SplitJob *const sp = tlSplit;
+    memset(&job, 0, sizeof job);
+    __atomic_store_n(&sPqEnd, 1, __ATOMIC_RELEASE);
+    tlSplit = &job; tlPq = 1; tlPqPx = 0;
+    tlPqGiven = 0;
+    {
+        const int top = __atomic_exchange_n(&sPqTop, 0, __ATOMIC_ACQ_REL);
+        if (top > 0) { pq_band_begin(0, top); pq_range(0, 0, top, 0); }
+        gfx_soft_pq_row += (unsigned)top;
+    }
+    tw = port_time_us();
+    pq_finish(0);
+    miyoo_worker_wait();
+    tw = port_time_us() - tw;
+    tlSplit = sp; tlPq = 0; tlRowLo = 0; tlRowHi = 0x7fffffff;
+    sFB = sPqT.fb; sZB = sPqT.zb; sW = sPqT.w; sH = sPqT.h;
+    rs_load(&st); sBoundTex[0] = b0; sBoundTex[1] = b1; sTexOverride = NULL;
+    for (int i = 0; i < sPqW && !dw; i++) dw = !sPqCmd[i].clear && sPqCmd[i].st.depth_test && sPqCmd[i].st.depth_mask;
+    gfx_soft_depth_written = dw;
+    gfx_soft_span_px += tlPqPx + sPqWpx; gfx_soft_split_wpx += sPqWpx;
+    gfx_soft_spanskip_spans += job.skip_spans + sPqSkipN; gfx_soft_spanskip_px += job.skip_px + sPqSkipPx;
+    gfx_soft_pq_n++; gfx_soft_pq_wait += tw; gfx_soft_pq_starve += sPqStarve; gfx_soft_pq_strip += sPqTook; gfx_soft_pq_gave += sPqGave + tlPqGiven; gfx_soft_pq_cmds += (unsigned)sPqW;
+    if (sHoldPq && sHoldN > 0 && sPqV > 0) memmove(sPqVtx, &sPqVtx[sPqV], (size_t)sHoldN * 3 * sizeof *sPqVtx); /* (held, not in the queue yet) */
+    sPqW = sPqV = 0; sPqN = 0;
+    sPqEpoch++;
+    PORT_PROF_ADD(PROF_R3D, port_time_us() - t0 - sPqAway);
+}
+#endif
 static SoftVtx sHold[512 * 3] SAVESTATE_EXCLUDE;
 static int sHoldOn SAVESTATE_EXCLUDE = -1;
 unsigned gfx_soft_pend_draws SAVESTATE_EXCLUDE, gfx_soft_pend_batches SAVESTATE_EXCLUDE;
@@ -9376,17 +9786,35 @@ static void pend_flush_at(const char *f) {
 }
 static void pend_flush(void) {
     if (sHoldN == 0) return;
+    /* gfx_flush sets the shadow mode for the new batch before that batch's state calls flush this older one: held draws
+     * are never shadows (gfx_soft_draw_triangles), so they are drawn as what they are. The pilot's arms and the clouds
+     * were left out of single pictures before (since 1.6.1). PW64_HOLDSTEN=0: as before. */
+    static int hs SAVESTATE_EXCLUDE = -1;
+    if (hs < 0) { const char *e = getenv(HH_ENV("HOLDSTEN")); hs = !(e && e[0] == '0'); }
+    const int sten = gfx_soft_stencil;
+    if (hs) gfx_soft_stencil = 0;
     const int n = sHoldN;
     sHoldN = 0;
+#if defined(HH_PQ)
+    if (sHoldPq) {
+        sHoldPq = false;
+        gfx_soft_pend_batches++;
+        pq_push(n);
+        gfx_soft_stencil = sten;
+        if (sUnloadPend) { sUnloadPend = false; sCurShader = NULL; }
+        return;
+    }
+#endif
     gfx_soft_pend_batches++;
     gfx_soft_draw_triangles_now((float *)sHold, (size_t)n * sizeof(SoftVtx) / sizeof(float) * 3, (size_t)n);
+    gfx_soft_stencil = sten;
     if (sUnloadPend) { sUnloadPend = false; sCurShader = NULL; } /* the unload the held draws came before */
 }
 static void gfx_soft_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t num_tris) {
     if (gfx_soft_stencil) { /* PW64 shadow passes: never held; held draws go first, as normal draws */
         const int m = gfx_soft_stencil;
         gfx_soft_stencil = 0;
-        pend_flush();
+        PEND_FLUSH();
         gfx_soft_stencil = m;
         gfx_soft_draw_triangles_now(buf_vbo, buf_vbo_len, num_tris);
         return;
@@ -9398,6 +9826,22 @@ static void gfx_soft_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t 
                       (sUseAlpha || sDepthTest || sDepthMask) && num_tris > 0 && num_tris < 512;
 #else
     const bool hold = false;
+#endif
+#if defined(HH_PQ)
+    if (pq_ready()) { /* into the queue's own vertices: consecutive ones of the same state are one batch */
+        const bool together = (sUseAlpha || sDepthTest || sDepthMask) && num_tris < 512;
+        if (num_tris == 0) return;
+        if (sHoldN && (!sHoldPq || !together || sHoldN + (int)num_tris > 512)) pend_flush();
+        if (sPqV + (sHoldN + (int)num_tris) * 3 > PQ_VTX || sPqW >= PQ_CMDS - 2) PEND_FLUSH();
+        if ((int)num_tris * 3 <= PQ_VTX) {
+            memcpy(&sPqVtx[sPqV + sHoldN * 3], buf_vbo, num_tris * 3 * sizeof(SoftVtx));
+            sHoldPq = true;
+            sHoldN += (int)num_tris;
+            gfx_soft_pend_draws++;
+            if (!together) pend_flush();
+            return;
+        }
+    } else if (sPqW || sHoldPq) PEND_FLUSH();
 #endif
     if (gfx_soft_holdlog) port_log_always("HOLD draw %d %s a%d dt%d dm%d 3d%d sky%d tex%u sh%p\n", (int)num_tris, hold ? "held" : "now", sUseAlpha, sDepthTest, sDepthMask, sPhase3D, sSkyPass, (unsigned)sBoundTex[0], (void *)sCurShader);
     if (!hold) { PEND_FLUSH(); gfx_soft_draw_triangles_now(buf_vbo, buf_vbo_len, num_tris); return; }
