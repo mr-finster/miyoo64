@@ -436,6 +436,13 @@ void hh_host_retrace(int main_wait_now) {
                  sPerfWork / 1000.0 / sPerfN, (port_perf_gfx_us - sPerfGfx0) / 1000.0 / sPerfN,
                  (port_perf_audio_us - sPerfAud0) / 1000.0 / sPerfN, sPerfN * 1e6 / (el ? el : 1), (unsigned) port_frame,
                  (unsigned) port_audio_out_underruns);
+        { /* for how many refreshes of the panel the pictures stayed up (hh_lead.h) */
+            extern unsigned hh_shown[4];
+            static unsigned sSh[4];
+            port_log("SHOWN refreshes 1: %u, 2: %u, 3: %u, more: %u\n", hh_shown[0] - sSh[0], hh_shown[1] - sSh[1],
+                     hh_shown[2] - sSh[2], hh_shown[3] - sSh[3]);
+            memcpy(sSh, hh_shown, sizeof sSh);
+        }
         sPerfAud0 = port_perf_audio_us;
         port_audio_out_underruns = 0;
         sPerfN = 0;
@@ -444,9 +451,11 @@ void hh_host_retrace(int main_wait_now) {
         sPerfT0 = now0;
     }
     if (!sNoPace) { /* HM64_HZ: sleep the part over 12 ms (the Mini's sleeps last a kernel tick), yield the rest */
+        extern int port_video_lead(uint32_t step_us);
         port_loop_stage = PORT_STAGE_SLEEP;
-        sNext += sStepUs;
-        for (;;) {
+        const int led = port_video_lead(sStepUs); /* HM64_PANEL: the panel's clock (port_sdl.c) */
+        sNext = led ? port_time_us() : sNext + sStepUs;
+        while (!led) {
             const int32_t ahead = (int32_t) (sNext - port_time_us());
             if (ahead <= 0) { if (ahead < -100000) sNext = port_time_us(); break; }
             if (ahead > 12000) usleep((useconds_t) (ahead - 12000));
