@@ -526,6 +526,16 @@ static const float NDCPlane[6][4] =
 	                            // -0.97 w for the PSP GE; the SM64 port 5cd6699)
 };
 
+/* Shading is stepped on screen, so which corner a clipped polygon is fanned from shows in it (Pokemon Snap's lava, river
+ * banks and craters, big triangles that reach behind the camera: patches lighter or darker than the N64's). F3DEX2's
+ * clipper (text 0x270) cuts at w, the far plane, +y, +x, -y, -x in that order, starts each pass on the edge from the last
+ * corner to the first, and fans the result around its last corner. SNAP_CLIPFAN=0: the kit's order and first corner. */
+static int gfx_clipfan SAVESTATE_EXCLUDE = -1;
+static inline int gfx_clipfan_on(void) {
+    if (gfx_clipfan < 0) { const char *e = getenv("SNAP_CLIPFAN"); gfx_clipfan = !(e && e[0] == '0'); }
+    return gfx_clipfan;
+}
+
 static uint32_t clipToHyperPlane( struct LoadedVertex *dest, const struct LoadedVertex *source, uint32_t inCount, const float plane[4] )
 {
 	uint32_t outCount;
@@ -538,14 +548,16 @@ static uint32_t clipToHyperPlane( struct LoadedVertex *dest, const struct Loaded
 	float bDotPlane;
     float temp_vec[4];
 
+	const uint32_t first = gfx_clipfan_on() ? 0 : 1;
+
 	out = dest;
 	outCount = 0;
-	b = source;
+	b = first ? source : &source[inCount ? inCount - 1 : 0];
 	bDotPlane = vec4_dot(&b->_x, plane);
     size_t i;
 
 #define EPSILON 0.00000001
-	for(i = 1; i < inCount + 1; ++i)
+	for(i = first; i < inCount + first; ++i)
 	{
 		a = &source[i%inCount];
 		aDotPlane = vec4_dot(&a->_x, plane);
@@ -633,10 +645,11 @@ static uint32_t clipToNearW( struct LoadedVertex *dest, const struct LoadedVerte
 {
 	uint32_t outCount = 0;
 	struct LoadedVertex *out = dest;
-	const struct LoadedVertex *a, *b = source;
+	const uint32_t first = gfx_clipfan_on() ? 0 : 1;
+	const struct LoadedVertex *a, *b = first ? source : &source[inCount ? inCount - 1 : 0];
 	float aOut, bOut = W_MIN - b->_w;   // > 0 == outside (too near/behind)
 	size_t i;
-	for (i = 1; i < inCount + 1; ++i) {
+	for (i = first; i < inCount + first; ++i) {
 		a = &source[i % inCount];
 		aOut = W_MIN - a->_w;
 		if (aOut <= EPSILON) {                 // a inside
@@ -689,6 +702,17 @@ uint32_t clip_to_frustum( struct LoadedVertex * v0, struct LoadedVertex * v1, ui
 	if (gfx_clipedges_mode() == 2) {	// the RSP's guard band (R33)
 		const float r = gfx_clip_ratio;
 		const float gp[4][4] = { { 1.f, 0.f, 0.f, -r }, { -1.f, 0.f, 0.f, -r }, { 0.f, 1.f, 0.f, -r }, { 0.f, -1.f, 0.f, -r } };
+		if (gfx_clipfan_on()) {
+			CLIP_PASS( clipToHyperPlane( dst, src, vOut, NDCPlane[0] ) );
+			CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[2] ) );
+			CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[0] ) );
+			CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[3] ) );
+			CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[1] ) );
+			if (gfx_nearclip_on())
+				CLIP_PASS( clipToHyperPlane( dst, src, vOut, NDCPlane[5] ) );
+			*result = src;
+			return vOut;
+		}
 		CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[0] ) );
 		CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[1] ) );
 		CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[2] ) );
@@ -857,6 +881,13 @@ void gfx_clip_single_vert( struct LoadedVertex *p_p_vertices, size_t *p_num_vert
     // Retesselate.  out <= 10 (3 verts + 7 clip planes), so this emits at most
     // 3*(10-2)=24 vertices; cap defensively at the caller's buffer size (32) so a
     // miscount can never overflow _clipped_vertices/ptr_clipped_vertices again.
+    if (gfx_clipfan_on()) {
+        for (uint32_t j = 0; j + 3 <= out && clipped_vertices_num + 3 <= 32; ++j) {
+            p_p_vertices[clipped_vertices_num++] = res[j];
+            p_p_vertices[clipped_vertices_num++] = res[j + 1];
+            p_p_vertices[clipped_vertices_num++] = res[out - 1];
+        }
+    } else
     for( uint32_t j = 0; j <= out - 3 && clipped_vertices_num + 3 <= 32; ++j )
     {
         p_p_vertices[clipped_vertices_num++] = ( res[ 0 ] );
