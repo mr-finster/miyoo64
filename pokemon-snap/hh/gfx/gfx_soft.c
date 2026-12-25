@@ -7288,6 +7288,75 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
     }
     return true;
 }
+/* gfx_blend_tiles' two-tile blend with mirrored images or a tile 1 finer than tile 0 (SNAP_BLENDFINE): ks x kt texels for
+ * each of tile 0's, both tiles filtered where the RDP reads them. (s1, t1): tile 1's texel at tile 0's first one, ds1 / dt1
+ * its step. flags: 1 filtered, 2 / 4 tile 1 clamps S / T, 8 / 16 tile 0 does. Each source row is laid out along S once (two
+ * are kept: they come in order), then the rows are mixed. */
+static inline uint32_t fine_mix(uint32_t a, uint32_t b, uint32_t f) { /* a + (b - a) * f / 256, the four channels */
+    const uint32_t g = 256 - f, rb = ((a & 0xff00ffu) * g + (b & 0xff00ffu) * f + 0x800080u) >> 8 & 0xff00ffu;
+    return rb | (((a >> 8 & 0xff00ffu) * g + (b >> 8 & 0xff00ffu) * f + 0x800080u) & 0xff00ff00u);
+}
+#define FINE_MAX 1024
+static struct { uint16_t a[FINE_MAX], b[FINE_MAX], f[FINE_MAX]; uint32_t row[2][FINE_MAX]; int have[2], last; const SoftTex *t; } sFine[2] SAVESTATE_EXCLUDE;
+static void fine_axis(uint16_t *a, uint16_t *b, uint16_t *f, int out, int n, float at, float step, bool filt, bool clamp) {
+    for (int x = 0; x < out; x++, at += step) {
+        const int q = ifloorf(at * 256.0f + (filt ? 0.5f : 0.0f)), i = q >> 8;
+        *a++ = (uint16_t)hh_tap(i, n, (n & (n - 1)) == 0 ? n - 1 : -1, clamp);
+        *b++ = (uint16_t)hh_tap(i + 1, n, (n & (n - 1)) == 0 ? n - 1 : -1, clamp);
+        *f++ = (uint16_t)(filt ? q & 255 : 0);
+    }
+}
+static const uint32_t *fine_row(int k, int y, int w) {
+    const int e = sFine[k].have[0] == y ? 0 : sFine[k].have[1] == y ? 1 : 1 - sFine[k].last;
+    sFine[k].last = e;
+    if (sFine[k].have[e] != y) {
+        const SoftTex *t = sFine[k].t;
+        for (int x = 0; x < w; x++) sFine[k].row[e][x] = fine_mix(texel_at(t->px, t->is16, y * t->w + sFine[k].a[x]), texel_at(t->px, t->is16, y * t->w + sFine[k].b[x]), sFine[k].f[x]);
+        sFine[k].have[e] = y;
+    }
+    return sFine[k].row[e];
+}
+bool gfx_soft_blend_fine(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int ks, int kt, float s1, float t1, float ds1,
+                         float dt1, int rgb_mode, int a_mode, int krgb_src, const uint8_t krgb[3], int ka_src, uint8_t ka, int flags) { PEND_FLUSH();
+    static uint16_t va[2][FINE_MAX], vb[2][FINE_MAX], vf[2][FINE_MAX];
+    if (dst == 0 || dst >= MAX_TEXTURES || id0 >= MAX_TEXTURES || id1 >= MAX_TEXTURES) return false;
+    const SoftTex *tx0 = &sTex[id0], *tx1 = &sTex[id1];
+    W *= ks; H *= kt;
+    if (!tx0->valid || !tx1->valid || W <= 0 || H <= 0 || W > FINE_MAX || H > FINE_MAX || W * H > 256 * 256) return false;
+    uint32_t *out;
+    sTexGen[dst]++;
+    if (sTex[dst].valid && !sTex[dst].is16 && sTex[dst].w == W && sTex[dst].h == H) {
+        out = (uint32_t *)sTex[dst].px;
+    } else {
+        const size_t bytes = ((size_t)W * H * 4 + 15u) & ~(size_t)15;
+        if (sArenaUsed + bytes > TEXARENA_SZ) return false;
+        out = (uint32_t *)&sTexArena[sArenaUsed];
+        sArenaUsed += bytes;
+        sTex[dst].px = out; sTex[dst].is16 = false; sTex[dst].w = W; sTex[dst].h = H; sTex[dst].valid = true;
+    }
+    if (sTex[dst].nlev > 1) { sTex[dst].nlev = 1; sTex[dst].lev[0] = out; }
+    {   /* the middle of the first texel laid out, in tile 0's texels */
+        const float s0 = 0.5f / ks - 0.5f, t0 = 0.5f / kt - 0.5f;
+        const bool filt = flags & 1;
+        const float r = filt ? 0.0f : 0.5f; /* not filtered: the texel the middle is in */
+        fine_axis(sFine[0].a, sFine[0].b, sFine[0].f, W, tx0->w, s0 + r, 1.0f / ks, filt, flags & 8);
+        fine_axis(va[0], vb[0], vf[0], H, tx0->h, t0 + r, 1.0f / kt, filt, flags & 16);
+        fine_axis(sFine[1].a, sFine[1].b, sFine[1].f, W, tx1->w, s1 + s0 * ds1 + r, ds1 / ks, filt, flags & 2);
+        fine_axis(va[1], vb[1], vf[1], H, tx1->h, t1 + t0 * dt1 + r, dt1 / kt, filt, flags & 4);
+    }
+    for (int k = 0; k < 2; k++) { sFine[k].t = k ? tx1 : tx0; sFine[k].have[0] = sFine[k].have[1] = -1; }
+    const bool lerp_k = rgb_mode == 2 && a_mode == 2 && krgb_src == 0 && ka_src == 0 && krgb[0] == ka && krgb[1] == ka && krgb[2] == ka;
+    const uint32_t kf = (uint32_t)ka + (ka >> 7);
+    for (int y = 0; y < H; y++, out += W) {
+        const uint32_t *a0 = fine_row(0, va[0][y], W), *b0 = vf[0][y] ? fine_row(0, vb[0][y], W) : a0;
+        const uint32_t *a1 = fine_row(1, va[1][y], W), *b1 = vf[1][y] ? fine_row(1, vb[1][y], W) : a1;
+        for (int x = 0; x < W; x++) {
+            const uint32_t p0 = fine_mix(a0[x], b0[x], vf[0][y]), p1 = fine_mix(a1[x], b1[x], vf[1][y]);
+            out[x] = lerp_k ? fine_mix(p0, p1, kf) : hh_blend_px(p0, p1, rgb_mode, a_mode, krgb_src, krgb, ka_src, ka);
+        }
+    }
+    return true;
+}
 void gfx_scegu_sync_pending(void) { PEND_ONLY(); }
 void gfx_scegu_upload_texture(const uint8_t *buf, int w, int h, unsigned int type) { PEND_ONLY(); gfx_soft_upload_texture(buf, w, h, type); }
 int  gfx_vram_space_available(void) { return 1; }
