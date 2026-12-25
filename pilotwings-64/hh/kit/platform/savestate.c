@@ -386,10 +386,12 @@ static int save_write(FILE *f, const SsRange *r, int n) {
     return 1;
 }
 
+extern void gfx_savestate_pack(void) __attribute__((weak)); /* the pictures the renderer keeps, into the state's memory */
 static void save_begin(int slot, SaveJob *j) {
     SsRange r[SS_MAX_RANGES];
     const int n = layout(r);
     char name[32]; slot_name(slot, name, sizeof(name));
+    if (gfx_savestate_pack) gfx_savestate_pack();
     memset(j, 0, sizeof(*j));
     snprintf(j->path, sizeof(j->path), "%s", port_save_path(name));
     snprintf(j->tmp, sizeof(j->tmp), "%s.tmp", j->path);

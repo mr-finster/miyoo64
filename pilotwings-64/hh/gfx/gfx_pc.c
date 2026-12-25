@@ -5907,7 +5907,12 @@ static void gfx_dp_fill_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t
                  (unsigned) rdp.other_mode_h);
 #endif
     if (rdp.color_image_address == rdp.z_buf_address) {
-        // Don't clear Z buffer here since we already did it with glClear
+#if defined(PW64)
+        /* (cleared at the picture's start; the game's later clears count too) */
+        extern void gfx_soft_depth_fill(int, int, int, int, int, int);
+        gfx_flush();
+        gfx_soft_depth_fill(ulx >> 2, uly >> 2, lrx >> 2, lry >> 2, SCREEN_WIDTH, SCREEN_HEIGHT);
+#endif
         return;
     }
     uint32_t mode = (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE));
@@ -6625,7 +6630,7 @@ void gfx_savestate_fixup(void) {
     extern void gfx_soft_state_loaded(void) __attribute__((weak));
     if (gfx_soft_state_loaded != NULL) gfx_soft_state_loaded(); /* the renderer's state, from its copy in the save state */
 #if defined(PW64)
-    { extern void gfx_soft_keep_forget(void); gfx_soft_keep_forget(); }
+    { extern void gfx_soft_keep_loaded(void); gfx_soft_keep_loaded(); }
 #endif
     gfx_texture_cache_reset(false);
     gfx_overlay_state_dirty();

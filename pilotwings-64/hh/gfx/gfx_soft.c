@@ -9024,13 +9024,17 @@ static int gfx_soft_keeptwo(void) {
     if (k < 0) { const char *e = getenv(HH_ENV("KEEPTWO")); k = !(e && e[0] == '0'); }
     return k;
 }
-static bool keep_two_start(void) { /* the native target <- the frame before the last */
-    if (!gfx_soft_keeptwo()) return false;
+static bool keep_two_alloc(void) {
     if (sKeepTwoW != sNatW || sKeepTwoH != sNatH || !sKeepTwo[0] || !sKeepTwo[1]) {
         for (int i = 0; i < 2; i++) { free(sKeepTwo[i]); sKeepTwo[i] = calloc((size_t)sNatW * sNatH, 4); }
-        if (!sKeepTwo[0] || !sKeepTwo[1]) { sKeepTwoW = 0; return false; }
+        if (!sKeepTwo[0] || !sKeepTwo[1]) { sKeepTwoW = sKeepTwoH = 0; return false; }
         sKeepTwoW = sNatW; sKeepTwoH = sNatH;
     }
+    return true;
+}
+static bool keep_two_start(void) { /* the native target <- the frame before the last */
+    if (!gfx_soft_keeptwo()) return false;
+    if (!keep_two_alloc()) return false;
     memcpy(sNatFB, sKeepTwo[sKeepTwoN & 1], (size_t)sNatW * sNatH * 4);
     /* the scenes start half way down the first line: the N64 mixes them into it by their coverage, and what a screen
      * before left there goes in half a second. A line half covered is not drawn here, so it starts black. */
@@ -9041,8 +9045,38 @@ static void keep_two_end(void) {
     if (gfx_soft_keepfb() && gfx_soft_keeptwo() && sNatFB && sKeepTwoW == sNatW && sKeepTwoH == sNatH && sKeepTwo[0] && sKeepTwo[1])
         memcpy(sKeepTwo[sKeepTwoN++ & 1], sNatFB, (size_t)sNatW * sNatH * 4);
 }
-void gfx_soft_keep_forget(void) { /* a save state was loaded: the pictures kept are of another place */
-    for (int i = 0; i < 2; i++) if (sKeepTwo[i]) memset(sKeepTwo[i], 0, (size_t)sKeepTwoW * sKeepTwoH * 4);
+/* The two pictures in a save state, 16 bits a pixel, the older one first: the photo album is drawn once and stayed black
+ * after a load. Written only as a state is saved. PW64_KEEPSTATE=0: both start black after a load. */
+#define KEEP_STATE_PX (320 * 240)
+static uint16_t sKeepState[2][KEEP_STATE_PX];
+static int sKeepStateW, sKeepStateH; /* 0: no pictures in this state */
+static bool keep_state_on(void) {
+    static int k SAVESTATE_EXCLUDE = -1;
+    if (k < 0) { const char *e = getenv(HH_ENV("KEEPSTATE")); k = !(e && e[0] == '0'); }
+    return k && gfx_soft_keepfb() && gfx_soft_keeptwo();
+}
+void gfx_savestate_pack(void) { /* savestate.c, before a state is written */
+    const size_t n = (size_t)sKeepTwoW * sKeepTwoH;
+    sKeepStateW = sKeepStateH = 0;
+    if (!keep_state_on() || !sKeepTwo[0] || !sKeepTwo[1] || !n || n > KEEP_STATE_PX) return;
+    for (int i = 0; i < 2; i++) {
+        const uint32_t *s = sKeepTwo[(sKeepTwoN + i) & 1];
+        for (size_t k = 0; k < n; k++) sKeepState[i][k] = (uint16_t)(((s[k] >> 8) & 0xF800u) | ((s[k] >> 5) & 0x07E0u) | ((s[k] >> 3) & 0x001Fu));
+    }
+    sKeepStateW = sKeepTwoW; sKeepStateH = sKeepTwoH;
+}
+void gfx_soft_keep_loaded(void) { /* a save state was loaded: the pictures kept are of another place, the state's take over */
+    const bool have = keep_state_on() && sNatFB && sKeepStateW == sNatW && sKeepStateH == sNatH && keep_two_alloc();
+    for (int i = 0; i < 2; i++) {
+        if (!sKeepTwo[i]) continue;
+        const size_t n = (size_t)sKeepTwoW * sKeepTwoH;
+        if (!have) { memset(sKeepTwo[i], 0, n * 4); continue; }
+        for (size_t k = 0; k < n; k++) {
+            const uint32_t c = sKeepState[i][k], r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
+            sKeepTwo[i][k] = 0xFF000000u | ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) | (b << 3 | b >> 2);
+        }
+    }
+    sKeepTwoN = 0;
 }
 static void keep_snapshot(void) {
     if (gfx_soft_keeptwo()) return;
@@ -9086,6 +9120,29 @@ void gfx_soft_depth_fill(int ulx, int uly, int lrx, int lry, int w, int h) { /* 
     for (int y = y0; y < y1; y++) memset(sNatZB + (size_t)y * sNatW + x0, 0xFF, (size_t)(x1 > x0 ? x1 - x0 : 0) * 2);
 }
 #endif
+#endif
+#if defined(PW64)
+/* The game's own clears of the depth image. The picture's first finds it clear already; a later one is for what is drawn
+ * next with a near plane of its own: the glider and its pilot, seen from behind him or after a crash, whose depths then
+ * mean nothing beside the scenery's, and they went under the snow. The rectangle is in the N64's pixels, inclusive.
+ * PW64_ZCLEAR=0: only the clear at the picture's start. */
+void gfx_soft_depth_fill(int ulx, int uly, int lrx, int lry, int w, int h) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("ZCLEAR")); on = !(e && e[0] == '0'); }
+    if (!on) return;
+    PEND_FLUSH();
+    if (!gfx_soft_depth_written || !sZB || w <= 0 || h <= 0) return;
+    int x0 = ulx * sW / w, x1 = (lrx + 1) * sW / w, y0 = uly * sH / h, y1 = (lry + 1) * sH / h;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > sW) x1 = sW;
+    if (y1 > sH) y1 = sH;
+    if (x1 <= x0 || y1 <= y0) return;
+    def_resolve_all();
+    tj_fill(); /* the scenery's cracks are found by its depth: filled before it goes */
+    if (x0 == 0 && y0 == 0 && x1 == sW && y1 == sH) gfx_soft_depth_written = false;
+    for (int y = y0; y < y1; y++) memset(sZB + (size_t)y * sW + x0, 0xFF, (size_t)(x1 - x0) * 2);
+}
 #endif
 static void gfx_soft_start_frame(void) {
     if (gfx_soft_zoutint < 0) { const char *e = getenv(HH_ENV("ZOUTINT")); gfx_soft_zoutint = !(e && e[0] == '0'); } PEND_FLUSH();
