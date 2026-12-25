@@ -1112,6 +1112,176 @@ static void __attribute__((noinline, cold)) quad_from_hot(const HotSpan *h, uint
 }
 #endif
 int gfx_soft_swar SAVESTATE_EXCLUDE = 1; /* FZX_SWAR=0: the opaque loops one channel at a time (A/B; round 13d) */
+/* FZX_SOA (2026-12-25; default 1, ARM only): hot_span's filtered spans (the track, the walls, the sky, the machines, the
+ * clouds) with eight pixels in lanes at a time, instead of a scalar pass for the texels and one for the colours (about 105
+ * instructions a pixel on the track, some 25 of them the stack's; here about 35). FZX_QUAD's lanes were slower than the
+ * scalar loops on the device because every texel went into its lane by itself; here only plain loads and stores touch
+ * single texels: the byte offsets of blend3's three texels are worked out four at a time and stored, the texels are copied
+ * by ldm / ldr / stm, and vld4 brings eight of each back a channel a register. The same arithmetic:
+ *  - blend3's weights we + wb + wc = 256, so e * we + b * wb + c * wc = (e << 8) + b * wb - e * wb + c * wc - e * wc, in
+ *    u16 (the end is <= 255 * 256; what is between may wrap, the sum does not); wb, wc <= 255 (256 - fv only where
+ *    fu + fv >= 256, so fv >= 1), and that carry is what the wrapped byte sum being below fu says;
+ *  - the shade: q >> 16 fits an s16 (vshrn), clamped to a byte by vqmovun; the sums start + i * step wrap as int32 does;
+ *  - div255(x) = (x + 1 + (x >> 8)) >> 8, x <= 255 * 255, so vsra and a vaddhn; a fog of 0 and an alpha of 255 give the
+ *    colour back, as the scalar's branches do; div255s of a signed product is div255 of its size with the sign put back.
+ * The texels of pixels past the span's end are never fetched (their lanes hold what was there), nor their pixels written.
+ * wrap: 0 inside the texture or repeating (mu, mv the masks, -1 inside), 1 clamped. */
+int gfx_soft_soa SAVESTATE_EXCLUDE = 1; /* FZX_SOA=0: hot_span's scalar passes */
+#ifdef HOT_NEON
+#define SOA_INL static inline __attribute__((always_inline))
+SOA_INL uint8x8_t soa_div255(uint16x8_t x) { return vaddhn_u16(vsraq_n_u16(x, x, 8), vdupq_n_u16(1)); }
+SOA_INL uint8x8_t soa_mix(uint8x8_t a, uint8x8_t b, uint8x8_t f, uint8x8_t nf) { return soa_div255(vmlal_u8(vmull_u8(a, f), b, nf)); }
+SOA_INL uint8x8_t soa_tap3(uint8x8_t e, uint8x8_t b, uint8x8_t c, uint8x8_t wb, uint8x8_t wc) {
+    uint16x8_t s = vshll_n_u8(e, 8);
+    s = vmlal_u8(s, b, wb); s = vmlsl_u8(s, e, wb);
+    s = vmlal_u8(s, c, wc); s = vmlsl_u8(s, e, wc);
+    return vshrn_n_u16(s, 8);
+}
+/* eight texels at the byte offsets off[0..7] of px */
+SOA_INL void soa_copy8(uint32_t *o, const uint32_t *off, const uint8_t *px) {
+    __asm__ volatile("ldmia %[f]!, {r4, r5, r6, r8}\n ldr r4, [%[p], r4]\n ldr r5, [%[p], r5]\n ldr r6, [%[p], r6]\n ldr r8, [%[p], r8]\n"
+                     "stmia %[o]!, {r4, r5, r6, r8}\n"
+                     "ldmia %[f], {r4, r5, r6, r8}\n ldr r4, [%[p], r4]\n ldr r5, [%[p], r5]\n ldr r6, [%[p], r6]\n ldr r8, [%[p], r8]\n"
+                     "stmia %[o], {r4, r5, r6, r8}\n"
+                     : [f] "+r"(off), [o] "+r"(o) : [p] "r"(px) : "r4", "r5", "r6", "r8", "memory");
+}
+SOA_INL uint8x8_t soa_shade(int32x4_t *q, int32x4_t d4) {
+    const int32x4_t q1 = vaddq_s32(*q, d4);
+    const uint8x8_t s = vqmovun_s16(vcombine_s16(vshrn_n_s32(*q, 16), vshrn_n_s32(q1, 16)));
+    *q = vaddq_s32(q1, d4);
+    return s;
+}
+typedef struct { int32_t uf, vf, duf, dvf, q[4] /* r g b a */, dq[4]; } SoaIn;
+SOA_INL void soa_body(const HotSpan *h, uint32_t *dst, int n, int mu, int mv, const SoaIn *a, const int wrap, const bool alpha) {
+    uint32_t off[3][8] __attribute__((aligned(16))), t[3][8] __attribute__((aligned(16)));
+    static const int32_t k0123[4] = { 0, 1, 2, 3 };
+    const int32x4_t K = vld1q_s32(k0123);
+    const uint8_t *const px = (const uint8_t *)h->px;
+    const int tw4 = h->tw * 4;
+    const uint32x4_t row = vdupq_n_u32((uint32_t)tw4), um = vdupq_n_u32((uint32_t)mu << 2), vm = vdupq_n_u32((uint32_t)mv),
+                     rm = vdupq_n_u32(mv < 0 ? 0xFFFFFFFFu : (uint32_t)(mv * tw4));
+    const int32x4_t wm = vdupq_n_s32(h->tw - 1), hm = vdupq_n_s32(h->th - 1);
+    int32x4_t U = vmlaq_n_s32(vdupq_n_s32(a->uf - 0x8000), K, a->duf), V = vmlaq_n_s32(vdupq_n_s32(a->vf - 0x8000), K, a->dvf);
+    const int32x4_t dU = vdupq_n_s32(4 * a->duf), dV = vdupq_n_s32(4 * a->dvf);
+    const int32x4_t q0 = vld1q_s32(a->q), dq = vld1q_s32(a->dq), dq4 = vshlq_n_s32(dq, 2);
+    const int32x2_t ql = vget_low_s32(q0), qh = vget_high_s32(q0), dl = vget_low_s32(dq), dh = vget_high_s32(dq);
+    int32x4_t R = vmlaq_lane_s32(vdupq_lane_s32(ql, 0), K, dl, 0), G = vmlaq_lane_s32(vdupq_lane_s32(ql, 1), K, dl, 1),
+              B = vmlaq_lane_s32(vdupq_lane_s32(qh, 0), K, dh, 0), A = vmlaq_lane_s32(vdupq_lane_s32(qh, 1), K, dh, 1);
+    const int32x4_t dR = vdupq_lane_s32(vget_low_s32(dq4), 0), dG = vdupq_lane_s32(vget_low_s32(dq4), 1),
+                    dB = vdupq_lane_s32(vget_high_s32(dq4), 0), dA = vdupq_lane_s32(vget_high_s32(dq4), 1);
+    const int kind = h->kind; const bool fog = h->postfog && !alpha, needa = kind == HOT_DECAL || (alpha && h->amode != 0);
+    if (n < 8) memset(t, 0, sizeof t);
+    for (;;) {
+        uint8x8_t wb, wc;
+        {
+            const int32x4_t U1 = vaddq_s32(U, dU), V1 = vaddq_s32(V, dV);
+            const uint8x8_t fu = vmovn_u16(vreinterpretq_u16_s16(vcombine_s16(vshrn_n_s32(U, 8), vshrn_n_s32(U1, 8))));
+            const uint8x8_t fv = vmovn_u16(vreinterpretq_u16_s16(vcombine_s16(vshrn_n_s32(V, 8), vshrn_n_s32(V1, 8))));
+            const uint8x8_t up = vclt_u8(vadd_u8(fu, fv), fu);
+            const int16x8_t up16 = vmovl_s8(vreinterpret_s8_u8(up));
+            wb = vbsl_u8(up, vreinterpret_u8_s8(vneg_s8(vreinterpret_s8_u8(fv))), fu);
+            wc = vbsl_u8(up, vreinterpret_u8_s8(vneg_s8(vreinterpret_s8_u8(fu))), fv);
+#define SOA_OFF(U, V, UP, K4)                                                                                      \
+            {   uint32x4_t c0, c1, r0, r1;                                                                         \
+                if (wrap) {                                                                                        \
+                    const int32x4_t z = vdupq_n_s32(0), one = vdupq_n_s32(1), x = vshrq_n_s32(U, 16), y = vshrq_n_s32(V, 16); \
+                    c0 = vreinterpretq_u32_s32(vshlq_n_s32(vminq_s32(vmaxq_s32(x, z), wm), 2));                     \
+                    c1 = vreinterpretq_u32_s32(vshlq_n_s32(vminq_s32(vmaxq_s32(vaddq_s32(x, one), z), wm), 2));     \
+                    r0 = vmulq_u32(vreinterpretq_u32_s32(vminq_s32(vmaxq_s32(y, z), hm)), row);                     \
+                    r1 = vmulq_u32(vreinterpretq_u32_s32(vminq_s32(vmaxq_s32(vaddq_s32(y, one), z), hm)), row);     \
+                } else {                                                                                           \
+                    c0 = vandq_u32(vreinterpretq_u32_s32(vshrq_n_s32(U, 14)), um);                                 \
+                    c1 = vandq_u32(vaddq_u32(c0, vdupq_n_u32(4)), um);                                             \
+                    r0 = vmulq_u32(vandq_u32(vreinterpretq_u32_s32(vshrq_n_s32(V, 16)), vm), row);                 \
+                    r1 = vandq_u32(vaddq_u32(r0, row), rm);                                                        \
+                }                                                                                                  \
+                vst1q_u32(off[0] + K4, vbslq_u32(vreinterpretq_u32_s32(vmovl_s16(UP)), vaddq_u32(r1, c1), vaddq_u32(r0, c0))); \
+                vst1q_u32(off[1] + K4, vaddq_u32(r0, c1));                                                         \
+                vst1q_u32(off[2] + K4, vaddq_u32(r1, c0)); }
+            SOA_OFF(U, V, vget_low_s16(up16), 0)
+            SOA_OFF(U1, V1, vget_high_s16(up16), 4)
+#undef SOA_OFF
+            U = vaddq_s32(U1, dU); V = vaddq_s32(V1, dV);
+        }
+        if (n >= 8) {
+            soa_copy8(t[0], off[0], px); soa_copy8(t[1], off[1], px); soa_copy8(t[2], off[2], px);
+        } else {
+            for (int k = 0; k < n; k++) {
+                t[0][k] = *(const uint32_t *)(px + off[0][k]); t[1][k] = *(const uint32_t *)(px + off[1][k]);
+                t[2][k] = *(const uint32_t *)(px + off[2][k]);
+            }
+        }
+        const uint8x8x4_t E = vld4_u8((const uint8_t *)t[0]), F = vld4_u8((const uint8_t *)t[1]), C = vld4_u8((const uint8_t *)t[2]);
+        uint8x8_t ob, og, or, ta = vdup_n_u8(0);
+        if (needa) ta = soa_tap3(E.val[3], F.val[3], C.val[3], wb, wc);
+        if (kind == HOT_SHADEA) {
+            ob = soa_shade(&B, dB); og = soa_shade(&G, dG); or = soa_shade(&R, dR);
+        } else {
+            ob = soa_tap3(E.val[0], F.val[0], C.val[0], wb, wc);
+            og = soa_tap3(E.val[1], F.val[1], C.val[1], wb, wc);
+            or = soa_tap3(E.val[2], F.val[2], C.val[2], wb, wc);
+            if (kind != HOT_TEX) {
+                const uint8x8_t sb = soa_shade(&B, dB), sg = soa_shade(&G, dG), sr = soa_shade(&R, dR);
+                if (kind == HOT_DECAL) {
+                    const uint8x8_t na = vmvn_u8(ta);
+                    ob = soa_mix(ob, sb, ta, na); og = soa_mix(og, sg, ta, na); or = soa_mix(or, sr, ta, na);
+                } else if (kind == HOT_TLERP) { /* k + div255s((shade - k) * texel) */
+#define SOA_TL(T, S, KC)                                                                                           \
+                    {   const uint8x8_t k = vdup_n_u8((uint8_t)(KC)), m = soa_div255(vmull_u8(vabd_u8(S, k), T));    \
+                        T = vbsl_u8(vcge_u8(S, k), vadd_u8(k, m), vsub_u8(k, m)); }
+                    SOA_TL(ob, sb, h->lkb) SOA_TL(og, sg, h->lkg) SOA_TL(or, sr, h->lkr)
+#undef SOA_TL
+                } else {
+                    if (kind == HOT_TL2) { /* base + div255s(delta * texel), then as HOT_MOD */
+#define SOA_T2(T, BASE, D)                                                                                         \
+                        {   const uint8x8_t k = vdup_n_u8((uint8_t)(BASE)), m = soa_div255(vmull_u8(T, vdup_n_u8((uint8_t)((D) < 0 ? -(D) : (D))))); \
+                            T = (D) < 0 ? vsub_u8(k, m) : vadd_u8(k, m); }
+                        SOA_T2(ob, h->l2bb, h->l2db) SOA_T2(og, h->l2bg, h->l2dg) SOA_T2(or, h->l2br, h->l2dr)
+#undef SOA_T2
+                    }
+                    ob = soa_div255(vmull_u8(ob, sb)); og = soa_div255(vmull_u8(og, sg)); or = soa_div255(vmull_u8(or, sr));
+                }
+            }
+        }
+        uint8x8x4_t o;
+        if (alpha) {
+            uint8x8_t fa = ta;
+            if (h->amode != 1) {
+                const uint8x8_t sa = soa_shade(&A, dA);
+                fa = h->amode == 0 ? sa : soa_div255(vmull_u8(ta, sa));
+            }
+            if (n < 8) { for (int k = 0; k < n; k++) t[0][k] = dst[k]; }
+            const uint8x8_t keep = vcge_u8(fa, vdup_n_u8((uint8_t)h->amin)), nf = vmvn_u8(fa);
+            const uint8x8x4_t d = vld4_u8((const uint8_t *)(n < 8 ? t[0] : dst));
+            o.val[0] = vbsl_u8(keep, soa_mix(ob, d.val[0], fa, nf), d.val[0]);
+            o.val[1] = vbsl_u8(keep, soa_mix(og, d.val[1], fa, nf), d.val[1]);
+            o.val[2] = vbsl_u8(keep, soa_mix(or, d.val[2], fa, nf), d.val[2]);
+            o.val[3] = vorr_u8(d.val[3], keep);
+        } else {
+            if (fog) {
+                const uint8x8_t sa = soa_shade(&A, dA), na = vmvn_u8(sa);
+                ob = soa_mix(ob, vdup_n_u8((uint8_t)h->pfb), na, sa);
+                og = soa_mix(og, vdup_n_u8((uint8_t)h->pfg), na, sa);
+                or = soa_mix(or, vdup_n_u8((uint8_t)h->pfr), na, sa);
+            }
+            o.val[0] = ob; o.val[1] = og; o.val[2] = or; o.val[3] = vdup_n_u8(255);
+        }
+        if (n >= 8) {
+            vst4_u8((uint8_t *)dst, o);
+            dst += 8;
+            if ((n -= 8) == 0) return;
+        } else {
+            vst4_u8((uint8_t *)off, o);
+            for (int k = 0; k < n; k++) dst[k] = off[0][k];
+            return;
+        }
+    }
+}
+static void __attribute__((noinline)) soa_o0(const HotSpan *h, uint32_t *dst, int n, int mu, int mv, const SoaIn *a) { soa_body(h, dst, n, mu, mv, a, 0, false); }
+static void __attribute__((noinline)) soa_a0(const HotSpan *h, uint32_t *dst, int n, int mu, int mv, const SoaIn *a) { soa_body(h, dst, n, mu, mv, a, 0, true); }
+static void __attribute__((noinline)) soa_o1(const HotSpan *h, uint32_t *dst, int n, int mu, int mv, const SoaIn *a) { soa_body(h, dst, n, mu, mv, a, 1, false); }
+static void __attribute__((noinline)) soa_a1(const HotSpan *h, uint32_t *dst, int n, int mu, int mv, const SoaIn *a) { soa_body(h, dst, n, mu, mv, a, 1, true); }
+#endif
 static void __attribute__((noinline)) hot_span(const HotSpan *h, uint32_t *dst, uint16_t *zb, int span,
                                                int32_t uf, int32_t vf, int32_t duf, int32_t dvf, int32_t zq, int32_t zdq,
                                                int32_t rq, int32_t gq, int32_t bq, int32_t aq,
@@ -1210,6 +1380,15 @@ static void __attribute__((noinline)) hot_span(const HotSpan *h, uint32_t *dst, 
         STAT(stat_bilin(h->bilin, inside, rr, cc, n, h->kind, h->alpha));
         STAT(stat_const(h->kind, h->th, duf, dvf, n));
 #ifdef HOT_NEON
+        const bool rs = rr && tw == h->mu + 1; /* the offsets' masks need the width itself to be the power of two */
+        if (gfx_soft_soa && h->bilin && (inside || rs || cc) && vis[n - 1] - vis[0] == n - 1 && !(h->alpha && h->zwrite) &&
+            sHotNeon <= 0 && tap3_on() && !(duf == 0 && (dvf == 0 || h->th == 1))) {
+            const int i = vis[0], mu = inside ? -1 : h->mu, mv = inside ? -1 : h->mv;
+            const SoaIn a = { uf + i * duf, vf + i * dvf, duf, dvf, { rq + i * rdq, gq + i * gdq, bq + i * bdq, aq + i * adq }, { rdq, gdq, bdq, adq } };
+            if (inside || rs) (h->alpha ? soa_a0 : soa_o0)(h, dst + i, n, mu, mv, &a);
+            else (h->alpha ? soa_a1 : soa_o1)(h, dst + i, n, mu, mv, &a);
+            return;
+        }
         if (sQuad < 0) { const char *e = getenv("FZX_QUAD"); sQuad = e && e[0] == '1'; }
         if (__builtin_expect(sQuad > 0, 0) && h->bilin && (inside || rr) && h->kind != HOT_TL2 && h->kind != HOT_TLERP &&
             (h->kind != HOT_SHADEA || h->alpha) && !(duf == 0 && (dvf == 0 || h->th == 1))) {
@@ -2077,6 +2256,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
     if (gfx_soft_hotspan < 0) { const char *e = getenv("FZX_HOTSPAN"); gfx_soft_hotspan = !(e && e[0] == '0'); }
     (void)tap3_on(); /* reads FZX_TAP3 before bilerp's first look at gfx_soft_tap3 */
     { static int swar_read; if (!swar_read) { const char *e = getenv("FZX_SWAR"); if (e && e[0] == '0') gfx_soft_swar = 0; swar_read = 1; } }
+    { static int soa_read; if (!soa_read) { const char *e = getenv("FZX_SOA"); if (e && e[0] == '0') gfx_soft_soa = 0; soa_read = 1; } }
     if (gfx_soft_rcprow < 0) { const char *e = getenv("FZX_RCPROW"); gfx_soft_rcprow = e && e[0] == '1'; }
 #ifdef HOT_NEON
     if (sHotNeon < 0) { const char *e = getenv("FZX_NEON"); sHotNeon = e && e[0] == '1'; }

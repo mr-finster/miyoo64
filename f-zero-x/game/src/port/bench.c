@@ -32,6 +32,7 @@ extern int gfx_soft_compneon; /* gfx_soft.c: the composite over 2D in NEON */
 extern int gfx_soft_hudswar; /* gfx_soft.c: the HUD box loop with div255 and packed red/blue */
 extern int gfx_soft_fastrows; /* gfx_soft.c: FZX_FASTROWS, a hot triangle's rows in tri_rows (device build) */
 extern int gfx_soft_spanvec;  /* gfx_soft.c: FZX_SPANVEC, hot_row's float state as NEON vectors (device build) */
+extern int gfx_soft_soa;      /* gfx_soft.c: FZX_SOA, the filtered spans eight pixels at a time (device build) */
 extern int gfx_soft_walllod;  /* gfx_soft.c: FZX_WALLLOD, the walls sampled at the N64's pixel centres */
 extern int gfx_fill100;       /* gfx_pc.c: FZX_FILL100, the 3D at 100% fills the screen */
 int port_clock_fast(int on); /* port_main.c: the generic-timer clock */
@@ -57,7 +58,7 @@ void port_sprof_stop(const char* path, const char* tag); /* sdl/sprof.c */
 
 static const struct {
     const char* name;
-    int vis, quad, neon, pres, uneven, res, tap3, bilin, rcprow, scr, swar, hudswar, visneon, compneon, fastrows, spanvec, walllod, fill100, prof;
+    int vis, quad, neon, pres, uneven, res, tap3, bilin, rcprow, scr, swar, hudswar, visneon, compneon, fastrows, spanvec, walllod, fill100, soa, prof;
 } kVar[] = {
     /* the build as it ships, then the same with the device profiler sampling (sdl/sprof.c; its own
      * ms read ~13% high): <data>/bench_prof.bin, read with tools/sprof.py / tools/sprof_lines.sh and
@@ -65,11 +66,13 @@ static const struct {
      * on the device and was removed.) The 2026-10-07 speed round's windows (FASTROWS, SPANVEC) were read on the
      * device and are gone; 2026-10-09: the wall LOD (FZX_WALLLOD, on by default) against the same without it, and the
      * screen filled at 100% (FZX_FILL100, on by default: the box's full square drawn instead of 222x208) against the
-     * bars. The 3D at 100% (the default since 2026-10-03). */
-    { "ship", 1, 0, 0, 2, 2, 100, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0 },       /* the defaults */
-    { "wall LOD off", 1, 0, 0, 2, 2, 100, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 0 },
-    { "fill off", 1, 0, 0, 2, 2, 100, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0 },
-    { "ship, prof", 1, 0, 0, 2, 2, 100, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
+     * bars. The 3D at 100% (the default since 2026-10-03). 2026-12-25: the filtered spans eight pixels at a time
+     * (FZX_SOA, on by default) against the scalar passes. */
+    { "ship", 1, 0, 0, 2, 2, 100, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0 },       /* the defaults */
+    { "wall LOD off", 1, 0, 0, 2, 2, 100, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0 },
+    { "fill off", 1, 0, 0, 2, 2, 100, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0 },
+    { "8 at a time off", 1, 0, 0, 2, 2, 100, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0 },
+    { "ship, prof", 1, 0, 0, 2, 2, 100, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
 };
 #define NVAR ((int) (sizeof(kVar) / sizeof(kVar[0])))
 #define NCFG (NVAR * 2) /* runs: every variant twice, interleaved */
@@ -122,6 +125,7 @@ static void start_cfg(int k) {
     gfx_soft_compneon = kVar[v].compneon;
     gfx_soft_fastrows = kVar[v].fastrows;
     gfx_soft_spanvec = kVar[v].spanvec;
+    gfx_soft_soa = kVar[v].soa;
     gfx_soft_walllod = kVar[v].walllod;
     gfx_fill100 = kVar[v].fill100;
     gfx_soft_vis = kVar[v].vis;
@@ -203,6 +207,7 @@ void port_bench_check(void) {
         gfx_soft_rcprow = 0;
         gfx_wm_set_screen_direct(0);
         gfx_soft_swar = 1;
+        gfx_soft_soa = 1;
         gfx_soft_hudswar = 1;
         gfx_soft_visneon = 1;
         gfx_soft_compneon = 1;
