@@ -13,6 +13,7 @@
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
@@ -41,6 +42,26 @@ int port_hh_take_power(void);
 extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
 
 static SDL_Surface *sScreen;
+
+unsigned long long hh_host_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (unsigned long long) ts.tv_sec * 1000000000ull + (unsigned long long) ts.tv_nsec;
+}
+#ifndef HH_ENV
+#define HH_ENV(name) "PM64_" name
+#endif
+#include "hh_lead.h" /* PM64_PANEL: each picture at its own refresh of the panel */
+/* the main loop, where it waits for the next game frame (port_host.c): 1: waited for the frame's time on the panel's clock
+ * (*us longer), 0: not held to the panel, the loop's own clock */
+int port_video_lead(uint32_t *us) {
+    const uint32_t t0 = port_time_us();
+    const int64_t late = lead_late();
+    if (late == LEAD_OLD) return 0;
+    if (late < 0) { lead_wait(); *us += port_time_us() - t0; }
+    lead_begin(2); /* the game steps every second retrace */
+    return 1;
+}
 
 /* SDL_TRIPLEBUF pans /dev/fb0 across three pages; a crash must put the console back on page 0 */
 static void fb_unpan(void) {
@@ -221,6 +242,7 @@ static int present_thread(void *arg) {
     SDL_mutexP(sPresLock);
     for (;;) {
         while (!sPresPending) SDL_CondWait(sPresCond, sPresLock);
+        lead_take();
         if (!pinned && miyoo_worker_ready()) { pinned = 1; miyoo_worker_pin_self(1); } /* core 1, beside the worker */
         stage_present();
         panel_dump(sStageFrame);
@@ -228,7 +250,9 @@ static int present_thread(void *arg) {
         sPresFlipping = 1;
         SDL_CondBroadcast(sPresCond);
         SDL_mutexV(sPresLock); /* the flip may wait for the panel: never under the lock */
+        lead_hold(); /* until the picture's refresh is the next */
         miyoo_panel_flip();
+        lead_up();
         SDL_mutexP(sPresLock);
         sPresFlipping = 0;
         SDL_CondBroadcast(sPresCond);
@@ -300,11 +324,14 @@ void port_video_present(void) {
         return;
     }
     port_loop_stage = PORT_STAGE_FLIP; /* waiting for the present thread to take the last frame */
+    lead_ready();
     SDL_mutexP(sPresLock);
     while (sPresPending) SDL_CondWait(sPresCond, sPresLock);
+    lead_taken();
     memcpy(sStage32, fb, sizeof sStage32);
     sStageFrame = port_frame;
     fill_rect_for_frame(sStageRect); /* the game's state for this frame, read here on the game thread */
+    lead_due();
     sPresPending = 1;
     SDL_CondBroadcast(sPresCond);
     SDL_mutexV(sPresLock);

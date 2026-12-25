@@ -114,6 +114,9 @@ how many pixels differ); `SM64_HWBLIT=0|1|2` (or `MIYOO_HWBLIT`, the same for ev
 overrides `hwblit=`; `SM64_PANEL_TIME=1` logs the present's average time every 300 frames (`CPU`, or
 `2D engine`: the time to hand the frame over, the engine finishing on its own before the flip); `SM64_SPLIT=<px>` is the smallest triangle (in pixels of area) shared with the
 second core (default 64, with at least 4 rows); `SM64_LOG=0` keeps the output on the terminal;
+`SM64_PANEL=0` paces the game by the CPU's clock and shows a picture as soon as it is drawn, for more or fewer
+refreshes of the panel by turns (on, the default, each stays up for two refreshes, an even 30; in the European game,
+25 pictures a second, two and three by turns; and the buttons are read just before the frame is played);
 `SM64_OUTFREQ=<Hz>` is the sound's output rate (default 48000, the OS mixer's own rate, so the game's
 32 kHz mix is resampled once, in the game; `32000` hands it to the OS as before).
 
