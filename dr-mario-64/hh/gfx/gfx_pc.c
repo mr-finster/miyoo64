@@ -4982,6 +4982,30 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
 #endif
     if (gfx_trace_frames > 0) port_log("  2d: cc %08X\n", (unsigned) cc_id);
     gfx_update_tex_lerp(cc_id, false);
+#if defined(DRM)
+    /* A sprite under (TEXEL0 - ENV) * PRIM + ENV: Dr. Mario fades its menus' frames and panels in from white with it (ENV
+     * the white, PRIM from 0 to 255). The one vertex colour has no place for the part without the texel, so they stood
+     * there unfaded over the fading sky. Affine in the texel: K = ENV * (1 - PRIM) at texel 0 (the tex lerp's K) and
+     * K + PRIM at texel 255 (the vertex colour, below). DRM_2DFADE=0: as before. */
+    static int sFade2d SAVESTATE_EXCLUDE = -1;
+    if (sFade2d < 0) { const char *e = getenv(HH_ENV("2DFADE")); sFade2d = !(e && e[0] == '0'); }
+    const struct RGBA fp = rdp.prim_color, fe = rdp.env_color;
+    const bool fade2d = sFade2d && (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) == G_CYC_1CYCLE &&
+                        rdp.cc1[0] == G_CCMUX_TEXEL0 && rdp.cc1[1] == G_CCMUX_ENVIRONMENT && rdp.cc1[2] == G_CCMUX_PRIMITIVE &&
+                        rdp.cc1[3] == G_CCMUX_ENVIRONMENT && (fp.r & fp.g & fp.b) != 255 && (fe.r | fe.g | fe.b) != 0;
+    struct RGBA fade_k = { 0, 0, 0, 0 };
+    if (fade2d) {
+        extern void gfx_scegu_set_tex_lerp(bool on, uint8_t r, uint8_t g, uint8_t b);
+        fade_k.r = (uint8_t) (fe.r * (255 - fp.r) / 255);
+        fade_k.g = (uint8_t) (fe.g * (255 - fp.g) / 255);
+        fade_k.b = (uint8_t) (fe.b * (255 - fp.b) / 255);
+        cc_id = (cc_id & ~0xfffu) | CC_TEXEL0 | (CC_SHADE << 6); /* texel x vertex colour, lerped from K */
+        gfx_flush();
+        gfx_scegu_set_tex_lerp(true, fade_k.r, fade_k.g, fade_k.b);
+        rendering_state.tex_lerp = true;
+        rendering_state.lerp_k = fade_k;
+    }
+#endif
 #ifdef PORT_GE_RAWCC
     if (raw2d) {
         extern void gfx_scegu_set_tex_lerp(bool on, uint8_t r, uint8_t g, uint8_t b);
@@ -5106,6 +5130,11 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
         }
 #endif
 #if defined(DRM)
+        if (fade2d) { /* K + PRIM never passes 255 */
+            tri_buf[tri_num_vert].color.r = (uint8_t) (fade_k.r + fp.r);
+            tri_buf[tri_num_vert].color.g = (uint8_t) (fade_k.g + fp.g);
+            tri_buf[tri_num_vert].color.b = (uint8_t) (fade_k.b + fp.b);
+        }
         if (gfx_bl2) tri_buf[tri_num_vert].color.a = gfx_bl2_sq(tri_buf[tri_num_vert].color.a);
 #endif
         tri_num_vert++;
