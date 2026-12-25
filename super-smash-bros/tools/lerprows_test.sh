@@ -14,7 +14,7 @@ N=${1:-200}
 O=${LR_OUT:-/tmp/lerprows_test}; mkdir -p "$O/old" "$O/mut"
 FLAGS="-std=gnu11 -fsigned-char -fno-strict-aliasing -fwrapv -fno-common -fno-math-errno -ffp-contract=off -w \
  -DPORT=1 -DNON_MATCHING=1 -DNON_EQUIVALENT=1 -DAVOID_UB=1 -DREGION_US=1 -DVERSION_US=1 -DF3DEX_GBI_2=1 -D_LANGUAGE_C \
- -DN_MICRO=1 -DHANDHELD_PORT=1 -DTARGET_HANDHELD=1 -I$P/hh -I$P/hh/include -idirafter $P/decomp/include -idirafter $P/decomp/src"
+ -DN_MICRO=1 -DHANDHELD_PORT=1 -DTARGET_HANDHELD=1 -I$P/hh -I$P/kit/platform -I$P/hh/include -idirafter $P/decomp/include -idirafter $P/decomp/src"
 ARMF="-O2 -march=armv7ve+neon-vfpv4 -mtune=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard -marm -fno-PIC -DHANDHELD=1"
 X86="-O1 -m32 -fno-pie -no-pie -malign-data=abi -msse2 -mfpmath=sse -DTARGET_PC=1"
 SDK=${MIYOO_TOOLCHAIN:-/opt/miyoomini-toolchain}/usr
@@ -34,7 +34,7 @@ ra=$($QEMU $O/lr_arm rand $N) || fail=1; echo "ARM $ra"
 rx=$($O/lr_x86 rand $N) || fail=1; echo "x86 $rx"
 [ "$(hash_of "$ra")" = "$(hash_of "$rx")" ] || { echo "  ARM and x86 differ"; fail=1; }
 if [ -n "$OLD" ]; then
-    git -C $R show $OLD:port/hh/gfx/gfx_soft.c > $O/old/gfx_soft.c
+    git -C $R show $OLD:./port/hh/gfx/gfx_soft.c > $O/old/gfx_soft.c
     $CC_ARM $ARMF $FLAGS -DLR_OLDFILE -I$O/old -I$P/hh/gfx -o $O/lr_old_arm $R/tools/lerprows_test.c -lm
     gcc $X86 $FLAGS -DLR_OLDFILE -I$O/old -I$P/hh/gfx -o $O/lr_old_x86 $R/tools/lerprows_test.c -lm
     oa=$($QEMU $O/lr_old_arm rand $N) || true; ox=$($O/lr_old_x86 rand $N) || true
@@ -49,7 +49,7 @@ if [ -n "$OLD" ]; then
 fi
 if [ "$2" = mut ]; then
     # one mutation each: the tint's two directions, K's lanes, the alpha lane, the z-tested and no-z selection, the
-    # alpha variant, the rgb_texa / rgb_in / fog exclusions
+    # alpha variant, the rgb_texa / rgb_in / fog exclusions; CM_BILIN32's two edges and its second weight
     set -- \
       's/vqsub_u16(S, kl), Tx)/vqsub_u16(S, kl), S)/' \
       's/cm_div255(vmul_u16(vqsub_u16(kl, S), Tx))/cm_div255(vmul_u16(vqsub_u16(kl, S), S))/' \
@@ -61,7 +61,10 @@ if [ "$2" = mut ]; then
       's/{ CM_VARIANTS(CM_BILIN, 0, 1, 1) }/{ CM_VARIANTS(CM_BILIN, 0, 0, 1) }/' \
       's/{ CM_VARIANTS(CM_BILIN, 2, 1, 1) }/{ CM_VARIANTS(CM_BILIN, 2, 1, 0) }/' \
       's/cmt.texonly = !ztest \&\& !cm_mod \&\& !cm_tint;/cmt.texonly = !ztest \&\& !cm_mod;/' \
-      's/const bool cm_tint = gfx_soft_lerp_rows \&\& use_bilin \&\&/const bool cm_tint = gfx_soft_lerp_rows \&\&/'
+      's/const bool cm_tint = gfx_soft_lerp_rows \&\& use_bilin \&\&/const bool cm_tint = gfx_soft_lerp_rows \&\&/' \
+      's/(uint32_t)ru < (uint32_t)(tw - 1)/(uint32_t)ru < (uint32_t)tw/' \
+      's/(uint32_t)rv < (uint32_t)(th - 1)/(uint32_t)rv < (uint32_t)th/' \
+      's/vmlal_u8(vshll_n_u8(H, 8), H1, fv), H, fv)/vmlal_u8(vshll_n_u8(H, 8), H1, fu), H, fv)/'
     i=0; caught=0
     for m in "$@"; do
         i=$((i + 1))
