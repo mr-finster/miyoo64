@@ -1509,8 +1509,25 @@ static inline bool gfx_tlut16(uint32_t siz) {
 
 static uint32_t gfx_texture_content_hash_raw(int tile, uint32_t fmt, uint32_t siz);
 static uint32_t hh_mask_hash; /* HH_XRAM: the tile-1 alpha mask merged into this import (0: none) */
+#if defined(DRM)
+/* XLU_SURF, XLU_SURF2 in 2-cycle mode: both blender cycles mix with the picture, so the RDP applies the alpha twice,
+ * c * a * a + picture * (1 - a * a). Applied once, Dr. Mario's white fades, menu clouds and dimmed buttons came out too
+ * strong. The alpha is texture x shade: each is squared (the texture's at its import, with a cache key of its own).
+ * DRM_BLEND2=0: once, as before. */
+static bool gfx_bl2 SAVESTATE_EXCLUDE;
+static void gfx_bl2_state(bool two_cycle) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("BLEND2")); on = !(e && e[0] == '0'); }
+    const bool b = on && two_cycle && (rdp.other_mode_l >> 16) == 0x0050 && (rdp.other_mode_l & FORCE_BL);
+    if (b != gfx_bl2) { gfx_bl2 = b; rdp.textures_changed[0] = rdp.textures_changed[1] = true; }
+}
+static inline uint8_t gfx_bl2_sq(uint8_t a) { return (uint8_t) ((a * a + 127) / 255); }
+#define BL2_HASH (gfx_bl2 ? 0x5BD1E995u : 0u)
+#else
+#define BL2_HASH 0u
+#endif
 static uint32_t gfx_texture_content_hash(int tile, uint32_t fmt, uint32_t siz) {
-    return gfx_texture_content_hash_raw(tile, fmt, siz) ^ hh_mask_hash;
+    return gfx_texture_content_hash_raw(tile, fmt, siz) ^ hh_mask_hash ^ BL2_HASH;
 }
 static uint32_t gfx_texture_content_hash_raw(int tile, uint32_t fmt, uint32_t siz) {
     const uint8_t *src = rdp.loaded_texture[gfx_tex_slot(tile)].addr;
@@ -1801,6 +1818,16 @@ static void gfx_upload_maybe_mirrored(const void *buf, uint32_t w, uint32_t h, u
         bpp = 4;
         type = GU_PSM_8888;
     }
+#if defined(DRM)
+    if (gfx_bl2 && bpp == 4 && w * h <= GFX_MAX_MIRROR_TEXELS) { /* 16-bit texels: alpha 0 or 255, the same squared */
+        static uint32_t sq[GFX_MAX_MIRROR_TEXELS] __attribute__((aligned(16)));
+        for (uint32_t i = 0; i < w * h; i++) {
+            const uint32_t c = ((const uint32_t *) buf)[i];
+            sq[i] = (c & 0x00FFFFFFu) | (uint32_t) gfx_bl2_sq((uint8_t) (c >> 24)) << 24;
+        }
+        buf = sq;
+    }
+#endif
     if (mirror == 0) {
         gfx_rapi->upload_texture((const uint8_t *) buf, w, h, type);
         return;
@@ -3621,6 +3648,9 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     // ground gradient show through as green patches (issue #1).
     bool two_cycle = (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) == G_CYC_2CYCLE;
     bool use_alpha = two_cycle ? ((rdp.other_mode_l >> 16) & 3) == G_BL_1MA : ((rdp.other_mode_l >> 18) & 3) == G_BL_1MA;
+#if defined(DRM)
+    gfx_bl2_state(two_cycle);
+#endif
 #ifdef PORT_GE_RAWCC
     /* Without FORCE_BL the RDP blends only partly covered (edge) pixels: a fully covered
      * pixel takes the blender's first input as is (angrylion z_compare: blend_en =
@@ -3933,6 +3963,9 @@ static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id
     if (tri_state.color_mode != 3) {
         out->k.r = out->k.g = out->k.b = out->k.a = 0;
     }
+#endif
+#if defined(DRM)
+    if (gfx_bl2) { out->color.a = gfx_bl2_sq(out->color.a); out->k.a = gfx_bl2_sq(out->k.a); }
 #endif
 #ifdef PORT_GE_RAWCC
     if (tri_state.use_fog && gfx_tilecensus > 0)
@@ -4855,6 +4888,9 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
     // ground gradient show through as green patches (issue #1).
     bool two_cycle = (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) == G_CYC_2CYCLE;
     bool use_alpha = two_cycle ? ((rdp.other_mode_l >> 16) & 3) == G_BL_1MA : ((rdp.other_mode_l >> 18) & 3) == G_BL_1MA;
+#if defined(DRM)
+    gfx_bl2_state(two_cycle);
+#endif
 #ifdef PORT_GE_RAWCC
     /* Without FORCE_BL the RDP blends only partly covered (edge) pixels: a fully covered
      * pixel takes the blender's first input as is (angrylion z_compare: blend_en =
@@ -5048,6 +5084,9 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
             gfx_eval_raw(&v_arr[i]->color, 0, 255, 255, &c);
             tri_buf[tri_num_vert].color.r = c.r; tri_buf[tri_num_vert].color.g = c.g; tri_buf[tri_num_vert].color.b = c.b;
         }
+#endif
+#if defined(DRM)
+        if (gfx_bl2) tri_buf[tri_num_vert].color.a = gfx_bl2_sq(tri_buf[tri_num_vert].color.a);
 #endif
         tri_num_vert++;
     }
