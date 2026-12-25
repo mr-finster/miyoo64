@@ -265,7 +265,9 @@ void hh_aspclassic_run(const uint32_t *cmd, int count)
             extern void *hh_audchk_watch;
             char *d = (char *)ram(w1), *wa = (char *)hh_audchk_watch;
             uint32_t n = (st.count + 7) & ~7;
-            if (getenv("D64_AUDCHK")) {
+            static int chk = -1;
+            if (chk < 0) chk = getenv("D64_AUDCHK") != NULL; /* looked up once, not at every save */
+            if (chk) {
                 static int nlog;
                 if (nlog < 400 && (k > count - 30)) { nlog++; fprintf(stderr, "[savebuf] %p + %u cmd %d/%d\n", (void *)d, n, k, count); }
             }
