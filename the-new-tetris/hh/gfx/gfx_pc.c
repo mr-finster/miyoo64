@@ -5652,7 +5652,7 @@ static uint8_t *gfx_off_image(void) {
     if (on < 0) { const char *e = getenv("TNT_OFFIMAGE"); on = !(e && e[0] == '0'); }
     if (!on || rdp.color_image_address == NULL || rdp.color_image_address == rdp.z_buf_address) return NULL;
     if (a >= 0x38AD00 && a < 0x38AD00 + 2 * 240000) return NULL; /* cfb (hh_tnt.c) */
-    if (gfx_n64_w != 400 || a < 0x1000 || a + 240000 > 0x800000) return NULL;
+    if (gfx_n64_w != 400 || a < 0x1000 || a + 240000 > 0x400000) return NULL; /* the 4 MB of N64 DRAM: this program is linked behind them */
     return (uint8_t *) (uintptr_t) (0x80000000u | a);
 }
 static void gfx_off_image_rect(uint8_t *img, int ulx, int uly, int lrx, int lry) {
