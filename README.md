@@ -1,6 +1,6 @@
 <h1 align="center">Miyoo64</h1>
 
-<p align="center"><b>Sixteen N64 games running natively on the Miyoo Mini family, built from the decompilation projects and, for one, by static recompilation.</b></p>
+<p align="center"><b>Seventeen N64 games running natively on the Miyoo Mini family, built from the decompilation projects and, for two, by static recompilation.</b></p>
 
 <p align="center">
   <a href="https://github.com/mr-finster/miyoo64/releases/latest"><img src="https://img.shields.io/github/v/release/mr-finster/miyoo64" alt="Latest release"></a>
@@ -23,7 +23,7 @@
 
 ## About
 
-Native ports of sixteen N64 games to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip). No emulation: each game's C code, rebuilt by its decompilation community (for Dr. Mario 64, recompiled from your own ROM by N64Recomp), runs on the Mini's ARM CPU and is drawn by a software renderer that uses both of its cores. Every game has save states (9 slots and an auto save), the same in-game menu (MENU: resume, save, load, exit), and picks up where you left off after a power-off.
+Native ports of seventeen N64 games to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip). No emulation: each game's C code, rebuilt by its decompilation community (for Dr. Mario 64 and Kirby 64, recompiled from your own ROM by N64Recomp), runs on the Mini's ARM CPU and is drawn by a software renderer that uses both of its cores. Every game has save states (9 slots and an auto save), the same in-game menu (MENU: resume, save, load, exit), and picks up where you left off after a power-off.
 
 Miyoo64 is made together with other people who port N64 games to the Mini. mr-finster started it and made the [website](https://miyoo-n64.pages.dev), and works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project. [cacuracaptors](https://github.com/cacuracaptors) (Kooky), who made the first Mario Kart 64 for the Mini and their own Ocarina of Time port ([oot-miyoomini](https://github.com/cacuracaptors/oot-miyoomini)), brought Ocarina of Time's 30 fps, its modern controls and the two-core drawing ideas the other games now share. SunnyBoon brought the European versions of Paper Mario and Star Fox 64 (Lylat Wars) and many fixes, and ksielick the fix for the sound's crackle in every game. See [Contributors](#contributors); pull requests are welcome.
 
@@ -51,6 +51,7 @@ European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong R
 | Pilotwings 64 | 🧪 Beta (1.0.3) | New: hang glider, rocket belt, gyrocopter and the bonus games, the title music and flight sounds checked against the N64 |
 | The New Tetris | 🧪 Beta (1.0.2) | New: every single-player mode, vs CPU, the Wonders and their 3D scenes, the music |
 | Dr. Mario 64 | 🧪 Beta (1.0.1) | New: every single-player mode, Vs. Computer and the 4-player game; made by static recompilation of your ROM, no decompilation |
+| Kirby 64: The Crystal Shards | 🧪 Beta (0.0.4) | New: made by static recompilation of your ROM, as Dr. Mario 64; every stage's rooms and bosses load and draw, played on a Mini v4 so far |
 
 Every game has 9 save-state slots plus an auto save, and picks up where you left off after a power-off, also when the Mini sleeps and then powers itself off ([Sleep and wake](docs/SLEEP-AND-WAKE.md)). Super Smash Bros. can take a save from an emulator or a flash cart ([how](super-smash-bros/README_MIYOO.md#bringing-a-save-from-an-emulator-or-a-flash-cart)).
 
@@ -74,6 +75,7 @@ On the Mini v4 and Mini Flip (752x560 screens) every game fills the whole screen
 | Pilotwings 64 | [pilotwings-64](pilotwings-64/) | [n64decomp/pw64](https://github.com/n64decomp/pw64) |
 | The New Tetris | [the-new-tetris](the-new-tetris/) | [chris-gilmore/tnt-splat](https://github.com/chris-gilmore/tnt-splat) |
 | Dr. Mario 64 | [dr-mario-64](dr-mario-64/) | No decompilation: your ROM, statically recompiled by [N64Recomp](https://github.com/N64Recomp/N64Recomp) |
+| Kirby 64: The Crystal Shards | [kirby-64](kirby-64/) | No decompilation: your ROM, statically recompiled by [N64Recomp](https://github.com/N64Recomp/N64Recomp) with [HALBERD](https://github.com/JR3DFUL/HALBERD)'s symbols |
 
 Each folder is one game and builds on its own.
 
@@ -115,6 +117,7 @@ Each game checks the dump and refuses any other version (the screen says which o
 | Pilotwings 64 | `App/Pilotwings64/` | Pilotwings 64 (USA) | `ec771aedf54ee1b214c25404fb4ec51cfd43191a` |
 | The New Tetris | `App/NewTetris/` | The New Tetris (USA) | `83fff25e82181a6993f28c91b9eeb8430396838b` |
 | Dr. Mario 64 | `App/DrMario64/` | Dr. Mario 64 (USA) | `a130d3622ce40e0158db2da4247101f6e92206fc` |
+| Kirby 64: The Crystal Shards | `App/Kirby64/` | Kirby 64 - The Crystal Shards (USA) | `6cea2d46b929a3bb347b060a77fccc83526fb855` |
 
 The SHA-1 is of the big-endian `.z64` byte order; `.v64` and `.n64` dumps of the same ROM are
 converted. Besides `App/<Game>/rom.z64`, each game also looks in `Roms/N64/` and anywhere on the
@@ -146,7 +149,8 @@ Each game's own button layout is in its folder's README:
 [Super Mario 64](super-mario-64/README.md#controls),
 [Majora's Mask](majoras-mask/README.md#controls),
 [Harvest Moon 64](harvest-moon-64/README.md#controls),
-[Banjo-Kazooie](banjo-kazooie/README.md#controls).
+[Banjo-Kazooie](banjo-kazooie/README.md#controls),
+[Kirby 64](kirby-64/README.md#controls).
 
 **MENU > CONTROLS** shows that layout: each N64 button with the Miyoo button that gives it. Pick a row with A,
 then press the Miyoo button you want for it; if that button already does something else, the screen offers to
@@ -199,7 +203,8 @@ The steps for each game are in its README, under "Building the Miyoo zip":
 [Super Mario 64](super-mario-64/README.md#building-the-miyoo-zip),
 [Majora's Mask](majoras-mask/README.md#building-the-miyoo-zip),
 [Harvest Moon 64](harvest-moon-64/README.md#building-the-miyoo-zip),
-[Banjo-Kazooie](banjo-kazooie/README.md#building-the-miyoo-zip).
+[Banjo-Kazooie](banjo-kazooie/README.md#building-the-miyoo-zip),
+[Kirby 64](kirby-64/README.md#building-the-miyoo-zip).
 
 ## How it's made
 
@@ -269,6 +274,8 @@ Built on the work of the decompilation communities:
 - Dr. Mario 64: no decompilation; the player's ROM is statically recompiled by
   [N64Recomp](https://github.com/N64Recomp/N64Recomp) (Mr-Wiseguy and contributors, MIT), on the Pilotwings 64 port's
   handheld layer
+- Kirby 64: no decompilation; as Dr. Mario 64, and on its handheld layer, with the function names and addresses of
+  [HALBERD](https://github.com/JR3DFUL/HALBERD) (GPL-3.0-or-later)
 
 The renderers descend from the Super Mario 64 PC port's Fast3D, reworked for software rendering.
 Each folder keeps its upstream licence and notice files (`LICENSE`, `LICENSE.md`, `NOTICE.md`);
@@ -282,7 +289,8 @@ code keeps its own licence: CC0 for the Diddy Kong Racing, F-Zero X and Star Fox
 Perfect Dark decompilation and its PC port (`perfect-dark/LICENSE`), beckerd's
 terms in `mario-kart-64/base-psp/LICENSE`, the MIT notices for BattleShip and Starship in
 `super-smash-bros/port/NOTICE.md` and for Golden Balloon in `diddy-kong-racing/port/asset_swap.c`, and the
-upstream projects' own terms for the rest.
+upstream projects' own terms for the rest. The Kirby 64 executable is built with HALBERD's symbols (GPL-3.0-or-later):
+see `kirby-64/README.md` (Licence).
 
 Unofficial ports, not connected to Nintendo, Rare, Miyoo or any other rights holder.
 

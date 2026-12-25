@@ -11,7 +11,9 @@ The functions' names and addresses, which N64Recomp needs, come from the symbol 
 building and is not in this repository. See [Licence](#licence).
 
 **Version 0.0.4, a beta.** Played on a Mini v4 with Onion 4.3.1: the menus, the story scenes and the first level's
-stages. It has not been played from start to end, and not on a Mini, Mini Plus or Flip. Please report what you find.
+stages. On a PC build, every stage's rooms and bosses were entered and looked at, and seven stages were compared with an
+accurate N64 renderer (angrylion). It has not been played from start to end, and not on a Mini, Mini Plus or Flip.
+Please report what you find.
 
 **No game data is included**, here or in the zip. The executable holds the game's code recompiled to ARM, but none of
 the ROM's data or assets: the pictures, models, sounds and text are read from your ROM on the Miyoo, and the release
@@ -61,7 +63,7 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 - The game loads its code in overlays that share addresses. `hh/hh_recomp.c` follows the game's own loads and calls the
   function of the overlay that is in memory.
 - `hh/`: the runtime, from Dr. Mario 64's. What Kirby 64 needed: S2DEX backgrounds (`gfx/k64_bg.inc.c`), the F3DEX
-  2.04H clipping, detail in the tile clamps and the alpha compare (`gfx/gfx_pc.c`, `gfx/gfx_soft.c`), its audio
+  2.04H clipping, tile clamps, the alpha compare and a second form of fog (`gfx/gfx_pc.c`, `gfx/gfx_soft.c`), its audio
   microcode (`audio/hh_aspmain.c`), graphics tasks that give way to the audio (`hh_os.c`, `osSpTaskYield`), and the
   game's hooks (`hh_k64.c`).
 
