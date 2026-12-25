@@ -2153,9 +2153,15 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     key[8] = krgb[0] | (krgb[1] << 8) | (krgb[2] << 16) | ((uint32_t) ka << 24);
     key[9] = n0->texture_id;
     key[10] = n1->texture_id;
-    /* tile 1 filtered as the RDP filters it (bilinear unless G_TF_POINT), clamped as it says */
+    /* tile 1 filtered as the RDP filters it (bilinear unless G_TF_POINT), clamped as it says: read by whole texels it
+     * always repeated (the mask on the dialogue's scrolling line, three rows high, came out as stripes); a tile larger
+     * than its mask repeats inside it. BK_BLENDCLAMP=0: as before. */
+    static int sBlendClamp SAVESTATE_EXCLUDE = -1;
+    if (sBlendClamp < 0) { const char *e = getenv("BK_BLENDCLAMP"); sBlendClamp = !(e && e[0] == '0'); }
+    const uint8_t cs1 = sBlendClamp ? gfx_tile_cm(rdp.tiles[1].cms, rdp.tiles[1].masks, rdp.tiles[1].uls, rdp.tiles[1].lrs) : rdp.tiles[1].cms,
+                  ct1 = sBlendClamp ? gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt) : rdp.tiles[1].cmt;
     const int filt1 = ((rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT ? 1 : 0) |
-                      ((rdp.tiles[1].cms & G_TX_CLAMP) ? 2 : 0) | ((rdp.tiles[1].cmt & G_TX_CLAMP) ? 4 : 0);
+                      ((cs1 & G_TX_CLAMP) ? sBlendClamp ? 2 | 8 : 2 : 0) | ((ct1 & G_TX_CLAMP) ? sBlendClamp ? 4 | 16 : 4 : 0);
     if (gfx_blendfrac < 0) { const char *e = getenv("BK_BLENDFRAC"); gfx_blendfrac = !(e && e[0] == '0'); }
     if (gfx_blendfrac && (filt1 & 1) && gfx_tile1_shift(false) == 0 && gfx_tile1_shift(true) == 0) {
         dq_s = (int) (rdp.texture_tile.uls & 3) - (int) (rdp.tiles[1].uls & 3);
@@ -4643,7 +4649,13 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
     bool used_textures[2];
     gfx_rapi->shader_get_info(prg, &num_inputs, used_textures);
     if (gfx_trace_frames > 0) port_log("  2d: inputs %d tex %d %d\n", num_inputs, used_textures[0], used_textures[1]);
-    
+    /* Cycle 1 mixes the rectangle's two tiles: the dialogue's scrolling line, each letter's alpha times a mask on
+     * tile 1 that fades it out at the box's edge. As the triangles do it (gfx_blend_tiles). Drawn from tile 0 alone the
+     * line stood whole over the box's edge and was gone at once. BK_RECTBLEND=0: tile 0 alone. */
+    static int sRectBlend SAVESTATE_EXCLUDE = -1;
+    if (sRectBlend < 0) { const char *e = getenv("BK_RECTBLEND"); sRectBlend = !(e && e[0] == '0'); }
+    const bool rect_t1 = sRectBlend && used_textures[0] && used_textures[1] && gfx_cc1_uses_texel1() &&
+                         (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) == G_CYC_2CYCLE && !(rdp.other_mode_h & G_TL_LOD);
     for (int pass = 0; pass < 2; pass++) {
     const uint32_t epoch = gfx_cache_epoch; /* a reset under tile 1's import: tile 0 again (gfx_cache_epoch) */
     gfx_tex_stress_hold = pass;
@@ -4651,7 +4663,8 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
         if (used_textures[i]) {
             if (rdp.textures_changed[i]) {
                 gfx_flush();
-                import_texture(i);
+                if (i == 1 && rect_t1 && gfx_tile1_importable()) import_texture_tile1();
+                else import_texture(i);
                 rdp.textures_changed[i] = false;
             }
             bool linear_filter = (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT;
@@ -4672,7 +4685,13 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
     gfx_tex_stress_hold = 0;
     // The GE has one texture unit: whatever was bound last (possibly tile 1's
     // mip level, or a texture just uploaded) must give way to tile 0's texture.
-    if (used_textures[0] && rendering_state.textures[0] != NULL) {
+    uint32_t blend_w = 0, blend_h = 0;
+    const uint32_t blend_id = rect_t1 ? gfx_blend_tiles(&blend_w, &blend_h) : 0;
+    if (blend_id != 0) {
+        gfx_rapi->select_texture(0, blend_id);
+        gfx_rapi->set_sampler_parameters(0, (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT,
+                                         rdp.texture_tile.cms, rdp.texture_tile.cmt);
+    } else if (used_textures[0] && rendering_state.textures[0] != NULL) {
         gfx_rapi->select_texture(0, rendering_state.textures[0]->texture_id);
     }
     

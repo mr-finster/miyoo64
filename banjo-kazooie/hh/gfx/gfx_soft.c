@@ -9215,6 +9215,7 @@ static struct {
 } sT1s[T1S_N] SAVESTATE_EXCLUDE;
 static uint32_t sT1sTick SAVESTATE_EXCLUDE;
 
+static inline int hh_tile1_at(int c, int n, int clamp) { return clamp ? (c < 0 ? 0 : c >= n ? n - 1 : c) : hh_wrap(c, n); }
 bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int base_s, int base_t,
                              int uls1, int ult1, int shs1, int sht1, int rgb_mode, int a_mode,
                              int krgb_src, const uint8_t krgb[3], int ka_src, uint8_t ka, int filt1,
@@ -9243,7 +9244,8 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
         if (sTex[dst].nlev > 1) sTex[dst].nlev = 1; /* its levels were another size's */
     }
     /* filt1: bit 0 = sample tile 1 bilinearly (the RDP filters; only worth it where a shift
-     * makes tile 1 coarser than tile 0), bits 1/2 = tile 1 clamps s/t */
+     * makes tile 1 coarser than tile 0), bits 1/2 = tile 1 clamps s/t; 3/4 the same where it is
+     * read by whole texels */
     if (dq_s != 0 || dq_t != 0) {
         /* tile 1 unshifted, a fixed fraction past the whole-texel corner: the RDP's bilinear
          * taps floor(s1), floor(s1) + 1 weighted by the quarter left over -- hh_tile1_bilerp's
@@ -9304,12 +9306,12 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
         const float sc_s = hh_tile_scale(shs1), sc_t = hh_tile_scale(sht1);
         for (int y = 0; y < H; y++) {
             const int r0 = (y % t0->h) * t0->w;
-            const int r1 = hh_wrap(hh_tile_coord(base_t + y, sht1) - ult1, t1->h) * t1->w;
+            const int r1 = hh_tile1_at(hh_tile_coord(base_t + y, sht1) - ult1, t1->h, filt1 & 16) * t1->w;
             const float v1f = ((float)(base_t + y) + 0.5f) * sc_t - (float)ult1;
             for (int x = 0; x < W; x++) {
                 const uint32_t p0 = texel_at(t0->px, t0->is16, r0 + x % t0->w);
                 const uint32_t p1 = bil1 ? hh_tile1_bilerp(t1, ((float)(base_s + x) + 0.5f) * sc_s - (float)uls1, v1f, filt1 & 2, filt1 & 4)
-                                         : texel_at(t1->px, t1->is16, r1 + hh_wrap(hh_tile_coord(base_s + x, shs1) - uls1, t1->w));
+                                         : texel_at(t1->px, t1->is16, r1 + hh_tile1_at(hh_tile_coord(base_s + x, shs1) - uls1, t1->w, filt1 & 8));
                 out[y * W + x] = hh_blend_px(p0, p1, rgb_mode, a_mode, krgb_src, krgb, ka_src, ka);
             }
         }
