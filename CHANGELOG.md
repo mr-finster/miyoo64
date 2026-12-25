@@ -83,6 +83,10 @@ The older games:
 - Harvest Moon 64 1.0.7: even pictures too, 20 a second as on the N64, and letters and window edges keep every row of
   pixels.
 - Star Fox 64 1.1.9: the Arwing's nose and wings stay whole close to the camera, as on the N64.
+- F-Zero X 1.1.8: the 3D takes about a third less work to draw in a race, and Super Smash Bros. 1.1.11 about a fifth less
+  in a four-player fight. The pixels are the same. Counted in an emulator, not measured on a Mini yet.
+- GoldenEye 1.1.11: the log counts how many refreshes of the screen each picture stays up. Perfect Dark 1.0.11: only the
+  icon changed.
 - Banjo-Kazooie, Dr. Mario 64, GoldenEye, Pilotwings 64, Super Mario 64 and The New Tetris: a resume no longer shows a
   picture of the fresh start first.
 - The European (PAL) versions share one menu in the game's own languages, with a warning before a reset loses unsaved
