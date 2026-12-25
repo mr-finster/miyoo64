@@ -207,6 +207,9 @@ static int sTrilin SAVESTATE_EXCLUDE;
  * perspective triangles step colour/w and 1/w like their u/v: exact at every 16-pixel span end, linear
  * between (as the texture). Not the RDP's rule: the shading stays put on the surface. Depth-tested
  * scenery only: the no-depth sky keeps the RDP's screen gradient (its clouds changed brightness). */
+/* Off in Pokemon Snap, as in Quest 64, Mario Party 3 and Mega Man 64: the RDP's own rule, which is the game's look (the
+ * lava, the river banks and the craters were a shade lighter or darker than the N64's in large patches; stepped on screen
+ * and with the clipper's own fan, SNAP_CLIPFAN, they are the N64's to the pixel). SNAP_PSHADE=1: perspective-correct. */
 static int sPShade SAVESTATE_EXCLUDE = -1;
 static float sMipScale SAVESTATE_EXCLUDE = 1.0f; /* rho^2 scale: BK_MIPBIAS b multiplies it by 4^b */
 static float sMipLin SAVESTATE_EXCLUDE = 1.0f;   /* the same as a rho scale, 2^b (BK_MIPLOD's level choice) */
@@ -634,7 +637,7 @@ static inline int32_t sat_i32(float f) {
 static int sNearW SAVESTATE_EXCLUDE = -1;
 /* BK_PSHADE as gfx_pc's fog split needs it (the colour its cut corners take; raster_tri's pshade rule). */
 int gfx_soft_pshade_on(void) {
-    if (sPShade < 0) { const char *e = getenv("SNAP_PSHADE"); sPShade = !(e && e[0] == '0'); }
+    if (sPShade < 0) { const char *e = getenv("SNAP_PSHADE"); sPShade = e != NULL && e[0] == '1'; }
     return sPShade;
 }
 int gfx_soft_nearw_on(void) {
@@ -4384,7 +4387,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     /* Per-vertex base colour K (see SoftVtx): only textured triangles with some K != 0. */
     const bool vk = tex && ((v0->kr | v0->kg | v0->kb | v0->ka | v1->kr | v1->kg | v1->kb | v1->ka |
                              v2->kr | v2->kg | v2->kb | v2->ka) != 0);
-    if (sPShade < 0) { const char *e = getenv("SNAP_PSHADE"); sPShade = !(e && e[0] == '0'); }
+    if (sPShade < 0) { const char *e = getenv("SNAP_PSHADE"); sPShade = e != NULL && e[0] == '1'; }
     const bool pshade = sPShade && tex && ztest && !sUiMode && !flat && v0->invw > 0.0f && v1->invw > 0.0f && v2->invw > 0.0f;
     const float pm0 = pshade ? v0->invw : 1.0f, pm1 = pshade ? v1->invw : 1.0f, pm2 = pshade ? v2->invw : 1.0f;
     const float kr0 = v0->kr * pm0, kr1 = v1->kr * pm1, kr2 = v2->kr * pm2, kg0 = v0->kg * pm0, kg1 = v1->kg * pm1, kg2 = v2->kg * pm2;
