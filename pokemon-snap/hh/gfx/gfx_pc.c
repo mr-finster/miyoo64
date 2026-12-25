@@ -2489,6 +2489,12 @@ static void gfx_sp_pop_matrix(uint32_t count) {
             --rsp.modelview_matrix_stack_size;
         }
     }
+    /* The microcode marks its light directions stale here too, as after a G_MTX: they are kept in model space. Without it
+     * whatever is drawn between a pop and the next matrix took the lighting of the joint before: dark, hard-edged facets
+     * on Rapidash's body, whose corners each come from another joint. SNAP_POPLIGHT=0: kept, as before. */
+    static int poplight SAVESTATE_EXCLUDE = -1;
+    if (poplight < 0) { const char *e = getenv("SNAP_POPLIGHT"); poplight = !(e && e[0] == '0'); }
+    if (poplight) rsp.lights_changed = 1;
     if (rsp.modelview_matrix_stack_size > 0) {
         gfx_matrix_mul(rsp.MP_matrix, rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1], rsp.P_matrix);
     }
