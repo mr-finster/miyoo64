@@ -9248,6 +9248,29 @@ void gfx_soft_depth_fill(int ulx, int uly, int lrx, int lry, int w, int h) { /* 
 }
 #endif
 #endif
+#if defined(Q64) || defined(MM64) || defined(K64) || defined(YS)
+/* The game's own clears of the depth image. The picture's first finds it clear already; a later one is for what is drawn
+ * next with a near plane of its own, whose depths then mean nothing beside the scenery's (Pilotwings 64's glider and its
+ * pilot went under the snow). The rectangle is in the N64's pixels, inclusive. <GAME>_ZCLEAR=0: only the clear at the
+ * picture's start. */
+void gfx_soft_depth_again(int ulx, int uly, int lrx, int lry, int w, int h) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("ZCLEAR")); on = !(e && e[0] == '0'); }
+    if (!on) return;
+    PEND_FLUSH();
+    if (!gfx_soft_depth_written || !sZB || w <= 0 || h <= 0) return;
+    int x0 = ulx * sW / w, x1 = (lrx + 1) * sW / w, y0 = uly * sH / h, y1 = (lry + 1) * sH / h;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > sW) x1 = sW;
+    if (y1 > sH) y1 = sH;
+    if (x1 <= x0 || y1 <= y0) return;
+    def_resolve_all();
+    tj_fill(); /* the scenery's cracks are found by its depth: filled before it goes */
+    if (x0 == 0 && y0 == 0 && x1 == sW && y1 == sH) gfx_soft_depth_written = false;
+    for (int y = y0; y < y1; y++) memset(sZB + (size_t)y * sW + x0, 0xFF, (size_t)(x1 - x0) * 2);
+}
+#endif
 static void gfx_soft_start_frame(void) {
     if (gfx_soft_zoutint < 0) { const char *e = getenv(HH_ENV("ZOUTINT")); gfx_soft_zoutint = !(e && e[0] == '0'); } PEND_FLUSH();
 #if defined(MIYOO)

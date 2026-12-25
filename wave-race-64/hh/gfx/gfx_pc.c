@@ -7218,6 +7218,12 @@ static void gfx_dp_fill_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t
           if (gfx_soft_keepz()) gfx_soft_depth_fill(ulx >> 2, uly >> 2, lrx >> 2, lry >> 2, SCREEN_WIDTH, SCREEN_HEIGHT); }
 #endif
 #endif
+#if defined(Q64) || defined(MM64) || defined(K64) || defined(YS)
+        { /* (cleared at the picture's start; the game's later clears count too: gfx_soft_depth_again) */
+          extern void gfx_soft_depth_again(int, int, int, int, int, int);
+          gfx_flush();
+          gfx_soft_depth_again(ulx >> 2, uly >> 2, lrx >> 2, lry >> 2, SCREEN_WIDTH, SCREEN_HEIGHT); }
+#endif
         return;
     }
     uint32_t mode = (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE));
