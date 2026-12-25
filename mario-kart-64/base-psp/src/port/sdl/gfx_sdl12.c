@@ -45,6 +45,18 @@ extern int sched_yield(void); /* not <sched.h>: the game has a sched.h of its ow
 #include "../port.h"
 extern u32 port_time_us(void);
 
+#if defined(MIYOO)
+unsigned long long hh_host_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec;
+}
+#ifndef HH_ENV
+#define HH_ENV(name) "MK64_" name
+#endif
+#include "hh_lead.h" /* MK64_PANEL: each picture at its own refresh of the panel */
+#endif
+
 /* Mirror of gfx_pc.h's GfxDimensions (that header drags in Gfx/ultra types).
  * gfx_pc reads it only at init; the res ladder pokes it directly. */
 struct GfxDimensions { uint32_t width, height; float aspect_ratio; };
@@ -512,6 +524,36 @@ static uint32_t pace_wait_ms(uint32_t ms) {
     return (uint32_t)((now - t0) / 1000u);
 }
 
+#if defined(MIYOO)
+/* main.c's loop, before a frame reads the pad: with MK64_PANEL (hh_lead.h) the frame waits for its time here, and takes the
+ * buttons as they are then; start_frame, which used to wait with the frame's logic done and the buttons read before the wait
+ * of the frame before, finds the decision made. */
+static int sLed SAVESTATE_EXCLUDE;
+void port_gfx_lead_frame(void) {
+    static int nopace SAVESTATE_EXCLUDE = -1;
+    if (nopace < 0) { const char *e = getenv("MK64_NOPACE"); nopace = e && e[0] == '1'; }
+    sLed = 0;
+    if (nopace) return;
+    const int64_t late = lead_late();
+    if (late == LEAD_OLD) return;
+    if (late < 0) {
+        const uint32_t t0 = port_time_us();
+        lead_wait();
+        const uint32_t waited = port_time_us() - t0;
+        PORT_PROF_ADD(PROF_SLEEP, waited); PORT_PROF_ADD(PROF_GFX, waited); /* (the PERF line takes the sleep out of gfx) */
+    }
+    /* the pacer's rule below: LATE_RUN badly late pictures in a row, then one iteration of logic only */
+    if (late < LATE_SLOWDOWN_MS * 1000000) sLateRun = 0;
+    else if (sDoRender) sLateRun++;
+    sDoRender = sLateRun < LATE_RUN;
+    if (!sDoRender) sLateRun = 0;
+    lead_begin(sDoRender ? 2 : 0);
+    sSkipsInARow = 0; sDeadlineMs = 0;
+    sLed = 1;
+    gfx_sdl12_handle_events();
+}
+#endif
+
 static bool gfx_sdl12_start_frame(void) {
     if (sResEnabled) ladder_step();
 
@@ -521,6 +563,9 @@ static bool gfx_sdl12_start_frame(void) {
         if (sNoPace < 0) { const char *e = getenv("MK64_NOPACE"); sNoPace = e && e[0] == '1'; }
         if (sNoPace) { sDoRender = true; sSkipsInARow = 0; return true; }
     }
+#if defined(MIYOO)
+    if (sLed) { sLed = 0; sLastFrameMs = SDL_GetTicks(); return sDoRender; }
+#endif
     const uint32_t now = SDL_GetTicks();
     if (sDeadlineMs == 0) sDeadlineMs = now;
     const int late = (int)(now - sDeadlineMs); /* < 0: early */
@@ -621,12 +666,16 @@ static int present_thread(void *arg) {
         sPresentPending = 0;
         sPresentBusy = 1;
 #if defined(MIYOO)
+        lead_take();
         const int d32 = sStage32W > 0;
         if (d32) miyoo_draw32(sStage32, sStage32W, sStage32H);
         else
 #endif
         blit_stage_to_screen();
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
+#if defined(MIYOO)
+        lead_hold();                       /* until the picture's refresh is the next */
+#endif
         const uint32_t t0 = port_time_us();
 #if defined(MIYOO)
         gMiyooWdPresent = WD_PRESENT_FLIP;
@@ -634,6 +683,9 @@ static int present_thread(void *arg) {
         else
 #endif
         HH_Flip(sScreen);
+#if defined(MIYOO)
+        lead_up();
+#endif
         gPortProfFlipUs += port_time_us() - t0;
 #if defined(MIYOO)
         { extern volatile unsigned gDiagFlipUs, gDiagFlips; gDiagFlipUs += port_time_us() - t0; gDiagFlips++; } /* the sleep diagnostic */
@@ -658,6 +710,9 @@ static void present(void) {
         x0 = (rw - win_w) / 2;
     }
     const uint32_t t0 = port_time_us();
+#if defined(MIYOO)
+    lead_ready();
+#endif
     SDL_mutexP(sPresentLock);
 #if defined(MIYOO)
     gMiyooWdGame = WD_PRESENT_WAIT;
@@ -665,6 +720,7 @@ static void present(void) {
     while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock); /* staging still unread */
 #if defined(MIYOO)
     gMiyooWdGame = WD_RUN;
+    lead_taken();
 #endif
     const int direct = (win_w == SCREEN_W && rh == SCREEN_H); /* 1:1 (native convert / crop@native) */
 #if defined(MIYOO)
@@ -686,6 +742,9 @@ static void present(void) {
             }
         }
     }
+#if defined(MIYOO)
+    lead_due();
+#endif
     sPresentPending = 1;
     SDL_CondBroadcast(sPresentCond);
     SDL_mutexV(sPresentLock);

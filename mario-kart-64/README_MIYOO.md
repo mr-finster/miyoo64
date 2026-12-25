@@ -209,6 +209,13 @@ the game thread had to sleep waiting for the worker. `threads=1` (or `MK64_THREA
   match its cache (`MK64_BOOTSYNC=0`). **RESUME GAME shows no boot frames** before the state loads
   (`MK64_LOADPIC=0`: as before).
 
+## The panel's clock
+
+The game waits for the panel, not for the CPU's clock: each picture stays up for two refreshes, an even 30, and the
+buttons are read just before the frame is played, not one frame earlier. `MK64_PANEL=0`: the CPU's clock, each picture
+as soon as it is drawn, for more or fewer refreshes by turns, as before. The PERF block's `SHOWN refreshes` line in
+console.log counts for how many refreshes the pictures stayed up.
+
 ## If it freezes
 
 A watchdog thread (`src/port/sdl/miyoo_watchdog.c`, the same as Diddy Kong Racing's) watches the
