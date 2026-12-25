@@ -230,12 +230,10 @@ static int sTrilin SAVESTATE_EXCLUDE;
 static int sPShade SAVESTATE_EXCLUDE = -1;
 /* Quest 64, Mario Party 3 and Mega Man 64 keep the RDP's rule: with the fog in the shade's alpha, a large ground
  * triangle's fog is the game's look (Quest 64's sea is fogged to one blue on the N64; perspective-correct it stayed
- * dark to the horizon). */
-#if defined(Q64) || defined(MP3) || defined(MM64)
+ * dark to the horizon). Banjo-Kazooie too: its ground is lit and coloured by its corners alone, and with the clipper at
+ * the N64's edges (gfx_pc.c, BK_CLIPONE) stepped on screen it is the N64's; perspective-correct, the stones of Mumbo's
+ * Mountain were darker than there over half the picture. BK_PSHADE=1: as before. */
 #define PSHADE_DEFAULT 0
-#else
-#define PSHADE_DEFAULT 1
-#endif
 #if defined(Q64) || defined(MP3) || defined(MM64)
 /* A draw without G_TL_LOD reads its one texture at every distance on the N64. The port's own smaller levels blur
  * small faces and mix unrelated parts of a texture sheet (Mario Party 3: stripes down Peach's skirt, eyes gone).
@@ -4701,6 +4699,13 @@ NR_FN(nr_cutf_l, 2, 2, false, true, true, true)
 NR_FN(nr_cut_b, 2, 0, true, true, true, false)
 NR_FN(nr_vkcut, 3, 1, true, true, true, false)
 NR_FN(nr_vka_b, 3, 0, false, true, true, false)
+NR_FN(nr_cml, 0, 1, false, true, true, false)        /* those of a shade that runs, linear on screen (PSHADE off) */
+NR_FN(nr_cml_l, 0, 2, false, true, true, false)
+NR_FN(nr_vkl, 1, 1, false, true, true, false)
+NR_FN(nr_cutl, 2, 1, false, true, true, false)
+NR_FN(nr_cutl_l, 2, 2, false, true, true, false)
+NR_FN(nr_cutl_b, 2, 0, false, true, true, false)
+NR_FN(nr_vkcutl, 3, 1, false, true, true, false)
 NR_FN(nr_vka_b0, 3, 0, false, false, false, false)
 NR_FN2(nr_vk_n, 1, 0, false, true, true, false, true) /* ROWNP2 (Mega Man 64) */
 #undef NR_FN
@@ -4721,11 +4726,11 @@ static NrFn nr_pick(HotTri *h, int kind, bool flat, bool rowz) {
     if (m == 2 && ((sMipLod != 1 && sMipLod != 2) || !h->tbilpair || sTbilSpan <= 0)) return NULL;
     if (kind < 2 && zt && !h->dmask) return NULL;
     if (np2) f = kind == 1 && zt && !psh ? nr_vk_n : NULL;
-    else if (kind == 0) f = zt ? psh ? m == 1 ? nr_cm : m == 2 ? nr_cm_l : NULL : !flat ? NULL : m == 1 ? nr_cmf : m == 2 ? nr_cmf_l : NULL
+    else if (kind == 0) f = zt ? psh ? m == 1 ? nr_cm : m == 2 ? nr_cm_l : NULL : m == 1 ? flat ? nr_cmf : nr_cml : m == 2 ? flat ? nr_cmf_l : nr_cml_l : NULL
                                : !psh && flat && m == 1 ? nr_cm_z0 : NULL;
-    else if (kind == 1) f = psh ? zt && m == 1 ? nr_vk : NULL : zt ? m == 0 ? nr_vk_b : m == 2 ? nr_vk_l : NULL : m == 0 ? nr_vk_b0 : m == 1 ? nr_vk_z0 : NULL;
-    else if (kind == 2) f = psh ? m == 0 ? nr_cut_b : m == 1 ? nr_cut : nr_cut_l : flat && m == 2 ? nr_cutf_l : NULL;
-    else f = psh ? zt && m == 1 ? nr_vkcut : NULL : m == 0 ? zt ? nr_vka_b : nr_vka_b0 : NULL;
+    else if (kind == 1) f = psh ? zt && m == 1 ? nr_vk : NULL : zt ? m == 0 ? nr_vk_b : m == 1 ? nr_vkl : nr_vk_l : m == 0 ? nr_vk_b0 : m == 1 ? nr_vk_z0 : NULL;
+    else if (kind == 2) f = psh ? m == 0 ? nr_cut_b : m == 1 ? nr_cut : nr_cut_l : m == 2 ? flat ? nr_cutf_l : zt ? nr_cutl_l : NULL : zt ? m == 0 ? nr_cutl_b : nr_cutl : NULL;
+    else f = psh ? zt && m == 1 ? nr_vkcut : NULL : m == 0 ? zt ? nr_vka_b : nr_vka_b0 : m == 1 && zt ? nr_vkcutl : NULL;
     if (!f) return NULL;
     const float w = (float)h->tex->w, t = (float)h->tex->h;
     h->nwh = (float32x4_t){ w, t, w, t };
@@ -7069,9 +7074,15 @@ static uint8_t sDefId SAVESTATE_EXCLUDE;        /* DEF_OP_MARK / DEF_OP_RESOLVE:
 int gfx_soft_defer SAVESTATE_EXCLUDE = -1;      /* BK_DEFER=0: draw every batch at once (A/B) */
 uint32_t gfx_soft_defer_px SAVESTATE_EXCLUDE;   /* sky pixels a resolve drew (tests) */
 /* Where the world covers little of the sky (the Cradle: nearly all of it shows) deferring only
- * costs: a frame whose resolves drew over 3/4 of the pixels it marked turns deferral off for the
- * next DEF_REST frames, then it is tried again. Either way every pixel is the same. */
+ * costs: a frame whose resolves drew over half of the pixels it marked turns deferral off for the
+ * next DEF_REST frames, then it is tried again. Either way every pixel is the same. Half: with 3/4 (BK_DEFFRAC=6, in
+ * eighths) the skies of Treasure Trove Cove were kept and drawn after all, 3 % of a picture. */
 #define DEF_REST 8
+static uint32_t def_frac(void) {
+    static int f SAVESTATE_EXCLUDE = -1;
+    if (f < 0) { const char *e = getenv(HH_ENV("DEFFRAC")); f = e ? atoi(e) : 4; }
+    return (uint32_t)f;
+}
 static RTL uint32_t sDefMarkPx RTX, sDefDrawPx RTX; /* this frame */
 static RTL int sDefRest RTX;
 
@@ -8846,7 +8857,7 @@ static void fill_edge_strip(void) {
 static void gfx_soft_end_frame(void) { PEND_FLUSH();
     def_resolve_all();
     if (sDefRest > 0) sDefRest--;
-    else if (sDefMarkPx && sDefDrawPx * 4u > sDefMarkPx * 3u) sDefRest = DEF_REST;
+    else if (sDefMarkPx && sDefDrawPx * 8u > sDefMarkPx * def_frac()) sDefRest = DEF_REST;
     sDefMarkPx = sDefDrawPx = 0;
     if (sSkyPass) gfx_scegu_set_sky_pass(false);
     sFpModel = false; /* a tag pair cut short never leaks into the next frame */
@@ -9215,6 +9226,7 @@ static struct {
 } sT1s[T1S_N] SAVESTATE_EXCLUDE;
 static uint32_t sT1sTick SAVESTATE_EXCLUDE;
 
+static inline int hh_tile1_at(int c, int n, int clamp) { return clamp ? (c < 0 ? 0 : c >= n ? n - 1 : c) : hh_wrap(c, n); }
 bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int base_s, int base_t,
                              int uls1, int ult1, int shs1, int sht1, int rgb_mode, int a_mode,
                              int krgb_src, const uint8_t krgb[3], int ka_src, uint8_t ka, int filt1,
@@ -9243,7 +9255,8 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
         if (sTex[dst].nlev > 1) sTex[dst].nlev = 1; /* its levels were another size's */
     }
     /* filt1: bit 0 = sample tile 1 bilinearly (the RDP filters; only worth it where a shift
-     * makes tile 1 coarser than tile 0), bits 1/2 = tile 1 clamps s/t */
+     * makes tile 1 coarser than tile 0), bits 1/2 = tile 1 clamps s/t; 3/4 the same where it is
+     * read by whole texels */
     if (dq_s != 0 || dq_t != 0) {
         /* tile 1 unshifted, a fixed fraction past the whole-texel corner: the RDP's bilinear
          * taps floor(s1), floor(s1) + 1 weighted by the quarter left over -- hh_tile1_bilerp's
@@ -9304,12 +9317,12 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
         const float sc_s = hh_tile_scale(shs1), sc_t = hh_tile_scale(sht1);
         for (int y = 0; y < H; y++) {
             const int r0 = (y % t0->h) * t0->w;
-            const int r1 = hh_wrap(hh_tile_coord(base_t + y, sht1) - ult1, t1->h) * t1->w;
+            const int r1 = hh_tile1_at(hh_tile_coord(base_t + y, sht1) - ult1, t1->h, filt1 & 16) * t1->w;
             const float v1f = ((float)(base_t + y) + 0.5f) * sc_t - (float)ult1;
             for (int x = 0; x < W; x++) {
                 const uint32_t p0 = texel_at(t0->px, t0->is16, r0 + x % t0->w);
                 const uint32_t p1 = bil1 ? hh_tile1_bilerp(t1, ((float)(base_s + x) + 0.5f) * sc_s - (float)uls1, v1f, filt1 & 2, filt1 & 4)
-                                         : texel_at(t1->px, t1->is16, r1 + hh_wrap(hh_tile_coord(base_s + x, shs1) - uls1, t1->w));
+                                         : texel_at(t1->px, t1->is16, r1 + hh_tile1_at(hh_tile_coord(base_s + x, shs1) - uls1, t1->w, filt1 & 8));
                 out[y * W + x] = hh_blend_px(p0, p1, rgb_mode, a_mode, krgb_src, krgb, ka_src, ka);
             }
         }
