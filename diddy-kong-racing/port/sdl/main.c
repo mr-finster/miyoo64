@@ -325,6 +325,15 @@ static void prof_iteration_end(u32 iter_us) {
                     AVG(PROF_LOGIC), AVG(PROF_AUDIO), AVG(PROF_GFX), AVG(PROF_R3D), AVG(PROF_R2D), AVG(PROF_TEX), AVG(PROF_COMP),
                     AVG(PROF_CLR), AVG(PROF_PRES), (float) gfx_soft_phase_switches / sN, texman_usage_percent(),
                     1000.0f / (AVG(PROF_ITER) > 0.1f ? AVG(PROF_ITER) : 0.1f), ur - sUnderrunsPrev, sndq PERF_MT_ARG);
+#if defined(MIYOO)
+    { /* for how many refreshes of the panel the pictures stayed up (hh_lead.h) */
+        extern unsigned hh_shown[4];
+        static unsigned sSh[4];
+        port_log_always("SHOWN refreshes 1: %u, 2: %u, 3: %u, more: %u\n", hh_shown[0] - sSh[0], hh_shown[1] - sSh[1],
+                        hh_shown[2] - sSh[2], hh_shown[3] - sSh[3]);
+        memcpy(sSh, hh_shown, sizeof(sSh));
+    }
+#endif
 #undef PERF_MT
 #undef PERF_MT_ARG
     gfx_soft_phase_switches = 0;

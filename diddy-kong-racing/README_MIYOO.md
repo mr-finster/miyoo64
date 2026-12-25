@@ -126,6 +126,9 @@ Environment variables for testing (set them in `launch.sh`):
   (a state load keeps the card's newer save), `DKR_DECLICK` (no click after the menu or a load),
   `DKR_LOADSYNC` / `DKR_BOOTSYNC` (the renderer's flags match its cache after a load and at boot),
   `DKR_SNDPQUEUE=150..600` (the sound queue, 600), `DKR_SNDPGUARD`, `DKR_FOGTEST`, `DKR_PSROWS`.
+- `DKR_PANEL=0`: the game counts its fields on the CPU's clock and a picture goes up as soon as it is drawn, for more or
+  fewer refreshes of the panel by turns, as before. On (the default), the fields are the panel's refreshes and each
+  picture stays up for as many as the game moves on by.
 - `DKR_LOADPIC=0`: show the game's boot frames before RESUME GAME's load, as before.
 - `DKR_OUTFREQ=<Hz>` is the sound's output rate (default 48000, the OS mixer's own rate, so the game's
   22 kHz mix is resampled once, in the game; `32000` hands the OS 32 kHz as before).

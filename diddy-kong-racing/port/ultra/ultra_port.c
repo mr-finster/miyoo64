@@ -102,6 +102,18 @@ s32 port_vi_fields(s32 minFields) {
         sVirtualUs += (u64) minFields * FIELD_US;
         return minFields;
     }
+#if defined(MIYOO)
+    { /* DKR_PANEL: the panel's refreshes (sdl/gfx_sdl12.c) */
+        extern int gfx_wm_wait_fields(int min, int field_us);
+        const u32 t0 = port_time_us();
+        n = gfx_wm_wait_fields(minFields, FIELD_US);
+        if (n > 0) {
+            PORT_PROF_ADD(PROF_SLEEP, port_time_us() - t0);
+            sFieldClock = now_us();
+            return n;
+        }
+    }
+#endif
     if (sFieldClock == 0) sFieldClock = t;
     if (t < sFieldClock + (u64) minFields * FIELD_US) {
         u64 wake = sFieldClock + (u64) minFields * FIELD_US;

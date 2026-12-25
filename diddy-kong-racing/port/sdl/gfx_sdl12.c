@@ -43,6 +43,41 @@
 #include "savestate.h"
 #include "../port.h"
 extern u32 port_time_us(void);
+#if defined(MIYOO)
+#ifndef HH_ENV
+#define HH_ENV(name) "DKR_" name
+#endif
+unsigned long long hh_host_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec;
+}
+#include "hh_lead.h" /* DKR_PANEL: each picture at its own refresh of the panel */
+
+/* port_vi_fields (ultra_port.c): with DKR_PANEL (hh_lead.h) the fields are the panel's refreshes (the European game's 20 ms:
+ * two or three refreshes for its two), so what the game moves on by is what its picture stays up. Waits until `min` have
+ * passed since the last call; how many did, or 0: the caller's own clock. */
+int gfx_wm_wait_fields(int min, int field_us) {
+    static uint64_t sPrev SAVESTATE_EXCLUDE;  /* the last call's refresh */
+    static double sPart SAVESTATE_EXCLUDE;    /* the European fields' remainder, in refreshes */
+    extern int port_fps60(void);
+    const double f = field_us > 18000 && sLeadP > 0 ? field_us * 1e3 / sLeadP : 1.0; /* a field, in refreshes */
+    const double want = sPart + min * f;
+    const int vis = (int)(want + 0.001);
+    int n = min, k;
+    if (sPrev) sLeadUp = sPrev + (uint64_t)(vis * sLeadP);
+    const int64_t late = lead_late();
+    if (late == LEAD_OLD) { sPrev = 0; sPart = 0; return 0; }
+    if (late < 0) lead_wait();
+    lead_begin_step(0, port_fps60() ? 1.85 : 2.85, (int64_t)sLeadP);
+    k = sPrev ? (int)((double)(int64_t)(sLeadUp - sPrev) / sLeadP + 0.5) : vis;
+    sPart = want - vis;
+    if (k > vis) { n = min + (int)((k - vis) / f + sPart); if (f > 1.0) sPart += k - vis - (n - min) * f; } /* a late frame: what passed */
+    if (sPart < 0) sPart = 0;
+    sPrev = sLeadUp;
+    return n;
+}
+#endif
 
 /* Mirror of gfx_pc.h's GfxDimensions (that header drags in Gfx/ultra types).
  * gfx_pc reads it only at init; the res ladder pokes it directly. */
@@ -600,6 +635,7 @@ static int present_thread(void *arg) {
         sPresentPending = 0;
         sPresentBusy = 1;
 #if defined(MIYOO)
+        lead_take();
         const int d32 = sStage32W > 0;
         if (d32) miyoo_draw32(sStage32, sStage32W, sStage32H);
         else
@@ -607,10 +643,16 @@ static int present_thread(void *arg) {
         if (!sPresentDirect) blit_stage_to_screen();
         sPresentDirect = 0;
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
+#if defined(MIYOO)
+        lead_hold();                       /* until the picture's refresh is the next */
+#endif
         const uint32_t t0 = port_time_us();
         gMiyooWdPresent = WD_PRESENT_FLIP;
         if (d32) miyoo_flip_panel();
         else miyoo_flip(sScreen); /* the 565 surface, scaled and turned onto the panel */
+#if defined(MIYOO)
+        lead_up();
+#endif
         gPortProfFlipUs += port_time_us() - t0;
         SDL_mutexP(sPresentLock);
         sPresentBusy = 0;
@@ -635,12 +677,17 @@ static void present(void) {
     if (sPresMode < 0) { const char *e = getenv("DKR_PRES"); sPresMode = !(e && e[0] == '0'); }
     const int direct = (win_w == SCREEN_W && rh == SCREEN_H); /* 1:1 (native convert / crop@native) */
     const int surf = sPresMode && direct && sScreen->format->BitsPerPixel == 16;
+#if defined(MIYOO)
+    lead_ready();
+#endif
     SDL_mutexP(sPresentLock);
 #if defined(MIYOO)
     /* the 32-bit frame for the present thread, doubled and turned straight onto the panel */
     gMiyooWdGame = WD_PRESENT_WAIT;
     while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock); /* the last frame still unread */
     gMiyooWdGame = WD_RUN;
+    lead_taken();
+    lead_due();
     sStage32W = 0;
     if (direct && miyoo_can_draw32(SCREEN_W, SCREEN_H)) {
         for (int y = 0; y < SCREEN_H; y++) memcpy(&sStage32[y * SCREEN_W], fb + y * rw + x0, SCREEN_W * 4);
