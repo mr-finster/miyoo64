@@ -5907,6 +5907,12 @@ static void gfx_dp_fill_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t
                  (unsigned) rdp.other_mode_h);
 #endif
     if (rdp.color_image_address == rdp.z_buf_address) {
+#if defined(PW64)
+        /* (cleared at the picture's start; the game's later clears count too) */
+        extern void gfx_soft_depth_fill(int, int, int, int, int, int);
+        gfx_flush();
+        gfx_soft_depth_fill(ulx >> 2, uly >> 2, lrx >> 2, lry >> 2, SCREEN_WIDTH, SCREEN_HEIGHT);
+#endif
         return;
     }
     uint32_t mode = (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE));
