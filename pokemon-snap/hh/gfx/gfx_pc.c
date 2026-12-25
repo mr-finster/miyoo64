@@ -4218,7 +4218,23 @@ static void gfx_tri_rebuild_state_detail(struct LoadedVertex *v1) {
 }
 #endif
 
+#if defined(SNAP)
+/* A blender whose two colours are both the memory colour gives the picture back as it is: the draw leaves no colour,
+ * only depth (Magneton's part 19, a small white quad between its three bodies the N64 never shows). The depth it would
+ * leave is not kept. SNAP_MEMDRAW=0: painted, as before. */
+static bool gfx_mem_draw(uint32_t l) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("SNAP_MEMDRAW"); on = !(e && e[0] == '0'); }
+    if (!on || (l & FORCE_BL)) return false;
+    l >>= (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) == G_CYC_2CYCLE ? 20 : 22; /* M in bits 0-1, P in bits 8-9 */
+    return (l & 0x303) == 0x101;
+}
+#endif
+
 static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
+#if defined(SNAP)
+    if ((rdp.other_mode_l & 0x50000000) && gfx_mem_draw(rdp.other_mode_l)) return;
+#endif
 #if defined(PW64)
     /* Pilotwings 64's projected shadows (uvGfxStateDrawDL): the shadow volume's back faces are drawn into the depth
      * image (colour 0, depth compare, no depth update) -- the depth of every pixel where the volume ends in front of
