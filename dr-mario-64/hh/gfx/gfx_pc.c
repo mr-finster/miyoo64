@@ -3572,6 +3572,20 @@ int gfx_front_n64filter;
 /* gSPTexture's level (the mip levels the draw may read, minus 1): the RDP's last LOD tile (BK_MIPLOD) */
 static uint8_t gfx_tex_level;
 
+#if defined(DRM)
+/* gfx_soft: the texture edge is the alpha-compare threshold's alone (no CVG_X_ALPHA), at the blend colour's alpha (see
+ * sAcmpMin). Dr. Mario dims the buttons not chosen and tints the character frames with black XLU_SURF at alpha 0x50 and
+ * 0x3F, threshold 1: dropped at 0x55. DRM_ACMPBLEND=0: as before (opaque under BK_CVGALPHA, cut at 0x55). */
+static uint8_t hh_blend_a; /* G_SETBLENDCOLOR's alpha: the alpha-compare threshold */
+static void gfx_acmp_only(bool texture_edge) {
+    static int on SAVESTATE_EXCLUDE = -1, cur SAVESTATE_EXCLUDE = -1;
+    extern void gfx_soft_set_acmp_min(int a);
+    if (on < 0) { const char *e = getenv(HH_ENV("ACMPBLEND")); on = !(e && e[0] == '0'); }
+    const int a = (on && texture_edge && !(rdp.other_mode_l & CVG_X_ALPHA)) ? (hh_blend_a ? hh_blend_a : 1) : 0;
+    if (a != cur) { gfx_flush(); gfx_soft_set_acmp_min(a); cur = a; }
+}
+#endif
+
 static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     gfx_prof_rebuilds++;
     {
@@ -3665,6 +3679,9 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     /* the alpha-compare threshold drops pixels below the blend colour's alpha in every cycle mode (Dr. Mario's sprites
      * and portraits: CI art whose clear palette entries must not paint) */
     if ((rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD) texture_edge = true;
+#endif
+#if defined(DRM)
+    gfx_acmp_only(texture_edge);
 #endif
     bool use_noise = (rdp.other_mode_l & G_AC_DITHER) == G_AC_DITHER;
     if (texture_edge) {
@@ -4922,6 +4939,9 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
     }
 #if defined(HH_XRAM)
     if ((rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD) texture_edge = true;
+#endif
+#if defined(DRM)
+    gfx_acmp_only(texture_edge);
 #endif
     bool use_noise = (rdp.other_mode_l & G_AC_DITHER) == G_AC_DITHER;
     
@@ -6559,6 +6579,11 @@ static void gfx_run_dl(Gfx* cmd) {
             case G_SETFOGCOLOR:
                 gfx_dp_set_fog_color(C1(24, 8), C1(16, 8), C1(8, 8), C1(0, 8));
                 break;
+#if defined(DRM)
+            case G_SETBLENDCOLOR:
+                hh_blend_a = (uint8_t) C1(0, 8);
+                break;
+#endif
             case G_SETFILLCOLOR:
                 gfx_dp_set_fill_color(cmd->words.w1);
                 break;

@@ -5376,6 +5376,14 @@ static int sEdgeSkip SAVESTATE_EXCLUDE = -1;
 #if defined(Q64) || defined(MP3)
 static int sVksLoop SAVESTATE_EXCLUDE = -1; /* Q64_VKS=0: SPAN_LOOP_VK for the shade-colour spans (A/B) */
 #endif
+#if defined(DRM)
+/* The draw's texture edge stands for the alpha-compare threshold alone (no CVG_X_ALPHA): BK_CVGALPHA's opaque rule does
+ * not hold there, the pixel blends by its alpha, and the reject is the threshold itself (the RDP keeps alpha >= the blend
+ * colour's alpha), not the texture edge's 0x55. 0: not such a draw. The held triangles are drawn before it changes, and
+ * the second core only draws while this thread waits. */
+static int sAcmpMin SAVESTATE_EXCLUDE;
+void gfx_soft_set_acmp_min(int a) { if (a != sAcmpMin) PEND_FLUSH(); sAcmpMin = a; }
+#endif
 static int sEmptyTri SAVESTATE_EXCLUDE = -1; /* BK_EMPTYTRI: see raster_tri_body */
 static inline void edge_end_setup(int n, float d, float *p, float *m) {
     *p = (float)n * d;
@@ -5389,7 +5397,11 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
 static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z) {
     if (!sUseAlpha || !sCurShader || !sCurShader->cc.opt_texture_edge) return raster_tri_body(v0, v1, v2, use_z);
     if (sCvgAlpha < 0) { const char *e = getenv(HH_ENV("CVGALPHA")); sCvgAlpha = !(e && e[0] == '0'); }
+#if defined(DRM)
+    if (!sCvgAlpha || sAcmpMin) return raster_tri_body(v0, v1, v2, use_z);
+#else
     if (!sCvgAlpha) return raster_tri_body(v0, v1, v2, use_z);
+#endif
     /* raster_tri_body's a_tex: the texture supplies the alpha only when a valid texture is bound */
     const SoftTex *tex = (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])
                              ? (sTexOverride ? sTexOverride : &sTex[sBoundTex[0]]) : NULL;
@@ -5797,9 +5809,9 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
 #if defined(Q64) || defined(MP3)
     if (sVksLoop < 0) { const char *e = getenv(HH_ENV("VKS")); sVksLoop = !(e && e[0] == '0'); }
 #endif
-#if defined(MP3)
+#if defined(MP3) || defined(DRM)
     const int amin = edge_cut ? edge_cut : cvg_nb ? 32 : tex_edge ? (sAcmpMin ? sAcmpMin : 0x55) : 8; /* alpha reject: texture-edge (or the threshold), near-zero (only under sUseAlpha) */
-#else /* Q64 MM64 DRM */
+#else /* Q64 MM64 */
     const int amin = edge_cut ? edge_cut : cvg_nb ? 32 : tex_edge ? 0x55 : 8; /* alpha reject: texture-edge or near-zero (only under sUseAlpha) */
 #endif
     const int amin_n = edge_cut ? amin | AMIN_CUT : amin; /* for the NEON spans that take no cvg_nb */
@@ -7872,7 +7884,11 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
          * texel is the final colour (no combiner input, or a white opaque
          * prim, which is what nearly every HUD sprite and menu tile uses). */
         const bool use_alpha = sUseAlpha;
+#if defined(DRM)
+        const int amin = use_alpha ? ((sCurShader && sCurShader->cc.opt_texture_edge) ? (sAcmpMin ? sAcmpMin : 0x55) : 8) : 0;
+#else
         const int amin = use_alpha ? ((sCurShader && sCurShader->cc.opt_texture_edge) ? 0x55 : 8) : 0;
+#endif
         if (!tex && (!use_alpha || ca >= 255) && cx0 == 0 && cy0 == 0 && cx1 == sW && cy1 == sH && sFB == sNatFB) {
             /* covers the whole target: deferred (see sNatFill) */
             sNatStale = true;
