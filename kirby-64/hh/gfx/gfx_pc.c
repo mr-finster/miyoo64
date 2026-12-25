@@ -90,12 +90,12 @@ static uint32_t gfx_vh_fnv(uint32_t h, const void *p, size_t n) {
 }
 static int gfx_vh_dumpframe(void) { /* BK_VHASH_DUMP=<n>: frame n's matrices and vertices word by word */
     static int f = -2;
-    if (f == -2) { const char *e = getenv("DRM_VHASH_DUMP"); f = e ? atoi(e) : -1; }
+    if (f == -2) { const char *e = getenv("K64_VHASH_DUMP"); f = e ? atoi(e) : -1; }
     return f;
 }
 static inline bool gfx_vh_enabled(void) {
     if (gfx_vh_on < 0) {
-        const char *e = getenv("DRM_VHASH");
+        const char *e = getenv("K64_VHASH");
         gfx_vh_file = (e && e[0]) ? fopen(e, "w") : NULL;
         gfx_vh_on = gfx_vh_file != NULL;
         for (int i = 0; i < 5; i++) gfx_vh[i] = 2166136261u;
@@ -430,7 +430,7 @@ static unsigned long get_time(void) {
 static float gfx_clip_ratio SAVESTATE_EXCLUDE = 2.0f;
 static int gfx_clipedges SAVESTATE_EXCLUDE = -1;
 static inline int gfx_clipedges_mode(void) {
-    if (gfx_clipedges < 0) { const char *e = getenv("DRM_CLIPEDGES"); gfx_clipedges = (e && (e[0] == '0' || e[0] == '1')) ? e[0] - '0' : 2; }
+    if (gfx_clipedges < 0) { const char *e = getenv("K64_CLIPEDGES"); gfx_clipedges = (e && (e[0] == '0' || e[0] == '1')) ? e[0] - '0' : 2; }
     return gfx_clipedges;
 }
 
@@ -657,7 +657,7 @@ static uint32_t clipToNearW( struct LoadedVertex *dest, const struct LoadedVerte
  * eye (clipToNearW, w >= W_MIN). BK_NEARCLIP=1 restores the z = -w plane (A/B). */
 static int gfx_nearclip SAVESTATE_EXCLUDE = -1;
 static inline bool gfx_nearclip_on(void) {
-    if (gfx_nearclip < 0) { const char *e = getenv("DRM_NEARCLIP"); gfx_nearclip = (e != NULL && e[0] == '1'); }
+    if (gfx_nearclip < 0) { const char *e = getenv("K64_NEARCLIP"); gfx_nearclip = !(e != NULL && e[0] == '0'); } /* Kirby 64: on. Its microcode is F3DEX fifo 2.04H, not the .NoN one: it clips there (a fence beam before the near plane hid the 1-1 cutscene) */
     return gfx_nearclip != 0;
 }
 
@@ -769,7 +769,7 @@ static size_t fog_split(struct LoadedVertex **tris, size_t n, bool pcut) {
             /* only triangles big on screen: on a small one the clamp's error covers a few pixels, and
              * the Cradle's thousands of small fogged triangles cost +13% to split; 32 px: +3.6% (BK_FOGPXMIN=<px>) */
             static float sMinPx = -1.0f;
-            if (sMinPx < 0.0f) { const char *e = getenv("DRM_FOGPXMIN"); sMinPx = e ? (float)atof(e) : 32.0f; }
+            if (sMinPx < 0.0f) { const char *e = getenv("K64_FOGPXMIN"); sMinPx = e ? (float)atof(e) : 32.0f; }
             const float sx = 0.5f * (float)rdp.viewport.width, sy = 0.5f * (float)rdp.viewport.height;
             const float x0 = v[0]->_x / v[0]->_w * sx, x1 = v[1]->_x / v[1]->_w * sx, x2 = v[2]->_x / v[2]->_w * sx;
             const float y0 = v[0]->_y / v[0]->_w * sy, y1 = v[1]->_y / v[1]->_w * sy, y2 = v[2]->_y / v[2]->_w * sy;
@@ -1154,7 +1154,7 @@ static struct {
 static uint32_t gfx_cache_epoch SAVESTATE_EXCLUDE;
 static int gfx_epochfix SAVESTATE_EXCLUDE = -1;
 static bool gfx_epochfix_on(void) {
-    if (gfx_epochfix < 0) { const char *e = getenv("DRM_EPOCHFIX"); gfx_epochfix = !(e && e[0] == '0'); }
+    if (gfx_epochfix < 0) { const char *e = getenv("K64_EPOCHFIX"); gfx_epochfix = !(e && e[0] == '0'); }
     return gfx_epochfix != 0;
 }
 static int gfx_tex_stress_hold; /* the re-run pass: BK_TEXSTRESS forces no reset (a real one can't fire on an empty arena) */
@@ -1183,6 +1183,7 @@ static void gfx_texture_cache_reset(bool midframe) {
 
 static uint32_t tex_bytes_per_row(uint32_t width, uint32_t siz);
 
+static bool gfx_hash_whole; /* the import reads a picture the game redraws in place (k64_bg.inc.c): no sampling */
 static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
     // FNV-1a style over words.  Larger blocks are sampled (every 4th word plus
     // the last one): the buffers the game rewrites change broadly, and this
@@ -1190,7 +1191,7 @@ static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
     if (((uintptr_t) p & 3) == 0) {
         const uint32_t *w = (const uint32_t *) p;
         uint32_t nw = n >> 2;
-        if (nw > 64) {
+        if (nw > 64 && !gfx_hash_whole) {
             const uint32_t *end = w + nw;
             h = (h ^ end[-1]) * 16777619u;
             for (; w < end; w += 4) {
@@ -1323,9 +1324,26 @@ static int gfx_tileshift SAVESTATE_EXCLUDE = -1;
  * draws rely on it (the Class B rain curtains' tile 0 is S x4); its texture-LOD draws (the terrain: tile 0 is a detail
  * texture with its own shift over the main texture in tile 1, chosen by gfx_rtile) keep the port's detail/mip path,
  * which already matches angrylion there. Default (2) = shifts on for G_TL_TILE draws only; 1 = all; 0 = none. */
+/* The alpha compare (G_AC_THRESHOLD): pixels under the blend colour's alpha are dropped, the rest go through the blender
+ * as the render mode says (gfx_soft.c sAlphaCut). CVG_X_ALPHA modes and copy mode keep the texture-edge path.
+ * K64_ALPHACUT=0: every compare a texture edge, as before. */
+static uint8_t gfx_blend_alpha;
+static void gfx_flush(void);
+extern bool gfx_soft_alpha_cut_is(int cut, bool opq);
+extern void gfx_soft_set_alpha_cut(int cut, bool opq);
+static bool gfx_alphacut_on(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("K64_ALPHACUT"); on = !(e && e[0] == '0'); }
+    return on != 0;
+}
+static void gfx_alpha_cut_apply(int cut, bool opq) {
+    if (gfx_soft_alpha_cut_is(cut, opq)) return;
+    gfx_flush();
+    gfx_soft_set_alpha_cut(cut, opq);
+}
 static inline bool gfx_tileshift_on(void) {
     if (gfx_tileshift < 0) {
-        const char *e = getenv("DRM_TILESHIFT");
+        const char *e = getenv("K64_TILESHIFT");
         gfx_tileshift = e ? (e[0] == '1' ? 1 : e[0] == '0' ? 0 : 2) : 2;
     }
     if (gfx_tileshift == 2) return (rdp.other_mode_h & G_TL_LOD) == 0;
@@ -1350,7 +1368,7 @@ static float gfx_tile_shift_scale(uint8_t shift) {
 
 static int gfx_tilemask SAVESTATE_EXCLUDE = -1; /* OOT_TILEMASK=0: the old whole-tile import (A/B) */
 static inline bool gfx_tilemask_on(void) {
-    if (gfx_tilemask < 0) { const char *e = getenv("DRM_TILEMASK"); gfx_tilemask = !(e && e[0] == '0'); }
+    if (gfx_tilemask < 0) { const char *e = getenv("K64_TILEMASK"); gfx_tilemask = !(e && e[0] == '0'); }
     return gfx_tilemask != 0;
 }
 static inline uint32_t gfx_mask_period(uint32_t n, uint8_t mask) {
@@ -1360,6 +1378,10 @@ static inline uint32_t gfx_mask_period(uint32_t n, uint8_t mask) {
  * repeats inside the tile (the RDP clamps to the tile, then masks), so it wraps. */
 static inline uint8_t gfx_tile_cm(uint8_t cm, uint8_t mask, uint16_t lo, uint16_t hi) {
     const int extent = ((int) hi - (int) lo + 4) / 4;
+    /* Kirby 64: MIRROR|CLAMP over exactly two periods is one image and its mirrored copy, clamped after that (Waddle
+     * Dee's half face). The import bakes the copy in, so the sampler clamps at the doubled texture's edge; without the
+     * clamp the face came back round the sides of the body. */
+    if (mask != 0 && mask <= 6 && (cm & G_TX_CLAMP) && (cm & G_TX_MIRROR) && extent == (2 << mask) && gfx_tilemask_on()) return cm;
     if (mask != 0 && mask < 16 && (cm & G_TX_CLAMP) && extent > (1 << mask) && gfx_tilemask_on()) cm &= (uint8_t) ~G_TX_CLAMP;
     /* MIRROR|CLAMP with the tile no wider than the mask period: the RDP clamps first, the mirror bit is never
      * reached: a plain clamp (miyoo64 MM 1.0.4, "extra eyes") */
@@ -1431,9 +1453,9 @@ static inline void gfx_tile_size(int tile, uint32_t *width, uint32_t *height) {
      * tiles have zero-size corners and 32x32 masks: the port drew one texel of it, green).
      * BK_TILESCROLL=0: off. */
     static int sTileScroll SAVESTATE_EXCLUDE = -1;
-    if (sTileScroll < 0) { const char *e = getenv("DRM_TILESCROLL"); sTileScroll = !(e && e[0] == '0'); }
+    if (sTileScroll < 0) { const char *e = getenv("K64_TILESCROLL"); sTileScroll = !(e && e[0] == '0'); }
     if (gfx_tilecensus < 0) {
-        const char *e = getenv("DRM_TILECENSUS");
+        const char *e = getenv("K64_TILECENSUS");
         gfx_tilecensus = e && e[0] == '1';
         if (gfx_tilecensus) atexit(gfx_tilecensus_report);
     }
@@ -1503,7 +1525,7 @@ static inline void gfx_tile_extent(int tile, uint32_t *width, uint32_t *height) 
  * the raw index bytes drew it green (the user's Frigate report, round 12). BK_TLUT16=0: off. */
 static inline bool gfx_tlut16(uint32_t siz) {
     static int on SAVESTATE_EXCLUDE = -1;
-    if (on < 0) { const char *e = getenv("DRM_TLUT16"); on = !(e && e[0] == '0'); }
+    if (on < 0) { const char *e = getenv("K64_TLUT16"); on = !(e && e[0] == '0'); }
     return on && siz == G_IM_SIZ_16b && (rdp.other_mode_h & (3U << G_MDSFT_TEXTLUT)) != G_TT_NONE && rdp.palette != NULL;
 }
 
@@ -1604,7 +1626,7 @@ static uint32_t gfx_texture_upload_bytes(int tile, uint32_t fmt, uint32_t siz, u
  * must draw the same frames as a normal one. */
 static bool gfx_tex_stress(void) {
     static int sEvery = -1, sCount;
-    if (sEvery < 0) { const char *e = getenv("DRM_TEXSTRESS"); sEvery = e ? atoi(e) : 0; }
+    if (sEvery < 0) { const char *e = getenv("K64_TEXSTRESS"); sEvery = e ? atoi(e) : 0; }
     return sEvery > 0 && !gfx_tex_stress_hold && ++sCount % sEvery == 0;
 }
 
@@ -1704,7 +1726,7 @@ static void gfx_debug_dump_texture(const uint16_t *p16, const uint32_t *p32, uin
     FILE *fp;
     uint32_t x, y;
     { static long want = -2; /* BK_TEXDUMP=<hex source address>: that texture's imports (tests) */
-      if (want == -2) { const char *e = getenv("DRM_TEXDUMP"); want = e ? (long) strtoul(e, NULL, 16) : -1; }
+      if (want == -2) { const char *e = getenv("K64_TEXDUMP"); want = e ? (long) strtoul(e, NULL, 16) : -1; }
       if (want >= 0 && (uintptr_t) src == (uintptr_t) want) gfx_dump_textures = 1; else if (want >= 0) return; }
     if (!gfx_dump_textures || sCount >= 600) {
         return;
@@ -1776,7 +1798,7 @@ static inline uint16_t n64_rgba16_to_psp5551(uint16_t col16) {
 static const uint8_t *hh_mask_alpha; /* HH_XRAM: alpha per texel from tile 1 (w x h), replacing the texture's */
 static uint32_t hh_mask_w, hh_mask_h;
 static void gfx_upload_maybe_mirrored(const void *buf, uint32_t w, uint32_t h, uint32_t bpp, unsigned int type, uint8_t mirror) {
-    if (hh_mask_alpha != NULL && getenv("DRM_MASKLOG")) { unsigned z = 0; for (uint32_t i = 0; i < hh_mask_w * hh_mask_h; i++) z += hh_mask_alpha[i] == 0;
+    if (hh_mask_alpha != NULL && getenv("K64_MASKLOG")) { unsigned z = 0; for (uint32_t i = 0; i < hh_mask_w * hh_mask_h; i++) z += hh_mask_alpha[i] == 0;
         port_log("MASK upload %ux%u bpp %u mask %ux%u zero %u t1 fmt %u siz %u line %u tmem %u\n", w, h, bpp, hh_mask_w, hh_mask_h, z, rdp.tiles[1].fmt, rdp.tiles[1].siz, rdp.tiles[1].line_size_bytes, rdp.tiles[1].tmem); }
     static uint32_t mirror32[GFX_MAX_MIRROR_TEXELS] __attribute__((aligned(16)));
     uint32_t w2, h2, x, y;
@@ -1866,11 +1888,11 @@ static void import_texture_any_raw(int tile, uint8_t mirror) {
 #if defined(PW64)
     /* A LoadBlock with dxt 0 leaves every row in TMEM as it is in DRAM, and the RDP samples the odd rows with their
      * 32-bit words swapped (the TMEM interleave): the data is stored pre-swapped for that (Dr. Mario 64's HUD labels,
-     * the radar ring). Read the odd rows the way the RDP does. DRM_ODDSWAP=0: linear (as before). */
+     * the radar ring). Read the odd rows the way the RDP does. K64_ODDSWAP=0: linear (as before). */
     {
         static uint8_t swz[4096 + 64] __attribute__((aligned(8)));
         static int on SAVESTATE_EXCLUDE = -1;
-        if (on < 0) { const char *e = getenv("DRM_ODDSWAP"); on = !(e && e[0] == '0'); }
+        if (on < 0) { const char *e = getenv("K64_ODDSWAP"); on = !(e && e[0] == '0'); }
         if (on && rdp.loaded_texture[gfx_tex_slot(tile)].oddswap && rdp.loaded_texture[gfx_tex_slot(tile)].stride_bytes == 0 &&
             siz != G_IM_SIZ_32b && height > 1 && (stride & 7) == 0 && stride * height <= 4096) {
             uint32_t i, rb = tex_bytes_per_row(width, siz);
@@ -1891,9 +1913,9 @@ static void import_texture_any_raw(int tile, uint8_t mirror) {
         height = GFX_MAX_IMPORT_TEXELS / width;
     }
     if (gfx_debug_frame) port_log("  import fmt %d siz %d %ux%u stride %u addr %p\n", fmt, siz, width, height, stride, src);
-    { /* DRM_LOGTEX=<w>x<h>: the state a texture of that size is imported under (debug) */
+    { /* K64_LOGTEX=<w>x<h>: the state a texture of that size is imported under (debug) */
         static int lw = -2, lh = 0;
-        if (lw == -2) { const char *e = getenv("DRM_LOGTEX"); lw = -1; if (e) sscanf(e, "%dx%d", &lw, &lh); }
+        if (lw == -2) { const char *e = getenv("K64_LOGTEX"); lw = -1; if (e) sscanf(e, "%dx%d", &lw, &lh); }
         if ((int) width == lw && (int) height == lh)
             port_log("LOGTEX %ux%u fmt %d siz %d addr %p oml %08X omh %08X cc %08X prim %08X env %08X geo %08X\n", width, height,
                      fmt, siz, src, (unsigned) rdp.other_mode_l, (unsigned) rdp.other_mode_h, (unsigned) rdp.combine_mode,
@@ -2115,7 +2137,7 @@ static void import_texture_any(int tile, uint8_t mirror) {
         if (rdp.loaded_texture[slot].size_bytes + 64 > span) span = rdp.loaded_texture[slot].size_bytes + 64;
         if (span > sizeof(xbuf)) span = sizeof(xbuf);
     }
-    { extern int gfx_dump_textures; static int on = -1; if (on < 0) on = getenv("DRM_TEXDUMPALL") != NULL; if (on) gfx_dump_textures = 1; }
+    { extern int gfx_dump_textures; static int on = -1; if (on < 0) on = getenv("K64_TEXDUMPALL") != NULL; if (on) gfx_dump_textures = 1; }
     hh_xram_get(xbuf, (uint32_t)(uintptr_t) src, span);
     rdp.loaded_texture[slot].addr = xbuf;
     hh_mask_alpha = (tile == 0 && hh_tile1_alpha_mask(width, height)) ? hh_mask_buf : NULL;
@@ -2125,7 +2147,7 @@ static void import_texture_any(int tile, uint8_t mirror) {
         hh_xram_get(xpal, (uint32_t)(uintptr_t) pal, sizeof(xpal));
         rdp.palette = xpal;
     }
-    if (getenv("DRM_XTEXLOG")) port_log("XTEX tile %d %ux%u fmt %u siz %u src %p span %u bytes %02X%02X%02X%02X pal %02X%02X%02X%02X\n", tile, width, height, rdp.texture_tile.fmt, rdp.texture_tile.siz, src, span, xbuf[0], xbuf[1], xbuf[2], xbuf[3], xpal[0], xpal[1], xpal[2], xpal[3]);
+    if (getenv("K64_XTEXLOG")) port_log("XTEX tile %d %ux%u fmt %u siz %u src %p span %u bytes %02X%02X%02X%02X pal %02X%02X%02X%02X\n", tile, width, height, rdp.texture_tile.fmt, rdp.texture_tile.siz, src, span, xbuf[0], xbuf[1], xbuf[2], xbuf[3], xpal[0], xpal[1], xpal[2], xpal[3]);
     import_texture_any_raw(tile, mirror);
     hh_mask_alpha = NULL;
     rdp.loaded_texture[slot].addr = src;
@@ -2142,7 +2164,7 @@ static void import_texture_fmt(int tile);
  * as stripes or clear. BK_TLUTANY=0: off. */
 static void import_texture(int tile) {
     static int on SAVESTATE_EXCLUDE = -1;
-    if (on < 0) { const char *e = getenv("DRM_TLUTANY"); on = !(e && e[0] == '0'); }
+    if (on < 0) { const char *e = getenv("K64_TLUTANY"); on = !(e && e[0] == '0'); }
     const uint8_t f0 = rdp.texture_tile.fmt, z0 = rdp.texture_tile.siz;
     if (on && f0 != G_IM_FMT_CI && (z0 == G_IM_SIZ_4b || z0 == G_IM_SIZ_8b) && rdp.palette != NULL
         && (rdp.other_mode_h & (3U << G_MDSFT_TEXTLUT)) != G_TT_NONE) {
@@ -2198,7 +2220,7 @@ static bool gfx_tile1_importable(void) {
 static int gfx_blendsame SAVESTATE_EXCLUDE = -1;
 static bool gfx_tile1_same_image(void) {
     const __typeof__(rdp.tiles[1]) *t1 = &rdp.tiles[1];
-    if (gfx_blendsame < 0) { const char *e = getenv("DRM_BLENDSAME"); gfx_blendsame = !(e && e[0] == '0'); }
+    if (gfx_blendsame < 0) { const char *e = getenv("K64_BLENDSAME"); gfx_blendsame = !(e && e[0] == '0'); }
     return gfx_blendsame && t1->tmem == rdp.texture_tile.tmem && t1->fmt == rdp.texture_tile.fmt &&
            t1->siz == rdp.texture_tile.siz && t1->line_size_bytes == rdp.texture_tile.line_size_bytes &&
            t1->masks == rdp.texture_tile.masks && t1->maskt == rdp.texture_tile.maskt &&
@@ -2368,7 +2390,7 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     /* tile 1 filtered as the RDP filters it (bilinear unless G_TF_POINT), clamped as it says */
     const int filt1 = ((rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT ? 1 : 0) |
                       ((rdp.tiles[1].cms & G_TX_CLAMP) ? 2 : 0) | ((rdp.tiles[1].cmt & G_TX_CLAMP) ? 4 : 0);
-    if (gfx_blendfrac < 0) { const char *e = getenv("DRM_BLENDFRAC"); gfx_blendfrac = !(e && e[0] == '0'); }
+    if (gfx_blendfrac < 0) { const char *e = getenv("K64_BLENDFRAC"); gfx_blendfrac = !(e && e[0] == '0'); }
     if (gfx_blendfrac && (filt1 & 1) && gfx_tile1_shift(false) == 0 && gfx_tile1_shift(true) == 0) {
         dq_s = (int) (rdp.texture_tile.uls & 3) - (int) (rdp.tiles[1].uls & 3);
         dq_t = (int) (rdp.texture_tile.ult & 3) - (int) (rdp.tiles[1].ult & 3);
@@ -2456,7 +2478,7 @@ static inline float dot(const float a[3], const float b[3])
 static int gfx_norm_any SAVESTATE_EXCLUDE = -1;
 static void gfx_normalize_vector(float v[3]) {
     float dot = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
-    if (gfx_norm_any < 0) { const char *e = getenv("DRM_NORMALIZE"); gfx_norm_any = !(e && e[0] == '0'); }
+    if (gfx_norm_any < 0) { const char *e = getenv("K64_NORMALIZE"); gfx_norm_any = !(e && e[0] == '0'); }
     if (dot > (gfx_norm_any ? 1e-30f : 0.00001f)) {
         const float scale = 1.0f / sqrtf(dot);
         v[0] *= scale;
@@ -2682,7 +2704,7 @@ static void gfx_sp_vertex_raw(size_t n_vertices, size_t dest_index, const Vtx *v
     const float32x4_t mp0 = vld1q_f32(_MPn[0]), mp1 = vld1q_f32(_MPn[1]), mp2 = vld1q_f32(_MPn[2]), mp3 = vld1q_f32(_MPn[3]);
     const float32x4_t mv0 = vld1q_f32(_MVn[0]), mv1 = vld1q_f32(_MVn[1]), mv2 = vld1q_f32(_MVn[2]), mv3 = vld1q_f32(_MVn[3]);
     static int sVtxNeon = -1; /* BK_VTXNEON=0: the scalar transform and clip flags (the device bench) */
-    if (sVtxNeon < 0) { const char *e = getenv("DRM_VTXNEON"); sVtxNeon = !(e && e[0] == '0'); }
+    if (sVtxNeon < 0) { const char *e = getenv("K64_VTXNEON"); sVtxNeon = !(e && e[0] == '0'); }
 #endif
     for (size_t i = 0; i < n_vertices; i++, dest_index++) {
         const Vtx_t *v = &vertices[i].v;
@@ -2784,7 +2806,7 @@ static void gfx_sp_vertex_raw(size_t n_vertices, size_t dest_index, const Vtx *v
                  * 2: s from LOOKATY. Texgen lives inside the lighting path, as in F3D: the RSP
                  * generates s/t only with G_LIGHTING on, so the coefficients update with the lights. */
                 static int sLookatMode = -1;
-                if (sLookatMode < 0) { const char *e = getenv("DRM_LOOKAT"); sLookatMode = e ? atoi(e) : 1; }
+                if (sLookatMode < 0) { const char *e = getenv("K64_LOOKAT"); sLookatMode = e ? atoi(e) : 1; }
                 const Light_t *ls = &lookat_x, *lt = &lookat_y;
                 if (sLookatMode == 1) { ls = &rsp.current_lookat[1]; lt = &rsp.current_lookat[0]; }
                 if (sLookatMode == 2) { ls = &rsp.current_lookat[0]; lt = &rsp.current_lookat[1]; }
@@ -3274,7 +3296,7 @@ static inline const uint8_t *raw_rgb_src(uint8_t mux, int slot, const uint8_t *s
 
 static int sRawFast SAVESTATE_EXCLUDE = -1;
 static void raw_cycle(const uint8_t *m, const struct RGBA *shade, int lod, const uint8_t *comb, int tc, int ta, uint8_t *o) {
-    if (sRawFast < 0) { const char *e = getenv("DRM_RAWFAST"); sRawFast = e && e[0] >= '0' && e[0] <= '2' ? e[0] - '0' : 2; }
+    if (sRawFast < 0) { const char *e = getenv("K64_RAWFAST"); sRawFast = e && e[0] >= '0' && e[0] <= '2' ? e[0] - '0' : 2; }
     if (!sRawFast) { raw_cycle_ref(m, shade, lod, comb, tc, ta, o); return; }
     uint8_t bc[4][4];
     const uint8_t *sh = (const uint8_t *) shade;
@@ -3386,7 +3408,7 @@ static inline void raw_prog_cycle(const uint8_t (*op)[4], const uint8_t *in, uin
     }
 }
 static void gfx_eval_raw(const struct RGBA *shade, int lod, int tc, int ta, struct RGBA *out) {
-    if (sRawFast < 0) { const char *e = getenv("DRM_RAWFAST"); sRawFast = e && e[0] >= '0' && e[0] <= '2' ? e[0] - '0' : 2; }
+    if (sRawFast < 0) { const char *e = getenv("K64_RAWFAST"); sRawFast = e && e[0] >= '0' && e[0] <= '2' ? e[0] - '0' : 2; }
     if (sRawFast < 2) { gfx_eval_raw_ref(shade, lod, tc, ta, out); return; }
     uint32_t st[7];
     memcpy(&st[0], rdp.cc1, 8);
@@ -3411,7 +3433,7 @@ static void gfx_eval_raw(const struct RGBA *shade, int lod, int tc, int ta, stru
     } else {
         raw_prog_cycle(sRawProg.op[0], in, (uint8_t *) out);
     }
-    if (sRawChk < 0) { const char *e = getenv("DRM_RAWCHK"); sRawChk = e && e[0] == '1'; if (sRawChk) atexit(raw_chk_report); }
+    if (sRawChk < 0) { const char *e = getenv("K64_RAWCHK"); sRawChk = e && e[0] == '1'; if (sRawChk) atexit(raw_chk_report); }
     if (sRawChk) {
         struct RGBA r;
         gfx_eval_raw_ref(shade, lod, tc, ta, &r);
@@ -3432,7 +3454,7 @@ static uint32_t sRawMemoGen SAVESTATE_EXCLUDE = 1;
 static int sRawMemoOn SAVESTATE_EXCLUDE = -1;
 static void gfx_eval_raw_vertex(const struct RGBA *shade, int lod, bool tex, struct RGBA *c, struct RGBA *k) {
     uint32_t st[7], sh;
-    if (sRawMemoOn < 0) { const char *e = getenv("DRM_RAWMEMO"); sRawMemoOn = !(e && e[0] == '0'); }
+    if (sRawMemoOn < 0) { const char *e = getenv("K64_RAWMEMO"); sRawMemoOn = !(e && e[0] == '0'); }
     if (!sRawMemoOn) {
         gfx_eval_raw(shade, lod, 255, 255, c);
         if (tex) gfx_eval_raw(shade, lod, 0, 0, k); else *k = *c;
@@ -3513,7 +3535,7 @@ uint32_t gfx_prof_rebuilds;
 
 static int gfx_seamfix(void) { /* the scissor and texrect edge rules; BK_SEAMFIX=0 turns them off (A/B) */
     static int s = -1;
-    if (s < 0) { const char *e = getenv("DRM_SEAMFIX"); s = !(e && e[0] == '0'); }
+    if (s < 0) { const char *e = getenv("K64_SEAMFIX"); s = !(e && e[0] == '0'); }
     return s;
 }
 
@@ -3528,7 +3550,7 @@ static int gfx_seamfix(void) { /* the scissor and texrect edge rules; BK_SEAMFIX
  * sets no Z_UPD without Z_CMP -- BK_TILECENSUS counts it). BK_ZCMP=0: the old rule (A/B). */
 static int gfx_zcmp SAVESTATE_EXCLUDE = -1;
 static inline bool gfx_depth_test_on(void) {
-    if (gfx_zcmp < 0) { const char *e = getenv("DRM_ZCMP"); gfx_zcmp = !(e && e[0] == '0'); }
+    if (gfx_zcmp < 0) { const char *e = getenv("K64_ZCMP"); gfx_zcmp = !(e && e[0] == '0'); }
     if ((rsp.geometry_mode & G_ZBUFFER) != G_ZBUFFER)
         return false;
     if ((rdp.other_mode_l & Z_CMP) != Z_CMP) {
@@ -3634,7 +3656,12 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
 #if defined(HH_XRAM)
     /* the alpha-compare threshold drops pixels below the blend colour's alpha in every cycle mode (Dr. Mario's sprites
      * and portraits: CI art whose clear palette entries must not paint) */
-    if ((rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD) texture_edge = true;
+    const bool cut_on = !texture_edge && gfx_alphacut_on() && (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD;
+    const int cut = cut_on ? gfx_blend_alpha : 0;
+    const bool cut_opq = cut > 0 && !use_alpha; /* the compare, then a write that does not mix */
+    if (cut_opq) use_alpha = true;
+    if (!cut_on && (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD) texture_edge = true;
+    gfx_alpha_cut_apply(cut, cut_opq);
 #endif
     bool use_noise = (rdp.other_mode_l & G_AC_DITHER) == G_AC_DITHER;
     if (texture_edge) {
@@ -3674,7 +3701,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
          * BK_FILLRULE=0: every draw takes the inclusive row solve, as before. */
         static int sFillRule = -1;
         extern void gfx_soft_set_own_edges(bool on);
-        if (sFillRule < 0) { const char *e = getenv("DRM_FILLRULE"); sFillRule = !(e != NULL && e[0] == '0'); }
+        if (sFillRule < 0) { const char *e = getenv("K64_FILLRULE"); sFillRule = !(e != NULL && e[0] == '0'); }
         const bool own = sFillRule && use_alpha && !(rdp.other_mode_l & AA_EN);
         if (own != rendering_state.own_edges) {
             gfx_flush();
@@ -3691,7 +3718,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
      * its own: the explosions multiply their IA8 flame by a 16x14 RGBA16 colour map on tile 1
      * -- without it they drew grey (device round 10). BK_TEXEL1=0: never (A/B). */
     static int sTexel1 = -1;
-    if (sTexel1 < 0) { const char *e = getenv("DRM_TEXEL1"); sTexel1 = !(e && e[0] == '0'); }
+    if (sTexel1 < 0) { const char *e = getenv("K64_TEXEL1"); sTexel1 = !(e && e[0] == '0'); }
     bool uses_t1 = sTexel1 && !(rdp.other_mode_h & G_TL_LOD) && (used_textures[0] || used_textures[1]) && gfx_cc1_uses_texel1();
 #else
     bool uses_t1 = (used_textures[0] || used_textures[1]) && gfx_cc1_uses_texel1();
@@ -4029,7 +4056,7 @@ static void gfx_emit_triangle(const struct LoadedVertex *a, const struct LoadedV
              * mode that is tile 1 (clamped in the Depot), and rdp.texture_tile is tile 0 again by now (round 25,
              * OoT's two-tile rebase check: the drop had used tile 0's repeat on tile 1's clamp) */
             static int sDropTile SAVESTATE_EXCLUDE = -1; /* BK_DROPTILE=0: tile 0's wrap as before (A/B) */
-            if (sDropTile < 0) { const char *e = getenv("DRM_DROPTILE"); sDropTile = !(e && e[0] == '0'); }
+            if (sDropTile < 0) { const char *e = getenv("K64_DROPTILE"); sDropTile = !(e && e[0] == '0'); }
             const unsigned cms = sDropTile ? tri_state.cms : rdp.texture_tile.cms, cmt = sDropTile ? tri_state.cmt : rdp.texture_tile.cmt;
             float offu = (cms & G_TX_CLAMP) ? 0.0f : ((cms & G_TX_MIRROR) && !(tri_state.mirror & 1)) ? 2.0f * port_floorf(minu * 0.5f) : port_floorf(minu);
             float offv = (cmt & G_TX_CLAMP) ? 0.0f : ((cmt & G_TX_MIRROR) && !(tri_state.mirror & 2)) ? 2.0f * port_floorf(minv * 0.5f) : port_floorf(minv);
@@ -4183,7 +4210,7 @@ static void gfx_grain_off(void) {
 }
 static void gfx_grain_bind(void) {
     const uint8_t *m = rdp.cc1;
-    if (gfx_grain < 0) { const char *e = getenv("DRM_DETAILGRAIN"); gfx_grain = (e && e[0] == '1'); }
+    if (gfx_grain < 0) { const char *e = getenv("K64_DETAILGRAIN"); gfx_grain = (e && e[0] == '1'); }
     /* TRILERP: (TEXEL1 - TEXEL0) * LOD_FRACTION + TEXEL0 */
     if (!gfx_grain || !(m[0] == G_CCMUX_TEXEL1 && m[1] == G_CCMUX_TEXEL0 && m[2] == G_CCMUX_LOD_FRACTION && m[3] == G_CCMUX_TEXEL0)) {
         gfx_grain_off();
@@ -4221,7 +4248,7 @@ static void gfx_grain_bind(void) {
 uint32_t gfx_detail_census_get(void) { return gfx_detail_census; }
 static void gfx_tri_rebuild_state_detail(struct LoadedVertex *v1) {
     static int sDetail SAVESTATE_EXCLUDE = -1;
-    if (sDetail < 0) { const char *e = getenv("DRM_DETAIL"); sDetail = !(e && e[0] == '0'); }
+    if (sDetail < 0) { const char *e = getenv("K64_DETAIL"); sDetail = !(e && e[0] == '0'); }
     const bool detail = (rdp.other_mode_h & (3U << G_MDSFT_TEXTDETAIL)) == G_TD_DETAIL && (rdp.other_mode_h & G_TL_LOD) != 0;
     if (detail && gfx_tilecensus > 0) gfx_detail_census++;
     if (!detail || !sDetail) {
@@ -4253,10 +4280,10 @@ static void gfx_tri_rebuild_state_detail(struct LoadedVertex *v1) {
 
 /* The RSP culls by winding under any projection. The cull below was tested only with a perspective matrix, so an
  * orthographic draw with G_CULL_BACK drew its back faces: Dr. Mario 64's countdown digits turn about Y and showed
- * mirrored once past 90 degrees, then stayed on screen mirrored (the N64 culls them). DRM_CULLORTHO=0: the old way. */
+ * mirrored once past 90 degrees, then stayed on screen mirrored (the N64 culls them). K64_CULLORTHO=0: the old way. */
 static bool gfx_cull_proj(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("DRM_CULLORTHO"); on = !(e && e[0] == '0'); }
+    if (on < 0) { const char *e = getenv("K64_CULLORTHO"); on = !(e && e[0] == '0'); }
     return rsp.is_persp || on;
 }
 
@@ -4266,11 +4293,11 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
      * image (colour 0, depth compare, no depth update) -- the depth of every pixel where the volume ends in front of
      * the surface becomes 0 (nearest) -- then its front faces are drawn into the frame (shade colour, ZB_XLU_SURF2,
      * depth compare): only pixels whose surface lies inside the volume still pass. Emulated as such in gfx_soft
-     * (gfx_soft_stencil 3: depth kill). DRM_SHADOWS=0: not drawn. AA translucent surfaces (CLR_ON_CVG with
+     * (gfx_soft_stencil 3: depth kill). K64_SHADOWS=0: not drawn. AA translucent surfaces (CLR_ON_CVG with
      * CVG_DST_WRAP: 0x45D8/0x49D8/0x4DD8/0x41C8...) are ordinary draws (rain curtains, the water spout, ...). */
     {
         static int sShadows = -1;
-        if (sShadows < 0) { const char *e = getenv("DRM_SHADOWS"); sShadows = !(e && e[0] == '0'); }
+        if (sShadows < 0) { const char *e = getenv("K64_SHADOWS"); sShadows = !(e && e[0] == '0'); }
         const int zimg = rdp.color_image_address == rdp.z_buf_address && rdp.z_buf_address != NULL;
         const uint32_t l16 = rdp.other_mode_l & 0xFFFF;
         /* colour on coverage overflow with coverage clamp/full/save: depth-only or never-visible draws (the rocket
@@ -4290,9 +4317,9 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
     if (vtx1_idx >= MAX_VERTICES || vtx2_idx >= MAX_VERTICES || vtx3_idx >= MAX_VERTICES) return;
     { extern const void *gfx_cur_cmd, *gfx_last_tri_cmd; gfx_last_tri_cmd = gfx_cur_cmd; }
 #if defined(PW64)
-    { /* DRM_BIGTRI=1 (debug): the state of each triangle spanning most of the screen */
+    { /* K64_BIGTRI=1 (debug): the state of each triangle spanning most of the screen */
         static int on = -1;
-        if (on < 0) { const char *e = getenv("DRM_BIGTRI"); on = e && e[0] == '1'; }
+        if (on < 0) { const char *e = getenv("K64_BIGTRI"); on = e && e[0] == '1'; }
         if (on) {
             const struct LoadedVertex *a = &rsp.loaded_vertices[vtx1_idx], *b = &rsp.loaded_vertices[vtx2_idx],
                                       *c = &rsp.loaded_vertices[vtx3_idx];
@@ -4553,11 +4580,11 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
 #endif
     }
     if (sFogPx < 0) {
-        const char *e = getenv("DRM_FOGPX");
+        const char *e = getenv("K64_FOGPX");
         /* round 43: OFF by default (the user, 2026-09-30: seams on the lit snow triangles, and "slower but
          * correct visuals"): the split is an enhancement over the game's own per-vertex fog, not its look */
         sFogPx = !e || !e[0] || e[0] == '0' ? 0 : e[0] == '2' ? 2 : 1;
-        if (getenv("DRM_FOGPXCOUNT")) atexit(fog_split_report);
+        if (getenv("K64_FOGPXCOUNT")) atexit(fog_split_report);
     }
     /* 2 (BK_FOGPX=2): only the levels whose fog flickered (the user: "only on levels that have had flicker
      * like surface") -- Surface 1 and 2, the snowfields; 1: every level; 0: none */
@@ -4569,7 +4596,7 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
          * follow the shade rule gfx_soft will step this triangle with (raster_tri's pshade: textured, depth
          * tested; the split runs here, after the state rebuild, to know) */
         static int sFogPxShade = -1;
-        if (sFogPxShade < 0) { const char *e = getenv("DRM_FOGPXSHADE"); sFogPxShade = !(e && e[0] == '0'); }
+        if (sFogPxShade < 0) { const char *e = getenv("K64_FOGPXSHADE"); sFogPxShade = !(e && e[0] == '0'); }
         extern int gfx_soft_pshade_on(void);
         const bool pcut = sFogPxShade && gfx_soft_pshade_on() && tri_state.use_texture && gfx_depth_test_on();
         const size_t n = fog_split(clipped_vertices, clipped_vertices_num, pcut);
@@ -4885,7 +4912,12 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
         texture_edge = true;
     }
 #if defined(HH_XRAM)
-    if ((rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD) texture_edge = true;
+    const bool cut_on = !texture_edge && gfx_alphacut_on() && (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD;
+    const int cut = cut_on ? gfx_blend_alpha : 0;
+    const bool cut_opq = cut > 0 && !use_alpha; /* the compare, then a write that does not mix */
+    if (cut_opq) use_alpha = true;
+    if (!cut_on && (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD) texture_edge = true;
+    gfx_alpha_cut_apply(cut, cut_opq);
 #endif
     bool use_noise = (rdp.other_mode_l & G_AC_DITHER) == G_AC_DITHER;
     
@@ -4912,7 +4944,7 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
      * vertex colour, K at texel 0 as the tex lerp's K (out = K + (C - K) * texel), the alpha as before.
      * BK_2DCOMB=0: the compiled form (flat PRIM). */
     static int s2dComb = -1;
-    if (s2dComb < 0) { const char *e = getenv("DRM_2DCOMB"); s2dComb = !(e && e[0] == '0'); }
+    if (s2dComb < 0) { const char *e = getenv("K64_2DCOMB"); s2dComb = !(e && e[0] == '0'); }
     const uint8_t c2d = rdp.cc1[2];
     const bool raw2d = s2dComb && !two_cycle && (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) == G_CYC_1CYCLE &&
                        (c2d == G_CCMUX_PRIMITIVE_ALPHA || c2d == G_CCMUX_SHADE_ALPHA || c2d == G_CCMUX_ENV_ALPHA ||
@@ -5162,6 +5194,20 @@ static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
     _UNUSED(offset);
 
     switch (index) {
+#if defined(F3DEX_GBI_2) && !defined(GBI_FLOATS)
+        case G_MW_MATRIX: /* gSPInsertMatrix: two s15.16 elements' integer (0x00-0x1F) or fraction halves of the combined
+                           * matrix, until the next G_MTX. Kirby 64's enemies are made of quads it turns to the camera so. */
+            if (offset < 0x40) {
+                const int e = (offset & 0x1F) >> 1;
+                gfx_flush();
+                for (int k = 0; k < 2; k++) {
+                    float *m = &rsp.MP_matrix[(e + k) >> 2][(e + k) & 3];
+                    const uint32_t half = k == 0 ? data >> 16 : data & 0xFFFF, v = (uint32_t) (int32_t) lrintf(floorf(*m * 65536.0f));
+                    *m = (float) (int32_t) (offset < 0x20 ? half << 16 | (v & 0xFFFF) : (v & 0xFFFF0000u) | half) / 65536.0f;
+                }
+            }
+            break;
+#endif
         case G_MW_NUMLIGHT:
 #ifdef F3DEX_GBI_2
             rsp.current_num_lights = data / 24 + 1; // add ambient light
@@ -5263,7 +5309,7 @@ static void gfx_dp_set_scissor(uint32_t mode, uint32_t ulx, uint32_t uly, uint32
      *    the edges (0 seams on the Dam and the menus at 100% and 85%, round 9). */
     {
         static int sScMode SAVESTATE_EXCLUDE = -1;
-        if (sScMode < 0) { const char *e = getenv("DRM_SCISSOR"); sScMode = e ? atoi(e) : 2; }
+        if (sScMode < 0) { const char *e = getenv("K64_SCISSOR"); sScMode = e ? atoi(e) : 2; }
         if (sScMode == 1 && gfx_seamfix()) {
             const float x1 = x + width, y1 = y + height;
             x = floorf(x);
@@ -5605,6 +5651,11 @@ static void gfx_dp_set_prim_color(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
     rdp.prim_color.a = a;
 }
 
+static void gfx_dp_set_blend_color(uint8_t a) { /* only its alpha is used: the alpha compare's threshold */
+    if (gfx_blend_alpha != a) tri_state.valid = false;
+    gfx_blend_alpha = a;
+}
+
 static void gfx_dp_set_fog_color(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
     rdp.fog_color.r = r;
     rdp.fog_color.g = g;
@@ -5633,7 +5684,7 @@ static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lr
 #endif
 #if defined(PW64)
     static int sBigDbg = -1, sNoOpa = -1;
-    if (sBigDbg < 0) { sBigDbg = getenv("DRM_BIGTRI") != NULL; sNoOpa = getenv("DRM_NOOPARECT") != NULL; }
+    if (sBigDbg < 0) { sBigDbg = getenv("K64_BIGTRI") != NULL; sNoOpa = getenv("K64_NOOPARECT") != NULL; }
     if (sBigDbg) { extern const void *gfx_cur_cmd;
         port_log("DRAWRECT %d,%d-%d,%d cmd %p oml %08X omh %08X cimg %p\n", ulx, uly, lrx, lry, gfx_cur_cmd, (unsigned) rdp.other_mode_l, (unsigned) rdp.other_mode_h, rdp.color_image_address); }
     if (sNoOpa && rdp.other_mode_l == 0x0F0A4000u) return;
@@ -5686,7 +5737,7 @@ static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lr
              * text shouldnt carry the other notification text move"); a block too wide to fit keeps 8 px
              * on the right as on the left. BK_HUDCORNER=0: the N64's margins. */
             static int sCorner SAVESTATE_EXCLUDE = -1;
-            if (sCorner < 0) { const char *e = getenv("DRM_HUDCORNER"); sCorner = !(e && e[0] == '0'); }
+            if (sCorner < 0) { const char *e = getenv("K64_HUDCORNER"); sCorner = !(e && e[0] == '0'); }
             const float w = (float) gfx_current_dimensions.width, x0 = ulx / 4.0f, x1 = lrx / 4.0f;
             if (gfx_ge_hud == 4) {
                 /* TOP (the top message, bondview2.c): the game has placed and wrapped its text for 1:1
@@ -5800,7 +5851,7 @@ static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lr
 
 static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, uint8_t tile, int16_t uls, int16_t ult, int16_t dsdx, int16_t dtdy, bool flip) {
 #if defined(PW64)
-    { static int f = -1; if (f < 0) f = getenv("DRM_RECTFLUSH") != NULL; if (f) gfx_flush(); }
+    { static int f = -1; if (f < 0) f = getenv("K64_RECTFLUSH") != NULL; if (f) gfx_flush(); }
 #endif
     if (gfx_debug_frame) port_log("  texrect othermode_l %08X h %08X combine %08X\n", (unsigned) rdp.other_mode_l, (unsigned) rdp.other_mode_h, (unsigned) rdp.combine_mode);
     gfx_select_rtile(tile); /* a texture rectangle names its tile itself (the HUD after a map drawn through tile 2) */
@@ -5811,14 +5862,14 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
      * BK_TEXRECTINV=1: drawn as before. */
     if (lry < uly || lrx < ulx) {
         static int draw = -1;
-        if (draw < 0) { const char *e = getenv("DRM_TEXRECTINV"); draw = e && e[0] == '1'; }
+        if (draw < 0) { const char *e = getenv("K64_TEXRECTINV"); draw = e && e[0] == '1'; }
         if (!draw) return;
     }
     if (rdp.color_image_address == rdp.z_buf_address && rdp.z_buf_address != NULL) {
         /* R34 (Smash 3b03a66): drawn into the depth image, never onto the screen, like the fill
          * rects above; counted by the census (BK_TILECENSUS=1), skipped unless BK_ZTEXRECT=1 */
         static int draw = -1;
-        if (draw < 0) { const char *e = getenv("DRM_ZTEXRECT"); draw = e && e[0] == '1'; }
+        if (draw < 0) { const char *e = getenv("K64_ZTEXRECT"); draw = e && e[0] == '1'; }
         gfx_ztexrect_n++;
         if (!draw) return;
     }
@@ -5882,7 +5933,7 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
      * across: every glyph read texels outside itself, and the labels came out as faint olive
      * smudges (the user, device IMG_0119). BK_RECTFLIP=0: the old mapping (A/B). */
     static int sRectFlip SAVESTATE_EXCLUDE = -1;
-    if (sRectFlip < 0) { const char *e = getenv("DRM_RECTFLIP"); sRectFlip = !(e && e[0] == '0'); }
+    if (sRectFlip < 0) { const char *e = getenv("K64_RECTFLIP"); sRectFlip = !(e && e[0] == '0'); }
     const bool flip_rdp = flip && sRectFlip;
     if (flip && !flip_rdp) {
         dsdx = -dsdx;
@@ -5936,57 +5987,14 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
     }
 }
 
-/* uObjBg_t / uObjScaleBg_t (include/ultra64/gs2dex.h), written natively by
- * z_room.c's Room_DrawBackground2D. */
-typedef struct {
-    uint16_t imageX, imageW; /* u10.5 / u10.2 */
-    int16_t frameX;          /* s10.2 */
-    uint16_t frameW;         /* u10.2 */
-    uint16_t imageY, imageH;
-    int16_t frameY;
-    uint16_t frameH;
-    const void *imagePtr;
-    uint16_t imageLoad;
-    uint8_t imageFmt, imageSiz;
-    uint16_t imagePal, imageFlip;
-    uint16_t scaleW, scaleH; /* u5.10 (scalable form only) */
-    int32_t imageYorig;
-} HhObjBg;
-
 static void gfx_log_unresolved(const char *what, uintptr_t w1);
 static void *seg_addr(uintptr_t w1);
-extern void gfx_soft_draw_bg(const void *img, int img_w, int img_h, int fmt, const uint8_t *tlut, int x0, int y0, int x1,
-                             int y1, float u0, float v0, float dudx, float dvdy);
-
-/* gSPBgRectCopy / gSPBgRect1Cyc: blit the (JPEG-decoded) room image. RGBA16
- * backgrounds are the prerendered rooms, decoded in place by the CPU (host
- * order, hh_jpeg.c); CI8 ones read their TLUT like any CI texture. */
-static void gfx_s2dex_bg(bool copy, const void *ptr) {
-    const HhObjBg *bg = (const HhObjBg *) ptr;
-    const void *img;
-    float sx = RATIO_X, sy = RATIO_Y, scw = 1.0f, sch = 1.0f;
-    int x0, y0, x1, y1;
-
-    if (bg == NULL || (uintptr_t) bg < PORT_REAL_PTR_MIN) return;
-    img = seg_addr((uintptr_t) bg->imagePtr);
-    if (img == NULL || (uintptr_t) img < PORT_REAL_PTR_MIN) { gfx_log_unresolved("G_BG", (uintptr_t) bg->imagePtr); return; }
-    if (!copy && bg->scaleW != 0 && bg->scaleH != 0) { scw = bg->scaleW / 1024.0f; sch = bg->scaleH / 1024.0f; }
-    gfx_flush();
-    gfx_set_phase(false);
-    x0 = (int) (bg->frameX / 4.0f * sx + 0.5f);
-    y0 = (int) (bg->frameY / 4.0f * sy + 0.5f);
-    x1 = (int) ((bg->frameX + bg->frameW) / 4.0f * sx + 0.5f);
-    y1 = (int) ((bg->frameY + bg->frameH) / 4.0f * sy + 0.5f);
-    if (gfx_debug_frame) port_log("  bg %s img %p %ux%u fmt %u siz %u frame (%d,%d)-(%d,%d) scale %.3f\n", copy ? "copy" : "1cyc", img, bg->imageW / 4, bg->imageH / 4, bg->imageFmt, bg->imageSiz, x0, y0, x1, y1, scw);
-    gfx_soft_draw_bg(img, bg->imageW / 4, bg->imageH / 4,
-                     bg->imageFmt == G_IM_FMT_CI ? 1 : 0, rdp.palette, x0, y0, x1, y1,
-                     bg->imageX / 32.0f, bg->imageY / 32.0f, scw / sx, sch / sy);
-}
+#include "k64_bg.inc.c"
 
 static void gfx_dp_fill_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry) {
 #if defined(PW64)
     static int sFillDbg = -1;
-    if (sFillDbg < 0) sFillDbg = getenv("DRM_BIGTRI") != NULL;
+    if (sFillDbg < 0) sFillDbg = getenv("K64_BIGTRI") != NULL;
     if (sFillDbg)
         port_log("FILLRECT %d,%d-%d,%d col %02X%02X%02X%02X cimg %p zimg %p omh %08X\n", ulx, uly, lrx, lry, rdp.fill_color.r,
                  rdp.fill_color.g, rdp.fill_color.b, rdp.fill_color.a, rdp.color_image_address, rdp.z_buf_address,
@@ -6047,7 +6055,7 @@ extern void gfx_soft_cimg_load(uint32_t addr, int width), gfx_soft_cimg_store(ui
  * the CPU into the buffer its gfx task just drew, after the task: the picture was presented at the task's end, so the
  * capsule never reached the screen and the pills looked as if they did not drop (TEST3 report). At each retrace the
  * shown buffer is compared with what the last task left in it (a sum of its words); a change (the CPU drew) loads the
- * buffer back into the target and presents it again, as the N64's VI scans RAM. DRM_CPUDRAW=0: off. */
+ * buffer back into the target and presents it again, as the N64's VI scans RAM. K64_CPUDRAW=0: off. */
 static uint32_t gfx_cpu_draw_sum SAVESTATE_EXCLUDE;
 static uint32_t gfx_cimg_sum(uint32_t addr) {
     const uint32_t *p = (const uint32_t *)hh_xa(addr);
@@ -6058,14 +6066,14 @@ static uint32_t gfx_cimg_sum(uint32_t addr) {
 void gfx_vi_cpu_draw(uint32_t fb) {
     static int on = -1;
     static const char *cpudump;
-    if (on < 0) { const char *e = getenv("DRM_CPUDRAW"); on = !(e && e[0] == '0'); cpudump = getenv("DRM_CPUDRAWDUMP"); }
+    if (on < 0) { const char *e = getenv("K64_CPUDRAW"); on = !(e && e[0] == '0'); cpudump = getenv("K64_CPUDRAWDUMP"); }
     if (!on || gfx_in_frame || gfx_wapi == NULL || hh_cimg_w != 320 || (fb | 0x80000000u) != (hh_cimg_addr | 0x80000000u))
         return;
     const uint32_t sum = gfx_cimg_sum(hh_cimg_addr);
     if (sum == gfx_cpu_draw_sum) return;
     gfx_cpu_draw_sum = sum;
     gfx_soft_cimg_load(hh_cimg_addr, 320);
-    if (cpudump && cpudump[0]) { /* DRM_CPUDRAWDUMP=<dir> (tests): each re-presented picture as <dir>/cd<vi>.ppm */
+    if (cpudump && cpudump[0]) { /* K64_CPUDRAWDUMP=<dir> (tests): each re-presented picture as <dir>/cd<vi>.ppm */
         extern void gfx_soft_dump_ppm(const char *path); extern u32 hh_vicount; char b[512];
         snprintf(b, sizeof b, "%s/cd%06u.ppm", cpudump, (unsigned) hh_vicount); gfx_soft_dump_ppm(b); }
     gfx_wapi->swap_buffers_begin();
@@ -6206,7 +6214,7 @@ static int gfx_dl_call_ok(uintptr_t w1) {
 }
 
 const void *gfx_last_tri_cmd;
-const void *gfx_cur_cmd; /* debug: the command being run (DRM_PICKTRAP) */
+const void *gfx_cur_cmd; /* debug: the command being run (K64_PICKTRAP) */
 static void gfx_run_dl(Gfx* cmd) {
     for (;;) {
         uint32_t opcode = cmd->words.w0 >> 24;
@@ -6226,6 +6234,18 @@ static void gfx_run_dl(Gfx* cmd) {
         int prof_slot = (opcode == 0x04) ? 4 : (opcode == 0xBF || opcode == 0xB1 || opcode == 0xB5) ? 5 : (opcode == 0x06 || opcode == 0xB8 || opcode == 0x00) ? 0 : 6;
         uint32_t prof_t0 = prof_slot ? port_time_us() : 0;
 #endif
+        if (opcode == 0xDD) /* G_LOAD_UCODE: the text's address */
+            hh_s2dex = (cmd->words.w1 & 0x1FFFFFFF) == K64_S2DEX2_TEXT;
+        else if (hh_s2dex && ((opcode >= 0x01 && opcode <= 0x08) || opcode == 0x0B || opcode == 0xDA || opcode == 0xDC)) {
+            /* S2DEX2's own commands on F3DEX2's vertex/triangle/matrix opcodes: not drawn (0x0B: G_OBJ_RENDERMODE) */
+            static unsigned seen;
+            const unsigned bit = opcode < 0x10 ? opcode : opcode == 0xDA ? 16 : 17;
+            if (opcode == 0x05)
+                gfx_s2dex_loadtxtr(seg_addr(cmd->words.w1));
+            else if (opcode != 0x0B && !(seen >> bit & 1)) { seen |= 1u << bit; port_log("gfx: S2DEX2 command %02X is not drawn\n", (unsigned) opcode); }
+            ++cmd;
+            continue;
+        }
         switch (opcode) {
             case G_NOOP:
                 if (cmd->words.w1 == HH_TAG_UI_BEGIN || cmd->words.w1 == HH_TAG_UI_END) {
@@ -6252,7 +6272,7 @@ static void gfx_run_dl(Gfx* cmd) {
                 }
                 if (cmd->words.w1 >= HH_TAG_GEHUD_OFF && cmd->words.w1 <= HH_TAG_GEHUD_TOP) {
                     static int sOn SAVESTATE_EXCLUDE = -1;
-                    if (sOn < 0) { const char *e = getenv("DRM_HUD1TO1"); sOn = !(e && e[0] == '0'); }
+                    if (sOn < 0) { const char *e = getenv("K64_HUD1TO1"); sOn = !(e && e[0] == '0'); }
                     gfx_ge_hud = sOn ? (int) (cmd->words.w1 - HH_TAG_GEHUD_OFF) : 0;
                     gfx_ge_hud_placed = 0;
                     break;
@@ -6322,6 +6342,36 @@ static void gfx_run_dl(Gfx* cmd) {
                     uint8_t x = (w1 >> (8 * t)) & 0xF, y = (w1 >> (8 * t + 4)) & 0xF, z = (w0 >> (4 * t)) & 0xF;
                     if (x == y || y == z || x == z) continue;
                     gfx_sp_tri1(x, y, z);
+                }
+                break;
+            }
+#endif
+#ifdef F3DEX_GBI_2
+            case 0x04: /* G_BRANCH_Z: go on at G_RDPHALF_1's list when the vertex is no deeper than w1 (screen Z, s15.16) */
+            {
+                /* Kirby 64 picks the detail of each part of Kirby's body with it, each list ending in an always-true one */
+                const uint32_t i = C0(0, 12) / 2;
+                Gfx *to = (Gfx *) seg_addr(gfx_rdp_raw_hi);
+                if (i < MAX_VERTICES && to != NULL && (uintptr_t) to >= PORT_REAL_PTR_MIN) {
+                    const struct LoadedVertex *bv = &rsp.loaded_vertices[i];
+                    const float z = bv->_w > 0.0f ? bv->_z / bv->_w * 511.0f + 511.0f : 0.0f; /* a G_MAXZ viewport's */
+                    if (z <= (float) (int32_t) cmd->words.w1 / 65536.0f) {
+                        cmd = to;
+                        continue;
+                    }
+                }
+                break;
+            }
+            case 0x02: /* G_MODIFYVTX */
+            {
+                const uint32_t i = C0(0, 16) / 2, w1 = cmd->words.w1;
+                struct LoadedVertex *mv = &rsp.loaded_vertices[i < MAX_VERTICES ? i : 0];
+                if (i >= MAX_VERTICES) break;
+                if (C0(16, 8) == 0x14) { /* G_MWO_POINT_ST: S and T, already scaled */
+                    mv->u = (int16_t) (w1 >> 16);
+                    mv->v = (int16_t) w1;
+                } else if (C0(16, 8) == 0x10) { /* G_MWO_POINT_RGBA */
+                    mv->color.r = w1 >> 24; mv->color.g = w1 >> 16; mv->color.b = w1 >> 8; mv->color.a = w1;
                 }
                 break;
             }
@@ -6496,6 +6546,9 @@ static void gfx_run_dl(Gfx* cmd) {
                 }
                 gfx_dp_set_prim_color(C1(24, 8), C1(16, 8), C1(8, 8), C1(0, 8));
                 break;
+            case G_SETBLENDCOLOR:
+                gfx_dp_set_blend_color(C1(0, 8));
+                break;
             case G_SETFOGCOLOR:
                 gfx_dp_set_fog_color(C1(24, 8), C1(16, 8), C1(8, 8), C1(0, 8));
                 break;
@@ -6635,12 +6688,12 @@ void gfx_init(struct GfxWindowManagerAPI *wapi, struct GfxRenderingAPI *rapi, co
        * Validated: non-numeric, trailing junk, <= 0 or absurd stays OFF -- the
        * round-12 bare atof() turned "abc" into 0.0f and culled the whole 3D
        * scene with no log line. Read here, once, not in the per-frame gfx_run. */
-        const char *e = getenv("DRM_DRAWDIST"); char *end = NULL;
+        const char *e = getenv("K64_DRAWDIST"); char *end = NULL;
         gfx_draw_dist_w = 1e30f;
         if (e && e[0]) {
             const double d = strtod(e, &end);
-            if (end && *end == '\0' && d > 0.0 && d < 1e9) { gfx_draw_dist_w = (float)d; port_log("gfx: far cull at clip.w %.0f (DRM_DRAWDIST)\n", d); }
-            else port_log("gfx: ignoring DRM_DRAWDIST='%s' (want a positive number)\n", e);
+            if (end && *end == '\0' && d > 0.0 && d < 1e9) { gfx_draw_dist_w = (float)d; port_log("gfx: far cull at clip.w %.0f (K64_DRAWDIST)\n", d); }
+            else port_log("gfx: ignoring K64_DRAWDIST='%s' (want a positive number)\n", e);
         }
     }
 
@@ -6720,7 +6773,7 @@ void gfx_overlay_state_dirty(void) {
          * "blend" and the backend not blending, the blended draws after the load came out opaque until an opaque one
          * came between. Now the backend is set to what the cache says. BK_LOADSYNC=0 (debug.cfg loadsync=0): as before. */
         static int sLoadSync SAVESTATE_EXCLUDE = -1;
-        if (sLoadSync < 0) { const char *e = getenv("DRM_LOADSYNC"); sLoadSync = !(e && e[0] == '0'); }
+        if (sLoadSync < 0) { const char *e = getenv("K64_LOADSYNC"); sLoadSync = !(e && e[0] == '0'); }
         if (sLoadSync)
             gfx_rapi->set_use_alpha(rendering_state.alpha_blend);
     }

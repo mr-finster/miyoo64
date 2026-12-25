@@ -2,7 +2,7 @@
 """Leak scan: tools/leak_scan.py <rom.z64> <budget-for-exe> <exe> [other shipped files...]
 
 Every 32-byte block (with at least 8 distinct byte values) of the ROM and of every raw-deflate stream in it inflated
-(Dr. Mario 64's main segment and assets), each also with 16- and 32-bit units swapped (the port's host order), against
+(none is expected in Kirby 64, whose assets have their own formats), each also with 16- and 32-bit units swapped (the port's host order), against
 every byte offset of each shipped file. The first shipped file (the executable) may hold up to <budget> such windows;
 every other file none."""
 import sys, zlib

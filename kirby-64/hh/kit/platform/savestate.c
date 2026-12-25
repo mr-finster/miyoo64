@@ -679,7 +679,7 @@ void savestate_check(void) {
 #if defined(HANDHELD) && defined(MIYOO)
     /* A POWER press, or no button for a while: the auto save now, before Onion's sleep freezes the game (and
      * maybe powers off). Not before a resume has loaded, not with a quit's save coming, never two at once. */
-    miyoo_sleepsave_start("DRM_SLEEPSAVE");
+    miyoo_sleepsave_start("K64_SLEEPSAVE");
     if (!sBootPath[0] && !sResumeSave && !sExitSave && !miyoo_sleepsave_busy()) {
         const int k = miyoo_sleepsave_due();
         if (k) sleep_save(k);

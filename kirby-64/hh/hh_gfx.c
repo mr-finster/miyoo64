@@ -19,6 +19,7 @@
 #include "hh_os.h"
 #include "hh_hw.h"
 #include "hh_plat.h"
+#include "hh_xram.h"
 #include "savestate.h" /* SAVESTATE_EXCLUDE: host state a state load must not overwrite (port/kit) */
 
 extern struct GfxRenderingAPI gfx_soft_api;
@@ -42,7 +43,7 @@ void port_log(const char *fmt, ...)
 {
     va_list ap;
     if (sQuiet < 0)
-        sQuiet = getenv("DRM_QUIET") != NULL;
+        sQuiet = getenv("K64_QUIET") != NULL;
     if (sQuiet)
         return;
     va_start(ap, fmt);
@@ -117,8 +118,8 @@ void port_request_exit(void)
 
 void hh_gfx_init(void)
 {
-    gfx_init(&gfx_sdl, &gfx_soft_api, "Dr. Mario 64", false);
-    { extern int gfx_soft_bilinear; const char *b = getenv("DRM_BILINEAR"); if (b && b[0]) gfx_soft_bilinear = (b[0] == '1'); }
+    gfx_init(&gfx_sdl, &gfx_soft_api, "Kirby 64", false);
+    { extern int gfx_soft_bilinear; const char *b = getenv("K64_BILINEAR"); if (b && b[0]) gfx_soft_bilinear = (b[0] == '1'); }
 }
 
 /* PERF: one line per 60 rendered frames (MK64/OoT format + the stage and the 3D size):
@@ -153,7 +154,7 @@ void hh_bench_report(void)
     sBenchTris += gfx_soft_tris; sBenchPx += gfx_soft_span_px; /* since the last PERF line */
     port_log_always("BENCH %s | frames %u | wall %.2f ms | render %.2f r3d %.2f r2d %.2f pres %.2f | tris %.0f kpx %.1f"
                     " | aud dry %u yield %u\n",
-                    getenv("DRM_BENCH_CHILD"), (unsigned)sBenchFrames, (sBenchT1 - sBenchT0) / n / 1000.0f,
+                    getenv("K64_BENCH_CHILD"), (unsigned)sBenchFrames, (sBenchT1 - sBenchT0) / n / 1000.0f,
                     sBenchRender / n / 1000.0f, sBenchR3d / n / 1000.0f, sBenchR2d / n / 1000.0f, sBenchPres / n / 1000.0f,
                     sBenchTris / n, sBenchPx / n / 1000.0f, (unsigned)hh_audio_underruns, (unsigned)hh_rsp_yields);
 }
@@ -240,7 +241,7 @@ static void hh_stall_frame(uint32_t now, uint32_t menu, uint32_t render_us)
     struct rusage ru;
     int i;
     if (sFrameLog < 0)
-        sFrameLog = getenv("DRM_FRAMELOG") != NULL && atoi(getenv("DRM_FRAMELOG")) > 0;
+        sFrameLog = getenv("K64_FRAMELOG") != NULL && atoi(getenv("K64_FRAMELOG")) > 0;
     sStallLast = now;
     for (i = 0; i < HH_ACCT_N; i++) {
         d[i] = hh_os_acct_us[i] - sStallAcct[i];
@@ -296,8 +297,8 @@ static void hh_perf_frame(uint32_t render_us)
         render_us = render_us > menu ? render_us - menu : 0;
     }
     if (sBench < 0) {
-        sBench = getenv("DRM_BENCH_CHILD") != NULL;
-        sBenchFrom = getenv("DRM_BENCH_FROM") ? (uint32_t)atoi(getenv("DRM_BENCH_FROM")) : 0;
+        sBench = getenv("K64_BENCH_CHILD") != NULL;
+        sBenchFrom = getenv("K64_BENCH_FROM") ? (uint32_t)atoi(getenv("K64_BENCH_FROM")) : 0;
     }
     if (sBench && hh_vicount >= sBenchFrom) {
         if (sBenchFrames++ == 0) {
@@ -333,7 +334,7 @@ static void hh_perf_frame(uint32_t render_us)
     }
     /* Normal play writes one PERF line per 300 frames (~10 s) instead of per 60; a Bench child and
      * BK_LOGVERBOSE=1 (debug.cfg: logverbose=1) keep the 60-frame window. */
-    if (sPerfWin == 0) sPerfWin = (sBench || getenv("DRM_LOGVERBOSE") != NULL) ? 60 : 300;
+    if (sPerfWin == 0) sPerfWin = (sBench || getenv("K64_LOGVERBOSE") != NULL) ? 60 : 300;
     if (++sPerfFrames == sPerfWin) {
         const float n = (float)sPerfWin, iv = sPerfIntervals ? sPerfIntervalUs / (float)sPerfIntervals / 1000.0f : 0.0f;
         int w = 0, h = 0;
@@ -416,7 +417,7 @@ void hh_gfx_vi_black_apply(void)
     static int vb = -1;
     int w, h, i;
     uint32_t *fb;
-    if (vb < 0) { const char *e = getenv("DRM_VIBLACK"); vb = !(e && e[0] == '0'); }
+    if (vb < 0) { const char *e = getenv("K64_VIBLACK"); vb = !(e && e[0] == '0'); }
     if (!vb || !hh_frame_black || (fb = gfx_soft_get_framebuffer(&w, &h)) == NULL)
         return;
     hh_gfx_before_swap(); /* the picture into the N64 buffer first, then the screen black */
@@ -445,16 +446,17 @@ void hh_gfx_run_task(OSTask *task)
     if (dl == NULL)
         return;
     { extern int hh_vi_black_game; hh_frame_black = hh_vi_black_game; }
+    { extern int hh_s2dex; hh_s2dex = ((uint32_t)(uintptr_t)task->t.ucode & 0x1FFFFFFFu) == K64_S2DEX2_TEXT; }
     t0 = port_time_us();
     gfx_start_frame();
     gfx_run(dl);
     gfx_end_frame();
-    {   /* DRM_GFXDELAY=<ms> (tests only, off): every frame's draw takes at least this long, as on the Mini's
+    {   /* K64_GFXDELAY=<ms> (tests only, off): every frame's draw takes at least this long, as on the Mini's
          * slower scenes (25-40 ms), so a fast host reproduces the device's retrace/audio interleave */
         static int ms SAVESTATE_EXCLUDE = -1;
-        static long from SAVESTATE_EXCLUDE = -1; /* DRM_GFXDELAY_FROM=<vi>: only from that retrace (menus walked at speed) */
+        static long from SAVESTATE_EXCLUDE = -1; /* K64_GFXDELAY_FROM=<vi>: only from that retrace (menus walked at speed) */
         extern unsigned int hh_vicount;
-        if (ms < 0) { const char *e = getenv("DRM_GFXDELAY"), *f = getenv("DRM_GFXDELAY_FROM"); ms = e ? atoi(e) : 0; from = f ? atol(f) : 0; }
+        if (ms < 0) { const char *e = getenv("K64_GFXDELAY"), *f = getenv("K64_GFXDELAY_FROM"); ms = e ? atoi(e) : 0; from = f ? atol(f) : 0; }
         if (ms > 0 && (long)hh_vicount >= from) {
             const uint32_t want = (uint32_t)ms * 1000u;
             uint32_t el;
@@ -476,7 +478,7 @@ void hh_gfx_run_task(OSTask *task)
        * unchanged -- each draw timed; the best and median per frame, the sum of the frames' best, and a hash of
        * each frame's last picture (the output check between builds) go to stdout, then the program exits. */
         static long at = -2, reps, nfr, done; static double sumbest; static uint32_t hall;
-        if (at == -2) { const char *e = getenv("DRM_REPLAY"); at = -1;
+        if (at == -2) { const char *e = getenv("K64_REPLAY"); at = -1;
             if (e) { char *q; at = strtol(e, &q, 10); reps = *q == ':' ? strtol(q + 1, &q, 10) : 20; nfr = *q == ':' ? strtol(q + 1, &q, 10) : 1; } }
         extern unsigned int hh_vicount;
         if (at >= 0 && (long)hh_vicount >= at) {
@@ -488,7 +490,7 @@ void hh_gfx_run_task(OSTask *task)
             gfx_soft_t_wait = gfx_soft_t_shared = gfx_soft_t_solo = gfx_soft_n_solo = 0; gfx_soft_pend_draws = gfx_soft_pend_batches = 0;
             for (i = 0; i < reps; i++) {
                 const uint32_t a = port_time_us();
-                { extern int gfx_soft_holdlog; gfx_soft_holdlog = getenv("DRM_HOLDLOG") && done == 0 && i == reps - 1; }
+                { extern int gfx_soft_holdlog; gfx_soft_holdlog = getenv("K64_HOLDLOG") && done == 0 && i == reps - 1; }
                 gfx_start_frame(); gfx_run(dl); gfx_end_frame();
                 tt[i] = port_time_us() - a;
                 { extern int gfx_soft_holdlog; gfx_soft_holdlog = 0; }

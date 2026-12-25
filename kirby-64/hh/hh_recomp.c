@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "recomp.h"
-#include "drm_hle.h"
+#include "k64_hle.h"
 #include "hh_xram.h"
 
 /* ---- hh_os.c / hh_hw.c (libultra's types as plain pointers here: this file sees only recomp.h) ---------------- */
@@ -41,6 +41,8 @@ P osViGetNextFramebuffer(void);
 void osViSetEvent(P mq, P msg, uint32_t count);
 void osCreateViManager(int32_t pri);
 void osSpTaskStartGo(P task);
+void osSpTaskYield(void);
+uint32_t osSpTaskYielded(P task);
 uint32_t osAiGetLength(void);
 int32_t osAiSetFrequency(uint32_t f);
 int32_t osAiSetNextBuffer(P buf, uint32_t len);
@@ -48,7 +50,6 @@ int32_t hh_pi_dma(P mb, int32_t dir, uint32_t devAddr, uint32_t dram, uint32_t s
 void hh_cont_status_x(uint32_t status);
 void hh_cont_read_x(uint32_t pad);
 int32_t hh_eeprom_rw(int write, uint32_t block, uint32_t buf, int32_t n);
-void hhSpinWait(void);
 int hh_os_cur_idle_frame(uint32_t sp);
 void hh_fatal(const char *fmt, ...) __attribute__((noreturn));
 
@@ -61,23 +62,54 @@ void hh_fatal(const char *fmt, ...) __attribute__((noreturn));
 #define RET(v) (ctx->r2 = (gpr)(int64_t)(int32_t)(v))
 
 /* ---- the function table --------------------------------------------------------------------------------------- */
-struct hh_func_ent { uint32_t vram; recomp_func_t *fn; };
-extern const struct hh_func_ent hh_func_table[];
-extern const unsigned hh_func_count;
+/* The code is the main section and 20 overlays, linked at fixed addresses that several of them share. The game loads each
+ * with dma_overlay_load, whose hook (gen_syms.py) calls hh_overlay_load first: an address belongs to the section
+ * loaded there last. sLoaded is part of a save state, as the overlays' code in N64 RAM is. */
+#include "k64_layout.h"
+extern const struct hh_section hh_sections[];
+extern const unsigned hh_section_count;
+static uint8_t sLoaded[K64_SECTIONS] = { 1 }; /* 0: main, always there */
+
+void hh_overlay_load(uint32_t rom, uint32_t rom_end, uint32_t vram)
+{
+    unsigned i, k;
+    for (i = 1; i < hh_section_count; i++) {
+        const struct hh_section *s = &hh_sections[i];
+        if (s->rom != rom)
+            continue;
+        if (s->vram != vram)
+            hh_fatal("overlay %u (ROM %06X) loaded at %08X, not %08X", i, (unsigned)rom, (unsigned)vram, (unsigned)s->vram);
+        for (k = 1; k < hh_section_count; k++) /* what it overwrites is gone */
+            if (hh_sections[k].vram < s->vram + s->size && s->vram < hh_sections[k].vram + hh_sections[k].size)
+                sLoaded[k] = 0;
+        sLoaded[i] = 1;
+        if (getenv("K64_OVLTRACE"))
+            fprintf(stderr, "[ovl] %u at %08X\n", i, (unsigned)vram);
+        return;
+    }
+    if (rom_end > rom)
+        hh_fatal("unknown overlay: ROM %06X-%06X at %08X", (unsigned)rom, (unsigned)rom_end, (unsigned)vram);
+}
 
 recomp_func_t *get_function(int32_t vram)
 {
     uint32_t a = (uint32_t)vram;
-    unsigned lo = 0, hi = hh_func_count;
+    unsigned i;
     if (a >= 0xA0000000u && a < 0xC0000000u)
         a -= 0x20000000u;
-    while (lo < hi) {
-        unsigned m = (lo + hi) / 2;
-        if (hh_func_table[m].vram < a) lo = m + 1;
-        else hi = m;
+    for (i = 0; i < hh_section_count; i++) {
+        const struct hh_section *s = &hh_sections[i];
+        unsigned lo = 0, hi = s->count;
+        if (!sLoaded[i] || a - s->vram >= s->size)
+            continue;
+        while (lo < hi) {
+            unsigned m = (lo + hi) / 2;
+            if (s->funcs[m].vram < a) lo = m + 1;
+            else hi = m;
+        }
+        if (lo < s->count && s->funcs[lo].vram == a)
+            return s->funcs[lo].fn;
     }
-    if (lo < hh_func_count && hh_func_table[lo].vram == a)
-        return hh_func_table[lo].fn;
     hh_fatal("call through a pointer to %08X: no function there", (unsigned)vram);
 }
 
@@ -108,7 +140,8 @@ void recomp_syscall_handler(uint8_t *rdram, recomp_context *ctx, int32_t vram)
     (void)rdram; (void)ctx;
     hh_fatal("syscall at %08X", (unsigned)vram);
 }
-void pause_self(uint8_t *rdram) { (void)rdram; hh_fatal("pause_self"); }
+/* a branch to itself: the idle thread, for good */
+void pause_self(uint8_t *rdram) { extern void hhPauseForever(void); (void)rdram; hhPauseForever(); }
 int32_t *section_addresses;
 
 /* ---- threads -------------------------------------------------------------------------------------------------- */
@@ -119,7 +152,9 @@ void hh_recomp_thread(uint32_t entry, uint32_t arg, uint32_t sp)
     static recomp_context zero;
     recomp_context c = zero;
     c.r4 = (gpr)(int64_t)(int32_t)arg;
-    c.r29 = (gpr)(int64_t)(int32_t)sp;
+    /* osCreateThread leaves 16 bytes for the entry's register arguments: without them its a0 went into the word above the
+     * stack, the next block's link in Kirby 64's list of coroutine stacks */
+    c.r29 = (gpr)(int64_t)(int32_t)(sp - 16);
     c.f_odd = &c.f0.u32h;
     c.mips3_float_mode = 0;
     c.status_reg = 0;
@@ -130,12 +165,7 @@ void hh_recomp_thread(uint32_t entry, uint32_t arg, uint32_t sp)
 void hle_osCreateMesgQueue(uint8_t *rdram, recomp_context *ctx) { osCreateMesgQueue(PTR(A0), PTR(A1), (int32_t)A2); }
 void hle_osRecvMesg(uint8_t *rdram, recomp_context *ctx)
 {
-    extern void hh_drm_recv(uint32_t q, uint32_t msg);
-    const uint32_t q = A0, m = A1;
-    const int32_t r = osRecvMesg(PTR(A0), PTR(A1), (int32_t)A2);
-    if (r == 0)
-        hh_drm_recv(q, m ? hh_rd32(m) : 0); /* the main thread's retrace: the pad's presses (hh_drm.c) */
-    RET(r);
+    RET(osRecvMesg(PTR(A0), PTR(A1), (int32_t)A2));
 }
 void hle_osSendMesg(uint8_t *rdram, recomp_context *ctx) { RET(osSendMesg(PTR(A0), PTR(A1), (int32_t)A2)); }
 void hle_osJamMesg(uint8_t *rdram, recomp_context *ctx) { RET(osJamMesg(PTR(A0), PTR(A1), (int32_t)A2)); }
@@ -180,8 +210,8 @@ void hle_osCreateViManager(uint8_t *rdram, recomp_context *ctx) { osCreateViMana
 
 void hle_osSpTaskLoad(uint8_t *rdram, recomp_context *ctx) {}
 void hle_osSpTaskStartGo(uint8_t *rdram, recomp_context *ctx) { osSpTaskStartGo(PTR(A0)); }
-void hle_osSpTaskYield(uint8_t *rdram, recomp_context *ctx) {}
-void hle_osSpTaskYielded(uint8_t *rdram, recomp_context *ctx) { RET(0); }
+void hle_osSpTaskYield(uint8_t *rdram, recomp_context *ctx) { osSpTaskYield(); }
+void hle_osSpTaskYielded(uint8_t *rdram, recomp_context *ctx) { RET(osSpTaskYielded(PTR(A0))); }
 
 void hle_osInvalDCache(uint8_t *rdram, recomp_context *ctx) {}
 void hle_osInvalICache(uint8_t *rdram, recomp_context *ctx) {}
@@ -202,10 +232,15 @@ void hle_osPiStartDma(uint8_t *rdram, recomp_context *ctx)
 }
 void hle_osEPiStartDma(uint8_t *rdram, recomp_context *ctx)
 {
-    const uint32_t mb = A1;
+    extern int32_t hh_k64_sram_dma(uint32_t mb, int32_t dir, uint32_t off, uint32_t dram, uint32_t size, uint32_t mq);
+    const uint32_t mb = A1, dev = (hh_rd32(A0 + 12) | hh_rd32(mb + 12)) & 0x1FFFFFFFu; /* the handle's base + address */
+    if (dev >= 0x08000000u && dev < 0x10000000u) {
+        RET(hh_k64_sram_dma(mb, (int32_t)A2, dev - 0x08000000u, hh_rd32(mb + 8), hh_rd32(mb + 16), hh_rd32(mb + 4)));
+        return;
+    }
     RET(hh_pi_dma(PTR(mb), (int32_t)A2, hh_rd32(mb + 12), hh_rd32(mb + 8), hh_rd32(mb + 16), PTR(hh_rd32(mb + 4))));
 }
-#define HH_CART_HANDLE 0x80000200u /* low RAM the game never uses: a cartridge OSPiHandle for osCartRomInit */
+#define HH_CART_HANDLE 0x80000320u /* low RAM the game never uses (0x200 holds IPL3 code it checks): a cartridge OSPiHandle for osCartRomInit */
 void hle_osCartRomInit(uint8_t *rdram, recomp_context *ctx)
 {
     int i;
@@ -216,7 +251,21 @@ void hle_osCartRomInit(uint8_t *rdram, recomp_context *ctx)
 }
 void hle_osCreatePiManager(uint8_t *rdram, recomp_context *ctx) {}
 
+void hle_osEPiLinkHandle(uint8_t *rdram, recomp_context *ctx) { RET(0); }
+
+/* No Rumble Pak or Controller Pak: PFS_ERR_NOPACK. __osMotorAccess runs only after osMotorInit found one. */
+void hle_osMotorInit(uint8_t *rdram, recomp_context *ctx) { RET(1); }
+void hle___osMotorAccess(uint8_t *rdram, recomp_context *ctx) { RET(1); }
+void hle_osPfsInitPak(uint8_t *rdram, recomp_context *ctx) { RET(1); }
+void hle_osPfsReadWriteFile(uint8_t *rdram, recomp_context *ctx) { RET(1); }
+void hle_osPfsAllocateFile(uint8_t *rdram, recomp_context *ctx) { RET(1); }
+void hle_osPfsFindFile(uint8_t *rdram, recomp_context *ctx) { RET(1); }
+void hle_osPfsDeleteFile(uint8_t *rdram, recomp_context *ctx) { RET(1); }
+void hle_osAfterPreNMI(uint8_t *rdram, recomp_context *ctx) { RET(0); }
+
 /* EEPROM 4 Kbit */
+void hle_osEepromRead(uint8_t *rdram, recomp_context *ctx) { RET(hh_eeprom_rw(0, A1 & 0xFF, A2, 8)); }
+void hle_osEepromWrite(uint8_t *rdram, recomp_context *ctx) { RET(hh_eeprom_rw(1, A1 & 0xFF, A2, 8)); }
 void hle_osEepromProbe(uint8_t *rdram, recomp_context *ctx) { RET(1); }
 void hle_osEepromLongRead(uint8_t *rdram, recomp_context *ctx) { RET(hh_eeprom_rw(0, A1 & 0xFF, A2, (int32_t)A3)); }
 void hle_osEepromLongWrite(uint8_t *rdram, recomp_context *ctx) { RET(hh_eeprom_rw(1, A1 & 0xFF, A2, (int32_t)A3)); }
@@ -244,29 +293,15 @@ void hle_osContStartReadData(uint8_t *rdram, recomp_context *ctx)
 void hle_osContGetReadData(uint8_t *rdram, recomp_context *ctx) { hh_cont_read_x(A0); }
 void hle_osContSetCh(uint8_t *rdram, recomp_context *ctx) { RET(0); }
 
-/* Dr. Mario 64's own pad read (0x8002A700, hh_drm.c): the controller thread's poll, once a retrace */
-void hle_drm_pad_read(uint8_t *rdram, recomp_context *ctx)
-{
-    extern void hh_drm_pad_read(uint8_t *rdram, recomp_context *ctx);
-    hh_drm_pad_read(rdram, ctx);
-}
-
-/* Dr. Mario 64's players' input from the pad (0x8006D150, hh_drm.c): the play tick's use of a read */
-void hle_drm_pad_input(uint8_t *rdram, recomp_context *ctx)
-{
-    extern void hh_drm_pad_input(uint8_t *rdram, recomp_context *ctx);
-    hh_drm_pad_input(rdram, ctx);
-}
-
-/* DRM_TRACE_FROM / DRM_TRACE_TO (VIs): the recompiled functions' entries (a0-a3) and returns (v0) in that window, for a
- * build whose code was generated with DRM_TRACE=1 */
+/* K64_TRACE_FROM / K64_TRACE_TO (VIs): the recompiled functions' entries (a0-a3) and returns (v0) in that window, for a
+ * build whose code was generated with K64_TRACE=1 */
 void hh_trace_entry(const char *name, recomp_context *ctx)
 {
     extern unsigned int hh_vicount;
     static long from = -2, to;
     if (from == -2) {
-        from = getenv("DRM_TRACE_FROM") ? atol(getenv("DRM_TRACE_FROM")) : -1;
-        to = getenv("DRM_TRACE_TO") ? atol(getenv("DRM_TRACE_TO")) : 0x7FFFFFFF;
+        from = getenv("K64_TRACE_FROM") ? atol(getenv("K64_TRACE_FROM")) : -1;
+        to = getenv("K64_TRACE_TO") ? atol(getenv("K64_TRACE_TO")) : 0x7FFFFFFF;
     }
     if (from >= 0 && (long)hh_vicount >= from && (long)hh_vicount <= to)
         fprintf(stderr, "> %s %08X %08X %08X %08X\n", name, A0, A1, A2, A3);
@@ -276,8 +311,8 @@ void hh_trace_return(const char *name, recomp_context *ctx)
     extern unsigned int hh_vicount;
     static long from = -2, to;
     if (from == -2) {
-        from = getenv("DRM_TRACE_FROM") ? atol(getenv("DRM_TRACE_FROM")) : -1;
-        to = getenv("DRM_TRACE_TO") ? atol(getenv("DRM_TRACE_TO")) : 0x7FFFFFFF;
+        from = getenv("K64_TRACE_FROM") ? atol(getenv("K64_TRACE_FROM")) : -1;
+        to = getenv("K64_TRACE_TO") ? atol(getenv("K64_TRACE_TO")) : 0x7FFFFFFF;
     }
     if (from >= 0 && (long)hh_vicount >= from && (long)hh_vicount <= to)
         fprintf(stderr, "< %s %08X\n", name, (unsigned)ctx->r2);

@@ -64,40 +64,12 @@ static struct {
     } buf;
 } rspa;
 
-static int16_t resample_table[64][4] = {
-    {0x0c39, 0x66ad, 0x0d46, 0xffdf}, {0x0b39, 0x6696, 0x0e5f, 0xffd8},
-    {0x0a44, 0x6669, 0x0f83, 0xffd0}, {0x095a, 0x6626, 0x10b4, 0xffc8},
-    {0x087d, 0x65cd, 0x11f0, 0xffbf}, {0x07ab, 0x655e, 0x1338, 0xffb6},
-    {0x06e4, 0x64d9, 0x148c, 0xffac}, {0x0628, 0x643f, 0x15eb, 0xffa1},
-    {0x0577, 0x638f, 0x1756, 0xff96}, {0x04d1, 0x62cb, 0x18cb, 0xff8a},
-    {0x0435, 0x61f3, 0x1a4c, 0xff7e}, {0x03a4, 0x6106, 0x1bd7, 0xff71},
-    {0x031c, 0x6007, 0x1d6c, 0xff64}, {0x029f, 0x5ef5, 0x1f0b, 0xff56},
-    {0x022a, 0x5dd0, 0x20b3, 0xff48}, {0x01be, 0x5c9a, 0x2264, 0xff3a},
-    {0x015b, 0x5b53, 0x241e, 0xff2c}, {0x0101, 0x59fc, 0x25e0, 0xff1e},
-    {0x00ae, 0x5896, 0x27a9, 0xff10}, {0x0063, 0x5720, 0x297a, 0xff02},
-    {0x001f, 0x559d, 0x2b50, 0xfef4}, {0xffe2, 0x540d, 0x2d2c, 0xfee8},
-    {0xffac, 0x5270, 0x2f0d, 0xfedb}, {0xff7c, 0x50c7, 0x30f3, 0xfed0},
-    {0xff53, 0x4f14, 0x32dc, 0xfec6}, {0xff2e, 0x4d57, 0x34c8, 0xfebd},
-    {0xff0f, 0x4b91, 0x36b6, 0xfeb6}, {0xfef5, 0x49c2, 0x38a5, 0xfeb0},
-    {0xfedf, 0x47ed, 0x3a95, 0xfeac}, {0xfece, 0x4611, 0x3c85, 0xfeab},
-    {0xfec0, 0x4430, 0x3e74, 0xfeac}, {0xfeb6, 0x424a, 0x4060, 0xfeaf},
-    {0xfeaf, 0x4060, 0x424a, 0xfeb6}, {0xfeac, 0x3e74, 0x4430, 0xfec0},
-    {0xfeab, 0x3c85, 0x4611, 0xfece}, {0xfeac, 0x3a95, 0x47ed, 0xfedf},
-    {0xfeb0, 0x38a5, 0x49c2, 0xfef5}, {0xfeb6, 0x36b6, 0x4b91, 0xff0f},
-    {0xfebd, 0x34c8, 0x4d57, 0xff2e}, {0xfec6, 0x32dc, 0x4f14, 0xff53},
-    {0xfed0, 0x30f3, 0x50c7, 0xff7c}, {0xfedb, 0x2f0d, 0x5270, 0xffac},
-    {0xfee8, 0x2d2c, 0x540d, 0xffe2}, {0xfef4, 0x2b50, 0x559d, 0x001f},
-    {0xff02, 0x297a, 0x5720, 0x0063}, {0xff10, 0x27a9, 0x5896, 0x00ae},
-    {0xff1e, 0x25e0, 0x59fc, 0x0101}, {0xff2c, 0x241e, 0x5b53, 0x015b},
-    {0xff3a, 0x2264, 0x5c9a, 0x01be}, {0xff48, 0x20b3, 0x5dd0, 0x022a},
-    {0xff56, 0x1f0b, 0x5ef5, 0x029f}, {0xff64, 0x1d6c, 0x6007, 0x031c},
-    {0xff71, 0x1bd7, 0x6106, 0x03a4}, {0xff7e, 0x1a4c, 0x61f3, 0x0435},
-    {0xff8a, 0x18cb, 0x62cb, 0x04d1}, {0xff96, 0x1756, 0x638f, 0x0577},
-    {0xffa1, 0x15eb, 0x643f, 0x0628}, {0xffac, 0x148c, 0x64d9, 0x06e4},
-    {0xffb6, 0x1338, 0x655e, 0x07ab}, {0xffbf, 0x11f0, 0x65cd, 0x087d},
-    {0xffc8, 0x10b4, 0x6626, 0x095a}, {0xffd0, 0x0f83, 0x6669, 0x0a44},
-    {0xffd8, 0x0e5f, 0x6696, 0x0b39}, {0xffdf, 0x0d46, 0x66ad, 0x0c39}
-};
+/* the RSP's resampling filter, read from the player's ROM (its audio microcode's data): nothing of the ROM ships */
+static int16_t resample_table[64][4];
+void hh_mixer_load_tables(const uint8_t *rom) {
+    const uint8_t *p = rom + 0x429F0;
+    for (int i = 0; i < 256; i++) resample_table[i >> 2][i & 3] = (int16_t)(p[2 * i] << 8 | p[2 * i + 1]);
+}
 
 static inline int16_t clamp16(int32_t v) {
     if (v < -0x8000) {
@@ -122,16 +94,30 @@ void aClearBufferImpl(uint16_t addr, int nbytes) {
     memset(BUF_U8(addr), 0, nbytes);
 }
 
+#if defined(HH_XRAM)
+/* N64 RAM in the static recompiler's layout (hh_xram.h): each 32-bit word in host order, so its halfwords are swapped.
+ * DMEM here keeps halfwords in N64 order with host-order samples; a byte stream (ADPCM) then has its bytes at k ^ 1.
+ * The state blocks are only read back here: they stay plain copies. */
+static void xram_copy16(void *dst, const void *src, int nbytes) {
+    uint32_t *d = (uint32_t *) dst;
+    const uint32_t *s = (const uint32_t *) src;
+    for (; nbytes >= 4; nbytes -= 4, s++, d++) *d = *s << 16 | *s >> 16;
+}
+#else
+#define xram_copy16 memcpy
+#endif
+
 void aLoadBufferImpl(const void *source_addr, uint16_t dest_addr, uint16_t nbytes) {
-    memcpy(BUF_U8(dest_addr), source_addr, ROUND_UP_8(nbytes));
+    xram_copy16(BUF_U8(dest_addr), (const void *) ((uintptr_t) source_addr & ~(uintptr_t) 7), ROUND_UP_8(nbytes));
 }
 
 void aSaveBufferImpl(uint16_t source_addr, int16_t *dest_addr, uint16_t nbytes) {
-    memcpy(dest_addr, BUF_S16(source_addr), ROUND_UP_8(nbytes));
+    xram_copy16(dest_addr, BUF_S16(source_addr), ROUND_UP_8(nbytes));
 }
 
 void aLoadADPCMImpl(int num_entries_times_16, const int16_t *book_source_addr) {
-    memcpy(rspa.adpcm_table, book_source_addr, num_entries_times_16);
+    if (num_entries_times_16 > (int) sizeof(rspa.adpcm_table)) num_entries_times_16 = sizeof(rspa.adpcm_table);
+    xram_copy16(rspa.adpcm_table, book_source_addr, num_entries_times_16);
 }
 
 void aInterleaveImpl(void) {
@@ -205,10 +191,15 @@ void aADPCMdecImpl(uint8_t flags, ADPCM_STATE state, int nbytes, uint16_t inofs,
     uint8_t *in = BUF_U8(inofs);
     int16_t *out = BUF_S16(outofs);
     nbytes = ROUND_UP_32(nbytes);
+#if defined(HH_XRAM)
+    static uint8_t stream[BUF_SIZE + 16];
+    for (int k = 0; k < nbytes / 32 * 9 && inofs + k < BUF_SIZE; k++) stream[k] = *BUF_U8((inofs + k) ^ 1);
+    in = stream;
+#endif
     if (flags & A_INIT) {
         memset(out, 0, 16 * sizeof(int16_t));
     } else if (flags & A_LOOP) {
-        memcpy(out, rspa.adpcm_loop_state, 16 * sizeof(int16_t));
+        xram_copy16(out, rspa.adpcm_loop_state, 16 * sizeof(int16_t));
     } else {
         memcpy(out, state, 16 * sizeof(int16_t));
     }

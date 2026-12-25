@@ -35,6 +35,8 @@ echo "LD_PRELOAD=$LD_PRELOAD @ENV@_ROTATE=$@ENV@_ROTATE" >> data/launch.log
 # Onion on a Mini v4 / Mini Flip (752x560 panel) leaves /tmp/new_res_available and sets the screen to 752x560
 # for this game (App/@FOLDER@/full_resolution, FullResolution=1 in the Ports shortcut). If the screen is still
 # 640x480 here, the game opens that and shows small: logged, not changed (the game takes the screen as it is).
+# What the panel is and what the firmware can do (Onion uses 752x560 from firmware 202310271401 on): for the log.
+echo "panel: $(grep 'Current TimingWidth=' /proc/mi_modules/fb/mi_fb0 2>/dev/null | head -1) fb0 $(cat /sys/class/graphics/fb0/virtual_size 2>/dev/null) $(/etc/fw_printenv miyoo_version 2>/dev/null) onion $(cat /mnt/SDCARD/.tmp_update/onionVersion/version.txt 2>/dev/null)" >> data/launch.log
 if [ -f /tmp/new_res_available ]; then
     FB0=$(cat /sys/class/graphics/fb0/virtual_size 2>/dev/null)
     echo "752x560 panel (Onion /tmp/new_res_available); fb0 at start: ${FB0:-unknown}" >> data/launch.log

@@ -44,17 +44,17 @@ extern void gfx_soft_set_render_res(int nat_w, int nat_h, int int_w, int int_h);
 static void gfx_sdl_init(const char *game_name, bool start_in_fullscreen) {
     (void)start_in_fullscreen;
     const char *env;
-    if ((env = getenv("DRM_W"))) sW = atoi(env);
-    if ((env = getenv("DRM_H"))) sH = atoi(env);
-    if ((env = getenv("DRM_SCALE"))) sScale = atoi(env);
-    sDumpDir = getenv("DRM_DUMP");
-    sDumpEvery = (env = getenv("DRM_DUMP_EVERY")) ? atol(env) : 60;
-    sDumpFrom = (env = getenv("DRM_DUMP_FROM")) ? atol(env) : 0;
-    if ((env = getenv("DRM_INTRES"))) { sIntPct = atoi(env); if (sIntPct < 25 || sIntPct > 100) sIntPct = 100; }
+    if ((env = getenv("K64_W"))) sW = atoi(env);
+    if ((env = getenv("K64_H"))) sH = atoi(env);
+    if ((env = getenv("K64_SCALE"))) sScale = atoi(env);
+    sDumpDir = getenv("K64_DUMP");
+    sDumpEvery = (env = getenv("K64_DUMP_EVERY")) ? atol(env) : 60;
+    sDumpFrom = (env = getenv("K64_DUMP_FROM")) ? atol(env) : 0;
+    if ((env = getenv("K64_INTRES"))) { sIntPct = atoi(env); if (sIntPct < 25 || sIntPct > 100) sIntPct = 100; }
     gfx_soft_set_render_res(sW, sH, (sW * sIntPct / 100) & ~1, (sH * sIntPct / 100) & ~1);
-    if ((env = getenv("DRM_TRACE_AT")) && atol(env) == 0) { extern int gfx_trace_frames; gfx_trace_frames = 2; }
-    { extern int gfx_soft_bilinear; const char *b = getenv("DRM_BILINEAR"); if (b && b[0]) gfx_soft_bilinear = (b[0] == '1'); } /* unset = keep the SMOOTH default (round 13: it used to force SHARP) */
-    { extern int gfx_soft_magbilin; const char *b = getenv("DRM_MAGBILIN"); if (b && b[0]) gfx_soft_magbilin = (b[0] == '1'); }
+    if ((env = getenv("K64_TRACE_AT")) && atol(env) == 0) { extern int gfx_trace_frames; gfx_trace_frames = 2; }
+    { extern int gfx_soft_bilinear; const char *b = getenv("K64_BILINEAR"); if (b && b[0]) gfx_soft_bilinear = (b[0] == '1'); } /* unset = keep the SMOOTH default (round 13: it used to force SHARP) */
+    { extern int gfx_soft_magbilin; const char *b = getenv("K64_MAGBILIN"); if (b && b[0]) gfx_soft_magbilin = (b[0] == '1'); }
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) != 0) {
         fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
@@ -128,7 +128,7 @@ static void gfx_sdl_swap_buffers_begin(void) {
     }
     { /* MK64_TRACE_AT=<frame>: arm gfx_pc's per-draw trace for 2 frames there */
         static long sTraceAt = -2;
-        if (sTraceAt == -2) { const char *e = getenv("DRM_TRACE_AT"); sTraceAt = e ? atol(e) : -1; }
+        if (sTraceAt == -2) { const char *e = getenv("K64_TRACE_AT"); sTraceAt = e ? atol(e) : -1; }
         if (sTraceAt >= 0 && sFrame == sTraceAt) { extern int gfx_trace_frames; gfx_trace_frames = 2; }
     }
     sFrame++;

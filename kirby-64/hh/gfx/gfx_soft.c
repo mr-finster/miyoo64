@@ -123,7 +123,7 @@ static void unpack_lut_init(void) {
 #define TEX32_SMALL 4096
 int gfx_soft_tex32_mode(void) {
     static int mode SAVESTATE_EXCLUDE = -1;
-    if (mode < 0) { const char *e = getenv("DRM_TEX32"); mode = (e && e[0] >= '0' && e[0] <= '2') ? e[0] - '0' : PORT_TEX32; }
+    if (mode < 0) { const char *e = getenv("K64_TEX32"); mode = (e && e[0] >= '0' && e[0] <= '2') ? e[0] - '0' : PORT_TEX32; }
     return mode;
 }
 static bool tex32_expand(size_t texels) {
@@ -227,10 +227,10 @@ static void mip_down(const void *src, int w, int h, bool is16, void *dst) {
 }
 static void build_mips(SoftTex *t) {
     if (gfx_soft_mips < 0) {
-        const char *e = getenv("DRM_MIPS");
+        const char *e = getenv("K64_MIPS");
         gfx_soft_mips = !(e && e[0] == '0');
-        { const char *t = getenv("DRM_TRILIN"); sTrilin = !(t && t[0] == '0'); }
-        e = getenv("DRM_MIPBIAS");
+        { const char *t = getenv("K64_TRILIN"); sTrilin = !(t && t[0] == '0'); }
+        e = getenv("K64_MIPBIAS");
         /* in quarter levels (round 22, the user: "could be faster" -- a positive bias takes the smaller
          * levels sooner in the distance, cheaper and blurrier; off by default): 4^b from whole steps and
          * the exact square roots (the handheld's powf/exp2f are off, and would differ from the desktop's) */
@@ -329,7 +329,7 @@ static void gfx_soft_upload_texture(const uint8_t *buf, int width, int height, u
     sTexGen[id]++; /* box row cache key */
     { /* MK64_TEXDUMP=<dir>: every upload as RGB PPM + alpha PGM (debug). */
         static const char *sTd; static int sTdInit;
-        if (!sTdInit) { sTdInit = 1; sTd = getenv("DRM_TEXDUMP"); }
+        if (!sTdInit) { sTdInit = 1; sTd = getenv("K64_TEXDUMP"); }
         if (sTd) {
             static int sTdN; char path[512];
             snprintf(path, sizeof(path), "%s/tex_%04d_id%u_%dx%d.ppm", sTd, sTdN, id, width, height);
@@ -489,7 +489,7 @@ static void box_cache_compact(uint32_t now, uint32_t age) {
 static const uint32_t *box_row_cached(uint32_t *tmp, int n, uint32_t texid, const void *px, bool t16, int rowbase,
                                       int32_t uf, int32_t duf, int tw, int ws, int mu, bool premul) {
     if (sBoxState == 0) {
-        const char *e = getenv("DRM_BOXCACHE");
+        const char *e = getenv("K64_BOXCACHE");
         sBoxState = -1;
         if (!(e && e[0] == '0')) {
             sBoxPx = malloc(BOXC_PX * sizeof(*sBoxPx)); sBoxEnt = malloc(BOXC_ENTS * sizeof(*sBoxEnt));
@@ -585,7 +585,7 @@ static inline int32_t sat_i32(float f) {
     memcpy(&r, &t, sizeof r);
     return r;
 #endif
-    if (sSatI32 < 0) { const char *e = getenv("DRM_SATI32"); sSatI32 = !(e && e[0] == '0'); }
+    if (sSatI32 < 0) { const char *e = getenv("K64_SATI32"); sSatI32 = !(e && e[0] == '0'); }
     if (!sSatI32) return (int32_t)f;
     return f != f ? 0 : f >= 2147483648.0f ? INT32_MAX : f <= -2147483648.0f ? INT32_MIN : (int32_t)f;
 }
@@ -607,11 +607,11 @@ static inline int32_t sat_i32(float f) {
 static int sNearW SAVESTATE_EXCLUDE = -1;
 /* BK_PSHADE as gfx_pc's fog split needs it (the colour its cut corners take; raster_tri's pshade rule). */
 int gfx_soft_pshade_on(void) {
-    if (sPShade < 0) { const char *e = getenv("DRM_PSHADE"); sPShade = !(e && e[0] == '0'); }
+    if (sPShade < 0) { const char *e = getenv("K64_PSHADE"); sPShade = !(e && e[0] == '0'); }
     return sPShade;
 }
 int gfx_soft_nearw_on(void) {
-    if (sNearW < 0) { const char *e = getenv("DRM_NEARW"); sNearW = !(e && e[0] == '0'); }
+    if (sNearW < 0) { const char *e = getenv("K64_NEARW"); sNearW = !(e && e[0] == '0'); }
     return sNearW;
 }
 #define ZQ_SCALE (65535.0f * 256.0f)
@@ -663,7 +663,7 @@ static inline int32_t to_fix16(float f) {
 static int sSpanWrap SAVESTATE_EXCLUDE = -1;
 static inline float wrap_far(float x, int period, int mode) {
     if (x <= 16000.0f && x >= -16000.0f) return x;
-    if (sSpanWrap < 0) { const char *e = getenv("DRM_SPANWRAP"); sSpanWrap = !(e && e[0] == '0'); }
+    if (sSpanWrap < 0) { const char *e = getenv("K64_SPANWRAP"); sSpanWrap = !(e && e[0] == '0'); }
     if (!sSpanWrap || mode != WRAP_REPEAT || period <= 0) return x;
     return x - (float)period * floorf(x / (float)period);
 }
@@ -671,7 +671,7 @@ static inline float wrap_far(float x, int period, int mode) {
 /* 3D bilinear filtering (menu "3D FILTER: SMOOTH"; off by default). uf/vf are
  * 16.16 texel coordinates at the pixel centre; sample the 2x2 texel
  * neighbourhood offset by half a texel and blend by the fractions. */
-#if defined(DRM)
+#if defined(K64)
 /* Dr. Mario 64 draws its sprites and backgrounds 1:1 at 320x240: nearest changes under 1% of a menu's pixels and
  * saves a quarter to two fifths of the menu and title frames (x86 replay), so SHARP is its default (bilinear=1 in
  * debug.cfg for SMOOTH) */
@@ -797,6 +797,11 @@ static void gfx_soft_shader_get_info(struct ShaderProgram *p, uint8_t *num_input
  * the first depth-on draw. The intro never draws with depth: the gun barrel's backdrop wrote
  * z 0.57 and Bond (z 0.995, no Z_CMP) failed against it -- missing from the barrel (round 17). */
 static bool sDepthTest = false, sDepthMask = false, sZDecal, sUseAlpha;
+/* Kirby 64 (0.0.4): the alpha compare's real threshold (the blend colour's alpha; 0: no compare, the port's own cuts)
+ * and 1 = the pixels that pass are written opaque (a blender that does not mix: G_RM_OPA_SURF + G_AC_THRESHOLD).
+ * Before, every compare was a cut at 0x55 followed by a blend: the sky of 1-1 came out three times too dark with holes
+ * in its first rows, and faint smoke and glows lost their edges. Set by gfx_pc.c (gfx_alpha_cut_apply). */
+static int sAlphaCut; static bool sAlphaOpq;
 static int sVpX, sVpY, sVpW, sVpH;
 static int sScX0, sScY0, sScX1, sScY1;
 static bool sTexAdd;       /* GE ADD: texel + shade */
@@ -833,7 +838,7 @@ static int sMipLod SAVESTATE_EXCLUDE = -1;
 static int sMipFar SAVESTATE_EXCLUDE = 99;
 static inline void mip_lod_init(void) {
     if (sMipLod < 0) {
-        const char *e = getenv("DRM_MIPLOD"), *f = getenv("DRM_MIPFAR");
+        const char *e = getenv("K64_MIPLOD"), *f = getenv("K64_MIPFAR");
         sMipLod = e && e[0] >= '0' && e[0] <= '3' ? e[0] - '0' : 2;
         sMipFar = f && f[0] >= '1' && f[0] <= '9' ? f[0] - '0' : 99;
     }
@@ -970,11 +975,11 @@ static void gfx_soft_set_depth_test(bool d) { if (d != sDepthTest) PEND_FLUSH();
 static void gfx_soft_set_depth_mask(bool m) { if (m != sDepthMask) PEND_FLUSH(); sDepthMask = m; }
 static void gfx_soft_set_zmode_decal(bool d) { PEND_FLUSH(); sZDecal = d; }
 /* The decal depth window (16-bit depth units). 4 suits most ports; Pilotwings 64's runway markings are separate meshes
- * over far-away runways, where depth steps are coarse: PW64 widens it (DRM_DECALBIAS=<n> here). */
+ * over far-away runways, where depth steps are coarse: PW64 widens it (K64_DECALBIAS=<n> here). */
 static int gfx_soft_decal_bias(void) {
     static int b = -1;
     if (b < 0) {
-        const char *e = getenv("DRM_DECALBIAS");
+        const char *e = getenv("K64_DECALBIAS");
 #if defined(PW64)
         b = e ? atoi(e) : 48;
 #else
@@ -984,6 +989,8 @@ static int gfx_soft_decal_bias(void) {
     return b;
 }
 static void gfx_soft_set_use_alpha(bool a) { PEND_FLUSH(); sUseAlpha = a; }
+bool gfx_soft_alpha_cut_is(int cut, bool opq) { return sAlphaCut == cut && sAlphaOpq == opq; }
+void gfx_soft_set_alpha_cut(int cut, bool opq) { PEND_FLUSH(); sAlphaCut = cut; sAlphaOpq = opq; }
 static bool sOwnTri SAVESTATE_EXCLUDE; /* gfx_soft_set_own_edges (BK_FILLRULE, see own_edge) */
 /* BK_FILLRULE: gfx_pc says when the draw is blended or alpha-tested without AA_EN (see own_edge) */
 void gfx_soft_set_own_edges(bool on) { PEND_FLUSH(); sOwnTri = on; }
@@ -1087,7 +1094,7 @@ static __thread bool tlAlphaOff, tlCvgMixed;
     } while (0)
 #endif
 static const AlphaRows *alpha_rows(uint32_t id, const SoftTex *t) {
-    if (sSpanSkip < 0) { const char *e = getenv("DRM_SPANSKIP"); sSpanSkip = !(e && e[0] == '0'); }
+    if (sSpanSkip < 0) { const char *e = getenv("K64_SPANSKIP"); sSpanSkip = !(e && e[0] == '0'); }
     if (!sSpanSkip || id == 0 || id >= MAX_TEXTURES || t->w > 4096 || t->h > 256) return NULL;
     for (int i = 0; i < AROWS_N; i++)
         if (sARows[i].id == id && sARows[i].gen == sTexGen[id] && sARows[i].w == t->w && sARows[i].h == t->h)
@@ -3522,8 +3529,18 @@ static inline __attribute__((always_inline)) bool edge_end_inside(float b, float
 
 static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z);
 static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z) {
+    if (sUseAlpha && sAlphaOpq && sCurShader && !sCurShader->cc.opt_texture_edge && !sCurShader->a_tex && v0->a >= sAlphaCut &&
+        v1->a >= sAlphaCut && v2->a >= sAlphaCut) { /* every pixel passes and is written whole: the opaque loops */
+        int n;
+#if defined(MIYOO)
+        tlAlphaOff = true; n = raster_tri_body(v0, v1, v2, use_z); tlAlphaOff = false;
+#else
+        sUseAlpha = false; n = raster_tri_body(v0, v1, v2, use_z); sUseAlpha = true;
+#endif
+        return n;
+    }
     if (!sUseAlpha || !sCurShader || !sCurShader->cc.opt_texture_edge) return raster_tri_body(v0, v1, v2, use_z);
-    if (sCvgAlpha < 0) { const char *e = getenv("DRM_CVGALPHA"); sCvgAlpha = !(e && e[0] == '0'); }
+    if (sCvgAlpha < 0) { const char *e = getenv("K64_CVGALPHA"); sCvgAlpha = !(e && e[0] == '0'); }
     if (!sCvgAlpha) return raster_tri_body(v0, v1, v2, use_z);
     /* raster_tri_body's a_tex: the texture supplies the alpha only when a valid texture is bound */
     const SoftTex *tex = (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])
@@ -3657,7 +3674,7 @@ static void split_stop(void) {
 static int split_row(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, float area2, int minx, int maxx, int ylo,
                      int yhi) {
     if (sSplitPx < 0) {
-        const char *e = getenv("DRM_SPLITPX"), *r = getenv("DRM_SPLITROWS");
+        const char *e = getenv("K64_SPLITPX"), *r = getenv("K64_SPLITROWS");
         sSplitPx = e && e[0] ? atoi(e) : 96;
         if (r && r[0] && atoi(r) >= 2) sSplitRows = atoi(r);
     }
@@ -3759,13 +3776,13 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     const float e2c = (fx - v0->x) * (v1->y - v0->y), e2x = v1->x - v0->x, e2y = v0->y; /* edge(v0,v1) */
     OwnTri oe; /* BK_FILLRULE: the owned-edge test (see own_edge) */
     const bool own = sOwnTri;
-    if (sOwnFast < 0) { const char *e = getenv("DRM_OWNFAST"); sOwnFast = e && e[0] == '1'; } /* off since the t10 Bench (0.25 ms slower on) */
+    if (sOwnFast < 0) { const char *e = getenv("K64_OWNFAST"); sOwnFast = e && e[0] == '1'; } /* off since the t10 Bench (0.25 ms slower on) */
     const bool ownfast = sOwnFast > 0; /* BK_OWNFAST: own_row */
     if (own) {
         const float s = area > 0.0f ? 1.0f : -1.0f;
         own_edge(&oe.e[0], v1, v2, s); own_edge(&oe.e[1], v2, v0, s); own_edge(&oe.e[2], v0, v1, s);
     }
-    if (sEdgeSkip < 0) { const char *e = getenv("DRM_EDGESKIP"); sEdgeSkip = e && e[0] == '1'; } /* default off (Bench 2) */
+    if (sEdgeSkip < 0) { const char *e = getenv("K64_EDGESKIP"); sEdgeSkip = e && e[0] == '1'; } /* default off (Bench 2) */
     /* BK_EDGESKIP: per right-hand edge, P and M of edge_end_inside (unused when off or a left edge) */
     const bool eskip = sEdgeSkip > 0;
     float ep0 = 0.0f, em0 = 0.0f, ep1 = 0.0f, em1 = 0.0f, ep2 = 0.0f, em2 = 0.0f;
@@ -3842,7 +3859,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
 #if defined(MIYOO)
         if (!tlSplit) { /* the game thread counted this triangle already */
 #endif
-        if (sCountAll < 0) sCountAll = getenv("DRM_UNTEXCOUNT") != NULL;
+        if (sCountAll < 0) sCountAll = getenv("K64_UNTEXCOUNT") != NULL;
         sUntexTotal++;
         if (sUntexLogs < 4 || (sCountAll && (sUntexTotal & (sUntexTotal - 1)) == 0)) {
             sUntexLogs++;
@@ -3862,7 +3879,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
      * starts at y0, and the rest of the setup leaves nothing behind for a triangle that draws nothing (alpha_rows is
      * a cache, mip_lod_init and the switches read the environment once, sDbg* are read only after a pixel changed).
      * BK_EMPTYTRI=0: the old order. */
-    if (sEmptyTri < 0) { const char *e = getenv("DRM_EMPTYTRI"); sEmptyTri = !(e && e[0] == '0'); }
+    if (sEmptyTri < 0) { const char *e = getenv("K64_EMPTYTRI"); sEmptyTri = !(e && e[0] == '0'); }
     int y0 = miny;
     if (sEmptyTri) {
         for (; y0 < maxy; y0++) {
@@ -3908,8 +3925,8 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     if (!tlSplit)
 #endif
     sDbgBilin = use_bilin;
-    const bool cvg_nb = sCvgMixed; /* BK_CVGALPHA's mixed triangle: cut at 32, never blended (see raster_tri) */
-    const int amin = cvg_nb ? 32 : tex_edge ? 0x55 : 8; /* alpha reject: texture-edge or near-zero (only under sUseAlpha) */
+    const bool cvg_nb = sCvgMixed || (sAlphaOpq && !tex_edge); /* BK_CVGALPHA's mixed triangle: cut at 32, never blended (see raster_tri) */
+    const int amin = sCvgMixed ? 32 : tex_edge ? 0x55 : sAlphaCut > 0 ? sAlphaCut : 8; /* alpha reject: texture-edge or near-zero (only under sUseAlpha) */
     const bool rgb_tex = tex && sCurShader && sCurShader->rgb_tex, rgb_in = !sCurShader || sCurShader->rgb_in || sForceIn;
     const bool a_tex = tex && sCurShader && sCurShader->a_tex, a_in = !sCurShader || sCurShader->a_in || sForceIn;
     const bool rgb_texa = sCurShader && sCurShader->rgb_texa;
@@ -3920,7 +3937,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     /* Per-vertex base colour K (see SoftVtx): only textured triangles with some K != 0. */
     const bool vk = tex && ((v0->kr | v0->kg | v0->kb | v0->ka | v1->kr | v1->kg | v1->kb | v1->ka |
                              v2->kr | v2->kg | v2->kb | v2->ka) != 0);
-    if (sPShade < 0) { const char *e = getenv("DRM_PSHADE"); sPShade = !(e && e[0] == '0'); }
+    if (sPShade < 0) { const char *e = getenv("K64_PSHADE"); sPShade = !(e && e[0] == '0'); }
     const bool pshade = sPShade && tex && ztest && !sUiMode && !flat && v0->invw > 0.0f && v1->invw > 0.0f && v2->invw > 0.0f;
     const float pm0 = pshade ? v0->invw : 1.0f, pm1 = pshade ? v1->invw : 1.0f, pm2 = pshade ? v2->invw : 1.0f;
     const float kr0 = v0->kr * pm0, kr1 = v1->kr * pm1, kr2 = v2->kr * pm2, kg0 = v0->kg * pm0, kg1 = v1->kg * pm1, kg2 = v2->kg * pm2;
@@ -3990,15 +4007,19 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
      * a coarse level, and a decal seen edge-on (the Runway's 32x64 oval, 64 texels in ~10 rows) lost its soft rim and
      * drew as a stepped dark trapezoid. Those draws now read level 0 as the RDP does (and BK_MIPLOD=1); alpha-tested
      * (texture-edge) and opaque draws keep the old pick. BK_XLUTILE0=0: the old pick. */
-    if (sXluTile0 < 0) { const char *e = getenv("DRM_XLUTILE0"); sXluTile0 = !(e && e[0] == '0'); }
+    if (sXluTile0 < 0) { const char *e = getenv("K64_XLUTILE0"); sXluTile0 = !(e && e[0] == '0'); }
     const bool xlu_tile0 = sXluTile0 && sMipLod != 1 && !sTexLod && sUseAlpha && !tex_edge && a_tex;
+    /* A clamped texture keeps its full size (the N64 has no such levels): its border texels stretch over the rest of the
+     * surface, and a box-filtered level mixes the picture into them. Kirby's cheeks and eyes drew lines all round his
+     * body. The grounds and walls repeat, and keep the levels. */
     const bool mip = tex && tex->nlev > 1 && persp && !sUiMode && !xlu_tile0 &&
+                     tex->wrap_s != WRAP_CLAMP && tex->wrap_t != WRAP_CLAMP &&
                      (sMipLod == 1 ? sTexLod && sMaxLevel > 0 : (!sN64Filter || sTexLod));
     /* the RDP's rule for this draw's level (mip_pick_n64): BK_MIPLOD on and a G_TL_LOD draw; 2 and 3 leave the
      * other draws (the sky, characters, the gun) on the old pick */
     const bool nlod = sMipLod > 0 && sTexLod;
     /* the sprite span skip (span_clear): blended, alpha from the texture, no K, level 0 */
-    if (sMipSkip < 0) { const char *e = getenv("DRM_MIPSKIP"); sMipSkip = !(e && e[0] == '0'); }
+    if (sMipSkip < 0) { const char *e = getenv("K64_MIPSKIP"); sMipSkip = !(e && e[0] == '0'); }
 #if defined(MIYOO)
     const AlphaRows *const arows = (tex && sUseAlpha && a_tex && !vk &&
                                     (!mip || (sMipSkip && tex->mw == tex->w && tex->mh == tex->h)))
@@ -4014,7 +4035,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     float su = (float)tw, sv = (float)th; /* texels per unit u/v at this span's level: the full image's, halved per level */
     const bool bilin_l0 = use_bilin;
     const bool tbil = nlod && bilin_l0; /* BK_MIPLOD: a two-level span filters both levels (tribil_texel) */
-    if (sLodFast < 0) { const char *e = getenv("DRM_LODFAST"); sLodFast = !(e && e[0] == '0'); }
+    if (sLodFast < 0) { const char *e = getenv("K64_LODFAST"); sLodFast = !(e && e[0] == '0'); }
     const bool lodfast = sLodFast > 0;                  /* BK_LODFAST: mip_pick_fast */
     const float ftw_l0 = (float)tw_l0, fth_l0 = (float)th_l0;
     bool mtri = false; /* this span blends level L (texpx..) with L+1 (texpx2..) by mfrac/256 */
@@ -4043,40 +4064,40 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     const int gmu = gtex ? pow2mask(gtex->w) : -1, gmv = gtex ? pow2mask(gtex->h) : -1;
     const int32_t gks = sGrain.ks, gkt = sGrain.kt, gos = sGrain.os, got = sGrain.ot;
 #if defined(HH_CM_NEON)
-    if (sHotRow < 0) { const char *e = getenv("DRM_HOTROW"); sHotRow = !(e && e[0] == '0'); }
-    if (sLeanRow < 0) { const char *e = getenv("DRM_LEANROW"); sLeanRow = !(e && e[0] == '0'); }
-    if (sLeanVk < 0) { const char *e = getenv("DRM_LEANVK"); sLeanVk = !(e && e[0] == '0'); }
-    if (sMipNeon < 0) sMipNeon = !(getenv("DRM_MIPNEON") && getenv("DRM_MIPNEON")[0] == '0');
-    if (sVkNeon < 0) { const char *e = getenv("DRM_VKNEON"); sVkNeon = !(e && e[0] == '0'); }
+    if (sHotRow < 0) { const char *e = getenv("K64_HOTROW"); sHotRow = !(e && e[0] == '0'); }
+    if (sLeanRow < 0) { const char *e = getenv("K64_LEANROW"); sLeanRow = !(e && e[0] == '0'); }
+    if (sLeanVk < 0) { const char *e = getenv("K64_LEANVK"); sLeanVk = !(e && e[0] == '0'); }
+    if (sMipNeon < 0) sMipNeon = !(getenv("K64_MIPNEON") && getenv("K64_MIPNEON")[0] == '0');
+    if (sVkNeon < 0) { const char *e = getenv("K64_VKNEON"); sVkNeon = !(e && e[0] == '0'); }
     const bool hotrow = sHotRow && tex && ztest && cm_mod && !vk && !sUseAlpha && !sUiMode && sCmNeon && sMipNeon && !gtex;
     /* VK rows: raster_tri's vk branch takes vk_bilin/vk_mip_span_neon for every span of these */
-    if (sVkaNeon < 0) { const char *e = getenv("DRM_VKANEON"); sVkaNeon = !(e && e[0] == '0'); }
+    if (sVkaNeon < 0) { const char *e = getenv("K64_VKANEON"); sVkaNeon = !(e && e[0] == '0'); }
     const bool hotvk = sHotRow && vk && (!sUseAlpha || (sVkaNeon && !cvg_nb)) && rgb_tex && sVkNeon && sMipNeon && !gtex;
     /* BK_LEANNOZ (2026-10-01): hot_row's case without the depth test -- raster_tri's spans called
      * cm_bilin_span_neon_noz, or the scalar loops for the nearest and two-level mip texels -- through the lean rows,
      * when both axes repeat on a power of two (every span then takes their inline loops: no fallback needed) */
-    if (sLeanNoz < 0) { const char *e = getenv("DRM_LEANNOZ"); sLeanNoz = !(e && e[0] == '0'); }
+    if (sLeanNoz < 0) { const char *e = getenv("K64_LEANNOZ"); sLeanNoz = !(e && e[0] == '0'); }
     const bool hotnoz = sLeanNoz && sLeanRow && sHotRow && tex && !ztest && cm_mod && !vk && !sUseAlpha && !sUiMode &&
                         sCmNeon && sMipNeon && !gtex && ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmu_l0 >= 0 && tmv_l0 >= 0;
     /* BK_LEANBLEND (2026-10-01): the blended texture x shade rows (explosions and smoke, cut-outs at a distance) --
      * raster_tri's spans called the span skip and cm_bilin_blend_span_neon / cm_mip_blend_span_neon a span */
-    if (sLeanBlend < 0) { const char *e = getenv("DRM_LEANBLEND"); sLeanBlend = !(e && e[0] == '0'); }
-    if (sLeanNp2 < 0) { const char *e = getenv("DRM_LEANNP2"); sLeanNp2 = !(e && e[0] == '0'); }
-    if (sLeanAsm < 0) { const char *e = getenv("DRM_LEANASM"); sLeanAsm = e && e[0] == '1'; } /* default off (t6 Bench) */
-    if (sCmbNeon < 0) { const char *e = getenv("DRM_CMBNEON"); sCmbNeon = !(e && e[0] == '0'); }
+    if (sLeanBlend < 0) { const char *e = getenv("K64_LEANBLEND"); sLeanBlend = !(e && e[0] == '0'); }
+    if (sLeanNp2 < 0) { const char *e = getenv("K64_LEANNP2"); sLeanNp2 = !(e && e[0] == '0'); }
+    if (sLeanAsm < 0) { const char *e = getenv("K64_LEANASM"); sLeanAsm = e && e[0] == '1'; } /* default off (t6 Bench) */
+    if (sCmbNeon < 0) { const char *e = getenv("K64_CMBNEON"); sCmbNeon = !(e && e[0] == '0'); }
     const bool hotblend = sLeanBlend && sLeanRow && sHotRow && tex && ztest && cm_mod && !vk && sUseAlpha && !cvg_nb &&
                           !sUiMode && sCmNeon && sMipNeon && sCmbNeon && !gtex;
     HotTri ht;
     if (hotrow || hotvk || hotnoz || hotblend) {
         ht.fbuf = fbuf; ht.zb = zb; ht.zbias = zbias; ht.dmask = dmask; ht.persp = persp; ht.mip = mip; ht.t16 = t16;
         ht.bilin_l0 = bilin_l0; ht.tbil = tbil; ht.nlod = nlod; ht.lodfast = lodfast;
-        if (sTbilPair < 0) { const char *e = getenv("DRM_TBILPAIR"); sTbilPair = !(e && e[0] == '0'); }
-        if (sBilPair < 0) { const char *e = getenv("DRM_BILPAIR"); sBilPair = !(e && e[0] == '0'); }
-        if (sLodLean < 0) { const char *e = getenv("DRM_LODLEAN"); sLodLean = !(e && e[0] == '0'); }
+        if (sTbilPair < 0) { const char *e = getenv("K64_TBILPAIR"); sTbilPair = !(e && e[0] == '0'); }
+        if (sBilPair < 0) { const char *e = getenv("K64_BILPAIR"); sBilPair = !(e && e[0] == '0'); }
+        if (sLodLean < 0) { const char *e = getenv("K64_LODLEAN"); sLodLean = !(e && e[0] == '0'); }
         ht.lodlean = sLodLean > 0 && lodfast;
-        if (sTbilSpan < 0) { const char *e = getenv("DRM_TBILSPAN"); sTbilSpan = !(e && e[0] == '0'); }
-        if (sBilSpan < 0) { const char *e = getenv("DRM_BILSPAN"); sBilSpan = !(e && e[0] == '0'); }
-        if (sClampSpan < 0) { const char *e = getenv("DRM_CLAMPSPAN"); sClampSpan = !(e && e[0] == '0'); }
+        if (sTbilSpan < 0) { const char *e = getenv("K64_TBILSPAN"); sTbilSpan = !(e && e[0] == '0'); }
+        if (sBilSpan < 0) { const char *e = getenv("K64_BILSPAN"); sBilSpan = !(e && e[0] == '0'); }
+        if (sClampSpan < 0) { const char *e = getenv("K64_CLAMPSPAN"); sClampSpan = !(e && e[0] == '0'); }
         ht.tbilpair = sTbilPair > 0; ht.bilpair = sBilPair > 0; ht.ftw_l0 = ftw_l0; ht.fth_l0 = fth_l0; ht.tex = tex; ht.ws = ws; ht.wt = wt;
         ht.tw_l0 = tw_l0; ht.th_l0 = th_l0; ht.tmu_l0 = tmu_l0; ht.tmv_l0 = tmv_l0;
         ht.texpx = texpx; ht.tw = tw; ht.th = th; ht.tmask_u = tmask_u; ht.tmask_v = tmask_v; ht.su = su; ht.sv = sv;
@@ -4087,8 +4108,8 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
         ht.a_in = a_in; ht.arows = arows;
         ht.ckrdx = ckrdx; ht.ckgdx = ckgdx; ht.ckbdx = ckbdx; ht.ckadx = ckadx;
         ht.kdq_r = kdq_r_t; ht.kdq_g = kdq_g_t; ht.kdq_b = kdq_b_t; ht.kdq_a = kdq_a_t;
-        if (sSpanVec < 0) { const char *e = getenv("DRM_SPANVEC"); sSpanVec = !(e && e[0] == '0'); }
-        if (sZSkip < 0) { const char *e = getenv("DRM_ZSKIP"); sZSkip = !(e && e[0] == '0'); }
+        if (sSpanVec < 0) { const char *e = getenv("K64_SPANVEC"); sSpanVec = !(e && e[0] == '0'); }
+        if (sZSkip < 0) { const char *e = getenv("K64_ZSKIP"); sZSkip = !(e && e[0] == '0'); }
         ht.dp = (float32x4_t){ uwdx, vwdx, swdx, zdx }; ht.dc = (float32x4_t){ cbdx, cgdx, crdx, cadx };
         ht.dk = (float32x4_t){ ckbdx, ckgdx, ckrdx, ckadx };
         ht.zsk = sZSkip > 0 && ztest ? 4 : 0; /* BK_ZSKIP: depth-tested rows only */
@@ -4096,11 +4117,11 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
 #endif
     uint32_t tri_px = 0; /* span pixels of this triangle (<= 57,600); folded into the global once below */
 #if defined(HH_CM_NEON)
-    if (sTbilNeon < 0) { const char *e = getenv("DRM_TBILNEON"); sTbilNeon = !(e && e[0] == '0'); }
-    if (sLeanClamp < 0) { const char *e = getenv("DRM_LEANCLAMP"); sLeanClamp = !(e && e[0] == '0'); }
+    if (sTbilNeon < 0) { const char *e = getenv("K64_TBILNEON"); sTbilNeon = !(e && e[0] == '0'); }
+    if (sLeanClamp < 0) { const char *e = getenv("K64_LEANCLAMP"); sLeanClamp = !(e && e[0] == '0'); }
 #endif
 #if defined(HH_CM_NEON)
-    if (sLeanTri < 0) { const char *e = getenv("DRM_LEANTRI"); sLeanTri = e && e[0] == '1'; }
+    if (sLeanTri < 0) { const char *e = getenv("K64_LEANTRI"); sLeanTri = e && e[0] == '1'; }
     if (sLeanTri && sLeanRow && (hotrow || hotnoz || hotblend || (hotvk && sLeanVk))) { /* the row loop in hot_tri_lean (BK_LEANTRI) */
         const LeanTri lt = { minx, maxx, miny, maxy, ek0, ek1, ek2, sW,
                              inv_area, w0dx, w1dx, w2dx, e0c, e0x, e0y, e1c, e1x, e1y, e2c, e2x, e2y,
@@ -4110,7 +4131,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
         return hotvk ? hot_tri_vk_lean(&ht, &lt) : hotblend ? hot_tri_blend_lean(&ht, &lt) : hot_tri_lean(&ht, &lt);
     }
     const bool spanvec = sSpanVec > 0; /* BK_SPANVEC: the lean rows' _v set-up (set with the HotTri, read with it) */
-    if (sFastRows < 0) { const char *e = getenv("DRM_FASTROWS"); sFastRows = e && e[0] == '1'; } /* default off (2026-10-10) */
+    if (sFastRows < 0) { const char *e = getenv("K64_FASTROWS"); sFastRows = e && e[0] == '1'; } /* default off (2026-10-10) */
     if (sFastRows > 0 && !eskip && sLeanRow && (hotrow || hotnoz || hotblend || (hotvk && sLeanVk))) { /* BK_FASTROWS */
         FastRows fr;
         fr.va0 = (float32x4_t){ z0, r0, g0, bl0 }; fr.vb0 = (float32x4_t){ a0, uw0, vw0, iw0 };
@@ -4139,7 +4160,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
         const int ym = split_row(v0, v1, v2, area, minx, maxx, y0, maxy);
         if (ym > y0 && ym < maxy) {
             /* a switch the rows read and set on first use, set here first so the two threads never race on it */
-            if (sCmNoZ < 0) sCmNoZ = !(getenv("DRM_CMNOZ") && getenv("DRM_CMNOZ")[0] == '0');
+            if (sCmNoZ < 0) sCmNoZ = !(getenv("K64_CMNOZ") && getenv("K64_CMNOZ")[0] == '0');
             job.v0 = v0; job.v1 = v1; job.v2 = v2; job.use_z = use_z; job.ylo = ym; job.arows = arows;
             job.bv = NULL; job.alpha_off = tlAlphaOff; job.cvg_mixed = tlCvgMixed;
             split_post(&job);
@@ -4435,7 +4456,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                 if (ztest) SPAN_LOOP_VK(1, 0, GRAIN) else SPAN_LOOP_VK(0, 0, GRAIN)
             } else if (vk) {
 #if defined(HH_CM_NEON)
-                if (sVkNeon < 0) { const char *e = getenv("DRM_VKNEON"); sVkNeon = !(e && e[0] == '0'); }
+                if (sVkNeon < 0) { const char *e = getenv("K64_VKNEON"); sVkNeon = !(e && e[0] == '0'); }
                 if (use_bilin && !sUseAlpha && rgb_tex && sVkNeon) {
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                     const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
@@ -4444,7 +4465,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                                        rgb_texa, &ct, vld1q_s32(accv), vld1q_s32(daccv), vld1q_s32(kaccv), vld1q_s32(dkaccv));
                     idx += span;
                 } else if (!use_bilin && !sUseAlpha && rgb_tex && sVkNeon &&
-                           (sMipNeon >= 0 ? sMipNeon : (sMipNeon = !(getenv("DRM_MIPNEON") && getenv("DRM_MIPNEON")[0] == '0')))) {
+                           (sMipNeon >= 0 ? sMipNeon : (sMipNeon = !(getenv("K64_MIPNEON") && getenv("K64_MIPNEON")[0] == '0')))) {
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                     const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
                     const int32_t kaccv[4] = { kq_b, kq_g, kq_r, kq_a }, dkaccv[4] = { kdq_b, kdq_g, kdq_r, kdq_a };
@@ -4453,7 +4474,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                                      vld1q_s32(kaccv), vld1q_s32(dkaccv), tbil && mtri);
                     idx += span;
                 } else if (sUseAlpha && !cvg_nb && rgb_tex && sVkNeon && sMipNeon &&
-                           (sVkaNeon >= 0 ? sVkaNeon : (sVkaNeon = !(getenv("DRM_VKANEON") && getenv("DRM_VKANEON")[0] == '0')))) {
+                           (sVkaNeon >= 0 ? sVkaNeon : (sVkaNeon = !(getenv("K64_VKANEON") && getenv("K64_VKANEON")[0] == '0')))) {
                     /* blended K spans (the Jungle's foliage): bilinear or mip, as the scalar loops below */
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                     const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
@@ -4490,13 +4511,13 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                                        vld1q_s32(accv), vld1q_s32(daccv));
                     idx += span;
                 } else if (use_bilin && sUseAlpha && !cvg_nb && sCmNeon &&
-                           (sCmbNeon >= 0 ? sCmbNeon : (sCmbNeon = !(getenv("DRM_CMBNEON") && getenv("DRM_CMBNEON")[0] == '0')))) {
+                           (sCmbNeon >= 0 ? sCmbNeon : (sCmbNeon = !(getenv("K64_CMBNEON") && getenv("K64_CMBNEON")[0] == '0')))) {
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                     const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
                     cm_bilin_blend_span_neon(fbuf + idx, zb + idx, span, uf, vf, duf, dvf, zq, zdq, zbias, dmask, &ct,
                                              vld1q_s32(accv), vld1q_s32(daccv), a_tex, a_in, amin);
                     idx += span;
-                } else if (!use_bilin && sUseAlpha && !cvg_nb && sCmNeon && sMipNeon > 0 && (sCmbNeon >= 0 ? sCmbNeon : (sCmbNeon = !(getenv("DRM_CMBNEON") && getenv("DRM_CMBNEON")[0] == '0')))) {
+                } else if (!use_bilin && sUseAlpha && !cvg_nb && sCmNeon && sMipNeon > 0 && (sCmbNeon >= 0 ? sCmbNeon : (sCmbNeon = !(getenv("K64_CMBNEON") && getenv("K64_CMBNEON")[0] == '0')))) {
                     /* blended nearest / two-level mip texels x shade (the Cradle's distant girders) */
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                     const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
@@ -4504,7 +4525,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                                            mtri, texpx2, tw2, mfrac, vld1q_s32(accv), vld1q_s32(daccv), a_tex, a_in, amin, tbil && mtri);
                     idx += span;
                 } else if (!use_bilin && !sUseAlpha && sCmNeon &&
-                           (sMipNeon >= 0 ? sMipNeon : (sMipNeon = !(getenv("DRM_MIPNEON") && getenv("DRM_MIPNEON")[0] == '0')))) {
+                           (sMipNeon >= 0 ? sMipNeon : (sMipNeon = !(getenv("K64_MIPNEON") && getenv("K64_MIPNEON")[0] == '0')))) {
                     /* nearest or two-level mip texels x shade (flat: zero steps, as above) */
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                     const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
@@ -4522,7 +4543,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                 }
 #if defined(HH_CM_NEON)
             } else if (tex && !ztest && cm_mod && !boxspan && use_bilin && !sUseAlpha && sCmNeon &&
-                       (sCmNoZ >= 0 ? sCmNoZ : (sCmNoZ = !(getenv("DRM_CMNOZ") && getenv("DRM_CMNOZ")[0] == '0')))) {
+                       (sCmNoZ >= 0 ? sCmNoZ : (sCmNoZ = !(getenv("K64_CMNOZ") && getenv("K64_CMNOZ")[0] == '0')))) {
                 const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                 const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
                 cm_bilin_span_neon_noz(fbuf + idx, span, uf, vf, duf, dvf, &ct, vld1q_s32(accv), vld1q_s32(daccv));
@@ -4605,7 +4626,7 @@ unsigned gfx_soft_batch_splits SAVESTATE_EXCLUDE; /* batches shared (hh_gfx.c's 
 /* the split row of a batch's work, or -1 for too little to share: each triangle's area spread evenly over its rows
  * plus its setup at its first row, rows [ylo, yhi) (an estimate: only the balance depends on it) */
 static int batch_split_row(const SoftVtx *v, int n, int ylo, int yhi) {
-    if (sBatchMin < 0) { const char *e = getenv("DRM_BATCHPX"); sBatchMin = e && e[0] ? atoi(e) : 384; }
+    if (sBatchMin < 0) { const char *e = getenv("K64_BATCHPX"); sBatchMin = e && e[0] ? atoi(e) : 384; }
     if (sBatchMin <= 0 || yhi - ylo < 2 || yhi > 512) return -1;
     float dens[513], pm[513], quick = 0.0f;
     for (int i = 0; i < n; i++) {
@@ -4654,7 +4675,7 @@ static int batch_raster(const SoftVtx *v, int n, int *res, uint32_t *pollwork, u
     const SoftTex *tex = (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1]))
                              ? (sTexOverride ? sTexOverride : &sTex[sBoundTex[0]]) : NULL;
     if (tex && !tex->valid) tex = NULL;
-    if (sCmNoZ < 0) sCmNoZ = !(getenv("DRM_CMNOZ") && getenv("DRM_CMNOZ")[0] == '0'); /* as for a triangle share */
+    if (sCmNoZ < 0) sCmNoZ = !(getenv("K64_CMNOZ") && getenv("K64_CMNOZ")[0] == '0'); /* as for a triangle share */
     SplitJob job;
     memset(&job, 0, sizeof(job));
     job.use_z = true; job.ylo = ym; job.arows = tex ? alpha_rows(sBoundTex[0], tex) : NULL;
@@ -4713,7 +4734,7 @@ static void pick_dump_texture(uint32_t id) {
     if (id == 0 || id >= MAX_TEXTURES || dumped[id] || !sTex[id].valid) return;
     dumped[id] = 1;
     const SoftTex *t = &sTex[id];
-    const char *dir = getenv("DRM_DUMP"); /* only with a dump dir: never into the working tree */
+    const char *dir = getenv("K64_DUMP"); /* only with a dump dir: never into the working tree */
     char path[512];
     if (!dir) return;
     snprintf(path, sizeof(path), "%s/pick_tex_%u.ppm", dir, (unsigned)id);
@@ -4760,7 +4781,8 @@ static void pick_dump_texture(uint32_t id) {
 #define DEF_VTX (3 * 64)        /* vertices kept across them */
 #define DEF_TEXB (256 * 1024)   /* texel bytes kept across them (the sky: 64x64 x 4 + levels, ~22 KB) */
 typedef struct { /* every render-state global raster_tri reads (the rest are fixed knobs) */
-    bool depth_test, depth_mask, zdecal, use_alpha, tex_add, tex_lerp, force_in, ui_mode, n64_filter, tex_lod, own;
+    bool depth_test, depth_mask, zdecal, use_alpha, tex_add, tex_lerp, force_in, ui_mode, n64_filter, tex_lod, own, alpha_opq;
+    int alpha_cut;
     int vpx, vpy, vpw, vph, scx0, scy0, scx1, scy1, lerp_r, lerp_g, lerp_b;
     int bilinear, magbilin, max_level;
     float gate_scale, mip_scale;
@@ -4768,6 +4790,7 @@ typedef struct { /* every render-state global raster_tri reads (the rest are fix
 } RastState;
 static void rs_save(RastState *r) {
     r->depth_test = sDepthTest; r->depth_mask = sDepthMask; r->zdecal = sZDecal; r->use_alpha = sUseAlpha;
+    r->alpha_cut = sAlphaCut; r->alpha_opq = sAlphaOpq;
     r->tex_add = sTexAdd; r->tex_lerp = sTexLerp; r->force_in = sForceIn; r->ui_mode = sUiMode;
     r->n64_filter = sN64Filter; r->tex_lod = sTexLod; r->own = sOwnTri; r->max_level = sMaxLevel;
     r->vpx = sVpX; r->vpy = sVpY; r->vpw = sVpW; r->vph = sVpH;
@@ -4778,6 +4801,7 @@ static void rs_save(RastState *r) {
 }
 static void rs_load(const RastState *r) {
     sDepthTest = r->depth_test; sDepthMask = r->depth_mask; sZDecal = r->zdecal; sUseAlpha = r->use_alpha;
+    sAlphaCut = r->alpha_cut; sAlphaOpq = r->alpha_opq;
     sTexAdd = r->tex_add; sTexLerp = r->tex_lerp; sForceIn = r->force_in; sUiMode = r->ui_mode;
     sN64Filter = r->n64_filter; sTexLod = r->tex_lod; sOwnTri = r->own; sMaxLevel = r->max_level;
     sVpX = r->vpx; sVpY = r->vpy; sVpW = r->vpw; sVpH = r->vph;
@@ -4862,7 +4886,7 @@ static bool def_row(int y, int xs, int xe) {
 static int sTjFill SAVESTATE_EXCLUDE = -1;
 uint32_t gfx_soft_tj_px SAVESTATE_EXCLUDE; /* pixels filled since start (tests, census) */
 static void tj_prepare(void) { /* select_target(true): the mask for the 3D target */
-    if (sTjFill < 0) { const char *e = getenv("DRM_TJFILL"); sTjFill = !(e && e[0] == '0') ? (e && e[0] == '2' ? 2 : 1) : 0; }
+    if (sTjFill < 0) { const char *e = getenv("K64_TJFILL"); sTjFill = !(e && e[0] == '0') ? (e && e[0] == '2' ? 2 : 1) : 0; }
     if (!sTjFill) return;
     if (sTjMask && sTjMaskW == sW && sTjMaskH == sH) return;
     free(sTjMask); free(sTjRow);
@@ -5203,7 +5227,7 @@ static unsigned long sFpSkyN SAVESTATE_EXCLUDE;
 static void fp_sky_report(void) { fprintf(stderr, "[soft] BK_FPSKYCOUNT: %lu first-person batches kept off the sky pass\n", sFpSkyN); }
 void gfx_soft_set_fpmodel(bool on) { PEND_FLUSH();
     static int sCount SAVESTATE_EXCLUDE = -1;
-    if (sCount < 0) { sCount = getenv("DRM_FPSKYCOUNT") != NULL; if (sCount) atexit(fp_sky_report); }
+    if (sCount < 0) { sCount = getenv("K64_FPSKYCOUNT") != NULL; if (sCount) atexit(fp_sky_report); }
     sFpModel = on;
 }
 extern uint32_t hh_rsp_poll(void) __attribute__((weak));
@@ -5247,7 +5271,7 @@ static void __attribute__((noinline)) tj_mark_batch(const SoftVtx *v, size_t num
  * (an earlier guess, unused now): the game draws a shadow volume twice with colour written only on
  * coverage overflow (CLR_ON_CVG, coverage wrapping) and then paints with CVG_DST_FULL: a stencil made of the RDP's
  * coverage bits. Here: a parity stencil -- each volume face nearer than the surface toggles the pixel (mode 1); the
- * painting pass (mode 2) darkens the toggled pixels and clears them. DRM_SHADOWS=0: not drawn. */
+ * painting pass (mode 2) darkens the toggled pixels and clears them. K64_SHADOWS=0: not drawn. */
 int gfx_soft_stencil;
 bool gfx_soft_depth_test(int32_t x, int32_t y, float projectedZ);
 static uint8_t *sStencil SAVESTATE_EXCLUDE;
@@ -5316,12 +5340,12 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
     if (gfx_soft_stencil) {
         def_resolve_all(); /* deferred draws first: the stencil reads and darkens final pixels */
         static int slog = -1;
-        if (slog < 0) slog = getenv("DRM_STENLOG") != NULL;
+        if (slog < 0) slog = getenv("K64_STENLOG") != NULL;
         if (slog)
             for (size_t i = 0; i < num_tris; i++)
                 port_log("STEN m%d (%.1f,%.1f,%.4f) (%.1f,%.1f,%.4f) (%.1f,%.1f,%.4f)\n", gfx_soft_stencil, v[i*3].x, v[i*3].y, v[i*3].z,
                          v[i*3+1].x, v[i*3+1].y, v[i*3+1].z, v[i*3+2].x, v[i*3+2].y, v[i*3+2].z);
-        { const char *zd = getenv("DRM_ZDUMP");
+        { const char *zd = getenv("K64_ZDUMP");
           if (zd && gfx_soft_stencil == 2) {
               FILE *f = fopen(zd, "wb");
               if (f) { fprintf(f, "P5 %d %d 255\n", sW, sH); for (int k = 0; k < sW * sH; k++) fputc(sZB[k] >> 8, f); fclose(f); }
@@ -5336,7 +5360,7 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
     }
     if (!sUnified) { if (sPhase3D) { sIntDirty = true; sIntClean = false; } else sNatDirty = true; }
     if (sPickX == -2) {
-        const char *e = getenv("DRM_PICK");
+        const char *e = getenv("K64_PICK");
         if (!e || sscanf(e, "%d,%d", &sPickX, &sPickY) != 2) sPickX = -1;
     }
     /* The half-resolution sky (round 24; NOT exact, the user saw the before/after sheets: "looks fine
@@ -5349,7 +5373,7 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
      * the Dam's backdrop cliffs went through it too, stair-stepped against the sky with a dotted crack
      * line across the mountains (IMG_0225). Unset/0 = full resolution everywhere; BK_HALFSKY=2 or 1 to opt in. */
     static int sHalfSky SAVESTATE_EXCLUDE = -1;
-    if (sHalfSky < 0) { const char *e = getenv("DRM_HALFSKY"); sHalfSky = !e || !e[0] || e[0] == '0' ? 0 : e[0] == '2' ? 2 : 1; }
+    if (sHalfSky < 0) { const char *e = getenv("K64_HALFSKY"); sHalfSky = !e || !e[0] || e[0] == '0' ? 0 : e[0] == '2' ? 2 : 1; }
     
     const bool half_sky = sHalfSky == 1 || (sHalfSky == 2 && (-1) != 35 /* LEVELID_RUNWAY */);
     /* Only perspective scenery (round 25): the folder screens draw their paper as large flat
@@ -5379,7 +5403,7 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
             }
         }
     }
-    if (gfx_soft_defer < 0) { const char *e = getenv("DRM_DEFER"); gfx_soft_defer = !(e && e[0] == '0'); }
+    if (gfx_soft_defer < 0) { const char *e = getenv("K64_DEFER"); gfx_soft_defer = !(e && e[0] == '0'); }
     bool cover = false;
     const bool writes_depth = sDepthTest && sDepthMask; /* raster_tri writes depth only under its test */
     if (gfx_soft_defer && sPhase3D && !sSkyPass && sPickX < 0) {
@@ -5423,14 +5447,14 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
             for (int k = 0; k < 3; k++) { h[k] = v[i*3+k]; h[k].x *= 0.5f; h[k].y *= 0.5f; }
         }
         static int sPickFrom SAVESTATE_EXCLUDE = -1; /* BK_PICK_FRAME: log from that rendered frame on */
-        if (sPickFrom < 0) sPickFrom = getenv("DRM_PICK_FRAME") ? atoi(getenv("DRM_PICK_FRAME")) : 0;
+        if (sPickFrom < 0) sPickFrom = getenv("K64_PICK_FRAME") ? atoi(getenv("K64_PICK_FRAME")) : 0;
         const bool pick = sPickX >= 0 && sPickX < sW && sPickY >= 0 && sPickY < sH && gfx_soft_frames_rendered >= (u32)sPickFrom;
         const uint32_t pick_c0 = pick ? sFB[sPickY * sW + sPickX] : 0;
         const uint16_t pick_z0 = pick ? sZB[sPickY * sW + sPickX] : 0;
         const int px = sSkyPass ? raster_tri(&h[0], &h[1], &h[2], true) : raster_tri(&v[i*3+0], &v[i*3+1], &v[i*3+2], true);
         if (pick && (sFB[sPickY * sW + sPickX] != pick_c0 || sZB[sPickY * sW + sPickX] != pick_z0)) {
             const SoftTex *t = &sTex[sBoundTex[0]];
-            if (pick && getenv("DRM_PICKTRAP") && sFB[sPickY * sW + sPickX] == 0xFF000000u) {
+            if (pick && getenv("K64_PICKTRAP") && sFB[sPickY * sW + sPickX] == 0xFF000000u) {
                 const SoftVtx *q = sSkyPass ? h : &v[i * 3];
                 for (int k = 0; k < 3; k++)
                     port_log("TRAPV rgba %02X%02X%02X%02X xyz %.1f %.1f %.4f invw %.4f\n", q[k].r, q[k].g, q[k].b, q[k].a, q[k].x, q[k].y, q[k].z, q[k].invw);
@@ -5610,7 +5634,8 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
          * texel is the final colour (no combiner input, or a white opaque
          * prim, which is what nearly every HUD sprite and menu tile uses). */
         const bool use_alpha = sUseAlpha;
-        const int amin = use_alpha ? ((sCurShader && sCurShader->cc.opt_texture_edge) ? 0x55 : 8) : 0;
+        const bool edge2 = sCurShader && sCurShader->cc.opt_texture_edge, opq = sAlphaOpq && !edge2;
+        const int amin = use_alpha ? (edge2 ? 0x55 : sAlphaCut > 0 ? sAlphaCut : 8) : 0;
         if (!tex && (!use_alpha || ca >= 255) && cx0 == 0 && cy0 == 0 && cx1 == sW && cy1 == sH && sFB == sNatFB) {
             /* covers the whole target: deferred (see sNatFill) */
             sNatStale = true;
@@ -5626,20 +5651,20 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
          * the general loop and the box loops alike (the plain and texel-is-pixel paths need ca 255 or no alpha
          * input). Skipped whole (the OoT port round 53's OOT_2DSKIP: a sprite drawn every frame at alpha 0). Exact.
          * BK_2DSKIP=0: every pixel walked, as before. */
-        if (s2dSkip < 0) { const char *e = getenv("DRM_2DSKIP"); s2dSkip = !(e && e[0] == '0'); }
-        if (s2dFill < 0) { const char *e = getenv("DRM_2DFILL"); s2dFill = !(e && e[0] == '0'); }
+        if (s2dSkip < 0) { const char *e = getenv("K64_2DSKIP"); s2dSkip = !(e && e[0] == '0'); }
+        if (s2dFill < 0) { const char *e = getenv("K64_2DFILL"); s2dFill = !(e && e[0] == '0'); }
         if (s2dSkip && tex && use_alpha && (!a_tex || a_in) && ca < amin) continue;
         /* plain: the texel IS the pixel (both channels from the texture, no
          * input, or a white opaque input that changes nothing). */
         const bool t16 = tex && tex->is16; const void *texpx = tex ? tex->px : NULL;
         /* plain raw-copy fast path applies only to 8888 storage (16-bit needs
          * per-texel unpack, so those fall to the general loop below). */
-        if (gfx_soft_hud_box < 0) { const char *e = getenv("DRM_HUDFILTER"); gfx_soft_hud_box = !(e && e[0] == '0'); }
+        if (gfx_soft_hud_box < 0) { const char *e = getenv("K64_HUDFILTER"); gfx_soft_hud_box = !(e && e[0] == '0'); }
         /* shrunk 1..3x along S: area-average (see texel_box) */
         const bool boxf = tex && gfx_soft_hud_box && dudx > 1.02f && dudx <= 3.0f;
         const bool texel_is_pixel = tex && rgb_tex && a_tex && !rgb_texa &&
                            ((!rgb_in && !a_in) || (!sTexAdd && !sTexLerp && cr == 255 && cg == 255 && cb2 == 255 && ca == 255));
-        if (sBilin2DOn < 0) { const char *e = getenv("DRM_2DBILIN"); sBilin2DOn = !(e && e[0] == '0'); }
+        if (sBilin2DOn < 0) { const char *e = getenv("K64_2DBILIN"); sBilin2DOn = !(e && e[0] == '0'); }
         const bool mag2 = tex && sBilin2DOn && gfx_soft_2d_bilin && !boxf &&
                           (fabsf(dudx) < 0.999f || fabsf(dvdy) < 0.999f);
         const bool plain = !boxf && !mag2 && !t16 && texel_is_pixel;
@@ -5655,7 +5680,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                      (int)plain, (int)use_alpha, (int)flipr, cr, cg, cb2, ca);
         /* area filter a row at a time, through the cross-frame row cache */
         const bool boxc = boxf && cx1 > cx0 && cx1 - cx0 <= BOX_MAX;
-        if (sTextV < 0) { const char *e = getenv("DRM_TEXTV"); sTextV = !(e && e[0] == '0'); }
+        if (sTextV < 0) { const char *e = getenv("K64_TEXTV"); sTextV = !(e && e[0] == '0'); }
         const bool boxcv = boxc && sTextV && ((dvdy > 1.02f && dvdy <= 3.0f) || (dvdy < -1.02f && dvdy >= -3.0f));
         if (flipr) {
             /* G_TEXRECTFLIP: T (v) across, S (u) down, area-filtered where the output shrinks
@@ -5683,7 +5708,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                     fa = !a_tex ? ca : (!a_in ? ta : (ta*ca)/255);
                     if (use_alpha) {
                         if (fa < amin) continue;
-                        if (fa < 255) {
+                        if (fa < 255 && !opq) {
                             const uint32_t d = row[x];
                             const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
                             fr = (fr*fa + dr*(255-fa))/255;
@@ -5699,7 +5724,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
         for (int y = cy0; y < cy1; y++) {
             uint32_t *row = &sFB[y * sW];
             if (!tex) { /* solid rect */
-                if (!use_alpha || ca >= 255) {
+                if (!use_alpha || ca >= 255 || (opq && ca >= amin)) {
                     fill32(row + cx0, argb((uint8_t)cr, (uint8_t)cg, (uint8_t)cb2, 255), cx1 - cx0);
                 } else if (ca >= amin) {
                     blend_solid_row(row + cx0, cx1 - cx0, cr, cg, cb2, ca); /* BK_2DFILL: NEON, the same values */
@@ -5725,7 +5750,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                     if (!use_alpha) { row[x] = t | 0xFF000000u; continue; }
                     const int ta = (int)(t >> 24);
                     if (ta < amin) continue;
-                    if (ta >= 255) { row[x] = t | 0xFF000000u; continue; }
+                    if (ta >= 255 || opq) { row[x] = t | 0xFF000000u; continue; }
                     const uint32_t d = row[x];
                     const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
                     row[x] = argb((uint8_t)((((t>>16)&0xff)*ta + dr*(255-ta))/255), (uint8_t)((((t>>8)&0xff)*ta + dg*(255-ta))/255), (uint8_t)(((t&0xff)*ta + db*(255-ta))/255), 255);
@@ -5743,7 +5768,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                         for (int x = cx0; x < cx1; x++) {
                             const uint32_t t = src[x - cx0]; const int ta = (int)(t >> 24);
                             if (ta < amin) continue;
-                            if (ta >= 255) { row[x] = t | 0xFF000000u; continue; }
+                            if (ta >= 255 || opq) { row[x] = t | 0xFF000000u; continue; }
                             const uint32_t d = row[x];
                             const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
                             row[x] = argb((uint8_t)((((t>>16)&0xff)*ta + dr*(255-ta))/255), (uint8_t)((((t>>8)&0xff)*ta + dg*(255-ta))/255), (uint8_t)(((t&0xff)*ta + db*(255-ta))/255), 255);
@@ -5756,7 +5781,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                     if (!use_alpha) { row[x] = t | 0xFF000000u; continue; }
                     const int ta = (int)(t >> 24);
                     if (ta < amin) continue;
-                    if (ta >= 255) { row[x] = t | 0xFF000000u; continue; }
+                    if (ta >= 255 || opq) { row[x] = t | 0xFF000000u; continue; }
                     const uint32_t d = row[x];
                     const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
                     row[x] = argb((uint8_t)((((t>>16)&0xff)*ta + dr*(255-ta))/255), (uint8_t)((((t>>8)&0xff)*ta + dg*(255-ta))/255), (uint8_t)(((t&0xff)*ta + db*(255-ta))/255), 255);
@@ -5781,7 +5806,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                 fa = !a_tex ? ca : (!a_in ? ta : (ta*ca)/255);
                 if (use_alpha) {
                     if (fa < amin) continue;
-                    if (fa < 255) {
+                    if (fa < 255 && !opq) {
                         const uint32_t d = row[x];
                         const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
                         fr = (fr*fa + dr*(255-fa))/255;
@@ -5864,6 +5889,18 @@ void gfx_soft_cimg_load(uint32_t addr, int width) {
         int x = 0;
         if (((row) & 3) == 0) {
             const uint32_t *wp = (const uint32_t *)hh_xa(row);
+#if defined(__ARM_NEON)
+            for (; x + 7 < w; x += 8) { /* eight pixels: the same 5 to 8 bits as below */
+                const uint16x8_t v = vrev32q_u16(vld1q_u16((const uint16_t *)&wp[x >> 1]));
+                const uint8x8_t f8 = vdup_n_u8(0xF8);
+                const uint8x8_t r = vand_u8(vshrn_n_u16(v, 8), f8), g = vand_u8(vshrn_n_u16(v, 3), f8),
+                                b = vand_u8(vmovn_u16(vshlq_n_u16(v, 2)), f8);
+                uint8x8x4_t o;
+                o.val[0] = vsra_n_u8(b, b, 5); o.val[1] = vsra_n_u8(g, g, 5); o.val[2] = vsra_n_u8(r, r, 5);
+                o.val[3] = vdup_n_u8(0xFF);
+                vst4_u8((uint8_t *)&d[x], o);
+            }
+#endif
             for (; x + 1 < w; x += 2) {
                 const uint32_t v = wp[x >> 1];
                 const uint16_t a = (uint16_t)(v >> 16), b = (uint16_t)v;
@@ -5890,7 +5927,20 @@ void gfx_soft_cimg_store(uint32_t addr, int width) {
     for (int y = 0; y < sNatH; y++) {
         const uint32_t *sp = sNatFB + (size_t)y * sNatW;
         const uint32_t row = addr + (uint32_t)(y * width) * 2;
-        for (int x = 0; x < w; x++) {
+        int x = 0;
+#if defined(__ARM_NEON)
+        if ((row & 3) == 0) {
+            uint16_t *dp = (uint16_t *)hh_xa(row);
+            for (; x + 7 < w; x += 8) {
+                const uint8x8x4_t c = vld4_u8((const uint8_t *)&sp[x]);
+                uint16x8_t v = vandq_u16(vshll_n_u8(c.val[2], 8), vdupq_n_u16(0xF800));
+                v = vorrq_u16(v, vandq_u16(vshll_n_u8(c.val[1], 3), vdupq_n_u16(0x07C0)));
+                v = vorrq_u16(v, vandq_u16(vmovl_u8(vshr_n_u8(c.val[0], 2)), vdupq_n_u16(0x003E)));
+                vst1q_u16(&dp[x], vrev32q_u16(vorrq_u16(v, vdupq_n_u16(1))));
+            }
+        }
+#endif
+        for (; x < w; x++) {
             const uint32_t c = sp[x];
             hh_wr16(row + 2 * x, (uint16_t)(((c >> 19) & 31) << 11 | ((c >> 11) & 31) << 6 | ((c >> 3) & 31) << 1 | 1));
         }
@@ -6044,7 +6094,7 @@ static void ensure_targets(void) {
 static void gfx_soft_init(void) { PEND_FLUSH();
     unpack_lut_init();
 #if defined(HH_CM_NEON)
-    { const char *e = getenv("DRM_CMNEON"); if (e && e[0] == '0') sCmNeon = 0; }
+    { const char *e = getenv("K64_CMNEON"); if (e && e[0] == '0') sCmNeon = 0; }
 #endif
     if (!sTexArena) {
         sTexArena = aligned_alloc(16, TEXARENA_SZ);
@@ -6079,7 +6129,7 @@ void gfx_soft_set_pause_background_active(bool on) { PEND_FLUSH();
 #if defined(PW64)
 static int gfx_soft_keepfb(void) {
     static int k = -1;
-    if (k < 0) { const char *e = getenv("DRM_KEEPFB"); k = !(e && e[0] == '0'); }
+    if (k < 0) { const char *e = getenv("K64_KEEPFB"); k = !(e && e[0] == '0'); }
     return k;
 }
 #endif
@@ -6103,7 +6153,7 @@ static void keep_snapshot(void) {
 }
 #endif
 static void gfx_soft_start_frame(void) {
-    if (gfx_soft_zoutint < 0) { const char *e = getenv("DRM_ZOUTINT"); gfx_soft_zoutint = !(e && e[0] == '0'); } PEND_FLUSH();
+    if (gfx_soft_zoutint < 0) { const char *e = getenv("K64_ZOUTINT"); gfx_soft_zoutint = !(e && e[0] == '0'); } PEND_FLUSH();
 #if defined(MIYOO)
     { extern void gfx_miyoo_present_fence(void); gfx_miyoo_present_fence(); } /* the last frame taken (gfx_sdl12.c sPresSrc) */
 #endif
@@ -6115,7 +6165,7 @@ static void gfx_soft_start_frame(void) {
     } else
 #if defined(PW64)
     /* Pilotwings 64 never clears the colour buffer: its sky blends a cloud layer over what the buffer held (the N64's
-     * frame two swaps back), converging to the sky colour. The last frame stands in for it (DRM_KEEPFB=0: cleared). */
+     * frame two swaps back), converging to the sky colour. The last frame stands in for it (K64_KEEPFB=0: cleared). */
     if (gfx_soft_keepfb() && sNatFB) {
         if (sKeepValid && sKeep && sKeepW == sNatW && sKeepH == sNatH) memcpy(sNatFB, sKeep, (size_t)sNatW * sNatH * 4);
         sKeepTaken = 0;
@@ -6146,7 +6196,7 @@ static void gfx_soft_start_frame(void) {
 static int sFillEdge SAVESTATE_EXCLUDE = -1;
 static void fill_edge_strip(void) {
     extern int gfx_pc_frame_w(void);
-    if (sFillEdge < 0) { const char *e = getenv("DRM_FILLEDGE"); sFillEdge = !(e && e[0] == '0'); }
+    if (sFillEdge < 0) { const char *e = getenv("K64_FILLEDGE"); sFillEdge = !(e && e[0] == '0'); }
     if (!sFillEdge || gfx_pc_frame_w() != 440 || sNatW != 240 || !sNatFB) return;
     const int w = sNatW, h = sNatH;
     int k = 0;
@@ -6207,7 +6257,7 @@ void gfx_scegu_set_n64_filter(bool on, bool tex_lod) { PEND_FLUSH(); sN64Filter 
 void gfx_scegu_set_lod_level(int max_level) { if (max_level != sMaxLevel) PEND_FLUSH(); sMaxLevel = max_level; }
 void gfx_scegu_set_ui_mode(bool on) { PEND_FLUSH();
     sUiMode = on;
-    if (gfx_soft_hud_box < 0) { const char *e = getenv("DRM_HUDFILTER"); gfx_soft_hud_box = !(e && e[0] == '0'); }
+    if (gfx_soft_hud_box < 0) { const char *e = getenv("K64_HUDFILTER"); gfx_soft_hud_box = !(e && e[0] == '0'); }
 }
 
 /* S2DEX background (gfx_pc gfx_s2dex_bg): nearest blit of a 16-bit RGBA5551
@@ -6325,7 +6375,7 @@ static void sky_upscale(void) {
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
         /* NEON (round 24): the same integer sums four columns / eight pixels at a time. BK_SKYNEON=0: scalar */
         static int sSkyNeon SAVESTATE_EXCLUDE = -1;
-        if (sSkyNeon < 0) { const char *e = getenv("DRM_SKYNEON"); sSkyNeon = !(e && e[0] == '0'); }
+        if (sSkyNeon < 0) { const char *e = getenv("K64_SKYNEON"); sSkyNeon = !(e && e[0] == '0'); }
         const uint32x4_t mrb = vdupq_n_u32(0xFF00FFu), mg = vdupq_n_u32(0x00FF00u);
         if (sSkyNeon)
             for (; i0 + 4 <= sw; i0 += 4) {
@@ -6382,7 +6432,7 @@ void gfx_scegu_set_sky_pass(bool on) { PEND_FLUSH();
         /* native at 100% only (round 26: allowed on the internal target too, the user's 90% trial ran
          * slower still in the Dam -- 90% is slower than 100% either way: the composite costs more than
          * the pixels save) */
-        if (!sUnified || sFB != sNatFB || getenv("DRM_FULLSKY") != NULL) return;
+        if (!sUnified || sFB != sNatFB || getenv("K64_FULLSKY") != NULL) return;
         const int w = (sNatW + 1) / 2, h = (sNatH + 1) / 2;
         if (sSkyW != w || sSkyH != h) {
             free(sSkyFB); free(sSkyZB);
@@ -6739,7 +6789,7 @@ static void gfx_soft_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t 
         return;
     }
     if (sUnloadPend) pend_flush(); /* an unload with no load after it: as before, the draw without that program */
-    if (sHoldOn < 0) { const char *e = getenv("DRM_SPLIT"); sHoldOn = !(e && strcmp(e, "old") == 0); }
+    if (sHoldOn < 0) { const char *e = getenv("K64_SPLIT"); sHoldOn = !(e && strcmp(e, "old") == 0); }
 #if defined(MIYOO)
     const bool hold = sHoldOn && sPhase3D && !sSkyPass && sPickX < 0 && !(gfx_trace_frames > 0) &&
                       (sUseAlpha || sDepthTest || sDepthMask) && num_tris > 0 && num_tris < 512;
@@ -6785,7 +6835,7 @@ void gfx_soft_census_report(void)
 {
     int i, k, best[8] = {-1,-1,-1,-1,-1,-1,-1,-1};
     uint64_t tot = 0;
-    if (gfx_soft_census_on < 0) gfx_soft_census_on = getenv("DRM_PXCENSUS") != NULL;
+    if (gfx_soft_census_on < 0) gfx_soft_census_on = getenv("K64_PXCENSUS") != NULL;
     if (!gfx_soft_census_on) return;
     for (i = 0; i < 4096; i++) tot += gfx_soft_census_px[i];
     for (k = 0; k < 8; k++) {

@@ -8,12 +8,12 @@
  * over to App/BanjoKazooie/launch.sh, which sets BK_DATA) -- notes/miyoo.md */
 const char *hh_miyoo_home(void);
 #define HH_CARD_ROOT "/mnt/SDCARD"
-#define HH_DEFAULT_ROM "data/drm.z64" /* unused: hh_card_setup always names the ROM */
+#define HH_DEFAULT_ROM "data/k64.z64" /* unused: hh_card_setup always names the ROM */
 #define HH_DEFAULT_SAVE_DIR hh_miyoo_home()
 #else
 /* the desktop proxy runs in the build container, repo root at /work (dev.sh) */
 #define HH_DEFAULT_ROM "baserom.us.z64"
-#define HH_DEFAULT_SAVE_DIR "drm_save"
+#define HH_DEFAULT_SAVE_DIR "k64_save"
 #endif
 
 void hh_plat_init(void);

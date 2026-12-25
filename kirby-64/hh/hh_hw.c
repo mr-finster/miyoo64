@@ -117,8 +117,8 @@ s32 osPiStartDma(OSIoMesg *mb, s32 priority, s32 direction, u32 devAddr, void *d
  * filled in (hdr.type at 0, retQueue 4, dramAddr 8, devAddr 12, size 16) and sent to the queue */
 s32 hh_pi_dma(void *mbp, s32 direction, u32 devAddr, u32 dram, u32 size, OSMesgQueue *mq)
 {
-    static u8 *tmp;
-    static u32 tmp_size;
+    static u8 *tmp SAVESTATE_EXCLUDE; /* host memory: a loaded state must not bring another process's pointer */
+    static u32 tmp_size SAVESTATE_EXCLUDE;
     const u32 mb = (u32)(uintptr_t)mbp;
     u32 off = devAddr & 0x0FFFFFFFu;
     if (direction != OS_READ)
@@ -167,7 +167,7 @@ s32 osPiReadIo(u32 devAddr, u32 *data)
 {
     u8 b[4];
     if (devAddr >= HH_TOKEN_IO && devAddr < HH_TOKEN_IO + HH_TOKEN_IO_LEN) {
-        const char *a = getenv("DRM_ARGS");
+        const char *a = getenv("K64_ARGS");
         u32 off = devAddr - HH_TOKEN_IO, n = a ? (u32)strlen(a) : 0, k;
         for (k = 0; k < 4; k++)
             b[k] = (off + k < n && off + k + 1 < HH_TOKEN_IO_LEN) ? (u8)a[off + k] : 0;
@@ -487,7 +487,7 @@ static s32 hh_eeprom_flush_timed(u8 address, int nbytes)
     const u64 t0 = hh_host_ns();
     s32 r;
     static int sync = -1;
-    if (sync < 0) sync = getenv("DRM_EEPSYNC") != NULL;
+    if (sync < 0) sync = getenv("K64_EEPSYNC") != NULL;
     if (!sync && g_eeprom_path[0] != 0 && g_eeprom_keep == 0) {
         pthread_mutex_lock(&sEepMu);
         if (!sEepStarted) {
@@ -643,7 +643,7 @@ s32 osAiSetNextBuffer(void *buf, u32 len)
     u64 now = hh_os_now();
     hh_ai_update(now);
     if (g_ai_depth == 0) {
-        const char *e = getenv("DRM_AIFIFO");
+        const char *e = getenv("K64_AIFIFO");
         g_ai_depth = e && atoi(e) >= 2 && atoi(e) <= HH_AI_FIFO ? atoi(e) : HH_AI_FIFO;
     }
     if (g_ai_n == g_ai_depth) {
@@ -651,7 +651,7 @@ s32 osAiSetNextBuffer(void *buf, u32 len)
         return -1;
     }
     if (g_ai_catchup < 0)
-        g_ai_catchup = !(getenv("DRM_AICATCHUP") && getenv("DRM_AICATCHUP")[0] == '0');
+        g_ai_catchup = !(getenv("K64_AICATCHUP") && getenv("K64_AICATCHUP")[0] == '0');
     g_ai[g_ai_n].len = len;
     if (g_ai_n > 0)
         g_ai[g_ai_n].start = g_ai[g_ai_n - 1].start + hh_ai_duration(g_ai[g_ai_n - 1].len);

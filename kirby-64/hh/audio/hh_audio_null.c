@@ -34,7 +34,7 @@ void hh_audio_push(const void *pcm, uint32_t bytes, uint32_t rate)
 {
     static int sInit SAVESTATE_EXCLUDE;
     if (!sInit) {
-        const char *e = getenv("DRM_WAV");
+        const char *e = getenv("K64_WAV");
         sInit = 1;
         sRate = rate;
         if (e != NULL && (sWav = fopen(e, "wb")) != NULL)

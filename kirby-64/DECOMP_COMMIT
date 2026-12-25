@@ -1,0 +1,3 @@
+none: no decompilation's code is used. Static recompilation of the player's ROM with N64Recomp
+(github.com/N64Recomp/N64Recomp, MIT) at ffb39cdad1da5de07eaaa48bd1db4a89a7986771, with the function names and addresses of
+HALBERD (github.com/JR3DFUL/HALBERD, GPL-3.0-or-later) at 4064abb39bb36ece2f34ec69e40d79c2e68ae996, fetched by tools/setup.sh.

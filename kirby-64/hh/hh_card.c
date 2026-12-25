@@ -6,7 +6,7 @@
  *   debug.cfg      test knobs, one name=value per line (intres=85 renders the 3D at 85%,
  *                  args=-level_33 boots the Dam, ...): a lowercase name is BK_<NAME>, as OoT's
  *                  short keys; the BK_NAME=value form works too. '#' starts a comment
- *   drm.z64  the player's ROM in z64 order, written once from the dump found on the card
+ *   k64.z64  the player's ROM in z64 order, written once from the dump found on the card
  *                  (not needed with a rom.z64 in the game's folder)
  *   rom_check.ok   the size and time of the game folder's rom.z64 whose SHA-1 checked out
  *   rebuild        (the player's, any content) do the first start's job again at the next start: the
@@ -19,18 +19,18 @@
  * there, so it is found through /proc/self/exe (as recipes.bin), never argv[0]. The game maps
  * it where it is (hh_boot.c hh_load_rom), so nothing is copied and nothing is written next to
  * it. Its SHA-1 is checked once per rom.z64 (its size and time are kept in rom_check.ok);
- * after that only its size, as drm.z64's, then the header as for any
+ * after that only its size, as k64.z64's, then the header as for any
  * ROM. Missing, or failing the check: the card as before.
  *
  * The ROM finder (miyoo_romfind.h: the game's folder, the path that worked last time, Roms/ and its
- * folders, then the card two folders deep) looks for a Dr. Mario 64 (USA) dump (.z64/.n64/.v64, any
+ * folders, then the card two folders deep) looks for a Kirby 64 (USA) dump (.z64/.n64/.v64, any
  * name, any byte order) and accepts only the one whose SHA-1 in z64 order is the USA cart's
- * (a130d3622ce40e0158db2da4247101f6e92206fc); any other file is passed over and the search goes on.
+ * (6cea2d46b929a3bb347b060a77fccc83526fb855); any other file is passed over and the search goes on.
  *
  * The work (the first start's search, check and copy; a new rom.z64's one check) is shown on the
  * screen as the other ports show theirs (hh_romscreen.c): "Checking your ROM" with a bar, a step a
  * megabyte read, hashed and written, and the errors in words until a button (no ROM: where to put
- * it; a Dr. Mario 64 dump refused: why, its country code naming the PAL or Japanese cart; the copy
+ * it; a Kirby 64 dump refused: why, its country code naming the PAL or Japanese cart; the copy
  * can't be written). The screen then
  * ends on "Done" (hh_romscreen_finish, hh_boot.c). A normal start opens no screen. The log keeps every
  * line it had. */
@@ -50,11 +50,11 @@
 #ifndef HH_CARD_ROOT
 #define HH_CARD_ROOT "/mnt" /* the Miyoo Mini's is hh_plat.h's */
 #endif
-#define HH_ROM_SIZE 0x400000u
+#define HH_ROM_SIZE 0x2000000u
 #define HH_LOCAL_ROM "rom.z64"       /* the ROM in the game's folder, next to the executable */
 #define HH_LOCAL_ROM_OK "rom_check.ok" /* in the save folder: "<size> <time> <sha1>" of the rom.z64 that checked out */
 #if defined(TARGET_MIYOO)
-/* the Miyoo Mini: rom.z64 in the game's folder (App/DrMario64, miyoo/tools/miyoo_pack.py --rom) */
+/* the Miyoo Mini: rom.z64 in the game's folder (App/Kirby64, miyoo/tools/miyoo_pack.py --rom) */
 #define HH_LOCAL_WHERE " (in the game's folder)"
 #define HH_LOCAL_NEW "New rom.z64: checking it"
 #define HH_LOCAL_NEW2 "once, before the game data."
@@ -67,11 +67,11 @@
 #define HH_LOCAL_BAD "The rom.z64 can't be used."
 #define HH_LOCAL_FIX "Use the USA ROM as rom.z64."
 #endif
-static const char kRomSha1[] = "a130d3622ce40e0158db2da4247101f6e92206fc"; /* Dr. Mario 64 (USA) */
+static const char kRomSha1[] = "6cea2d46b929a3bb347b060a77fccc83526fb855"; /* Kirby 64 (USA) */
 #ifdef HH_CARD_TESTSHA
 /* test builds only (EXTRA_CFLAGS=-DHH_CARD_TESTSHA): BK_CARD_TESTSHA=<sha1> takes a synthetic
  * image for the dump, so the first-start screens can be run without the ROM. Never in a release. */
-#define kRomSha1 (getenv("DRM_CARD_TESTSHA") ? getenv("DRM_CARD_TESTSHA") : kRomSha1)
+#define kRomSha1 (getenv("K64_CARD_TESTSHA") ? getenv("K64_CARD_TESTSHA") : kRomSha1)
 #endif
 
 /* ------------------------------------------------------------------------------------ */
@@ -145,29 +145,32 @@ static void hh_card_stage(const char *stage)
     hh_card_draw();
 }
 
-static void hh_sha1(const u8 *p, u32 n, char hex[41])
+static void hh_sha1_start(HhSha1 *s)
 {
-    HhSha1 s = { { 0x67452301u, 0xEFCDAB89u, 0x98BADCFEu, 0x10325476u, 0xC3D2E1F0u }, 0, { 0 }, 0 };
-    u8 tail[128];
-    u32 rest, i, k;
-    u64 bits = (u64)n * 8;
-    for (i = 0; i + 64 <= n; i += 64) {
-        hh_sha1_block(&s, p + i);
-        if (((i + 64) & (HH_MB - 1)) == 0)
-            hh_card_step(); /* the bar, a megabyte at a time */
-    }
-    rest = n - i;
-    memset(tail, 0, sizeof(tail));
-    memcpy(tail, p + i, rest);
-    tail[rest] = 0x80;
-    k = rest + 1 + 8 <= 64 ? 64 : 128;
+    static const u32 h0[5] = { 0x67452301u, 0xEFCDAB89u, 0x98BADCFEu, 0x10325476u, 0xC3D2E1F0u };
+    memset(s, 0, sizeof(*s));
+    memcpy(s->h, h0, sizeof(h0));
+}
+
+/* whole 64-byte blocks only: the ROM is read a megabyte at a time */
+static void hh_sha1_add(HhSha1 *s, const u8 *p, u32 n)
+{
+    u32 i;
+    for (i = 0; i + 64 <= n; i += 64)
+        hh_sha1_block(s, p + i);
+    s->n += n;
+}
+
+static void hh_sha1_end(HhSha1 *s, char hex[41])
+{
+    u8 tail[64] = { 0x80 };
+    const u64 bits = s->n * 8;
+    int i;
     for (i = 0; i < 8; i++)
-        tail[k - 1 - i] = (u8)(bits >> (8 * i));
-    hh_sha1_block(&s, tail);
-    if (k == 128)
-        hh_sha1_block(&s, tail + 64);
+        tail[63 - i] = (u8)(bits >> (8 * i));
+    hh_sha1_block(s, tail);
     for (i = 0; i < 5; i++)
-        sprintf(hex + i * 8, "%08x", s.h[i]);
+        sprintf(hex + i * 8, "%08x", s->h[i]);
 }
 
 /* ------------------------------------------------------------------------------------ */
@@ -186,14 +189,14 @@ static void hh_card_log(const char *dir)
     }
 }
 
-/* debug.cfg's key: "DRM_NAME" as it is, or the short form OoT's file uses, a lowercase name without
+/* debug.cfg's key: "K64_NAME" as it is, or the short form OoT's file uses, a lowercase name without
  * the prefix ("rspyield" = BK_RSPYIELD); NULL for anything else (the line is skipped, as before).
  * key: the line up to the '=', NUL-terminated; out: room for the BK_ name. */
 static const char *hh_card_cfg_key(const char *key, char *out, size_t outlen)
 {
     size_t i, n = strlen(key);
     int lower = 0;
-    if (strncmp(key, "DRM_", 4) == 0)
+    if (strncmp(key, "K64_", 4) == 0)
         return key;
     if (n == 0 || n + 5 > outlen)
         return NULL;
@@ -204,7 +207,7 @@ static const char *hh_card_cfg_key(const char *key, char *out, size_t outlen)
     }
     if (!lower) /* "2dbilin" is BK_2DBILIN; a name needs a letter */
         return NULL;
-    memcpy(out, "DRM_", 4); /* until TEST3 3 bytes ("bilinear" became DRMBILINEAR, so short keys did nothing) */
+    memcpy(out, "K64_", 4); /* until TEST3 3 bytes ("bilinear" became DRMBILINEAR, so short keys did nothing) */
     for (i = 0; i <= n; i++)
         out[4 + i] = (char)toupper((unsigned char)key[i]);
     return out;
@@ -234,33 +237,33 @@ static void hh_card_cfg(const char *dir)
             end[-1] = 0;
             v++;
         }
-        setenv(key, v, getenv("DRM_BENCH_CHILD") == NULL); /* a bench run keeps its variant's values */
+        setenv(key, v, getenv("K64_BENCH_CHILD") == NULL); /* a bench run keeps its variant's values */
         printf("[card] debug.cfg: %s=%s\n", key, v);
     }
     fclose(f);
 }
 
-/* z64 order in place; 0 if it is not an N64 ROM */
-static int hh_card_z64(u8 *p, u32 n)
+/* the byte order of a dump, from its first bytes: 1 .z64, 2 .v64 (16-bit units swapped), 3 .n64 (32-bit); 0 none */
+static int hh_card_order(const u8 *p)
+{
+    return p[0] == 0x80 && p[1] == 0x37 ? 1 : p[0] == 0x37 && p[1] == 0x80 ? 2 : p[0] == 0x40 && p[1] == 0x12 ? 3 : 0;
+}
+
+/* a piece of it to z64 order in place (n a multiple of 4) */
+static void hh_card_z64(u8 *p, u32 n, int order)
 {
     u32 i;
-    if (p[0] == 0x80 && p[1] == 0x37)
-        return 1;
-    if (p[0] == 0x37 && p[1] == 0x80) {
+    if (order == 2) {
         for (i = 0; i + 1 < n; i += 2) { u8 t = p[i]; p[i] = p[i + 1]; p[i + 1] = t; }
-        return 1;
-    }
-    if (p[0] == 0x40 && p[1] == 0x12) {
+    } else if (order == 3) {
         for (i = 0; i + 3 < n; i += 4) {
             u8 t0 = p[i], t1 = p[i + 1];
             p[i] = p[i + 3]; p[i + 1] = p[i + 2]; p[i + 2] = t1; p[i + 3] = t0;
         }
-        return 1;
     }
-    return 0;
 }
 
-/* Why the last Dr. Mario 64 dump was refused, in words for the screen (NULL: none was; any other file
+/* Why the last Kirby 64 dump was refused, in words for the screen (NULL: none was; any other file
  * is refused in the log only, as Smash's B9: another game's ROM on the card says nothing), and the
  * same for the game folder's rom.z64. */
 static const char *sReject, *sLocalReject;
@@ -272,103 +275,110 @@ static const char *hh_card_base(const char *path)
     return b ? b + 1 : path;
 }
 
-/* The dump this port needs (an N64 header in any byte order, Dr. Mario 64's title, 4 MB, the USA
- * cart, the USA cart's SHA-1 in z64 order): its z64 image (malloc'd), or NULL and why not (why: the
- * log; *say: the screen's sentence when the file is a Dr. Mario 64 dump, else NULL). The header comes
- * first (64 bytes), so another game's ROM is passed over without reading 4 MB. foot: the screen's
+/* The dump this port needs (an N64 header in any byte order, Kirby 64's title, 32 MB, the USA
+ * cart, the USA cart's SHA-1 in z64 order): its byte order (hh_card_order), or 0 and why not (why: the
+ * log; *say: the screen's sentence when the file is a Kirby 64 dump, else NULL). The header comes
+ * first (64 bytes), so another game's ROM is passed over without reading 32 MB; those are read a
+ * megabyte at a time, as the Mini has no 32 MB to spare. foot: the screen's
  * footer (NULL: no screen); steps: the bar's steps after the read and the hash (a copy to write). */
-static u8 *hh_card_check(const char *path, const char **why, const char **say, const char *foot, u32 steps)
+static int hh_card_check(const char *path, const char **why, const char **say, const char *foot, u32 steps)
 {
     struct stat st;
     FILE *f;
     u8 *p, hdr[0x40];
     char hex[41];
     u32 got;
+    int order;
+    HhSha1 sha;
     *say = NULL;
     if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
         *why = "not a file";
-        return NULL;
+        return 0;
     }
     f = fopen(path, "rb");
     if (f == NULL || fread(hdr, 1, sizeof(hdr), f) != sizeof(hdr)) {
         *why = f == NULL ? "can't be read" : "not an N64 ROM";
         if (f) fclose(f);
-        return NULL;
+        return 0;
     }
-    if (!hh_card_z64(hdr, sizeof(hdr)) || memcmp(hdr + 0x20, "DR.MARIO 64", 11) != 0) {
-        *why = "not a Dr. Mario 64 ROM";
+    order = hh_card_order(hdr);
+    hh_card_z64(hdr, sizeof(hdr), order);
+    if (order == 0 || memcmp(hdr + 0x20, "Kirby64", 7) != 0) {
+        *why = "not a Kirby 64 ROM";
         fclose(f);
-        return NULL;
+        return 0;
     }
     if ((u32)st.st_size != HH_ROM_SIZE) {
-        *why = "not a 4 MB file";
-        *say = "It is not a 4 MB ROM.";
+        *why = "not a 32 MB file";
+        *say = "It is not a 32 MB ROM.";
         fclose(f);
-        return NULL;
+        return 0;
     }
     if (hdr[0x3E] == 'E' && hdr[0x3F] != 0) {
         *why = "the USA 1.1 dump, not 1.0";
         *say = "It is the USA 1.1 version (this needs 1.0).";
         fclose(f);
-        return NULL;
+        return 0;
     }
     if (hdr[0x3E] != 'E') { /* the cart's country code: E USA, P Europe, J Japan */
-        printf("[card] %s: a Dr. Mario 64 ROM, but not the USA one this port is built for (country code '%c')\n",
+        printf("[card] %s: a Kirby 64 ROM, but not the USA one this port is built for (country code '%c')\n",
                path, hdr[0x3E] >= 0x20 && hdr[0x3E] < 0x7F ? hdr[0x3E] : '?');
-        *why = "not the Dr. Mario 64 (USA) dump";
+        *why = "not the Kirby 64 (USA) dump";
         *say = hdr[0x3E] == 'P' ? "It is the European (PAL) version." :
                hdr[0x3E] == 'J' ? "It is the Japanese version." : "It is not the USA version.";
         fclose(f);
-        return NULL;
+        return 0;
     }
     snprintf(sProg.sub, sizeof(sProg.sub), "%s%s", hh_card_base(path), sLocalCheck ? HH_LOCAL_WHERE : "");
     sProg.foot = foot;
     sProg.done = 0;
-    sProg.total = 2 * (HH_ROM_SIZE / HH_MB) + steps;
-    hh_card_stage("Reading");
-    p = malloc(HH_ROM_SIZE);
+    sProg.total = HH_ROM_SIZE / HH_MB + steps;
+    hh_card_stage("Checking");
+    p = malloc(HH_MB);
     if (p == NULL) {
         *why = "out of memory";
         *say = "It could not be read (out of memory).";
         fclose(f);
-        return NULL;
+        return 0;
     }
     rewind(f);
+    hh_sha1_start(&sha);
     for (got = 0; got < HH_ROM_SIZE; got += HH_MB) {
-        if (fread(p + got, 1, HH_MB, f) != HH_MB)
+        if (fread(p, 1, HH_MB, f) != HH_MB)
             break;
+        hh_card_z64(p, HH_MB, order);
+        hh_sha1_add(&sha, p, HH_MB);
         hh_card_step();
     }
     fclose(f);
-    if (got != HH_ROM_SIZE || !hh_card_z64(p, HH_ROM_SIZE)) {
+    free(p);
+    if (got != HH_ROM_SIZE) {
         *why = "can't be read";
         *say = "It could not be read.";
-        free(p);
-        return NULL;
+        return 0;
     }
-    hh_card_stage("Checking");
-    hh_sha1(p, HH_ROM_SIZE, hex);
+    hh_sha1_end(&sha, hex);
     if (strcmp(hex, kRomSha1) != 0) {
-        printf("[card] %s: a Dr. Mario 64 ROM, but not the USA one this port is built for (SHA-1 %s)\n", path, hex);
-        *why = "not the Dr. Mario 64 (USA) dump";
+        printf("[card] %s: a Kirby 64 ROM, but not the USA one this port is built for (SHA-1 %s)\n", path, hex);
+        *why = "not the Kirby 64 (USA) dump";
         *say = "It is damaged or modified.";
-        free(p);
-        return NULL;
+        return 0;
     }
-    return p;
+    return order;
 }
 
 /* A dump that checks out, written as out (z64 order): 1; not the dump: 0. Can't be written: the
  * error screen (another dump on the card would fail the same way). */
 static int hh_card_try(const char *path, const char *out)
 {
-    FILE *f;
+    FILE *f, *in;
     const char *why, *say;
-    u8 *p = hh_card_check(path, &why, &say, HH_FOOT_CARD, HH_ROM_SIZE / HH_MB + 1);
+    const int order = hh_card_check(path, &why, &say, HH_FOOT_CARD, HH_ROM_SIZE / HH_MB + 1);
+    u8 *p = NULL;
     char tmp[640], err[96];
     int ok = 0;
     u32 put;
-    if (p == NULL) {
+    if (order == 0) {
         printf("[card] %s: %s, passed over\n", path, why);
         if (say != NULL) {
             sReject = say;
@@ -378,11 +388,15 @@ static int hh_card_try(const char *path, const char *out)
     }
     hh_card_stage("Saving a copy");
     snprintf(tmp, sizeof(tmp), "%s.tmp", out);
-    f = fopen(tmp, "wb");
+    in = fopen(path, "rb");
+    p = malloc(HH_MB);
+    f = in != NULL && p != NULL ? fopen(tmp, "wb") : NULL;
     if (f != NULL) {
         ok = 1;
         for (put = 0; ok && put < HH_ROM_SIZE; put += HH_MB) {
-            ok = fwrite(p + put, 1, HH_MB, f) == HH_MB;
+            ok = fread(p, 1, HH_MB, in) == HH_MB;
+            hh_card_z64(p, HH_MB, order);
+            ok = ok && fwrite(p, 1, HH_MB, f) == HH_MB;
             hh_card_step();
         }
         hh_card_stage("Finishing the copy"); /* the flush, fsync, rename and folder sync: no megabyte, but time */
@@ -397,7 +411,7 @@ static int hh_card_try(const char *path, const char *out)
          * consistency pass after the SSB64 port cd5128c, and the DKR port 9c91d40 for its asset cache):
          * the file, still open, then its folder. On vfat a rename to a new name makes the directory
          * slot with cluster 0 and size 0 and only marks the inode dirty; until its writeback (~30 s)
-         * a power cut left a 0-byte drm.z64 (the next start converts again) and its 4 MB
+         * a power cut left a 0-byte k64.z64 (the next start converts again) and its 32 MB
          * held in the FAT for no file until a disk check. */
         char dir[640], *slash;
         int d;
@@ -417,24 +431,26 @@ static int hh_card_try(const char *path, const char *out)
         hh_card_step(); /* the last step: the copy is whole on the card */
     if (f != NULL)
         fclose(f); /* after the rename: its result never mattered after a good fsync */
+    if (in != NULL)
+        fclose(in);
     free(p);
     if (!ok) {
         printf("[card] %s: verified, but writing %s failed (%s)\n", path, out, err);
         remove(tmp);
         hh_romscreen_fail(sProg.sub, "Can't save the ROM copy:", err, "Is the SD card full or locked?");
     }
-    printf("[card] %s: Dr. Mario 64 (USA) verified, saved as %s\n", path, out);
+    printf("[card] %s: Kirby 64 (USA) verified, saved as %s\n", path, out);
     return ok;
 }
 
 /* The card search (miyoo_romfind.h, the same in every Miyoo64 game): the game's folder (any name but rom.z64, which
- * hh_card_local_rom checked), the save folder (drm.z64, the copy, never), the path that worked last time, Roms/, the
+ * hh_card_local_rom checked), the save folder (k64.z64, the copy, never), the path that worked last time, Roms/, the
  * card two folders deep. Each candidate goes through hh_card_try: the header, the SHA-1, the copy; one that fails is
  * passed over. */
 static int hh_card_mrf_try(const char *path, void *out) { return hh_card_try(path, (const char *)out); }
 static int hh_card_search(const char *save, const char *out)
 {
-    static const char *const own[] = { HH_LOCAL_ROM, "drm.z64", NULL };
+    static const char *const own[] = { HH_LOCAL_ROM, "k64.z64", NULL };
     char exe[512];
     MrfSearch *s = calloc(1, sizeof(*s));
     int found;
@@ -443,7 +459,7 @@ static int hh_card_search(const char *save, const char *out)
     s->app_dir = mrf_exe_dir(exe, sizeof(exe));
     s->save_dir = save;
     s->own = own;
-    s->root_env = "DRM_CARD_ROOT";
+    s->root_env = "K64_CARD_ROOT";
     s->try_rom = hh_card_mrf_try;
     s->ctx = (void *)out;
     found = mrf_find(s);
@@ -451,11 +467,11 @@ static int hh_card_search(const char *save, const char *out)
     return found;
 }
 
-/* Handheld/.drm/rebuild (the player's way to redo the first start, README): set by hh_card_setup when the
+/* Handheld/.k64/rebuild (the player's way to redo the first start, README): set by hh_card_setup when the
  * file is there and the game itself is starting (hh_card_allow_rebuild: not the bench's parent or children). */
 static int sRebuildAllowed, sRebuild;
 static char sRebuildPath[600];
-void hh_card_allow_rebuild(void) { sRebuildAllowed = getenv("DRM_BENCH_CHILD") == NULL; }
+void hh_card_allow_rebuild(void) { sRebuildAllowed = getenv("K64_BENCH_CHILD") == NULL; }
 
 /* hh_boot.c, after the tables' fill and "Done": the job worked, so the request is used up. */
 void hh_card_rebuild_done(void)
@@ -482,7 +498,7 @@ static int hh_card_local_rom(const char *dir, char *out, size_t len)
     ssize_t n = readlink("/proc/self/exe", self, sizeof(self) - 1);
     char *slash;
     FILE *f;
-    u8 *p;
+    int good;
     if (n <= 0 || n >= (ssize_t)sizeof(self) - 1) /* a full buffer may be cut short */
         return 0;
     self[n] = 0;
@@ -493,8 +509,8 @@ static int hh_card_local_rom(const char *dir, char *out, size_t len)
     if (snprintf(out, len, "%s/" HH_LOCAL_ROM, self) >= (int)len || stat(out, &st) != 0)
         return 0; /* no rom.z64 there: the card, as before */
     if (!S_ISREG(st.st_mode) || (unsigned long long)st.st_size != HH_ROM_SIZE) {
-        printf("[card] %s: not a 16 MB file, passed over for the card\n", out);
-        sLocalReject = "It is not a 4 MB ROM.";
+        printf("[card] %s: not a 32 MB file, passed over for the card\n", out);
+        sLocalReject = "It is not a 32 MB ROM.";
         return 0;
     }
     /* checked before: the same size and time as the rom.z64 whose SHA-1 was the dump's */
@@ -511,14 +527,13 @@ static int hh_card_local_rom(const char *dir, char *out, size_t len)
     }
     printf("[card] a new rom.z64 in the game's folder: checking %s once\n", out);
     sLocalCheck = 1;
-    p = hh_card_check(out, &why, &say, HH_FOOT_LOCAL, 0);
+    good = hh_card_check(out, &why, &say, HH_FOOT_LOCAL, 0);
     sLocalCheck = 0;
-    if (p == NULL) {
+    if (!good) {
         printf("[card] %s: %s, passed over for the card\n", out, why);
-        sLocalReject = say ? say : "It is not a Dr. Mario 64 ROM.";
+        sLocalReject = say ? say : "It is not a Kirby 64 ROM.";
         return 0;
     }
-    free(p);
     f = fopen(ok, "w"); /* a torn or lost record only means one more check */
     if (f != NULL) {
         int w = fprintf(f, "%llu %lld %s\n", (unsigned long long)st.st_size, (long long)st.st_mtime, kRomSha1);
@@ -531,7 +546,7 @@ static int hh_card_local_rom(const char *dir, char *out, size_t len)
 }
 
 /* The log and the knobs; then the ROM to run: rom.z64 in the game's folder where it is, else
- * drm.z64, made from the card's dump the first time. Only the work (the game folder's one check, the
+ * k64.z64, made from the card's dump the first time. Only the work (the game folder's one check, the
  * first start) opens the screen (hh_romscreen.c), and it is down again before this returns. */
 const char *hh_card_setup(void)
 {
@@ -540,11 +555,11 @@ const char *hh_card_setup(void)
     struct stat st;
     int found;
     mkdir(dir, 0755);
-    if (getenv("DRM_BENCH_CHILD") == NULL) /* a bench run appends to its parent's log */
+    if (getenv("K64_BENCH_CHILD") == NULL) /* a bench run appends to its parent's log */
         hh_card_log(dir);
     hh_card_cfg(dir);
-    if (getenv("DRM_ROM") != NULL)
-        return getenv("DRM_ROM");
+    if (getenv("K64_ROM") != NULL)
+        return getenv("K64_ROM");
     snprintf(sRebuildPath, sizeof(sRebuildPath), "%s/rebuild", dir);
     if (sRebuildAllowed && stat(sRebuildPath, &st) == 0) {
         char ok[600];
@@ -558,13 +573,13 @@ const char *hh_card_setup(void)
         hh_romscreen_card_done();
         return rom;
     }
-    snprintf(rom, sizeof(rom), "%s/drm.z64", dir);
+    snprintf(rom, sizeof(rom), "%s/k64.z64", dir);
     if (!sRebuild && stat(rom, &st) == 0 && (u32)st.st_size == HH_ROM_SIZE) {
         printf("[card] rom: %s\n", rom);
         hh_romscreen_card_done(); /* the game folder's rom.z64 was refused on the screen */
         return rom;
     }
-    printf("[card] first start: looking for your Dr. Mario 64 (USA) ROM on the card\n");
+    printf("[card] first start: looking for your Kirby 64 (USA) ROM on the card\n");
     /* the first frame has every line the later ones have (the name line says where it looks), so the
      * layout holds from the first frame to Done */
     hh_romscreen_progress("Looking on the SD card", "First start: building the game", "data from your ROM.",
@@ -574,26 +589,24 @@ const char *hh_card_setup(void)
         /* a rebuild with the dump gone from the card (the README lets it go): the copy itself is checked in full on
          * the screen (it is replaced only by a dump that checks out: hh_card_try writes a .tmp and renames) */
         const char *why, *say;
-        u8 *p = hh_card_check(rom, &why, &say, HH_FOOT_CARD, 0);
-        if (p == NULL) {
+        if (!hh_card_check(rom, &why, &say, HH_FOOT_CARD, 0)) {
             printf("[card] rebuild: no dump on the card and %s: %s\n", rom, why);
-            hh_romscreen_fail("drm.z64", "The ROM copy failed its check.", say ? say : "It could not be read.",
+            hh_romscreen_fail("k64.z64", "The ROM copy failed its check.", say ? say : "It could not be read.",
                               "Copy your USA ROM to the SD card.");
         }
-        free(p);
         printf("[card] rebuild: no dump on the card; %s verified in place\n", rom);
         hh_romscreen_card_done();
         return rom;
     }
     if (!found) {
-        printf("FATAL: no Dr. Mario 64 (USA) ROM found. Copy your dump (.z64, .n64 or .v64) to the\n"
+        printf("FATAL: no Kirby 64 (USA) ROM found. Copy your dump (.z64, .n64 or .v64) to the\n"
                "card, at most two folders deep (the root, Games/, Roms/N64/, ...), and start again.\n");
         if (sReject != NULL)
-            hh_romscreen_fail(sRejectName, "This Dr. Mario 64 ROM can't be used.", sReject,
-                              "This port needs Dr. Mario 64 (USA).");
+            hh_romscreen_fail(sRejectName, "This Kirby 64 ROM can't be used.", sReject,
+                              "This port needs Kirby 64 (USA).");
         if (sLocalReject != NULL)
             hh_romscreen_fail(HH_LOCAL_ROM HH_LOCAL_WHERE, HH_LOCAL_BAD, sLocalReject, HH_LOCAL_FIX);
-        hh_romscreen_fail(NULL, "No Dr. Mario 64 ROM found.", "Copy your USA ROM (.z64/.v64/.n64)",
+        hh_romscreen_fail(NULL, "No Kirby 64 ROM found.", "Copy your USA ROM (.z64/.v64/.n64)",
                           "to the SD card, up to 2 folders deep.");
     }
     printf("[card] rom: %s\n", rom);

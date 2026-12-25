@@ -1,11 +1,11 @@
-/* hh_input.c: the handheld keys (the Miyoo Mini's, and DRM_PADSCRIPT's letters) -> controller 1, for Dr. Mario 64.
+/* hh_input.c: the handheld keys (the Miyoo Mini's, and K64_PADSCRIPT's letters) -> controller 1, for Kirby 64.
  *
  * Layout:
- *   d-pad   N64 d-pad (moves the capsule, menus); SELECT held: the control stick instead
- *   A       A (rotate, OK)          B       B (rotate the other way, back)
- *   X       C-up (landing guide on/off; the game takes any C button)
- *   Y       C-down                  L2 Z    R2 C-right
- *   L1      L                       R1      R
+ *   d-pad   N64 d-pad (walk, climb, swallow, menus); SELECT held: the control stick instead
+ *   A       A (jump, float, OK)     B       B (inhale, spit, use the power)
+ *   X       C-up (lift)             Y       C-down (lift)
+ *   L1      L (lift)                R1      R (lift)
+ *   L2      Z                       R2      C-right (lift)
  *   START   START (pause)           MENU    the kit's game menu (the window backend) */
 #include <ultra64.h>
 #include <stdbool.h>
@@ -36,7 +36,7 @@ static void hh_input_key(int key, bool down)
         sTap[key] = true;
 }
 
-/* DRM_PADSCRIPT's letters: d-pad u/d/l/r, A/B/X/Y = a/b/x/y, L1 = m, R1 = n, START = s, L2 = k, R2 = o, SELECT = w. */
+/* K64_PADSCRIPT's letters: d-pad u/d/l/r, A/B/X/Y = a/b/x/y, L1 = m, R1 = n, START = s, L2 = k, R2 = o, SELECT = w. */
 void controller_handheld_key(int sym, int down)
 {
     int key = -1;
@@ -80,23 +80,20 @@ void controller_handheld_key(int sym, int down)
 }
 
 #if defined(TARGET_MIYOO)
-/* MENU > CONTROLS: the layout above. What the game does with each button, from its code (checked on the x86 build):
- * in play it reads A/B (rotate), d-pad left/right/down and any C button (pressed: the landing guide on and off).
- * L or R pressed in Marathon brings the next viruses up from the bottom at once (0x800718c8: the step's input & 0x30
- * ends the wait before the next rise, 0x80066bc0). Z only counts as part of Z+L+R+left held
- * at a game's end, which shows the game's password (0x800658a8: held & 0x2230), and as "any button" to skip. */
+/* MENU > CONTROLS: the layout above. What the game does with each button: its own instructions ("Lift: C, L, R") and
+ * play on the x86 build. */
 const struct miyoo_remap_row miyoo_remap_rows[] = {
-    { MR_A, MB_A, 0, 0, "ROTATE, OK" },
-    { MR_B, MB_B, 0, 0, "ROTATE BACK, CANCEL" },
-    { MR_CUP, MB_X, 0, 0, "LANDING GUIDE" },
-    { MR_CDOWN, MB_Y, 0, 0, "LANDING GUIDE" },
-    { MR_Z, MB_L2, 0, 0, "PASSWORD (Z+L+R+LEFT)" },
-    { MR_CRIGHT, MB_R2, 0, 0, "LANDING GUIDE" },
-    { MR_L, MB_L1, 0, 0, "MARATHON: RAISE VIRUSES" },
-    { MR_R, MB_R1, 0, 0, "MARATHON: RAISE VIRUSES" },
+    { MR_A, MB_A, 0, 0, "JUMP, FLOAT, OK" },
+    { MR_B, MB_B, 0, 0, "INHALE, SPIT, POWER" },
+    { MR_CUP, MB_X, 0, 0, "LIFT" },
+    { MR_CDOWN, MB_Y, 0, 0, "LIFT" },
+    { MR_Z, MB_L2, 0, 0, "Z" },
+    { MR_CRIGHT, MB_R2, 0, 0, "LIFT" },
+    { MR_L, MB_L1, 0, 0, "LIFT" },
+    { MR_R, MB_R1, 0, 0, "LIFT" },
     { MR_START, MB_START, 0, 0, "PAUSE, START" },
     { MR_TEXT, MB_SELECT, 0, 0, "HOLD: D-PAD AS STICK" },
-    { MR_DPAD, MB_DPAD, 0, 0, "MOVE CAPSULE, MENUS" },
+    { MR_DPAD, MB_DPAD, 0, 0, "WALK, CLIMB, MENUS" },
 };
 const int miyoo_remap_nrows = (int)(sizeof(miyoo_remap_rows) / sizeof(miyoo_remap_rows[0]));
 #endif
@@ -107,20 +104,20 @@ const int miyoo_remap_nrows = (int)(sizeof(miyoo_remap_rows) / sizeof(miyoo_rema
 static struct {
     u32 vi;
     char keys[16];
-} sScript[HH_SCRIPT_MAX];
+} sScript[HH_SCRIPT_MAX] SAVESTATE_EXCLUDE;
 static int sScriptAt SAVESTATE_EXCLUDE;
 static char sScriptHeld[16] SAVESTATE_EXCLUDE;
 
 #if defined(TARGET_MIYOO)
 #include <SDL/SDL.h>
-/* DRM_PADSCRIPT_SDL=1 (tests): the script's keys go in as SDL key events with the Mini's key syms, so they take the
+/* K64_PADSCRIPT_SDL=1 (tests): the script's keys go in as SDL key events with the Mini's key syms, so they take the
  * device's path (gfx_sdl12's event loop at the next frame, the CONTROLS remap, controller_handheld_key) */
 static int script_sdl_key(int c, int down)
 {
     static int on = -1;
     int sym;
     SDL_Event ev;
-    if (on < 0) { const char *e = getenv("DRM_PADSCRIPT_SDL"); on = e && e[0] == '1'; }
+    if (on < 0) { const char *e = getenv("K64_PADSCRIPT_SDL"); on = e && e[0] == '1'; }
     if (!on)
         return 0;
     switch (c) {
@@ -143,7 +140,7 @@ static int script_sdl_key(int c, int down) { (void)c; (void)down; return 0; }
 static void hh_input_script(void)
 {
     if (sScriptN < 0) {
-        const char *e = getenv("DRM_PADSCRIPT");
+        const char *e = getenv("K64_PADSCRIPT");
         sScriptN = 0;
         while (e != NULL && *e && sScriptN < HH_SCRIPT_MAX) {
             char *end;

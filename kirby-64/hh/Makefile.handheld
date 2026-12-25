@@ -1,22 +1,22 @@
-# Dr. Mario 64 (USA) -> Miyoo Mini, by static recompilation of the player's ROM.
+# Kirby 64 (USA) -> Miyoo Mini, by static recompilation of the player's ROM.
 #
 #   make -f Makefile.handheld GEN=<gen dir> PLAT=miyoo -j4    # Miyoo Mini (ARM, SDL 1.2)
 #   make -f Makefile.handheld GEN=<gen dir> PLAT=pc -j4       # 32-bit x86 proxy (headless): fast tests
 #
-# GEN: what tools/drmrecomp/run_recomp.sh made from the ROM (funcs/*.c from N64Recomp, drm_functable.c, drm_hle.h,
-# drm_layout.h). ROM-derived: it stays in the build tree. This directory (hh/) is the runtime: libultra's OS as
+# GEN: what tools/setup.sh made from the ROM (funcs/*.c from N64Recomp, k64_functable.c, k64_hle.h,
+# k64_layout.h). ROM-derived: it stays in the build tree. This directory (hh/) is the runtime: libultra's OS as
 # coroutine threads (hh_os.c), the devices (hh_hw.c), the replaced libultra calls (hh_recomp.c), the renderer (gfx/),
 # the audio microcode (audio/) and the Miyoo kit (kit/).
 
 PLAT    ?= miyoo
 GEN     ?= gen
-HH_RELEASE ?= 1.0.1
+HH_RELEASE ?= 0.0.4
 HH_VERSION ?= $(shell git -C $(HH) rev-parse --short HEAD 2>/dev/null || echo dev)
 HH      := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
 .DEFAULT_GOAL := all
 SHELL := /bin/bash
 BUILD_DIR ?= build/hh-$(PLAT)
-ELF       := $(BUILD_DIR)/drmario64
+ELF       := $(BUILD_DIR)/kirby64
 
 VERBOSE ?= 0
 ifeq ($(VERBOSE),0)
@@ -41,11 +41,11 @@ else
   PLAT_DEFS  := -DTARGET_HANDHELD=1 -DTARGET_PC=1 -DHH_NO_SDL=1
 endif
 
-REC_C     := $(sort $(wildcard $(GEN)/funcs/*.c)) $(GEN)/drm_functable.c
+REC_C     := $(sort $(wildcard $(GEN)/funcs/*.c)) $(GEN)/k64_functable.c
 HH_C      := $(sort $(wildcard $(HH)/*.c))
 GFX_C     := $(HH)/gfx/gfx_pc.c $(HH)/gfx/gfx_cc.c $(HH)/gfx/gfx_soft.c \
              $(if $(filter miyoo,$(PLAT)),$(HH)/gfx/gfx_sdl12.c,$(HH)/gfx/gfx_null.c)
-AUDIO_C   := $(HH)/audio/hh_aspclassic.c $(if $(filter miyoo,$(PLAT)),$(HH)/audio/hh_audio_sdl.c,$(HH)/audio/hh_audio_null.c)
+AUDIO_C   := $(HH)/audio/hh_aspmain.c $(HH)/audio/hh_mixer.c $(if $(filter miyoo,$(PLAT)),$(HH)/audio/hh_audio_sdl.c,$(HH)/audio/hh_audio_null.c)
 KIT_C     := $(if $(filter miyoo,$(PLAT)),$(HH)/kit/platform/miyoo_menu.c $(HH)/kit/platform/miyoo_worker.c \
              $(HH)/kit/platform/miyoo_clock.c $(HH)/kit/platform/miyoo_sleepsave.c $(HH)/kit/platform/miyoo_remap.c,) \
              $(HH)/kit/platform/savestate.c $(HH)/kit/platform/hh_priority.c
@@ -58,18 +58,18 @@ REC_CFLAGS := $(MARCH) -O2 -g0 -fno-strict-aliasing -fwrapv -ffp-contract=off -f
               -I $(HH)/recomp -I $(GEN) -I $(GEN)/funcs $(EXTRA_CFLAGS)
 INCLUDES  := -I $(HH)/include -I $(HH)/include/ultra -I $(HH)/kit/platform -I $(HH) -I $(HH)/gfx -I $(HH)/audio -I $(GEN)
 PORT_CFLAGS := -std=gnu11 $(MARCH) $(OPT) -g -funsigned-char -fno-common -fwrapv -fno-strict-aliasing -fno-pie \
-             -ffp-contract=off -fno-math-errno -D_LANGUAGE_C -D_FINALROM -DNDEBUG -DF3DEX_GBI_2 -DPORT=1 -DDRM=1 \
+             -ffp-contract=off -fno-math-errno -D_LANGUAGE_C -D_FINALROM -DNDEBUG -DF3DEX_GBI_2 -DPORT=1 \
              -DHH_PORT_LAYER=1 -DHH_XRAM=1 -DPORT_GE_RAWCC=1 -D_GNU_SOURCE $(PLAT_DEFS) $(INCLUDES) -I $(HH)/recomp \
              $(SDL_CFLAGS) -MMD -MP -include $(HH)/include/hh_game.h -w -fmacro-prefix-map=$(abspath $(HH))/=hh/ $(EXTRA_CFLAGS)
 GFX_CFLAGS := $(subst -funsigned-char,-fsigned-char,$(subst $(OPT),-O2,$(PORT_CFLAGS)))
-LDFLAGS   := $(MARCH) -no-pie -Wl,-Map,$(BUILD_DIR)/drmario64.map
+LDFLAGS   := $(MARCH) -no-pie -Wl,-Map,$(BUILD_DIR)/kirby64.map
 LIBS      := $(SDL_LIBS) -lm -lpthread
 
 all: $(ELF)
 
 STAMP_C := $(BUILD_DIR)/build_stamp.c
 $(STAMP_C): $(REC_O) $(PORT_O) FORCE
-	$(V)printf '#include <stdint.h>\nconst uint32_t port_build_stamp = 0x%s;\nconst char port_build_version[] = "%s";\nconst char port_build_release[] = "Dr. Mario 64 %s";\n' \
+	$(V)printf '#include <stdint.h>\nconst uint32_t port_build_stamp = 0x%s;\nconst char port_build_version[] = "%s";\nconst char port_build_release[] = "Kirby 64 %s";\n' \
 	  "$$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n' | sed 's/^./8/')" "$(HH_VERSION)" "$(HH_RELEASE)" > $@
 $(STAMP_C:.c=.o): $(STAMP_C)
 	$(V)$(CC) -c $(MARCH) -o $@ $<
@@ -81,7 +81,7 @@ $(ELF): $(REC_O) $(PORT_O) $(STAMP_C:.c=.o)
 $(BUILD_DIR)/rec/%.o: $(GEN)/funcs/%.c
 	@mkdir -p $(dir $@)
 	$(V)$(CC) $(REC_CFLAGS) -c -o $@ $<
-$(BUILD_DIR)/rec/drm_functable.o: $(GEN)/drm_functable.c
+$(BUILD_DIR)/rec/k64_functable.o: $(GEN)/k64_functable.c
 	@mkdir -p $(dir $@)
 	$(V)$(CC) $(REC_CFLAGS) -c -o $@ $<
 

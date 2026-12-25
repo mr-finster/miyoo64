@@ -43,7 +43,7 @@ void hh_ctx_switch(hh_ctx *from, hh_ctx *to);
 void hh_ctx_trampoline(void);
 void hh_thread_main(void);
 
-#define HH_MAX_THREADS 16
+#define HH_MAX_THREADS 128 /* Kirby 64: its objects' coroutines are OSThreads */
 #define HH_MAX_TIMERS  16
 #define HH_MAX_EVENTS  32
 #define HH_CANARY_WORDS 64
@@ -103,7 +103,7 @@ static int g_force_advance;      /* unpaced: a thread spins on the count; move t
 
 /* Game-thread stacks live in our .bss, inside the 0x80000000-0x80FFFFFF window, so any
  * stack address the game converts to a physical one stays valid. */
-#define HH_STACK_POOL (4u << 20)
+#define HH_STACK_POOL (14u << 20)
 static u8 g_stack_pool[HH_STACK_POOL] __attribute__((aligned(4096)));
 static u32 g_stack_used;
 
@@ -198,7 +198,7 @@ static int hh_clock_trial(u64 *vdso_ns, u64 *sys_ns)
 
 static void hh_clock_pick(void)
 {
-    const char *e = getenv("DRM_CLOCK");
+    const char *e = getenv("K64_CLOCK");
     u64 v = ~0ull, s = ~0ull, tv, ts;
     int i, same = 1;
     hh_clock_mode = 0;
@@ -249,7 +249,7 @@ static void hh_sleep_ns(u64 ns)
     const u64 t0 = hh_host_ns(), until = t0 + ns;
     u64 now = t0;
     if (spin < 0) {
-        const char *e = getenv("DRM_SPINWAIT");
+        const char *e = getenv("K64_SPINWAIT");
         spin = !(e && e[0] == '0');
     }
     while (now < until) {
@@ -385,6 +385,13 @@ static void hh_check_threads(HhThread *ran)
         HhThread *f = &g_thr[i];
         if (f->state == HH_T_FREE)
             continue;
+        if ((f->t->priority != f->pri || f->t->id != f->id) && f->state == OS_STATE_STOPPED && f != ran) {
+            /* Kirby 64 clears its scene memory with the last scene's coroutines stopped in it (no osDestroyThread): on
+             * the N64 a stopped thread is only its memory, so it is gone; its slot and host stack are free again */
+            f->dead = 1;
+            f->state = HH_T_FREE;
+            continue;
+        }
         if (f->t->priority != f->pri || f->t->id != f->id)
             hh_fatal("OSThread %p (id %d) overwritten while thread %d ran: priority %08x id %08x",
                      (void *)f->t, (int)f->id, (int)ran->id, (u32)f->t->priority, (u32)f->t->id);
@@ -394,7 +401,7 @@ static void hh_check_threads(HhThread *ran)
 /* Debug bisection from game code (BK_OSCHECK=1): hhDebugCheck("label"). */
 void hhDebugCheck(const char *where)
 {
-    if (getenv("DRM_OSCHECK") != NULL && g_cur != NULL) {
+    if (getenv("K64_OSCHECK") != NULL && g_cur != NULL) {
         fprintf(stderr, "[hh_os] check %s\n", where);
         hh_check_threads(g_cur);
     }
@@ -408,6 +415,7 @@ static void hh_to_kernel(void)
     hh_ctx_switch(&self->ctx, &g_kctx);
 }
 
+uint32_t hh_rsp_poll(void);
 static void hh_rsp_main(void) __attribute__((noreturn));
 void hh_thread_main(void)
 {
@@ -437,7 +445,11 @@ static void hh_set_state(HhThread *f, int state)
  * main thread's priority run (the scheduler, the audio thread, the system threads). */
 static OSTask *g_rsp_cur SAVESTATE_EXCLUDE;
 #define HH_RSP_FLOOR 10 /* MAIN_THREAD_PRIORITY (src/thread_config.h): the game's logic and display lists */
-static int hh_parked(const HhThread *f) { return g_rsp_cur != NULL && f->t->priority <= HH_RSP_FLOOR; }
+/* Kirby 64 (0.0.3): the graphics task the game's scheduler has paused with osSpTaskYield to run an audio task, until it
+ * starts it again; and 1 = it was drawn to its end meanwhile (another graphics task needed the renderer). */
+static OSTask *g_rsp_held SAVESTATE_EXCLUDE;
+static int g_rsp_held_done SAVESTATE_EXCLUDE;
+static int hh_parked(const HhThread *f) { return (g_rsp_cur != NULL || g_rsp_held != NULL) && f->t->priority <= HH_RSP_FLOOR; }
 
 /* Highest-priority runnable thread, FIFO among equals. */
 static HhThread *hh_best_runnable(void)
@@ -532,7 +544,7 @@ static void hh_check_threads(HhThread *ran);
 static void hh_checkpoint(void)
 {
     if (g_oscheck < 0)
-        g_oscheck = getenv("DRM_OSCHECK") != NULL;
+        g_oscheck = getenv("K64_OSCHECK") != NULL;
     if (g_oscheck && g_cur != NULL)
         hh_check_threads(g_cur);
     if (g_cur == NULL || g_intmask != OS_IM_ALL || !hh_event_due())
@@ -689,9 +701,9 @@ uint32_t hh_rsp_yields SAVESTATE_EXCLUDE;          /* running total (PERF) */
 static int hh_rsp_enabled(void)
 {
     if (g_rsp_yield < 0) {
-        const char *e = getenv("DRM_RSPYIELD");
+        const char *e = getenv("K64_RSPYIELD");
         const int ms = e && e[0] ? atoi(e) : 2; /* ALPHA10: 2 (was 50, BK's): see hh_rsp_first */
-        g_rsp_yield = ms > 0 && g_paced;
+        g_rsp_yield = ms > 0;
         g_rsp_after_ns = (u64)(ms > 0 ? ms : 0) * 1000000ull;
         if (g_rsp_yield) {
             void *m = mmap(NULL, HH_RSP_STACK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -707,14 +719,14 @@ static int hh_rsp_enabled(void)
             }
         }
     }
-    return g_rsp_yield;
+    return g_rsp_yield && g_paced;
 }
 
 static int hh_rsp_first(void)
 {
     static int on SAVESTATE_EXCLUDE = -1;
     if (on < 0) {
-        const char *e = getenv("DRM_RSPFIRST");
+        const char *e = getenv("K64_RSPFIRST");
         on = e && e[0] == '1';
     }
     return on;
@@ -723,8 +735,12 @@ static int hh_rsp_first(void)
 /* The coroutine: run the task in flight, report it done, wait for the next. */
 static void hh_rsp_main(void)
 {
+    const char *slow = getenv("K64_SLOWDRAW"); /* tests: every frame takes at least this many ms to draw */
+    const u64 slow_ns = slow != NULL ? (u64)atoi(slow) * 1000000ull : 0;
     for (;;) {
         hh_plat_rsp_task(g_rsp_cur);
+        while (slow_ns != 0 && hh_host_ns() - g_rsp_t0 < slow_ns + (u64)hh_rsp_away_us * 1000u)
+            (void)hh_rsp_poll();
         g_rsp_done = 1;
         hh_ctx_switch(&g_rsp_ctx, &g_kctx);
     }
@@ -778,6 +794,15 @@ static void hh_kernel_service(void)
             g_rsp_task = NULL;
             g_where = task->t.type == M_GFXTASK ? HH_WHERE_DRAW : HH_WHERE_AUDIO;
             if (task->t.type == M_GFXTASK && hh_rsp_enabled()) {
+                if (g_rsp_held != NULL && !g_rsp_held_done) { /* one renderer: the paused frame is finished first */
+                    while (!g_rsp_done) {
+                        g_rsp_in = 1;
+                        hh_ctx_switch(&g_kctx, &g_rsp_ctx);
+                        g_rsp_in = 0;
+                    }
+                    g_rsp_done = 0;
+                    g_rsp_held_done = 1;
+                }
                 g_rsp_cur = task;
                 g_rsp_t0 = hh_host_ns();
                 g_rsp_left = 0;
@@ -786,7 +811,7 @@ static void hh_kernel_service(void)
                  * runnable, as the N64's CPU runs on beside the RSP: the audio thread queues its next frame first.
                  * Run at once (ALPHA9), the frame held the host until the next retrace was due and the scheduler
                  * found no audio task at it: one audio frame per drawn frame, about 2/3 of the sound on the Mini
-                 * ("aud dry" climbing). DRM_RSPFIRST=1: run at once, as before. */
+                 * ("aud dry" climbing). K64_RSPFIRST=1: run at once, as before. */
                 if (hh_rsp_first())
                     hh_rsp_run();
                 continue;
@@ -799,8 +824,8 @@ static void hh_kernel_service(void)
         }
         if (!g_paced) {
             extern unsigned int hh_vicount;
-            static long pace_from SAVESTATE_EXCLUDE = -2; /* DRM_PACE_FROM=<vi> (tests, with DRM_NOPACE=1): real time from there */
-            if (pace_from == -2) { const char *e = getenv("DRM_PACE_FROM"); pace_from = e ? atol(e) : -1; }
+            static long pace_from SAVESTATE_EXCLUDE = -2; /* K64_PACE_FROM=<vi> (tests, with K64_NOPACE=1): real time from there */
+            if (pace_from == -2) { const char *e = getenv("K64_PACE_FROM"); pace_from = e ? atol(e) : -1; }
             if (pace_from >= 0 && (long)hh_vicount >= pace_from) {
                 pace_from = -1;
                 g_paced = 1;
@@ -849,7 +874,7 @@ int hh_uncap(void)
 {
     static int on SAVESTATE_EXCLUDE = -1;
     if (on < 0) {
-        const char *e = getenv("DRM_UNCAP");
+        const char *e = getenv("K64_UNCAP");
         on = !(e && e[0] == '0');
         fprintf(stderr, "uncap: %s (debug.cfg uncap=0: frames start at retraces, as on the N64)\n", on ? "on" : "off");
     }
@@ -867,7 +892,7 @@ double hh_os_real_retraces(void)
 void hh_os_init(int paced)
 {
     g_paced = paced;
-    hh_os_trace = getenv("DRM_OSTRACE") != NULL;
+    hh_os_trace = getenv("K64_OSTRACE") != NULL;
     g_real_base_ns = hh_host_ns();
 }
 
@@ -915,7 +940,7 @@ void hh_os_run(void)
     for (;;) {
         HhThread *f;
         g_turns++;
-        if (hh_frame_boundary && hh_frame_hook != NULL && g_rsp_cur == NULL) { /* not with a frame half drawn */
+        if (hh_frame_boundary && hh_frame_hook != NULL && g_rsp_cur == NULL && g_rsp_held == NULL) { /* not with a frame half drawn */
             hh_frame_boundary = 0;
             g_where = HH_WHERE_CHECK;
             hh_acct(HH_ACCT_SERVICE);
@@ -979,8 +1004,21 @@ void hh_os_sleep_until(u64 count)
  * N64 an interrupt lets the other thread in; here the waiter sleeps to the next event. */
 void hhSpinWait(void)
 {
-    if (g_cur != NULL)
-        hh_os_sleep_until(hh_next_event_time());
+    if (g_cur != NULL) { /* an event due now goes first (another sleeper's): never return without a turn of the kernel */
+        const u64 at = hh_next_event_time();
+        hh_os_sleep_until(at > g_vnow ? at : g_vnow + 1);
+    }
+}
+
+/* A branch to itself (the idle thread's end): the thread never runs again; interrupts wake the others. */
+void hhPauseForever(void)
+{
+    for (;;) {
+        g_cur->wake_at = 0;
+        g_cur->wait_q = NULL;
+        hh_set_state(g_cur, OS_STATE_WAITING);
+        hh_to_kernel();
+    }
 }
 
 /* waitForNextFrame (PORT): sleep until the count register reads 'count' (wrap-safe). */
@@ -1011,16 +1049,27 @@ void hh_os_create_thread(OSThread *t, OSId id, u32 entry, u32 arg, u32 sp, OSPri
     /* the host side of the thread (the recompiled code's C frames) gets a stack from the pool; its MIPS sp is the
      * game's */
     if (f == NULL) {
-        for (i = 0; i < HH_MAX_THREADS && g_thr[i].state != HH_T_FREE; i++)
-            ;
+        /* the game's own threads (ids below 100) call deepest; a coroutine (id 10000000 on) needs little */
+        const u32 want = id < 100 ? (512u << 10) : (64u << 10);
+        for (i = 0; i < HH_MAX_THREADS; i++) { /* a slot given back, with its stack */
+            HhThread *o = &g_thr[i];
+            if (o != g_cur && o->stack != NULL && o->stack_size == want &&
+                (o->state == HH_T_FREE || (o->dead && o->state == OS_STATE_STOPPED)))
+                break;
+        }
+        if (i == HH_MAX_THREADS)
+            for (i = 0; i < HH_MAX_THREADS && (g_thr[i].state != HH_T_FREE || g_thr[i].stack != NULL); i++)
+                ;
         if (i == HH_MAX_THREADS)
             hh_fatal("too many threads");
         f = &g_thr[i];
-        f->stack_size = (id == 3) ? (512u << 10) : (192u << 10); /* the game thread (id 3) calls deepest */
-        if (g_stack_used + f->stack_size > HH_STACK_POOL)
-            hh_fatal("thread stack pool exhausted");
-        f->stack = g_stack_pool + g_stack_used;
-        g_stack_used += f->stack_size;
+        if (f->stack == NULL) {
+            f->stack_size = want;
+            if (g_stack_used + f->stack_size > HH_STACK_POOL)
+                hh_fatal("thread stack pool exhausted");
+            f->stack = g_stack_pool + g_stack_used;
+            g_stack_used += f->stack_size;
+        }
         for (i = 0; i < HH_CANARY_WORDS; i++)
             ((u32 *)f->stack)[i] = HH_CANARY;
     }
@@ -1206,6 +1255,17 @@ void osSpTaskStartGo(OSTask *task)
 {
     if (g_rsp_task != NULL || g_rsp_cur != NULL)
         hh_fatal("RSP task started while another is pending%s", g_rsp_cur != NULL ? " (a graphics task in flight)" : "");
+    if (task == g_rsp_held) { /* a paused frame goes on where it stopped */
+        g_rsp_held = NULL;
+        if (g_rsp_held_done) {
+            g_rsp_held_done = 0;
+            hh_os_post_event(OS_EVENT_SP);
+            hh_os_post_event(OS_EVENT_DP);
+        } else {
+            g_rsp_cur = task;
+        }
+        return;
+    }
     g_rsp_task = task;
     if (g_cur != NULL) {
         g_interrupted = g_cur;
@@ -1213,8 +1273,26 @@ void osSpTaskStartGo(OSTask *task)
     }
 }
 
-void osSpTaskYield(void) {}
-OSYieldResult osSpTaskYielded(OSTask *task) { (void)task; return 0; }
+/* Kirby 64 (0.0.3): the game's scheduler asks a frame being drawn to step aside when the audio thread hands it a task,
+ * and starts the audio task at the SP's answer. With no answer before the frame's end the sound got one audio task a
+ * drawn frame: enough at 30 fps, two thirds of it in the cutscenes, which aim at 60 and draw 40 on the Mini (the
+ * user's log: "aud dry 9", the sound in bursts). The frame is paused where hh_rsp_poll left it, the main thread stays
+ * parked, and osSpTaskStartGo on the same task resumes it: the same pixels. K64_SPYIELD=0: no answer, as before. */
+void osSpTaskYield(void)
+{
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) {
+        const char *e = getenv("K64_SPYIELD");
+        on = !(e && e[0] == '0');
+    }
+    if (!on || g_rsp_cur == NULL || g_rsp_held != NULL)
+        return;
+    g_rsp_held = g_rsp_cur;
+    g_rsp_cur = NULL;
+    g_rsp_held_done = 0;
+    hh_os_post_event(OS_EVENT_SP);
+}
+OSYieldResult osSpTaskYielded(OSTask *task) { return g_rsp_held != NULL && task == g_rsp_held ? 1 : 0; }
 
 /* ------------------------------------------------------------------------------------ */
 /* libultra: time                                                                       */

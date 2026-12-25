@@ -202,9 +202,9 @@ SDL_Surface *gfx_miyoo_open_panel(void) {
        * (blit_stage_to_screen); a Mini's 640x480 keeps the exact 2x. BK_FLIPFILL=0: 640x480 as before (the OS
        * shows it with a border). */
         int mw = 0, mh = 0;
-        const char *e = getenv("DRM_FLIPFILL");
+        const char *e = getenv("K64_FLIPFILL");
         const int fill = !(e && e[0] == '0');
-        const char *m = getenv("DRM_MIYOO_MODE");
+        const char *m = getenv("K64_MIYOO_MODE");
         if (m && sscanf(m, "%dx%d", &mw, &mh) != 2) mw = mh = 0;
         if (!mw) {
             const int fd = open("/dev/fb0", O_RDONLY);
@@ -235,9 +235,9 @@ static void gfx_sdl12_init(const char *game_name, bool start_in_fullscreen) {
     SDL_Init(SDL_INIT_VIDEO);
     { /* debug.cfg bilinear=0 / magbilin=0 (-> OOT_*): the desktop backend's A/B switches */
         extern int gfx_soft_bilinear, gfx_soft_magbilin;
-        const char *b = getenv("DRM_BILINEAR");
+        const char *b = getenv("K64_BILINEAR");
         if (b && b[0]) gfx_soft_bilinear = (b[0] == '1');
-        b = getenv("DRM_MAGBILIN");
+        b = getenv("K64_MAGBILIN");
         if (b && b[0]) gfx_soft_magbilin = (b[0] == '1');
     }
     SDL_ShowCursor(SDL_DISABLE);
@@ -252,7 +252,7 @@ static void gfx_sdl12_init(const char *game_name, bool start_in_fullscreen) {
        * a track that can't hold 30 at native. MK64_DYNRES overrides for tests:
        * =1 forces dynamic, =0 forces full; unset uses the saved setting
        * (loaded by handheld_menu_init -> gfx_sdl12_set_res_dynamic). */
-        const char *e = getenv("DRM_DYNRES");
+        const char *e = getenv("K64_DYNRES");
         if (e) { sResEnabled = (e[0] != '0'); sResEnvForced = 1; }
         else   sResEnabled = 0; /* saved setting applied at menu init */
     }
@@ -260,7 +260,7 @@ static void gfx_sdl12_init(const char *game_name, bool start_in_fullscreen) {
     { /* 3D internal resolution in percent (BK_INTRES, debug.cfg, a developer knob for A/B):
        * 100 unless set. The user's call for every port (2026-09-24): no 3D options, the 3D at
        * 100% with SMOOTH, and the M3 gate read there. */
-        const char *e = getenv("DRM_INTRES");
+        const char *e = getenv("K64_INTRES");
         gfx_sdl12_set_res_pct(e && atoi(e) > 0 ? atoi(e) : 100);
     }
     atexit(fb_unpan);
@@ -281,7 +281,7 @@ static void gfx_sdl12_init(const char *game_name, bool start_in_fullscreen) {
     if (!sPresentThread) fprintf(stderr, "gfx_sdl12: present thread failed: %s\n", SDL_GetError());
     handheld_menu_init(sScreen);
     { /* Headless menu-layout check: render every zone to PPM and exit. */
-        const char *td = getenv("DRM_MENU_TEST");
+        const char *td = getenv("K64_MENU_TEST");
         if (td && td[0]) { handheld_menu_test_dump(td); exit(0); }
     }
 }
@@ -491,7 +491,7 @@ static void argb_row_to_565(uint16_t *dst, const uint32_t *src, int n) {
 static const uint8_t kBayer4[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
 static int sDither SAVESTATE_EXCLUDE = -1;
 static inline int dither_on(void) {
-    if (sDither < 0) { const char *e = getenv("DRM_DITHER"); sDither = !(e && e[0] == '0'); }
+    if (sDither < 0) { const char *e = getenv("K64_DITHER"); sDither = !(e && e[0] == '0'); }
     return sDither;
 }
 static inline uint16_t px565_dither(uint32_t s, int x, int y) {
@@ -540,7 +540,7 @@ static void argb_row_to_565_d(uint16_t *dst, const uint32_t *src, int n, int y) 
  * miyoo_menu.c turns its screens the same way. */
 static int sRotate SAVESTATE_EXCLUDE = -1;
 int gfx_miyoo_rotate(void) {
-    if (sRotate < 0) { const char *e = getenv("DRM_ROTATE"); sRotate = !(e && e[0] == '0'); }
+    if (sRotate < 0) { const char *e = getenv("K64_ROTATE"); sRotate = !(e && e[0] == '0'); }
     return sRotate;
 }
 static SDL_Surface *sStageSurf SAVESTATE_EXCLUDE; /* sStage32 as a surface: the notification is drawn on it */
@@ -565,7 +565,7 @@ void gfx_miyoo_present_fence(void) {
 static void panel_dump(void) {
     static const char *dir SAVESTATE_EXCLUDE;
     static int every SAVESTATE_EXCLUDE = -1, n SAVESTATE_EXCLUDE;
-    if (every < 0) { dir = getenv("DRM_PANELDUMP"); const char *e = getenv("DRM_PANELDUMP_EVERY"); every = e && atoi(e) > 0 ? atoi(e) : 50; }
+    if (every < 0) { dir = getenv("K64_PANELDUMP"); const char *e = getenv("K64_PANELDUMP_EVERY"); every = e && atoi(e) > 0 ? atoi(e) : 50; }
     if (!dir || !dir[0] || sScreen->format->BitsPerPixel != 32) return;
     if (n++ % every) return;
     char path[512];
@@ -647,34 +647,36 @@ static void fill_frame(uint8_t *pix, int pitch, int W, int H, int rot, const uin
     }
 }
 
-/* PW64 (ALPHA9, the owner's first device run: "not full screen"): the game draws a 300x214 picture inside the 320x240
- * frame buffer (x 10..309, y 8..221) and leaves the
- * rest black for the TV's overscan to hide. On the panel that showed as a black frame around the picture. The picture
- * is now cropped to that area and scaled to the whole panel (nearest, precomputed maps; about 2.1x across, 2.2x down:
- * the TV's own slight stretch). DRM_FILL=0: the exact 2x of the whole frame (borders shown) as before. */
+/* Kirby 64 draws a 300x220 picture inside the 320x240 frame buffer (x 10..309, y 10..229) and leaves the rest black for
+ * the TV's overscan to hide. On the panel that shows as a black frame, so the picture is cropped to that area and scaled
+ * to the whole panel, whatever its size (nearest, precomputed maps). K64_FILL=0: the whole frame, borders shown. */
 static int pw64_fill_on(void) {
     static int on SAVESTATE_EXCLUDE = -1;
-    if (on < 0) { const char *e = getenv("DRM_FILL"); on = e && e[0] == '1'; } /* Dr. Mario fills the 320x240 frame: off */
+    if (on < 0) { const char *e = getenv("K64_FILL"); on = !(e && e[0] == '0'); }
     return on;
 }
 static void crop_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint32_t *stage, int sw, int sh) {
     static int mapW SAVESTATE_EXCLUDE, mapH SAVESTATE_EXCLUDE, mapSw SAVESTATE_EXCLUDE, mapSh SAVESTATE_EXCLUDE;
     static uint16_t xmap[1280] SAVESTATE_EXCLUDE, ymap[960] SAVESTATE_EXCLUDE;
+    static uint32_t row[1280] SAVESTATE_EXCLUDE;
     if (W > 1280 || H > 960) return;
     if (mapW != W || mapH != H || mapSw != sw || mapSh != sh) {
         /* the crop, in the staged frame's own scale (320x240 -> as given) */
-        const int cx = 10 * sw / 320, cw = 300 * sw / 320, cy = 8 * sh / 240, ch = 214 * sh / 240;
+        const int cx = 10 * sw / 320, cw = 300 * sw / 320, cy = 10 * sh / 240, ch = 220 * sh / 240;
         for (int x = 0; x < W; x++) { int v = cx + (x * cw + cw / 2) / W; xmap[x] = (uint16_t)(v < sw ? v : sw - 1); }
         for (int y = 0; y < H; y++) { int v = cy + (y * ch + ch / 2) / H; ymap[y] = (uint16_t)(v < sh ? v : sh - 1); }
         mapW = W; mapH = H; mapSw = sw; mapSh = sh;
-        fprintf(stderr, "gfx_sdl12: the %dx%d picture at (%d,%d) of the %dx%d frame fills the %dx%d panel (DRM_FILL=0: off)\n",
+        fprintf(stderr, "gfx_sdl12: the %dx%d picture at (%d,%d) of the %dx%d frame fills the %dx%d panel (K64_FILL=0: off)\n",
                 cw, ch, cx, cy, sw, sh, W, H);
     }
     for (int y = 0; y < H; y++) {
         uint32_t *dst = (uint32_t *)(pix + (rot ? H - 1 - y : y) * pitch);
         const uint32_t *src = stage + ymap[y] * sw;
-        if (rot) { for (int x = 0; x < W; x++) dst[W - 1 - x] = src[xmap[x]] | 0xFF000000u; }
-        else     { for (int x = 0; x < W; x++) dst[x] = src[xmap[x]] | 0xFF000000u; }
+        if (y == 0 || ymap[y] != ymap[y - 1]) { /* each source row once, in cached memory; the panel's is only written */
+            if (rot) { for (int x = 0; x < W; x++) row[W - 1 - x] = src[xmap[x]] | 0xFF000000u; }
+            else     { for (int x = 0; x < W; x++) row[x] = src[xmap[x]] | 0xFF000000u; }
+        }
+        memcpy(dst, row, (size_t)W * 4);
     }
 }
 
@@ -695,7 +697,7 @@ static void blit_stage_to_screen(void) {
     const SDL_PixelFormat *f = sScreen->format;
     if (f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0 && pw64_fill_on() && sw >= 320 && sh >= 240) {
         crop_fill(pix, pitch, sScreen->w, sScreen->h, rot, stage, sw, sh);
-        if (sPresSrc && sScreen->w == SCREEN_W && sScreen->h == SCREEN_H) miyoo_menu_overlay_turned(sScreen, rot);
+        if (sPresSrc) miyoo_menu_overlay_turned(sScreen, rot);
     } else if (f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0 && sw * 2 == SCREEN_W && sh * 2 == SCREEN_H &&
         sScreen->w == SCREEN_W && sScreen->h == SCREEN_H) {
         for (int y = 0; y < sh; y++) {
@@ -736,7 +738,7 @@ static void blit_stage_to_screen(void) {
 int gfx_miyoo_backdrop_size(int *w, int *h) {
     if (!sScreen || sStageW <= 0 || sStageH <= 0) return 0;
     const SDL_PixelFormat *f = sScreen->format;
-    if (!(f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0) || (sScreen->w == SCREEN_W && sScreen->h == SCREEN_H))
+    if (!(f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0) || (!pw64_fill_on() && sScreen->w == SCREEN_W && sScreen->h == SCREEN_H))
         return 0;
     *w = sScreen->w; *h = sScreen->h;
     return 1;
@@ -744,7 +746,7 @@ int gfx_miyoo_backdrop_size(int *w, int *h) {
 int gfx_miyoo_backdrop(uint32_t *dst, int w, int h, int pitch) {
     int pw, ph;
     if (!dst || !gfx_miyoo_backdrop_size(&pw, &ph) || w != pw || h != ph || w > 1280 || h > 960) return 0;
-    fill_frame((uint8_t *)dst, pitch, w, h, 0, sPresSrc ? sPresSrc : sStage32, sStageW, sStageH);
+    (pw64_fill_on() && sStageW >= 320 && sStageH >= 240 ? crop_fill : fill_frame)((uint8_t *)dst, pitch, w, h, 0, sPresSrc ? sPresSrc : sStage32, sStageW, sStageH);
     return 1;
 }
 
@@ -792,7 +794,7 @@ static void present(void) {
         if (rh > BASE_H) rh = BASE_H;
         if (sPresCopy < 0) {
             const SDL_PixelFormat *f = sScreen->format;
-            const char *e = getenv("DRM_PRESCOPY");
+            const char *e = getenv("K64_PRESCOPY");
             sPresCopy = (e && e[0] == '1') || !(f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0) ||
                         sScreen->w != SCREEN_W || sScreen->h != SCREEN_H; /* a larger panel scales the copy */
         }
@@ -855,7 +857,7 @@ static void gfx_sdl12_swap_buffers_begin(void) {
 #if defined(MIYOO)
     { /* BK_NOTICE_AT=<frame> (tests): a SAVED SLOT 1 notice from that presented frame on (the panel dumps' overlay) */
         static long at SAVESTATE_EXCLUDE = -2, n SAVESTATE_EXCLUDE;
-        if (at == -2) { const char *e = getenv("DRM_NOTICE_AT"); at = e && e[0] ? atol(e) : -1; }
+        if (at == -2) { const char *e = getenv("K64_NOTICE_AT"); at = e && e[0] ? atol(e) : -1; }
         if (at >= 0 && n++ == at) handheld_menu_notify("SAVED SLOT 1");
     }
 #endif
@@ -868,8 +870,8 @@ static void gfx_sdl12_swap_buffers_begin(void) {
         extern void gfx_soft_dump_ppm(const char *path);
         static const char *sDumpDir SAVESTATE_EXCLUDE; static long sEvery SAVESTATE_EXCLUDE = -1; static long sFrame SAVESTATE_EXCLUDE;
         if (sEvery < 0) {
-            sDumpDir = getenv("DRM_DUMP");
-            const char *e = getenv("DRM_DUMP_EVERY");
+            sDumpDir = getenv("K64_DUMP");
+            const char *e = getenv("K64_DUMP_EVERY");
             sEvery = e ? atol(e) : 60;
             if (sEvery <= 0) sEvery = 60;
         }

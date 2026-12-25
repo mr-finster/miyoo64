@@ -117,7 +117,7 @@ extern int gfx_miyoo_backdrop(uint32_t *dst, int w, int h, int pitch);
  * the game showed it there, the whole panel (gfx_miyoo_backdrop), the menu drawn at its centre. */
 static void snapshot_game_frame(void) {
     int w = 0, h = 0;
-    if (gfx_miyoo_backdrop_size(&w, &h) && (w != SCREEN_W || h != SCREEN_H) && menu_size(w, h) &&
+    if (gfx_miyoo_backdrop_size(&w, &h) && menu_size(w, h) &&
         gfx_miyoo_backdrop((uint32_t *)sBackup->pixels, w, h, sBackup->pitch)) {
         for (int y = 0; y < h; y++) {
             uint32_t *d = (uint32_t *)((uint8_t *)sBackup->pixels + y * sBackup->pitch);
@@ -156,7 +156,7 @@ static void compose_menu(int cur, int confirm) {
     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
     const int pw = 420, ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2; /* centred (640x480 or the panel) */
     panel(sDraw, px, py, pw, ph);
-    text_centered(sDraw, py + 34, 3, "DR. MARIO 64", C_TEXT);
+    text_centered(sDraw, py + 34, 3, "KIRBY 64", C_TEXT);
     fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
     for (int i = 0; i < I_COUNT; i++) {
         const int cy = py + 100 + i * 44;
@@ -241,7 +241,7 @@ void miyoo_menu_overlay(SDL_Surface *screen) {
     memcpy(msg, sNotice, sizeof(msg));
     msg[sizeof(msg) - 1] = 0;
     /* sized for the 640x480 screen: at 320x240 (the game's picture, doubled later) all halved */
-    const int k = screen->w >= 640 ? 2 : 1, m = 4 * k, w = text_w(msg, k) + 8 * k, h = 14 * k, bpp = screen->format->BytesPerPixel;
+    const int k = screen->w >= 640 ? 2 : 1, m = 14 * k /* inside the picture: its 10-pixel border is cropped */, w = text_w(msg, k) + 8 * k, h = 14 * k, bpp = screen->format->BytesPerPixel;
     for (int y = m; y < m + h && y < screen->h; y++) /* a black box, written directly: the surface may be locked */
         memset((uint8_t *)screen->pixels + y * screen->pitch + m * bpp, 0, (size_t)((w < screen->w - m ? w : screen->w - m) * bpp));
     text_at(screen, m + 4 * k, m + 3 * k, k, msg, C_TEXT);
@@ -398,7 +398,7 @@ int handheld_menu_resume_prompt(void) {
         if (dirty) {
             const int oy = (sDraw->h - SCREEN_H) / 2; /* 0; the panel's size after a menu on a Mini v4 / Flip */
             SDL_FillRect(sDraw, NULL, SDL_MapRGB(sDraw->format, 0, 0, 0));
-            text_centered(sDraw, oy + 120, 4, "DR. MARIO 64", C_TEXT);
+            text_centered(sDraw, oy + 120, 4, "KIRBY 64", C_TEXT);
             for (int i = 0; i < 2; i++) text_centered(sDraw, oy + 240 + i * 60, 3, OPT[i], i == opt ? C_SEL : C_DIM);
             if (confirm) text_centered(sDraw, oy + 400, 2, "ARE YOU SURE? (A)", C_SEL);
             show(screen);

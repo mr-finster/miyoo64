@@ -53,8 +53,8 @@ static void sprof_handler(int sig, siginfo_t *si, void *ctx)
 
 void hh_sprof_start(void)
 {
-    const char *path = getenv("DRM_SPROF");
-    const char *us = getenv("DRM_SPROF_US");
+    const char *path = getenv("K64_SPROF");
+    const char *us = getenv("K64_SPROF_US");
     long period = us ? atol(us) : 500;
     struct sigaction sa;
     struct sigevent sev;
@@ -87,8 +87,8 @@ void hh_sprof_start(void)
 
 void hh_sprof_stop(void)
 {
-    const char *path = getenv("DRM_SPROF");
-    const char *tag = getenv("DRM_BENCH_CHILD");
+    const char *path = getenv("K64_SPROF");
+    const char *tag = getenv("K64_BENCH_CHILD");
     FILE *f, *m;
     uint32_t n;
     char line[512];

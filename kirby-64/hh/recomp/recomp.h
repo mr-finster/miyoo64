@@ -472,7 +472,7 @@ typedef void (recomp_func_ext_t)(uint8_t* rdram, recomp_context* ctx, uintptr_t 
 
 recomp_func_t* get_function(int32_t vram);
 
-/* hh: a function trace (a generator run with DRM_TRACE=1): every entry and return, in a VI window (hh_recomp.c) */
+/* hh: a function trace (a generator run with K64_TRACE=1): every entry and return, in a VI window (hh_recomp.c) */
 void hh_trace_entry(const char* name, recomp_context* ctx);
 void hh_trace_return(const char* name, recomp_context* ctx);
 #define TRACE_ENTRY() hh_trace_entry(__func__, ctx);
