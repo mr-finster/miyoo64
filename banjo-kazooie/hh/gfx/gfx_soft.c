@@ -230,8 +230,9 @@ static int sTrilin SAVESTATE_EXCLUDE;
 static int sPShade SAVESTATE_EXCLUDE = -1;
 /* Quest 64, Mario Party 3 and Mega Man 64 keep the RDP's rule: with the fog in the shade's alpha, a large ground
  * triangle's fog is the game's look (Quest 64's sea is fogged to one blue on the N64; perspective-correct it stayed
- * dark to the horizon). Banjo-Kazooie too: its ground is coloured by its corners, and stepped on screen it is the
- * N64's; perspective-correct, the stones of Mumbo's Mountain were darker than there over half the picture. BK_PSHADE=1: as before. */
+ * dark to the horizon). Banjo-Kazooie too: its ground is lit and coloured by its corners alone, and with the clipper at
+ * the N64's edges (gfx_pc.c, BK_CLIPONE) stepped on screen it is the N64's; perspective-correct, the stones of Mumbo's
+ * Mountain were darker than there over half the picture. BK_PSHADE=1: as before. */
 #define PSHADE_DEFAULT 0
 #if defined(Q64) || defined(MP3) || defined(MM64)
 /* A draw without G_TL_LOD reads its one texture at every distance on the N64. The port's own smaller levels blur
@@ -7073,9 +7074,15 @@ static uint8_t sDefId SAVESTATE_EXCLUDE;        /* DEF_OP_MARK / DEF_OP_RESOLVE:
 int gfx_soft_defer SAVESTATE_EXCLUDE = -1;      /* BK_DEFER=0: draw every batch at once (A/B) */
 uint32_t gfx_soft_defer_px SAVESTATE_EXCLUDE;   /* sky pixels a resolve drew (tests) */
 /* Where the world covers little of the sky (the Cradle: nearly all of it shows) deferring only
- * costs: a frame whose resolves drew over 3/4 of the pixels it marked turns deferral off for the
- * next DEF_REST frames, then it is tried again. Either way every pixel is the same. */
+ * costs: a frame whose resolves drew over half of the pixels it marked turns deferral off for the
+ * next DEF_REST frames, then it is tried again. Either way every pixel is the same. Half: with 3/4 (BK_DEFFRAC=6, in
+ * eighths) the skies of Treasure Trove Cove were kept and drawn after all, 3 % of a picture. */
 #define DEF_REST 8
+static uint32_t def_frac(void) {
+    static int f SAVESTATE_EXCLUDE = -1;
+    if (f < 0) { const char *e = getenv(HH_ENV("DEFFRAC")); f = e ? atoi(e) : 4; }
+    return (uint32_t)f;
+}
 static RTL uint32_t sDefMarkPx RTX, sDefDrawPx RTX; /* this frame */
 static RTL int sDefRest RTX;
 
@@ -8850,7 +8857,7 @@ static void fill_edge_strip(void) {
 static void gfx_soft_end_frame(void) { PEND_FLUSH();
     def_resolve_all();
     if (sDefRest > 0) sDefRest--;
-    else if (sDefMarkPx && sDefDrawPx * 4u > sDefMarkPx * 3u) sDefRest = DEF_REST;
+    else if (sDefMarkPx && sDefDrawPx * 8u > sDefMarkPx * def_frac()) sDefRest = DEF_REST;
     sDefMarkPx = sDefDrawPx = 0;
     if (sSkyPass) gfx_scegu_set_sky_pass(false);
     sFpModel = false; /* a tag pair cut short never leaks into the next frame */
