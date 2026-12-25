@@ -6496,6 +6496,9 @@ void gfx_savestate_fixup(void) {
     extern void hh_os_state_loaded(void) __attribute__((weak));
     extern void gfx_soft_state_loaded(void) __attribute__((weak));
     if (gfx_soft_state_loaded != NULL) gfx_soft_state_loaded(); /* the renderer's state, from its copy in the save state */
+#if defined(PW64)
+    { extern void gfx_soft_keep_forget(void); gfx_soft_keep_forget(); }
+#endif
     gfx_texture_cache_reset(false);
     gfx_overlay_state_dirty();
     if (hh_os_state_loaded != NULL) hh_os_state_loaded(); /* GoldenEye: the game clock against the host's */

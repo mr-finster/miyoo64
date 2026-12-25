@@ -8785,7 +8785,38 @@ static int gfx_soft_keepfb(void) {
  * the scene but not over last frame's text and HUD (menu text ghosting). */
 static uint32_t *sKeep SAVESTATE_EXCLUDE;
 static int sKeepW SAVESTATE_EXCLUDE, sKeepH SAVESTATE_EXCLUDE, sKeepTaken SAVESTATE_EXCLUDE, sKeepValid SAVESTATE_EXCLUDE;
+/* PW64_KEEPTWO (default 1): the buffer as the N64 has it instead: the game swaps two and clears neither, so a frame is
+ * drawn over the whole picture, 2D layer and all, of the frame before the last. What it draws once and then only fades
+ * needs it: the title went dark without its pilots and menu, and never to black. =0: the last frame's 3D image. */
+static uint32_t *sKeepTwo[2] SAVESTATE_EXCLUDE;
+static int sKeepTwoW SAVESTATE_EXCLUDE, sKeepTwoH SAVESTATE_EXCLUDE, sKeepTwoN SAVESTATE_EXCLUDE;
+static int gfx_soft_keeptwo(void) {
+    static int k = -1;
+    if (k < 0) { const char *e = getenv(HH_ENV("KEEPTWO")); k = !(e && e[0] == '0'); }
+    return k;
+}
+static bool keep_two_start(void) { /* the native target <- the frame before the last */
+    if (!gfx_soft_keeptwo()) return false;
+    if (sKeepTwoW != sNatW || sKeepTwoH != sNatH || !sKeepTwo[0] || !sKeepTwo[1]) {
+        for (int i = 0; i < 2; i++) { free(sKeepTwo[i]); sKeepTwo[i] = calloc((size_t)sNatW * sNatH, 4); }
+        if (!sKeepTwo[0] || !sKeepTwo[1]) { sKeepTwoW = 0; return false; }
+        sKeepTwoW = sNatW; sKeepTwoH = sNatH;
+    }
+    memcpy(sNatFB, sKeepTwo[sKeepTwoN & 1], (size_t)sNatW * sNatH * 4);
+    /* the scenes start half way down the first line: the N64 mixes them into it by their coverage, and what a screen
+     * before left there goes in half a second. A line half covered is not drawn here, so it starts black. */
+    memset(sNatFB, 0, (size_t)sNatW * 4);
+    return true;
+}
+static void keep_two_end(void) {
+    if (gfx_soft_keepfb() && gfx_soft_keeptwo() && sNatFB && sKeepTwoW == sNatW && sKeepTwoH == sNatH && sKeepTwo[0] && sKeepTwo[1])
+        memcpy(sKeepTwo[sKeepTwoN++ & 1], sNatFB, (size_t)sNatW * sNatH * 4);
+}
+void gfx_soft_keep_forget(void) { /* a save state was loaded: the pictures kept are of another place */
+    for (int i = 0; i < 2; i++) if (sKeepTwo[i]) memset(sKeepTwo[i], 0, (size_t)sKeepTwoW * sKeepTwoH * 4);
+}
 static void keep_snapshot(void) {
+    if (gfx_soft_keeptwo()) return;
     if (sKeepTaken || !gfx_soft_keepfb() || !sNatFB) return;
     if (!sKeep || sKeepW != sNatW || sKeepH != sNatH) {
         free(sKeep);
@@ -8846,7 +8877,8 @@ static void gfx_soft_start_frame(void) {
     /* Pilotwings 64 never clears the colour buffer: its sky blends a cloud layer over what the buffer held (the N64's
      * frame two swaps back), converging to the sky colour. The last frame stands in for it (PW64_KEEPFB=0: cleared). */
     if (gfx_soft_keepfb() && sNatFB) {
-        if (sKeepValid && sKeep && sKeepW == sNatW && sKeepH == sNatH) memcpy(sNatFB, sKeep, (size_t)sNatW * sNatH * 4);
+        if (keep_two_start()) {}
+        else if (sKeepValid && sKeep && sKeepW == sNatW && sKeepH == sNatH) memcpy(sNatFB, sKeep, (size_t)sNatW * sNatH * 4);
         sKeepTaken = 0;
         sNatStale = false;
     } else
@@ -8924,6 +8956,9 @@ static void gfx_soft_end_frame(void) { PEND_FLUSH();
     gfx_soft_last_frame_had_3d = sHad3D;
     gfx_soft_frames_rendered++;
     select_target(false); /* leave native current for present/menu/dumps */
+#if defined(PW64)
+    keep_two_end();
+#endif
     fill_edge_strip();
 #if defined(MIYOO)
     if (miyoo_worker_ready()) split_stop(); /* the second core sleeps until the next frame's first big triangle */
