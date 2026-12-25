@@ -308,9 +308,10 @@ index 6b3a78b..ba38b89 100644
      pokemon->transitionGraph = sp18;
      pokemon->processFlags |= POKEMON_PROCESS_FLAG_MOVEMENT_PAUSED;
 diff --git a/src/gallery/9FEC10.c b/src/gallery/9FEC10.c
+index 25bc6e6..3933b94 100644
 --- a/src/gallery/9FEC10.c
 +++ b/src/gallery/9FEC10.c
-@@ -169,9 +169,21 @@
+@@ -169,9 +169,21 @@ s32 func_801E1504_9FF1C4(s32 arg0) {
      spE98 = 0;
  
      for (spE9C = 0; spE9C < ARRAY_COUNT(D_802309B0_A4E670); spE9C++) {
