@@ -68,6 +68,9 @@ The older games:
   instead of standing over it.
 - Dr. Mario 64 1.0.2: more pictures a second while a capsule falls (many went up twice). The menus' fades, shades,
   dimmed buttons and tinted frames have the N64's colours. A resume no longer crashes the game.
+- The New Tetris 1.0.3: closer to the N64. The menu's stone wall falls into place stone by stone (the finished wall stood
+  there at once), the falling, next and held pieces have their solid colour, and the 3D scenes' bricks, sand and ropes are
+  drawn right (checkered noise in the bricks, a twist running along the ropes).
 - Pilotwings 64 1.0.4: the pilot's arms, clouds and smoke no longer drop out of single pictures, and the picture behind
   the menu keeps its full size while the game saves.
 - Pilotwings 64 1.0.4: the pilot and the glider no longer vanish behind the snow in the close view or after a crash.
