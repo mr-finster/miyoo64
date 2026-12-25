@@ -5626,6 +5626,36 @@ static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lr
     }
 }
 
+/* The menu's wall: its stones fall into place like tetrominoes, each a piece of a picture the game draws beforehand into a
+ * colour image of its own, off the screen (055500.c, 00C680.c: gDPSetColorImage to D_801290D0's image). Drawn onto the screen
+ * like everything else, the finished wall stood there at once and hid the stones. Such rectangles are written into that
+ * image, big-endian RGBA16, the coverage bit set, texel for pixel as the game draws them; what is transparent stays as it
+ * is. TNT_OFFIMAGE=0: onto the screen, as before. */
+static uint8_t *gfx_off_image(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    const uint32_t a = (uint32_t) (uintptr_t) rdp.color_image_address & 0x1FFFFFFF;
+    if (on < 0) { const char *e = getenv("TNT_OFFIMAGE"); on = !(e && e[0] == '0'); }
+    if (!on || rdp.color_image_address == NULL || rdp.color_image_address == rdp.z_buf_address) return NULL;
+    if (a >= 0x38AD00 && a < 0x38AD00 + 2 * 240000) return NULL; /* cfb (hh_tnt.c) */
+    if (gfx_n64_w != 400 || a < 0x1000 || a + 240000 > 0x800000) return NULL;
+    return (uint8_t *) (uintptr_t) (0x80000000u | a);
+}
+static void gfx_off_image_rect(uint8_t *img, int ulx, int uly, int lrx, int lry) {
+    const uint8_t *src = rdp.loaded_texture[gfx_tex_slot(0)].addr, *pal = rdp.palette;
+    const int stride = (int) rdp.loaded_texture[gfx_tex_slot(0)].stride_bytes;
+    const bool ci = rdp.texture_tile.fmt == G_IM_FMT_CI && rdp.texture_tile.siz == G_IM_SIZ_8b;
+    const int w = MIN((lrx >> 2) + 1, 400), h = MIN((lry >> 2) + 1, 300), x0 = MAX(ulx >> 2, 0), y0 = MAX(uly >> 2, 0);
+    if (src == NULL || stride == 0 || (ci ? pal == NULL : rdp.texture_tile.fmt != G_IM_FMT_RGBA || rdp.texture_tile.siz != G_IM_SIZ_16b)) return;
+    for (int y = y0; y < h; y++) {
+        const uint8_t *s = src + (y - (uly >> 2)) * stride - (ulx >> 2) * (ci ? 1 : 2);
+        uint8_t *d = img + (y * 400 + x0) * 2;
+        for (int x = x0; x < w; x++, d += 2) {
+            const uint8_t *c = ci ? pal + s[x] * 2 : s + x * 2;
+            if (c[1] & 1) { d[0] = c[0]; d[1] = c[1]; }
+        }
+    }
+}
+
 static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, uint8_t tile, int16_t uls, int16_t ult, int16_t dsdx, int16_t dtdy, bool flip) {
 #if defined(PW64)
     { static int f = -1; if (f < 0) f = getenv("TNT_RECTFLUSH") != NULL; if (f) gfx_flush(); }
@@ -5649,6 +5679,10 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
         if (draw < 0) { const char *e = getenv("TNT_ZTEXRECT"); draw = e && e[0] == '1'; }
         gfx_ztexrect_n++;
         if (!draw) return;
+    }
+    {
+        uint8_t *const off = gfx_off_image();
+        if (off != NULL) { gfx_off_image_rect(off, ulx, uly, lrx, lry); return; }
     }
 
     uint32_t saved_combine_mode = rdp.combine_mode;
