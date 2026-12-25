@@ -161,6 +161,7 @@ static int gfx_s2_lut(uint32_t *lut, const uint8_t *tlut) {
     const int two = (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) == G_CYC_2CYCLE;
     const int thr = (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD ? (hh_blend_a ? hh_blend_a : 1) : 0;
     const int bl = (rdp.other_mode_l & FORCE_BL) != 0;
+    const bool na = gfx_noise_alpha(bl); /* as the triangles */
     int i, ch;
     for (i = 0; i < 256; i++) {
         const uint16_t p = S2_U16(tlut, i * 2);
@@ -173,6 +174,7 @@ static int gfx_s2_lut(uint32_t *lut, const uint8_t *tlut) {
             if (two) { uint8_t c[4]; memcpy(c, r, 4); raw_cycle_ref(rdp.cc2, &white, 0, c, t[ch], ta, r); }
             o[ch] = r[ch]; o[3] = r[3];
         }
+        if (na) o[3] = (uint8_t) ((o[3] * o[3] + 127) / 255);
         if (o[3] < thr || ((rdp.other_mode_l & CVG_X_ALPHA) && o[3] == 0)) lut[i] = 0;
         else lut[i] = (uint32_t) (bl ? o[3] : 255) << 24 | (uint32_t) o[0] << 16 | (uint32_t) o[1] << 8 | o[2];
     }

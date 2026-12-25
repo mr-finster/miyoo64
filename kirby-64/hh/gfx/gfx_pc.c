@@ -378,6 +378,8 @@ static struct {
     uint8_t mirror;                        // the bound texture was imported doubled (see gfx_mirror_flags)
     uint8_t cms, cmt;                      // the render tile's wrap at the rebuild (tile 1 in detail mode): the UV drop's
     bool use_fog;                          // cycle-1 blender is CLR_FOG * A_SHADE: lerp the colour to the fog colour
+    bool noise_alpha;                      // the alpha counts squared (gfx_noise_alpha)
+    bool blend_col;                        // cycle-1 blender is IN * A + BLEND * 1MA (gfx_blend_col)
     uint8_t fog_a;                         // its A input: G_BL_A_IN / A_FOG / A_SHADE / 0 (PORT_GE_RAWCC)
     bool tex_add;                          // GE ADD: texel + const_color (see the tint combiner in gfx_tri_rebuild_state)
     struct RGBA const_color;
@@ -3820,6 +3822,53 @@ static inline bool gfx_depth_test_on(void) {
     return true;
 }
 
+/* Coverage times alpha on a draw that is blended by its alpha (CVG_X_ALPHA + FORCE_BL, IN * A_IN + MEM * 1MA): the RDP
+ * mixes every pixel it keeps by its alpha. Taken for a texture edge it was cut at the edge's alpha and painted opaque
+ * above it (Yoshi's Story: the jets of water). <P>_XLUEDGE=0: as before. */
+static bool gfx_xlu_edge(bool two_cycle) {
+#if defined(HH_XRAM) && !defined(DRM)
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("XLUEDGE")); on = !(e && e[0] == '0'); }
+    return on && ((rdp.other_mode_l >> (two_cycle ? 16 : 18)) & 3) == G_BL_1MA &&
+           (rdp.other_mode_l & (CVG_X_ALPHA | ALPHA_CVG_SEL | FORCE_BL)) == (CVG_X_ALPHA | FORCE_BL) &&
+           (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) != G_AC_THRESHOLD &&
+           (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) != G_CYC_COPY;
+#else
+    (void) two_cycle;
+    return false;
+#endif
+}
+
+/* The blender's first cycle IN * A + BLEND * 1MA (two cycles; A: the pixel's alpha, the shade's or the fog colour's): the
+ * colour runs to the blend colour as A falls, whatever the second cycle does with it. It was left out: a level of
+ * Kirby 64's had no haze over its ground, and the sand blown over it was too dark. At the vertices, as the fog is.
+ * <P>_BLENDCOL=0: as before. */
+static uint8_t gfx_blend_rgb[3];
+static bool gfx_blend_col(bool two_cycle) {
+#if defined(HH_XRAM) && !defined(DRM)
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("BLENDCOL")); on = !(e && e[0] == '0'); }
+    return on && two_cycle && ((rdp.other_mode_l >> 16) & 0xC0CC) == 0x0080;
+#else
+    (void) two_cycle;
+    return false;
+#endif
+}
+
+/* Noise for the alpha compare (G_AC_DITHER) on a draw blended by its alpha: the RDP keeps a pixel as often as its alpha
+ * says and mixes the kept one by that alpha, so on average the draw is as strong as the alpha squared (Kirby 64's shafts
+ * of light, Yoshi's Story's see-through layers: too strong). <P>_NOISEALPHA=0: the alpha alone, as before. */
+static bool gfx_noise_alpha(bool blends) {
+#if defined(HH_XRAM) && !defined(DRM)
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("NOISEALPHA")); on = !(e && e[0] == '0'); }
+    return on && blends && (rdp.other_mode_l & ((3U << G_MDSFT_ALPHACOMPARE) | FORCE_BL | ALPHA_CVG_SEL)) == (G_AC_DITHER | FORCE_BL);
+#else
+    (void) blends;
+    return false;
+#endif
+}
+
 /* Set by the game each task (hh_gfx.c): this frame is a front-end screen of 2D-like images on
  * 3D models, drawn with the N64's own texture filter (gfx_soft sN64Filter). */
 int gfx_front_n64filter;
@@ -3981,6 +4030,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     }
     if (use_alpha) cc_id |= SHADER_OPT_ALPHA;
     if (use_fog) cc_id |= SHADER_OPT_FOG;
+    if (texture_edge && gfx_xlu_edge(two_cycle)) texture_edge = false;
     if (texture_edge) cc_id |= SHADER_OPT_TEXTURE_EDGE;
     if (use_noise) cc_id |= SHADER_OPT_NOISE;
     if (!use_alpha) {
@@ -4162,6 +4212,8 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     tri_state.cc_id = cc_id;
     tri_state.comb = comb;
     tri_state.use_fog = use_fog;
+    tri_state.blend_col = gfx_blend_col(two_cycle);
+    tri_state.noise_alpha = gfx_noise_alpha(use_alpha);
     tri_state.use_texture = used_textures[0] || used_textures[1];
     tri_state.xclamp = 0;
     if (tri_state.use_texture) {
@@ -4394,6 +4446,19 @@ static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id
         out->color.g = (uint8_t) ((out->color.g * ia + rdp.fog_color.g * a) / 255);
         out->color.b = (uint8_t) ((out->color.b * ia + rdp.fog_color.b * a) / 255);
     }
+    if (tri_state.blend_col) {
+        const int m = (rdp.other_mode_l >> 26) & 3; /* the A input */
+        const int a = m == G_BL_A_SHADE ? cv->color.a : m == G_BL_A_FOG ? rdp.fog_color.a : m == G_BL_A_IN ? out->color.a : 0, ia = 255 - a;
+        out->color.r = (uint8_t) ((out->color.r * a + gfx_blend_rgb[0] * ia) / 255);
+        out->color.g = (uint8_t) ((out->color.g * a + gfx_blend_rgb[1] * ia) / 255);
+        out->color.b = (uint8_t) ((out->color.b * a + gfx_blend_rgb[2] * ia) / 255);
+        if (tri_state.color_mode == 3) { /* pixel = K + (colour - K) * texel: both ends */
+            out->k.r = (uint8_t) ((out->k.r * a + gfx_blend_rgb[0] * ia) / 255);
+            out->k.g = (uint8_t) ((out->k.g * a + gfx_blend_rgb[1] * ia) / 255);
+            out->k.b = (uint8_t) ((out->k.b * a + gfx_blend_rgb[2] * ia) / 255);
+        }
+    }
+    if (tri_state.noise_alpha) out->color.a = (uint8_t) ((out->color.a * out->color.a + 127) / 255);
     buf_num_vert++;
     buf_vbo_len += sizeof(psp_fast_t);
 }
@@ -5446,6 +5511,7 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
     
     if (use_alpha) cc_id |= SHADER_OPT_ALPHA;
     if (use_fog) cc_id |= SHADER_OPT_FOG;
+    if (texture_edge && gfx_xlu_edge(two_cycle)) texture_edge = false;
     if (texture_edge) cc_id |= SHADER_OPT_TEXTURE_EDGE;
     if (use_noise) cc_id |= SHADER_OPT_NOISE;
     
@@ -7975,8 +8041,14 @@ static void gfx_run_dl(Gfx* cmd) {
 #if defined(HH_XRAM)
             case G_SETBLENDCOLOR:
                 hh_blend_a = (uint8_t) C1(0, 8);
+                gfx_blend_rgb[0] = (uint8_t) C1(24, 8); gfx_blend_rgb[1] = (uint8_t) C1(16, 8); gfx_blend_rgb[2] = (uint8_t) C1(8, 8);
                 break;
 #endif
+#endif
+#if defined(HH_XRAM) && !defined(MP3) && !defined(K64) && !defined(YS) && !defined(DRM)
+            case G_SETBLENDCOLOR:
+                gfx_blend_rgb[0] = (uint8_t) C1(24, 8); gfx_blend_rgb[1] = (uint8_t) C1(16, 8); gfx_blend_rgb[2] = (uint8_t) C1(8, 8);
+                break;
 #endif
             case G_SETFILLCOLOR:
                 gfx_dp_set_fill_color(cmd->words.w1);
