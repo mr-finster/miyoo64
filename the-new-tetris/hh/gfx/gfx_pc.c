@@ -3601,6 +3601,17 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         tri_state.v_scale = inv_h / 32.0f * gfx_tile_shift_scale(rdp.tiles[gfx_rtile].shiftt);
         tri_state.u_off = (filt - rdp.texture_tile.uls * 8 / 32.0f) * inv_w;
         tri_state.v_off = (filt - rdp.texture_tile.ult * 8 / 32.0f) * inv_h;
+        { /* texture perspective off (G_TP_NONE): the RDP reads the triangle's S/T at half the scale (the RSP's
+           * coordinates carry the 1/w normalisation's factor 2), as in Dr. Mario 64. The blocks of the falling piece,
+           * the next ones and the one held showed their bevel in one corner and its pale edge texels over the rest.
+           * TNT_HALFST=0: as before (A/B) */
+            static int on SAVESTATE_EXCLUDE = -1;
+            if (on < 0) { const char *e = getenv("TNT_HALFST"); on = !(e && e[0] == '0'); }
+            if (on && !(rdp.other_mode_h & (1U << G_MDSFT_TEXTPERSP))) {
+                tri_state.u_scale *= 0.5f;
+                tri_state.v_scale *= 0.5f;
+            }
+        }
     }
     // Classify the combiner once: does the vertex colour depend on the shade?
     tri_state.cc2 = false; /* classify cycle 1 alone, not with the last triangle's cycle 2 */
