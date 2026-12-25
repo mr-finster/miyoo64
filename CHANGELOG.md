@@ -67,6 +67,7 @@ The older games:
   dimmed buttons and tinted frames have the N64's colours. A resume no longer crashes the game.
 - Pilotwings 64 1.0.4: the pilot's arms, clouds and smoke no longer drop out of single pictures, and the picture behind
   the menu keeps its full size while the game saves.
+- Pilotwings 64 1.0.4: the pilot and the glider no longer vanish behind the snow in the close view or after a crash.
 - Pilotwings 64 1.0.4: closer to the N64. The screens fade to black, the photo album after a hang glider flight can be seen
   (it was missing), the ground close to the plane has its fine detail, the islands have no grey rim, the clouds no white
   streaks, and the title's copyright line is there at once.
