@@ -293,6 +293,46 @@ static void mip_down(const void *src, int w, int h, bool is16, void *dst) {
         }
     }
 }
+#if defined(PW64)
+/* The outermost line of a clamped texture is what is drawn everywhere past its edge: a smaller level that has the lines
+ * further in mixed into it draws those there too. The cloud band over the horizon ends in an empty line, and stood
+ * white columns of its clouds in the sky above it. So a level's outer lines are made of the outer lines alone.
+ * PW64_MIPEDGE=0: mixed, as before. */
+static uint32_t mip_mix2(uint32_t p, uint32_t q) {
+    const uint32_t a = p >> 24, b = q >> 24, sa = a + b;
+    uint32_t c = ((sa + 1) / 2) << 24;
+    for (int sh = 0; sh < 24; sh += 8) {
+        const uint32_t x = (p >> sh) & 0xff, y = (q >> sh) & 0xff;
+        c |= (sa ? (x * a + y * b + sa / 2) / sa : (x + y + 1) / 2) << sh;
+    }
+    return c;
+}
+static void mip_edges(SoftTex *t) {
+    static int on = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("MIPEDGE")); on = !(e && e[0] == '0'); }
+    if (!on || (t->wrap_s != WRAP_CLAMP && t->wrap_t != WRAP_CLAMP)) return;
+    int w = t->mw, h = t->mh;
+    for (int l = 1; l < t->nlev; l++) {
+        const void *src = t->lev[l - 1];
+        void *dst = (void *)t->lev[l];
+        const int nw = w / 2, nh = h / 2;
+        for (int dir = 0; dir < 2; dir++) { /* 0: the rows, 1: the columns */
+            const int n = dir ? nh : nw, last = dir ? nw - 1 : nh - 1;
+            if ((dir ? t->wrap_s : t->wrap_t) != WRAP_CLAMP || last < 1) continue;
+            for (int end = 0; end < 2; end++) {
+                const int from = end ? (dir ? w - 1 : h - 1) : 0, to = end ? last : 0;
+                for (int i = 0; i < n; i++) {
+                    const int a = dir ? 2 * i * w + from : from * w + 2 * i;
+                    const uint32_t c = mip_mix2(texel_at(src, t->is16, a), texel_at(src, t->is16, a + (dir ? w : 1)));
+                    const int d = dir ? i * nw + to : to * nw + i;
+                    if (t->is16) ((uint16_t *)dst)[d] = pack5551(c); else ((uint32_t *)dst)[d] = c;
+                }
+            }
+        }
+        w = nw; h = nh;
+    }
+}
+#endif
 static void build_mips(SoftTex *t) {
     if (gfx_soft_mips < 0) {
         const char *e = getenv(HH_ENV("MIPS"));
@@ -348,6 +388,9 @@ static void build_mips(SoftTex *t) {
         t->lev[t->nlev++] = dst;
         src = dst; w = nw; h = nh;
     }
+#if defined(PW64)
+    mip_edges(t);
+#endif
 }
 /* build_mips again into the levels a texture already has (the same size): a water pre-blend
  * rewritten in place every frame (gfx_soft_blend_textures) keeps its arena space. */
@@ -368,6 +411,9 @@ static void rebuild_mips(SoftTex *t) {
 #endif
         src = t->lev[l]; w /= 2; h /= 2;
     }
+#if defined(PW64)
+    mip_edges(t);
+#endif
 }
 
 #if defined(HH_PQ)
@@ -441,6 +487,9 @@ static void gfx_soft_set_sampler_parameters(int tile, bool linear, uint32_t cms,
         PEND_ONLY(); /* the queue's batches have their own (PqCmd.tex) */
         sTex[id].wrap_s = ws;
         sTex[id].wrap_t = wt;
+#if defined(PW64)
+        if (sTex[id].nlev > 1 && (ws == WRAP_CLAMP || wt == WRAP_CLAMP)) { pend_tex(id); mip_edges(&sTex[id]); }
+#endif
     }
 }
 
