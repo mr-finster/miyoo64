@@ -8,6 +8,7 @@ The pinned decomp must already have been configured and split for PAL.
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import secrets
 import subprocess
@@ -59,6 +60,9 @@ def main(argv=None):
                 command = command + ['CC=' + cc[0] + ' -Wno-error=return-type']
         subprocess.run(command, cwd=root, check=True)
     subprocess.run(['python3', '-B', 'tools/assets/emit_recipes.py', B+'/recipes-derived.json', B+'/assets.bin', '-o', B+'/recipes.bin', '--stamp', stamp], cwd=root, check=True)
+    # the debug sections (3 MB) go; .symtab stays: pal_release_gates.py reads the pair's stamps by name
+    strip = os.environ.get('MIYOO_TOOLCHAIN', '/opt/miyoomini-toolchain')+'/usr/bin/arm-linux-gnueabihf-strip'
+    subprocess.run([strip, '--strip-debug', '--remove-section=.comment', B+'/pm64'], cwd=root, check=True)
     print('New PAL pair built with stamp '+stamp+'. Package and pass all release gates before distribution; no hardware validation is implied.')
     return 0
 
