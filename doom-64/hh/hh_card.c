@@ -193,9 +193,9 @@ static const char *hh_card_cfg_key(const char *key, char *out, size_t outlen)
 {
     size_t i, n = strlen(key);
     int lower = 0;
-    if (strncmp(key, "D64_", 5) == 0)
+    if (strncmp(key, "D64_", 4) == 0)
         return key;
-    if (n == 0 || n + 6 > outlen)
+    if (n == 0 || n + 5 > outlen)
         return NULL;
     for (i = 0; i < n; i++) {
         if (!islower((unsigned char)key[i]) && !isdigit((unsigned char)key[i]) && key[i] != '_')
@@ -204,9 +204,9 @@ static const char *hh_card_cfg_key(const char *key, char *out, size_t outlen)
     }
     if (!lower) /* "2dbilin" is BK_2DBILIN; a name needs a letter */
         return NULL;
-    memcpy(out, "D64_", 5); /* until RC1 3 bytes ("bilinear" became PW6BILINEAR, so short keys did nothing) */
+    memcpy(out, "D64_", 4);
     for (i = 0; i <= n; i++)
-        out[5 + i] = (char)toupper((unsigned char)key[i]);
+        out[4 + i] = (char)toupper((unsigned char)key[i]);
     return out;
 }
 
@@ -301,8 +301,8 @@ static u8 *hh_card_check(const char *path, const char **why, const char **say, c
         return NULL;
     }
     if ((u32)st.st_size != HH_ROM_SIZE) {
-        *why = "not a 8 MB file";
-        *say = "It is not a 8 MB ROM.";
+        *why = "not an 8 MB file";
+        *say = "It is not an 8 MB ROM.";
         fclose(f);
         return NULL;
     }
@@ -493,8 +493,8 @@ static int hh_card_local_rom(const char *dir, char *out, size_t len)
     if (snprintf(out, len, "%s/" HH_LOCAL_ROM, self) >= (int)len || stat(out, &st) != 0)
         return 0; /* no rom.z64 there: the card, as before */
     if (!S_ISREG(st.st_mode) || (unsigned long long)st.st_size != HH_ROM_SIZE) {
-        printf("[card] %s: not a 8 MB file, passed over for the card\n", out);
-        sLocalReject = "It is not a 8 MB ROM.";
+        printf("[card] %s: not an 8 MB file, passed over for the card\n", out);
+        sLocalReject = "It is not an 8 MB ROM.";
         return 0;
     }
     /* checked before: the same size and time as the rom.z64 whose SHA-1 was the dump's */
