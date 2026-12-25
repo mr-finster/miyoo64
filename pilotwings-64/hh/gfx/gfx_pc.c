@@ -3442,6 +3442,19 @@ int gfx_front_n64filter;
 /* gSPTexture's level (the mip levels the draw may read, minus 1): the RDP's last LOD tile (BK_MIPLOD) */
 static uint8_t gfx_tex_level;
 
+#if defined(PW64)
+/* A cut-out draw whose blender takes the pixel as it is (no 1 - A), or has nothing to blend without FORCE_BL: its alpha
+ * only decides what is written (CVG_X_ALPHA: from 32 up a whole pixel keeps some coverage). The title's copyright line is
+ * there at once on the N64, its prim alpha still counting up; it was faded in here. PW64_EDGEOPAQUE=0: blended, as before. */
+static bool gfx_edge_opaque SAVESTATE_EXCLUDE; /* the state the triangles are emitted with */
+static bool gfx_edge_opaque_now(void) {
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("PW64_EDGEOPAQUE"); on = !(e && e[0] == '0'); }
+    const uint32_t l = rdp.other_mode_l, cyc = rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE);
+    if (!on || (l & CVG_X_ALPHA) != CVG_X_ALPHA || (cyc != G_CYC_1CYCLE && cyc != G_CYC_2CYCLE)) return false;
+    return !(l & FORCE_BL) || ((l >> (cyc == G_CYC_2CYCLE ? 16 : 18)) & 3) != G_BL_1MA;
+}
+#endif
 static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     gfx_prof_rebuilds++;
     {
@@ -3639,6 +3652,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     }
 #endif
 #if defined(PW64)
+    gfx_edge_opaque = gfx_edge_opaque_now();
     {
         static int sShadeLerp = -1;
         if (sShadeLerp < 0) { const char *e = getenv("PW64_SHADELERP"); sShadeLerp = !(e && e[0] == '0'); }
@@ -3881,6 +3895,7 @@ static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id
         out->color.b = (uint8_t) ((out->color.b * ia + rdp.fog_color.b * a) / 255);
     }
 #if defined(PW64)
+    if (gfx_edge_opaque && out->k.a == 0) out->color.a = out->color.a >= 32 ? 255 : 0;
     if (gfx_slerp.on) {
         gfx_slerp_uv[buf_num_vert][0] = cv->u * gfx_slerp.us + gfx_slerp.uo;
         gfx_slerp_uv[buf_num_vert][1] = cv->v * gfx_slerp.vs + gfx_slerp.vo;
@@ -4959,6 +4974,9 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
             gfx_eval_raw(&v_arr[i]->color, 0, 255, 255, &c);
             tri_buf[tri_num_vert].color.r = c.r; tri_buf[tri_num_vert].color.g = c.g; tri_buf[tri_num_vert].color.b = c.b;
         }
+#endif
+#if defined(PW64)
+        if (gfx_edge_opaque_now()) tri_buf[tri_num_vert].color.a = tri_buf[tri_num_vert].color.a >= 32 ? 255 : 0;
 #endif
         tri_num_vert++;
     }
