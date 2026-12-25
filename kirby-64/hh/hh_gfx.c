@@ -432,6 +432,17 @@ static void hh_perf_frame(uint32_t render_us)
                 port_log_always("SHOWN refreshes 1: %u, 2: %u, 3: %u, more: %u\n", hh_shown[0], hh_shown[1], hh_shown[2], hh_shown[3]);
             memset(hh_shown, 0, sizeof hh_shown);
         }
+#if defined(MP3) || defined(Q64) || defined(MM64)
+        { /* the picture queue (gfx_soft.c <GAME>_PQ), a frame: drawn, batches, the game thread's time after its own rows (with what
+           * it got of the other's), the second core's time without a batch, the times it took more rows, the times one gave the
+           * other rows at the end; the rows left to the game thread */
+            extern unsigned gfx_soft_pq_n, gfx_soft_pq_wait, gfx_soft_pq_starve, gfx_soft_pq_strip, gfx_soft_pq_row, gfx_soft_pq_cmds, gfx_soft_pq_gave;
+            if (gfx_soft_pq_n)
+                port_log_always("QUEUE %.2f batches %.0f wait %.2f ms starve %.2f ms took %.1f gave %.1f rows %u\n", gfx_soft_pq_n / n, gfx_soft_pq_cmds / n,
+                                gfx_soft_pq_wait / n / 1000.0f, gfx_soft_pq_starve / n / 1000.0f, gfx_soft_pq_strip / n, gfx_soft_pq_gave / n, gfx_soft_pq_row / gfx_soft_pq_n);
+            gfx_soft_pq_n = gfx_soft_pq_wait = gfx_soft_pq_starve = gfx_soft_pq_strip = gfx_soft_pq_gave = gfx_soft_pq_row = gfx_soft_pq_cmds = 0;
+        }
+#endif
 #endif
         gfx_soft_tris = gfx_soft_span_px = 0;
         sPerfFrames = sPerfRenderUs = sPerfMaxRenderUs = sPerfIntervalUs = sPerfMaxIntervalUs = sPerfIntervals = 0;
@@ -548,7 +559,7 @@ void hh_gfx_run_task(OSTask *task)
     { extern int hh_vi_black_game; hh_frame_black = hh_vi_black_game; }
 #if defined(MP3)
     { /* which of the game's microcodes: the name string in the task's data */
-        extern int gfx_ucode_rej, gfx_ucode_near;
+        extern int gfx_ucode_rej, gfx_ucode_near, gfx_ucode_line;
         const char *d = (const char *)(uintptr_t)task->t.ucode_data;
         int i;
         static const char *last SAVESTATE_EXCLUDE; static int kind SAVESTATE_EXCLUDE;
@@ -556,7 +567,10 @@ void hh_gfx_run_task(OSTask *task)
             for (last = d, kind = 0, i = 0; d && i < 0x400 && !kind; i++)
                 if (d[i ^ 3] == 'F' && d[(i + 1) ^ 3] == '3' && d[(i + 2) ^ 3] == 'D' && (d[(i + 5) ^ 3] == ' ' || d[(i + 5) ^ 3] == '.'))
                     kind = d[(i + 5) ^ 3] == ' ' ? 1 : d[(i + 6) ^ 3] == 'R' ? 3 : 2; /* F3DEX, F3DLX.Rej, F3DEX.NoN */
+                else if (d[i ^ 3] == 'L' && d[(i + 1) ^ 3] == '3' && d[(i + 2) ^ 3] == 'D' && d[(i + 3) ^ 3] == 'E')
+                    kind = 4; /* L3DEX */
         }
+        gfx_ucode_line = kind == 4;
         gfx_ucode_near = kind == 1;
         gfx_ucode_rej = kind == 3;
     }

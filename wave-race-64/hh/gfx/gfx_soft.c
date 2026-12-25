@@ -89,6 +89,7 @@ typedef struct {
     const void *px;     /* is16 ? uint16 RGBA5551 : uint32 ARGB8888, w*h */
     int w, h;
     int wrap_s, wrap_t;
+    bool point; /* G_TF_POINT: the texel as it is (sPointFilt) */
     bool valid;
     bool is16;          /* device round 10: 5551 stored 16-bit, not expanded */
 #if defined(Q64)
@@ -224,6 +225,20 @@ static int sTrilin SAVESTATE_EXCLUDE;
  * perspective triangles step colour/w and 1/w like their u/v: exact at every 16-pixel span end, linear
  * between (as the texture). Not the RDP's rule: the shading stays put on the surface. Depth-tested
  * scenery only: the no-depth sky keeps the RDP's screen gradient (its clouds changed brightness). */
+/* A surface at exactly the depth already there: the N64 keeps what was drawn first (its test is "nearer than", inside a
+ * primitive), this renderer lets the later one win, which hides that its 16 bits of depth merge surfaces the N64's 18
+ * keep apart. Sprites that face the camera have one depth all over and the game puts them in one plane (Ridiculous
+ * Relay's flying Goombas and Bullet Bills): for those the N64's rule. ZTIE=0: as before. */
+static int sZTie SAVESTATE_EXCLUDE = -1;
+#if defined(MP3)
+#define ZTIE_DEFAULT 1
+#else
+#define ZTIE_DEFAULT 0
+#endif
+static int ztie_bias(void) {
+    if (sZTie < 0) { const char *e = getenv(HH_ENV("ZTIE")); sZTie = e ? e[0] != '0' : ZTIE_DEFAULT; }
+    return -sZTie;
+}
 static int sPShade SAVESTATE_EXCLUDE = -1;
 /* Quest 64, Mario Party 3 and Mega Man 64 keep the RDP's rule: with the fog in the shade's alpha, a large ground
  * triangle's fog is the game's look (Quest 64's sea is fogged to one blue on the N64; perspective-correct it stayed
@@ -427,7 +442,6 @@ static void gfx_soft_upload_texture(const uint8_t *buf, int width, int height, u
 }
 
 static void gfx_soft_set_sampler_parameters(int tile, bool linear, uint32_t cms, uint32_t cmt) {
-    (void)linear;
     if (tile < 0 || tile > 1) return;
     uint32_t id = sBoundTex[tile];
     if (id && id < MAX_TEXTURES) {
@@ -437,6 +451,7 @@ static void gfx_soft_set_sampler_parameters(int tile, bool linear, uint32_t cms,
          * else (incl. G_TX_MIRROR — the mirror copy is baked in doubled) -> repeat. */
         sTex[id].wrap_s = (cms & G_TX_CLAMP) ? WRAP_CLAMP : WRAP_REPEAT;
         sTex[id].wrap_t = (cmt & G_TX_CLAMP) ? WRAP_CLAMP : WRAP_REPEAT;
+        if (sTex[id].point != !linear) { PEND_FLUSH(); sTex[id].point = !linear; }
     }
 }
 
@@ -5524,6 +5539,7 @@ static int sEdgeSkip SAVESTATE_EXCLUDE = -1;
 static int sVksLoop SAVESTATE_EXCLUDE = -1; /* Q64_VKS=0: SPAN_LOOP_VK for the shade-colour spans (A/B) */
 #endif
 static int sEmptyTri SAVESTATE_EXCLUDE = -1; /* BK_EMPTYTRI: see raster_tri_body */
+static int sPointFilt SAVESTATE_EXCLUDE = -1; /* POINTFILT (raster_tri_body) */
 static inline void edge_end_setup(int n, float d, float *p, float *m) {
     *p = (float)n * d;
     const float t = -*p * (1.0f / 1048576.0f);
@@ -5533,6 +5549,47 @@ static inline void edge_end_setup(int n, float d, float *p, float *m) {
 static inline __attribute__((always_inline)) bool edge_end_inside(float b, float p, float m) { return b + p >= m; }
 
 static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z);
+#if defined(MP3)
+/* gfx_soft_set_unseen_depth: a coverage-times-alpha draw without AA_EN (and with FORCE_BL). Without AA the RDP writes a
+ * pixel when its one sample is covered, whatever the alpha made of the coverage: a triangle of alpha 0 leaves the colour
+ * as it is but writes its depth (Ice Rink Risk's floor over the drawn ice: the stars of a hit sink into it, here they
+ * lay on top whole). MP3_UNSEENZ=0: such a triangle is dropped, as before. */
+static bool sUnseenZ SAVESTATE_EXCLUDE;
+void gfx_soft_set_unseen_depth(bool on) { PEND_FLUSH(); sUnseenZ = on; }
+static int depth_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2) { /* its depth alone; raster_tri_body's box and gradients */
+    const float area = edge(v0, v1, v2->x, v2->y);
+    if (area == 0.0f || !sZB) return -1;
+    const bool vp = sVpW > 0 && sVpH > 0;
+    const int minx = imax(imax(imax((int)fmin3(v0->x, v1->x, v2->x), sScX0), vp ? sVpX : 0), 0);
+    const int maxx = imin(imin(imin(iceilf(fmax3(v0->x, v1->x, v2->x)), sScX1), vp ? sVpX + sVpW : sW), sW);
+    int miny = imax(imax(imax((int)fmin3(v0->y, v1->y, v2->y), sScY0), vp ? sVpY : 0), 0);
+    int maxy = imin(imin(imin(iceilf(fmax3(v0->y, v1->y, v2->y)), sScY1), vp ? sVpY + sVpH : sH), sH);
+#if defined(MIYOO)
+    if (miny < tlRowLo) miny = tlRowLo;
+    if (maxy > tlRowHi) maxy = tlRowHi;
+#endif
+    if (minx >= maxx || miny >= maxy) return -1;
+    const float ia = 1.0f / area, fx = minx + 0.5f;
+    const float d[3] = { (v2->y - v1->y) * ia, (v0->y - v2->y) * ia, (v1->y - v0->y) * ia };
+    const float zdx = d[0] * v0->z + d[1] * v1->z + d[2] * v2->z;
+    const int32_t zdq = span_zdq(zdx);
+    for (int y = miny; y < maxy; y++) {
+        const float py = y + 0.5f;
+        const float b[3] = { edge(v1, v2, fx, py) * ia, edge(v2, v0, fx, py) * ia, edge(v0, v1, fx, py) * ia };
+        int xs = 0, xe = maxx - minx;
+        for (int i = 0; i < 3; i++) {
+            if (d[i] == 0.0f) { if (b[i] < 0.0f) xe = 0; continue; }
+            float q = -b[i] / d[i]; if (q > 1e6f) q = 1e6f; if (q < -1e6f) q = -1e6f;
+            if (d[i] > 0.0f) xs = imax(xs, iceilf(q)); else xe = imin(xe, ifloorf(q) + 1);
+        }
+        if (xs >= xe) continue;
+        uint16_t *z = sZB + y * sW + minx;
+        int32_t zq = sat_i32((b[0] * v0->z + b[1] * v1->z + b[2] * v2->z + (float)xs * zdx) * (65535.0f * 256.0f));
+        for (int x = xs; x < xe; x++, zq += zdq) { const int uz = clamp16_sh8(zq); if (uz < z[x]) z[x] = (uint16_t)uz; }
+    }
+    return 0;
+}
+#endif
 static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z) {
     if (!sUseAlpha || !sCurShader || !sCurShader->cc.opt_texture_edge) return raster_tri_body(v0, v1, v2, use_z);
     if (sCvgAlpha < 0) { const char *e = getenv(HH_ENV("CVGALPHA")); sCvgAlpha = !(e && e[0] == '0'); }
@@ -5592,6 +5649,9 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
     const int amn = v0->a < v1->a ? (v0->a < v2->a ? v0->a : v2->a) : (v1->a < v2->a ? v1->a : v2->a);
     const int amx = v0->a > v1->a ? (v0->a > v2->a ? v0->a : v2->a) : (v1->a > v2->a ? v1->a : v2->a);
     int n;
+#if defined(MP3)
+    if (sUnseenZ && amx < 8 && use_z && sDepthTest && sDepthMask) return depth_tri(v0, v1, v2);
+#endif
 #if defined(MIYOO)
     /* the same choices through this thread's flags; counted on the game thread only (a batch share's worker sees
      * every triangle of the batch too) */
@@ -5963,6 +6023,13 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
      * target is locked at native; with the res ladder it would want
      * hysteresis.) */
     bool use_bilin = gfx_soft_bilinear && tex && !sUiMode; /* HUD/menus: never bilinear (MK64 rule) */
+    /* POINTFILT (default 1): a 3D draw under G_TF_POINT takes the texel as it is, as the RDP does (Mario Party 3's
+     * flying Bullet Bills and Goombas, drawn one texel to a pixel: blended, the clear texels' green came out as a rim
+     * around them). POINTFILT=0: every 3D draw bilinear, as before. */
+    if (use_bilin && tex->point) {
+        if (sPointFilt < 0) { const char *e = getenv(HH_ENV("POINTFILT")); sPointFilt = !(e && e[0] == '0'); }
+        if (sPointFilt) use_bilin = false;
+    }
 #if defined(MIYOO)
     if (!tlSplit)
 #endif
@@ -6072,7 +6139,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
      * forces a reload after every framebuffer store): pin them to locals. */
     uint32_t *const fbuf = sFB; uint16_t *const zb = sZB;
 #if defined(Q64) || defined(MP3) || defined(MM64)
-    const int zbias = !sZDecal ? 0 : decal_window(zdx, ((v1->x - v2->x) * z0 + (v2->x - v0->x) * z1 + (v0->x - v1->x) * z2) * inv_area); const bool dmask = sDepthMask, texadd = sTexAdd;
+    const int zbias = !sZDecal ? (ztest && sDepthMask && z0 == z1 && z1 == z2 ? ztie_bias() : 0) : decal_window(zdx, ((v1->x - v2->x) * z0 + (v2->x - v0->x) * z1 + (v0->x - v1->x) * z2) * inv_area); const bool dmask = sDepthMask, texadd = sTexAdd;
 #else
     const int zbias = sZDecal ? gfx_soft_decal_bias() : 0; const bool dmask = sDepthMask, texadd = sTexAdd;
 #endif
@@ -6291,7 +6358,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     const bool spanvec = sSpanVec > 0; /* BK_SPANVEC: the lean rows' _v set-up (set with the HotTri, read with it) */
 #if defined(HH_ROWS)
 #if defined(Q64) || defined(MP3) || defined(MM64)
-    const bool dcrow = zbias && ztest && decal_near_on(); /* DECALNEAR masks each row: the rows as before */
+    const bool dcrow = zbias > 0 && ztest && decal_near_on(); /* DECALNEAR masks each row: the rows as before */
 #else
     enum { dcrow = 0 };
 #endif
@@ -6348,7 +6415,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
 #endif
 
 #if defined(Q64) || defined(MP3) || defined(MM64)
-    const bool dcnear = zbias && ztest && decal_near_on();
+    const bool dcnear = zbias > 0 && ztest && decal_near_on();
     DecalMask dcm; dcm.n = 0;
 #endif
 #if defined(MIYOO)
@@ -7378,6 +7445,9 @@ static void tj_row_bits(const uint16_t *zr, int w, uint64_t *bits) {
 #endif
     for (; x < w; x++) if (zr[x] == 0xFFFF) bits[x >> 6] |= 1ull << (x & 63);
 }
+#if defined(MP3)
+static int sTjOpen SAVESTATE_EXCLUDE = -1;
+#endif
 static uint8_t *sTjSeen SAVESTATE_EXCLUDE;   /* per pixel: visited by a flood this pass */
 static int32_t *sTjList SAVESTATE_EXCLUDE;   /* the flood's pixels, then every visited one (to clear sTjSeen) */
 static uint32_t *sTjCol SAVESTATE_EXCLUDE; static uint16_t *sTjZ SAVESTATE_EXCLUDE;
@@ -7469,6 +7539,9 @@ static void __attribute__((noinline)) tj_fill(void) {
                      * a notch in an outline or a slit between two separate objects opens onto the sky) */
                     const int first = nseen;
                     bool ok = true;
+#if defined(MP3)
+                    int open = 0; /* pixels beside it that are in no gap */
+#endif
                     sTjSeen[i0] = 1; sTjCol[nseen] = c0; sTjZ[nseen] = z0; sTjList[nseen++] = i0;
                     for (int q = first; q < nseen; q++) {
                         const int j = sTjList[q], jx = j % w, jy = j / w;
@@ -7478,11 +7551,18 @@ static void __attribute__((noinline)) tj_fill(void) {
                             const int n = j + dy * w + dx;
                             if (zb[n] != 0xFFFF || sTjSeen[n]) continue;
                             uint32_t cn; uint16_t zn;
+#if defined(MP3)
+                            if (!TJ_MARKED(jx + dx, jy + dy) && !tj_gap(zb, w, h, n, jx + dx, jy + dy, fb, &cn, &zn)) { open++; continue; }
+#endif
                             if (TJ_MARKED(jx + dx, jy + dy) || !tj_gap(zb, w, h, n, jx + dx, jy + dy, fb, &cn, &zn)) { ok = false; continue; }
                             sTjSeen[n] = 1; sTjCol[nseen] = cn; sTjZ[nseen] = zn; sTjList[nseen++] = n;
                         }
                     }
 #if defined(MP3)
+                    /* TJOPEN: a crack that runs out onto the background at one end only, and long, is still a crack
+                     * (River Raiders' grass: a black line across the bank, open at the bank's edge). 0: closed ones. */
+                    if (open) { if (sTjOpen < 0) { const char *e = getenv(HH_ENV("TJOPEN")); sTjOpen = !(e && e[0] == '0'); }
+                                ok = ok && sTjOpen && open == 1 && nseen - first >= 12; }
                     if (ok || sTjHit) { tj_rows_add(y, y); for (int q = first; q < nseen; q++) { const int r = sTjList[q] / w; tj_rows_add(r, r); } }
 #endif
                     if (ok) {
@@ -9106,10 +9186,12 @@ int gfx_soft_depth_rect(int ulx, int uly, int lrx, int lry, int w, int h) {
  * depth-tested, no depth write) in a later one; with the depth cleared at every task the star was drawn over the
  * closed cover (TEST1, the owner's slot 3). gfx_pc sets gfx_soft_keep_depth when the task goes on in the kept colour
  * target (gfx_present_vi), and the depth is then cleared only by the game's fill (gfx_soft_depth_fill); if no such
- * fill came in the last 8 tasks the old per-task clear is used. MP3_KEEPZ=0: cleared at every task (TEST1). */
+ * fill came in the last 64 tasks the old per-task clear is used (it was 8: Aces High draws its four views in some
+ * sixteen tasks, and from the ninth on each lost its depth: an explosion's glow covered the plane in front of it.
+ * MP3_KEEPZ=8: that limit again). MP3_KEEPZ=0: cleared at every task (TEST1). */
 bool gfx_soft_keep_depth SAVESTATE_EXCLUDE;
 static int sZFillAge SAVESTATE_EXCLUDE = 1000;
-int gfx_soft_keepz(void) { static int on = -1; if (on < 0) { const char *e = getenv(HH_ENV("KEEPZ")); on = !(e && e[0] == '0'); } return on; }
+int gfx_soft_keepz(void) { static int on = -1; if (on < 0) { const char *e = getenv(HH_ENV("KEEPZ")); on = e && e[0] ? atoi(e) : 64; if (on == 1) on = 64; } return on; }
 void gfx_soft_depth_fill(int ulx, int uly, int lrx, int lry, int w, int h) { /* the N64 rect (pixels, inclusive) of a w x h image */
     PEND_FLUSH();
     def_resolve_all();
@@ -9157,7 +9239,7 @@ static void gfx_soft_start_frame(void) {
 #if defined(MP3)
 #if defined(HH_XRAM)
     if (sZFillAge < 1000) sZFillAge++;
-    if (!(gfx_soft_keep_depth && sZFillAge <= 8)) /* see gfx_soft_depth_fill */
+    if (!(gfx_soft_keep_depth && sZFillAge <= gfx_soft_keepz())) /* see gfx_soft_depth_fill */
 #endif
     {
 #endif

@@ -246,11 +246,7 @@ static struct RSP {
     
     uint32_t geometry_mode;
     int16_t fog_mul, fog_offset;
-#if defined(Q64)
-#if defined(Q64)
     bool om_fresh; /* no gDPSetOtherMode yet this task: the microcode's DMEM copy is its initial one */
-#endif
-#endif
     
     struct {
         // U0.16
@@ -337,6 +333,7 @@ static struct RenderingState {
     bool own_edges; // BK_FILLRULE: blended / alpha-tested without AA_EN, each pixel to one triangle of an edge
 #if defined(Q64) || defined(MP3)
     bool edge_opaque; // a texture-edge draw without FORCE_BL: alpha cuts, never blends (gfx_soft_set_edge_opaque)
+    bool unseen_depth; // gfx_soft_set_unseen_depth
 #endif
 } rendering_state __attribute__((aligned(16)));
 
@@ -375,6 +372,9 @@ static struct {
     bool cc2;                              // 2-cycle with a real cycle 2: vertex colour evaluates both cycles
     bool alpha_255;                        // copy mode: alpha forced to 255
     bool needs_lod;
+    uint8_t xclamp;                        // the axes whose clamped tile ends past its mask period (gfx_xclamp_try): 1 S, 2 T
+    float xs, xt;                          // there: the texel coordinates, S * xs and T * xt, beyond which the clamp holds
+    float xso, xto, xsn, xtn;              // (their offsets and ends)
     uint8_t mirror;                        // the bound texture was imported doubled (see gfx_mirror_flags)
     uint8_t cms, cmt;                      // the render tile's wrap at the rebuild (tile 1 in detail mode): the UV drop's
     bool use_fog;                          // cycle-1 blender is CLR_FOG * A_SHADE: lerp the colour to the fog colour
@@ -691,6 +691,26 @@ static inline bool gfx_nearclip_on(void) {
 #endif
     return gfx_nearclip != 0;
 }
+
+/* F3DLX.Rej 2.08 drops a triangle whose three corners all lie in front of the near plane: a tree or snowball passing the
+ * camera in Mario Party 3 (Thwomp Pull) showed for a few pictures more than on the N64. F3DEX.NoN draws it (End of the
+ * Line's white room, wholly in front of that plane). MP3_NEARREJ=0: drawn there too, as before. The bits not to reject by: */
+#if defined(MP3)
+static uint32_t gfx_near_keep SAVESTATE_EXCLUDE = 1;
+static inline uint32_t gfx_near_keep_bits(void) {
+    if (gfx_near_keep == 1) { const char *e = getenv(HH_ENV("NEARREJ")); gfx_near_keep = e && e[0] == '0' ? Z_NEAR : 0; }
+    extern int gfx_ucode_rej;
+    return gfx_ucode_rej ? gfx_near_keep : Z_NEAR;
+}
+#define GFX_NEAR_KEEP gfx_near_keep_bits()
+static inline int gfx_rejbox_on(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("REJBOX")); on = !(e && e[0] == '0'); }
+    return on;
+}
+#else
+#define GFX_NEAR_KEEP Z_NEAR
+#endif
 
 uint32_t clip_to_frustum( struct LoadedVertex * v0, struct LoadedVertex * v1, uint32_t vIn, struct LoadedVertex **result )
 {
@@ -1214,6 +1234,29 @@ static void gfx_texture_cache_reset(bool midframe) {
 
 static uint32_t tex_bytes_per_row(uint32_t width, uint32_t siz);
 
+/* HASHALL (default 1): every word of a block, not every fourth. A game that paints a few texels of a texture in place
+ * (Mario Party 3's Eatsa Pizza rubs the pizza off the plate this way) left the old picture up wherever the texels it
+ * changed fell between the samples. On NEON eight words a step, fewer instructions than one sample in four one by one.
+ * HASHALL=0: sampled, as before. */
+static uint32_t hash_words(uint32_t h, const uint32_t *w, uint32_t nw) {
+    uint32_t l[8], i;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    uint32x4_t a = vdupq_n_u32(h), b = vdupq_n_u32(~h);
+    const uint32x4_t m = vdupq_n_u32(16777619u);
+    for (; nw >= 8; nw -= 8, w += 8) {
+        a = vmulq_u32(veorq_u32(a, vld1q_u32(w)), m); b = vmulq_u32(veorq_u32(b, vld1q_u32(w + 4)), m);
+        a = vsraq_n_u32(a, a, 16); b = vsraq_n_u32(b, b, 16);
+    }
+    vst1q_u32(l, a); vst1q_u32(l + 4, b);
+#else
+    for (i = 0; i < 8; i++) l[i] = i < 4 ? h : ~h;
+    for (; nw >= 8; nw -= 8, w += 8)
+        for (i = 0; i < 8; i++) { l[i] = (l[i] ^ w[i]) * 16777619u; l[i] += l[i] >> 16; }
+#endif
+    for (i = 0; i < 8; i++) h = (h ^ l[i]) * 16777619u;
+    while (nw--) h = (h ^ *w++) * 16777619u;
+    return h;
+}
 static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
     // FNV-1a style over words.  Larger blocks are sampled (every 4th word plus
     // the last one): the buffers the game rewrites change broadly, and this
@@ -1222,6 +1265,9 @@ static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
         const uint32_t *w = (const uint32_t *) p;
         uint32_t nw = n >> 2;
         if (nw > 64) {
+            static int all SAVESTATE_EXCLUDE = -1;
+            if (all < 0) { const char *e = getenv(HH_ENV("HASHALL")); all = !(e && e[0] == '0'); }
+            if (all) return hash_words(h, w, nw);
             const uint32_t *end = w + nw;
             h = (h ^ end[-1]) * 16777619u;
             for (; w < end; w += 4) {
@@ -1412,6 +1458,26 @@ static inline void gfx_render_tile_cm(void) {
 }
 
 static inline void gfx_tile_extent(int tile, uint32_t *width, uint32_t *height);
+/* A clamped tile a little larger than its mask period (9 texels over an 8-texel mask: a size where the last texel was
+ * meant): the RDP clamps the coordinate to the tile's corner, then masks it, so everything past the tile takes one
+ * texel -- the corner's, masked: often the first column, clear in a cut-out. The port wraps such a tile (gfx_tile_cm),
+ * right inside the tile, but past it the image came again and again: the strings of the parachute the Goomba comes down
+ * on after a Mario Party 3 game were grey stripes over the whole canopy. When a triangle reaches past the tile, the image
+ * is imported to the tile's corner, each texel masked, and clamped there. gfx_xclamp: bit 0 along S, 1 along T, of the
+ * render tile as it stands (gfx_xclamp_try). TILECLAMP=0: wrapped, as before. */
+static uint8_t gfx_xclamp;
+static bool gfx_xclamp_req; /* the rebuild under way is gfx_xclamp_try's */
+static bool gfx_tileclamp_on(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("TILECLAMP")); on = !(e && e[0] == '0'); }
+    return on;
+}
+static void gfx_xclamp_off(void) {
+    if (!gfx_xclamp) return;
+    gfx_xclamp = 0;
+    gfx_render_tile_cm();
+    rdp.textures_changed[0] = true;
+}
 /* BK_TILECENSUS=1: how often gfx_tile_size's scroll rule below changes a size, and on
  * which textures (printed at exit). */
 static int gfx_tilecensus SAVESTATE_EXCLUDE = -1;
@@ -1459,6 +1525,12 @@ static bool gfx_tile_rows_overlap SAVESTATE_EXCLUDE;
 
 static inline void gfx_tile_size(int tile, uint32_t *width, uint32_t *height) {
     gfx_tile_extent(tile, width, height);
+    if (gfx_xclamp && tile == 0) {
+        if (!(gfx_xclamp & 1)) *width = gfx_mask_period(*width, rdp.texture_tile.masks);
+        if (!(gfx_xclamp & 2)) *height = gfx_mask_period(*height, rdp.texture_tile.maskt);
+        gfx_tile_rows_overlap = false;
+        return;
+    }
     *width = gfx_mask_period(*width, rdp.texture_tile.masks);
     *height = gfx_mask_period(*height, rdp.texture_tile.maskt);
     gfx_tile_rows_overlap = false;
@@ -2197,10 +2269,34 @@ static void import_texture_any(int tile, uint8_t mirror) {
         hh_xram_get(xpal, (uint32_t)(uintptr_t) pal, sizeof(xpal));
         rdp.palette = xpal;
     }
+    const uint32_t stride0 = rdp.loaded_texture[slot].stride_bytes;
+    if (gfx_xclamp && tile == 0) { /* the image laid out to the tile's corner, each texel masked (gfx_xclamp) */
+        static uint8_t xc[0x4000] __attribute__((aligned(16)));
+        const uint8_t siz = rdp.texture_tile.siz;
+        const uint32_t pw = gfx_mask_period(width, rdp.texture_tile.masks), ph = gfx_mask_period(height, rdp.texture_tile.maskt);
+        const uint32_t row = tex_bytes_per_row(pw, siz), line = rdp.texture_tile.line_size_bytes * (siz == G_IM_SIZ_32b ? 2 : 1);
+        const uint32_t from = stride ? stride : (line > row ? line : row), to = (tex_bytes_per_row(width, siz) + 7) & ~7u;
+        const bool ms = (gfx_xclamp & 1) && (rdp.texture_tile.cms_raw & G_TX_MIRROR), mt = (gfx_xclamp & 2) && (rdp.texture_tile.cmt_raw & G_TX_MIRROR);
+        if (to * height <= sizeof(xc) && from * ph <= sizeof(xbuf)) {
+            memset(xc, 0, to * height);
+            for (uint32_t y = 0; y < height; y++) {
+                const uint8_t *s = xbuf + from * (mt && (y / ph & 1) ? ph - 1 - y % ph : y % ph);
+                uint8_t *d = xc + to * y;
+                for (uint32_t x = 0; x < width; x++) {
+                    const uint32_t sx = ms && (x / pw & 1) ? pw - 1 - x % pw : x % pw;
+                    if (siz == G_IM_SIZ_4b) d[x >> 1] |= (uint8_t) (((s[sx >> 1] >> (sx & 1 ? 0 : 4)) & 15) << (x & 1 ? 0 : 4));
+                    else memcpy(d + ((x << siz) >> 1), s + ((sx << siz) >> 1), (1u << siz) >> 1);
+                }
+            }
+            rdp.loaded_texture[slot].addr = xc;
+            rdp.loaded_texture[slot].stride_bytes = to;
+        }
+    }
     if (getenv(HH_ENV("XTEXLOG"))) port_log("XTEX tile %d %ux%u fmt %u siz %u src %p span %u bytes %02X%02X%02X%02X pal %02X%02X%02X%02X\n", tile, width, height, rdp.texture_tile.fmt, rdp.texture_tile.siz, src, span, xbuf[0], xbuf[1], xbuf[2], xbuf[3], xpal[0], xpal[1], xpal[2], xpal[3]);
     import_texture_any_raw(tile, mirror);
     hh_mask_alpha = NULL;
     rdp.loaded_texture[slot].addr = src;
+    rdp.loaded_texture[slot].stride_bytes = stride0;
     rdp.palette = pal;
 }
 #else
@@ -2990,7 +3086,7 @@ static void gfx_sp_vertex_raw(size_t n_vertices, size_t dest_index, const Vtx *v
             if (gfx_nearclip_on()) {
                 if (z < -w) rej |= Z_POS;
             } else if (w < W_MIN) {
-                rej |= Z_POS; /* behind the eye: clipped, or rejected when all three are */
+                rej |= Z_POS | Z_NEAR; /* behind the eye: clipped, or rejected when all three are */
             } else if (z < -w) {
                 rej |= Z_NEAR; /* in front of the near plane: drawn (F3D 2.0G) */
             }
@@ -3591,6 +3687,18 @@ static void gfx_eval_vertex_color(uint32_t cc_id, const struct RGBA *shade, int 
 
 
 
+/* The box the rasterizer cuts 3D triangles at. The RSP drops a triangle that is wholly beyond one side of the viewport and
+ * cuts at the clip ratio, twice the viewport for most games; between the two only the scissor holds it: Mario Party 3's
+ * Eye Sore (four viewports set in 7 pixels from the panes' edges) shows its rooms up to the edge, here a black border
+ * was left. <GAME>_VPCLIP=0: cut at the viewport, as before. */
+static void gfx_viewport_send(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("VPCLIP")); on = !(e && e[0] == '0'); }
+    const int x = rdp.viewport.x, y = rdp.viewport.y, w = rdp.viewport.width, h = rdp.viewport.height;
+    const int mx = on ? (int) (w * (gfx_clip_ratio - 1.0f) * 0.5f) : 0, my = on ? (int) (h * (gfx_clip_ratio - 1.0f) * 0.5f) : 0;
+    gfx_rapi->set_viewport(x - mx, y - my, w + 2 * mx, h + 2 * my);
+}
+
 uint32_t gfx_prof_rebuilds;
 
 static int gfx_seamfix(void) { /* the scissor and texrect edge rules; BK_SEAMFIX=0 turns them off (A/B) */
@@ -3690,6 +3798,7 @@ extern int gfx_feat_lodfrac, gfx_feat_edgedraw; /* gfx_feat_report */
 #endif
 
 static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
+    if (gfx_xclamp && rdp.textures_changed[0] && !gfx_xclamp_req) gfx_xclamp_off();
     gfx_prof_rebuilds++;
     {
         extern void gfx_scegu_set_n64_filter(bool on, bool tex_lod);
@@ -3729,7 +3838,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     if (rdp.viewport_or_scissor_changed) {
         if (memcmp(&rdp.viewport, &rendering_state.viewport, sizeof(rdp.viewport)) != 0) {
             gfx_flush();
-            gfx_rapi->set_viewport(rdp.viewport.x, rdp.viewport.y, rdp.viewport.width, rdp.viewport.height);
+            gfx_viewport_send();
             rendering_state.viewport = rdp.viewport;
         }
         if (memcmp(&rdp.scissor, &rendering_state.scissor, sizeof(rdp.scissor)) != 0) {
@@ -3896,6 +4005,17 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
             gfx_flush();
             gfx_soft_set_edge_opaque(eo);
             rendering_state.edge_opaque = eo;
+        }
+    }
+    {   /* coverage x alpha without AA: a pixel of alpha 0 still writes its depth (gfx_soft_set_unseen_depth) */
+        static int sUnseen = -1;
+        extern void gfx_soft_set_unseen_depth(bool on);
+        if (sUnseen < 0) { const char *e = getenv(HH_ENV("UNSEENZ")); sUnseen = !(e != NULL && e[0] == '0'); }
+        const bool uz = sUnseen && (rdp.other_mode_l & (CVG_X_ALPHA | FORCE_BL | AA_EN | Z_UPD | (3U << G_MDSFT_ALPHACOMPARE))) == (CVG_X_ALPHA | FORCE_BL | Z_UPD);
+        if (uz != rendering_state.unseen_depth) {
+            gfx_flush();
+            gfx_soft_set_unseen_depth(uz);
+            rendering_state.unseen_depth = uz;
 #endif
         }
     }
@@ -3913,6 +4033,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
 #else
     bool uses_t1 = (used_textures[0] || used_textures[1]) && gfx_cc1_uses_texel1();
 #endif
+    if (gfx_xclamp && uses_t1) gfx_xclamp_off();
     for (int pass = 0; pass < 2; pass++) {
     const uint32_t epoch = gfx_cache_epoch; /* a reset under tile 1's import: tile 0 again (gfx_cache_epoch) */
     gfx_tex_stress_hold = pass;
@@ -3967,6 +4088,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     tri_state.comb = comb;
     tri_state.use_fog = use_fog;
     tri_state.use_texture = used_textures[0] || used_textures[1];
+    tri_state.xclamp = 0;
     if (tri_state.use_texture) {
         uint32_t tw, th;
         float tex_width, tex_height;
@@ -3988,6 +4110,22 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
             tex_height = (float) blend_h;
             tri_state.mirror = 0;
         }
+#if defined(HH_XRAM)
+        if (!gfx_xclamp && blend_id == 0 && !uses_t1 && !(rdp.other_mode_h & G_TL_LOD) && gfx_rtile == 0 &&
+            ((rdp.texture_tile.cms_raw | rdp.texture_tile.cmt_raw) & G_TX_CLAMP) && gfx_tileclamp_on() && !hh_t1_alpha_wanted()) {
+            uint32_t ew, eh;
+            gfx_tile_extent(0, &ew, &eh);
+            if ((rdp.texture_tile.cms_raw & G_TX_CLAMP) && ew > tw) tri_state.xclamp |= 1;
+            if ((rdp.texture_tile.cmt_raw & G_TX_CLAMP) && eh > th) tri_state.xclamp |= 2;
+            if (tri_state.xclamp && ew * eh <= 4096) {
+                const float half = (rdp.other_mode_h & (1U << G_MDSFT_TEXTPERSP)) ? 1.0f : 0.5f;
+                tri_state.xs = gfx_tile_shift_scale(rdp.tiles[gfx_rtile].shifts) * half / 32.0f;
+                tri_state.xt = gfx_tile_shift_scale(rdp.tiles[gfx_rtile].shiftt) * half / 32.0f;
+                tri_state.xso = rdp.texture_tile.uls / 4.0f; tri_state.xto = rdp.texture_tile.ult / 4.0f;
+                tri_state.xsn = (float) ew - 0.5f; tri_state.xtn = (float) eh - 0.5f;
+            } else tri_state.xclamp = 0;
+        }
+#endif
         if (tri_state.mirror & 1) tex_width *= 2.0f;
         if (tri_state.mirror & 2) tex_height *= 2.0f;
         float filt = ((rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT) ? 0.5f : 0.0f;
@@ -4468,6 +4606,28 @@ static void gfx_tri_rebuild_state_detail(struct LoadedVertex *v1) {
 }
 #endif
 
+#if defined(HH_XRAM)
+/* A triangle whose texture coordinates reach past such a tile (tri_state.xclamp): from here on, until the tile changes,
+ * its image is the one laid out to the corner (gfx_xclamp). */
+static void gfx_xclamp_try(struct LoadedVertex *v1, const struct LoadedVertex *v2, const struct LoadedVertex *v3) {
+    const float s0 = v1->u * tri_state.xs - tri_state.xso, s1 = v2->u * tri_state.xs - tri_state.xso, s2 = v3->u * tri_state.xs - tri_state.xso;
+    const float t0 = v1->v * tri_state.xt - tri_state.xto, t1 = v2->v * tri_state.xt - tri_state.xto, t2 = v3->v * tri_state.xt - tri_state.xto;
+    uint8_t x = 0;
+#define GFX_XOUT(q, n) ((q) < -0.5f || (q) > (n))
+    if ((tri_state.xclamp & 1) && (GFX_XOUT(s0, tri_state.xsn) || GFX_XOUT(s1, tri_state.xsn) || GFX_XOUT(s2, tri_state.xsn))) x |= 1;
+    if ((tri_state.xclamp & 2) && (GFX_XOUT(t0, tri_state.xtn) || GFX_XOUT(t1, tri_state.xtn) || GFX_XOUT(t2, tri_state.xtn))) x |= 2;
+#undef GFX_XOUT
+    if (!x) return;
+    gfx_xclamp = tri_state.xclamp;
+    if (gfx_xclamp & 1) rdp.texture_tile.cms = G_TX_CLAMP;
+    if (gfx_xclamp & 2) rdp.texture_tile.cmt = G_TX_CLAMP;
+    rdp.textures_changed[0] = true;
+    gfx_xclamp_req = true;
+    gfx_tri_rebuild_state(v1);
+    gfx_xclamp_req = false;
+}
+#endif
+
 /* The RSP culls by winding under any projection. The cull below was tested only with a perspective matrix, so an
  * orthographic draw with G_CULL_BACK drew its back faces: Dr. Mario 64's countdown digits turn about Y and showed
  * mirrored once past 90 degrees, then stayed on screen mirrored (the N64 culls them). Q64_CULLORTHO=0: the old way. */
@@ -4601,12 +4761,17 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
         port_log("  tri1 (%.2f %.2f %.2f %.2f) (%.2f %.2f %.2f %.2f) (%.2f %.2f %.2f %.2f) rej %X %X %X geo %08X\n",
                  v1->_x, v1->_y, v1->_z, v1->_w, v2->_x, v2->_y, v2->_z, v2->_w, v3->_x, v3->_y, v3->_z, v3->_w,
                  (unsigned) v1->clip_rej, (unsigned) v2->clip_rej, (unsigned) v3->clip_rej, (unsigned) rsp.geometry_mode);
-    if (v1->clip_rej & v2->clip_rej & v3->clip_rej & ~(XY_OUT | Z_NEAR | GB_OUT)) {
+    if (v1->clip_rej & v2->clip_rej & v3->clip_rej & ~(XY_OUT | GFX_NEAR_KEEP | GB_OUT)) {
         // The whole triangle lies outside the guard band (the exact side
         // planes reject below, after the phase bookkeeping). GB_OUT is one bit
         // for all four sides: three vertices sharing it may be on opposite sides.
         return;
     }
+#if defined(MP3)
+    /* F3DLX.Rej never cuts a triangle: one with a corner beyond the reject box (the clip ratio), or behind the eye, is
+     * dropped whole. MP3_REJBOX=0: cut like the other microcodes', as before. */
+    if (gfx_ucode_rej && gfx_rejbox_on() && ((v1->clip_rej | v2->clip_rej | v3->clip_rej) & (GB_OUT | Z_POS))) return;
+#endif
 #if defined(TARGET_HANDHELD)
     /* Perspective -> internal target. Ortho geometry is HUD (native), EXCEPT
      * the sky/ground gradient quads render_skybox draws before any 3D each
@@ -4824,6 +4989,9 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
         gfx_tri_rebuild_state(v1);
 #endif
     }
+#if defined(HH_XRAM)
+    if (tri_state.xclamp) gfx_xclamp_try(v1, v2, v3);
+#endif
     if (sFogPx < 0) {
         const char *e = getenv(HH_ENV("FOGPX"));
         /* round 43: OFF by default (the user, 2026-09-30: seams on the lit snow triangles, and "slower but
@@ -5134,7 +5302,7 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
     if (rdp.viewport_or_scissor_changed) {
         if (memcmp(&rdp.viewport, &rendering_state.viewport, sizeof(rdp.viewport)) != 0) {
             gfx_flush();
-            gfx_rapi->set_viewport(rdp.viewport.x, rdp.viewport.y, rdp.viewport.width, rdp.viewport.height);
+            gfx_viewport_send();
             rendering_state.viewport = rdp.viewport;
         }
         if (memcmp(&rdp.scissor, &rendering_state.scissor, sizeof(rdp.scissor)) != 0) {
@@ -5168,6 +5336,7 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
      * it by the fog factor made everything near the camera (fog 0) invisible. */
     if (!(rdp.other_mode_l & FORCE_BL)) use_alpha = false;
 #endif
+    if (gfx_xclamp) gfx_xclamp_off(); // (the triangles' own)
     if (rendering_state.force_in) { // rectangles take their colour from the 1-cycle model
         extern void gfx_scegu_set_force_in(bool on);
         gfx_flush();
@@ -5376,10 +5545,21 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
     if (gfx_trace_frames > 0) port_log("  2d: drawn\n");
 }
 
+#if defined(MP3)
+int gfx_ucode_line SAVESTATE_EXCLUDE; /* the task's microcode is L3DEX2 (hh_gfx.c) */
+static int gfx_line3d_on(void) { /* L3DEX2's lines (Hand, Line and Sinker's fishing line). MP3_LINE3D=0: none, as before */
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("LINE3D")); on = !(e && e[0] == '0'); }
+    return on;
+}
+#endif
 static void gfx_sp_geometry_mode(uint32_t clear, uint32_t set) {
     uint32_t old = rsp.geometry_mode;
     rsp.geometry_mode &= ~clear;
     rsp.geometry_mode |= set;
+#if defined(MP3)
+    if (gfx_ucode_line && gfx_line3d_on()) rsp.geometry_mode &= ~G_LIGHTING; /* L3DEX2 has none: the vertex's own colour */
+#endif
     if ((old ^ rsp.geometry_mode) & (G_ZBUFFER | G_CULL_BOTH)) {
         tri_state.valid = false;
     }
@@ -6554,6 +6734,7 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
 #if defined(MP3) && defined(HH_XRAM)
     float piece[4] = { 0.0f, 0.0f, 0.0f, 0.0f }; /* a piece of a board's ground: S, T at its first pixel, the step */
     sHalfPiece = 0;
+    float corner[3] = { 0.0f, 0.0f, 0.0f }; /* RECTTL: S, T at the first pixel drawn */
 #endif
 #if defined(PW64)
     { static int f = -1; if (f < 0) f = getenv(HH_ENV("RECTFLUSH")) != NULL; if (f) gfx_flush(); }
@@ -6632,7 +6813,20 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
          * MP3_RECTSNAP=1: all snapped, as before; MP3_RECTSNAP=0: the centre rule for all. */
         static int sSnap SAVESTATE_EXCLUDE = -1;
         if (sSnap < 0) { const char *e = getenv(HH_ENV("RECTSNAP")); sSnap = e == NULL ? 2 : e[0] == '1'; }
-        if (sSnap == 1 || (sSnap == 2 && !(rdp.other_mode_l & FORCE_BL))) {
+        /* Without AA the RDP writes a pixel only when its first sample, the upper-left corner, is inside: from (24.5,0) the
+         * column 24 stays as it was (the black line left of the last pane when Tick Tock Hop's towers slide away), and of
+         * two rectangles that meet inside a pixel only the first draws it. The picture does not move: S and T of the
+         * first pixel drawn. MP3_RECTTL=0: by the snapping below, as before. */
+        static int sTl SAVESTATE_EXCLUDE = -1;
+        if (sTl < 0) { const char *e = getenv(HH_ENV("RECTTL")); sTl = !(e && e[0] == '0'); }
+        if (sTl && sSnap == 2 && !flip && !(rdp.other_mode_l & AA_EN)) {
+            corner[0] = uls / 32.0f; corner[1] = ult / 32.0f; corner[2] = 1.0f;
+            if (ulx & 3) { corner[0] += dsdx * (4 - (ulx & 3)) / 4096.0f; ulx = (ulx + 3) & ~3; uls = (int16_t) lrintf(corner[0] * 32.0f); }
+            if (uly & 3) { corner[1] += dtdy / 1024.0f; uly = (uly + 3) & ~3; ult = (int16_t) lrintf(corner[1] * 32.0f); }
+            lrx = (lrx + 3) & ~3;
+            lry = (lry + 3) & ~3;
+            if (lrx <= ulx || lry <= uly) { rdp.combine_mode = saved_combine_mode; if (fog_blend) { rdp.prim_color = saved_prim; rdp.cc1[2] = saved_cc1_2; tri_state.valid = false; } return; }
+        } else if (sSnap == 1 || (sSnap == 2 && !(rdp.other_mode_l & FORCE_BL))) {
             ulx &= ~3;
             uly &= ~3;
             lrx = (lrx + 3) & ~3;
@@ -6718,6 +6912,7 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
             memcpy(gfx_soft_2d_st, piece, sizeof(piece));
             uls = (int16_t) (piece[0] * 32.0f); ult = (int16_t) (piece[1] * 32.0f);
         }
+        if (corner[2] != 0.0f) memcpy(gfx_soft_2d_st, corner, 2 * sizeof(float));
 #endif
     }
 #endif
@@ -6732,6 +6927,17 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
     if (flip_rdp && dtdy < 0) {
         ult = (int16_t) (ult - dtdy / 32);
         lrt -= (float) (dtdy / 32);
+    }
+
+    if (!flip && (dsdx < 0 || dtdy < 0)) {
+        /* A mirrored rectangle (a negative step, not turned): the same corner rule. At the pixel's centre a step of -1 is
+         * already in the next texel over, so the picture stood a pixel off (Mario Party 3's Parasol Plummet: the right
+         * beanstalk, the left one drawn mirrored). Half a step back, and a bit, for the texel the pixel's corner is in.
+         * RECTMIRR=0: as before. */
+        static int mirr SAVESTATE_EXCLUDE = -1;
+        if (mirr < 0) { const char *e = getenv(HH_ENV("RECTMIRR")); mirr = !(e && e[0] == '0'); }
+        if (mirr && dsdx < 0) { uls = (int16_t) (uls - dsdx / 64 + 1); lrs -= (float) (dsdx / 64 - 1); }
+        if (mirr && dtdy < 0) { ult = (int16_t) (ult - dtdy / 64 + 1); lrt -= (float) (dtdy / 64 - 1); }
     }
 
     struct VertexColor* ul = &rsp.loaded_vertices_2D[0];
@@ -7159,22 +7365,21 @@ static void gfx_sp_set_other_mode(uint32_t shift, uint32_t num_bits, uint64_t mo
 #endif
     uint64_t mask = (((uint64_t)1 << num_bits) - 1) << shift;
     uint64_t om = rdp.other_mode_l | ((uint64_t)rdp.other_mode_h << 32);
-#if defined(Q64)
-#if defined(Q64)
     /* The RSP merges a gSPSetOtherMode into its own copy of the other mode and sends the RDP the whole of it. That
      * copy is in the microcode's data, loaded afresh with every task: F3DEX 1.23's starts as EF080CFF 00000000
      * (texture perspective on, the TC filter, the rest zero), whatever the RDP was left with. Quest 64's frame ends
      * with G_TP_NONE (its 2D) and draws the next frame's sky before it sets G_TP_PERSP again: on the N64 the sky is
      * perspective-correct (angrylion), the port drew it with the texture perspective off (half scale: the haze's
-     * band, the seams between the panels; the owner's TEST1 report). Q64_OMRESET=0: as before (A/B). */
+     * band, the seams between the panels; the owner's TEST1 report). Q64_OMRESET=0: as before (A/B). F3DEX2, S2DEX2
+     * and L3DEX2 start from the same two words: Mario Party 3 ends its 3D task with the TLUT on and draws the next
+     * task's I8 panel (Picking Panic's cherry counters) without setting it: it went through the palette of the 3D
+     * scene's last texture. */
     if (rsp.om_fresh) {
         static int on SAVESTATE_EXCLUDE = -1;
         if (on < 0) { const char *e = getenv(HH_ENV("OMRESET")); on = !(e && e[0] == '0'); }
         rsp.om_fresh = false;
         if (on) om = (uint64_t)0x00080CFFu << 32;
     }
-#endif
-#endif
     om = (om & ~mask) | mode;
     rdp.other_mode_l = (uint32_t)om;
     rdp.other_mode_h = (uint32_t)(om >> 32);
@@ -7271,7 +7476,7 @@ static int gfx_dl_call_ok(uintptr_t w1) {
 }
 
 const void *gfx_last_tri_cmd;
-#if defined(MM64)
+#if defined(MM64) || defined(MP3)
 const void *gfx_cur_cmd; /* debug: the command being run (MM64_PICKTRAP) */
 #ifdef F3DEX_GBI_2
 /* L3DEX2's gSPLine3D / gSPLineW3D (G_LINE3D, 0x08: v0*2, v1*2, width): the renderer has no line primitive, so a line is
@@ -7446,6 +7651,11 @@ static void gfx_run_dl(Gfx* cmd) {
                 gfx_sp_modify_vertex(C0(0, 16) / 2, C0(16, 8), cmd->words.w1);
                 break;
 #endif
+#endif
+#if defined(MP3)
+            case (uint8_t)G_LINE3D: /* L3DEX2 */
+                if (gfx_line3d_on()) gfx_sp_line3d(C0(16, 8) / 2, C0(8, 8) / 2, C0(0, 8));
+                break;
 #endif
             case (uint8_t)G_TEXTURE:
 #ifdef F3DEX_GBI_2
@@ -7647,6 +7857,7 @@ static void gfx_run_dl(Gfx* cmd) {
 #endif
                 break;
             case (uint8_t)G_RDPSETOTHERMODE:
+                rsp.om_fresh = false;
 #if defined(MP3) || defined(MM64) || defined(DRM)
                 /* gsDPSetOtherMode(h, l): the whole other mode at once (OoT's setup DLs
                  * use it everywhere: render mode, cycle type, filter, z mode). MK64 never
@@ -7658,9 +7869,6 @@ static void gfx_run_dl(Gfx* cmd) {
                 /* gsDPSetOtherMode(h, l): the whole other mode at once (OoT's setup DLs
                  * use it everywhere: render mode, cycle type, filter, z mode). MK64 never
                  * emitted it, so the interpreter silently skipped it. */
-#if defined(Q64)
-                rsp.om_fresh = false;
-#endif
                 if (rdp.other_mode_h != (cmd->words.w0 & 0x00FFFFFF) || rdp.other_mode_l != cmd->words.w1) {
                     rdp.other_mode_h = cmd->words.w0 & 0x00FFFFFF;
                     rdp.other_mode_l = cmd->words.w1;
@@ -7873,6 +8081,7 @@ static void gfx_sp_reset() {
 #if defined(MP3) || defined(MM64) || defined(DRM)
     rsp.current_num_lights = 2;
     rsp.lights_changed = true;
+    rsp.om_fresh = true;
     /* Each task starts from the microcode's DMEM image: GoldenEye's F3D 2.0G has lookat Y
      * dir (127, 0, 0) and lookat X (0, 127, 0) -- the values SM64 loads itself with
      * guLookAtReflect(up = x). The Nintendo and Rare logos texgen from these. */
@@ -8044,6 +8253,8 @@ void gfx_savestate_fixup(void) {
     { extern void ys_state_loaded(void); ys_state_loaded(); }
 #endif
     extern void hh_os_state_loaded(void) __attribute__((weak));
+    extern void gfx_soft_state_loaded(void) __attribute__((weak));
+    if (gfx_soft_state_loaded != NULL) gfx_soft_state_loaded(); /* the renderer's state, from its copy in the save state */
     gfx_texture_cache_reset(false);
     gfx_overlay_state_dirty();
     if (hh_os_state_loaded != NULL) hh_os_state_loaded(); /* GoldenEye: the game clock against the host's */

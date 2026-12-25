@@ -588,7 +588,7 @@ void hh_gfx_run_task(OSTask *task)
     { extern int hh_vi_black_game; hh_frame_black = hh_vi_black_game; }
 #if defined(MP3)
     { /* which of the game's microcodes: the name string in the task's data */
-        extern int gfx_ucode_rej, gfx_ucode_near;
+        extern int gfx_ucode_rej, gfx_ucode_near, gfx_ucode_line;
         const char *d = (const char *)(uintptr_t)task->t.ucode_data;
         int i;
         static const char *last SAVESTATE_EXCLUDE; static int kind SAVESTATE_EXCLUDE;
@@ -596,7 +596,10 @@ void hh_gfx_run_task(OSTask *task)
             for (last = d, kind = 0, i = 0; d && i < 0x400 && !kind; i++)
                 if (d[i ^ 3] == 'F' && d[(i + 1) ^ 3] == '3' && d[(i + 2) ^ 3] == 'D' && (d[(i + 5) ^ 3] == ' ' || d[(i + 5) ^ 3] == '.'))
                     kind = d[(i + 5) ^ 3] == ' ' ? 1 : d[(i + 6) ^ 3] == 'R' ? 3 : 2; /* F3DEX, F3DLX.Rej, F3DEX.NoN */
+                else if (d[i ^ 3] == 'L' && d[(i + 1) ^ 3] == '3' && d[(i + 2) ^ 3] == 'D' && d[(i + 3) ^ 3] == 'E')
+                    kind = 4; /* L3DEX */
         }
+        gfx_ucode_line = kind == 4;
         gfx_ucode_near = kind == 1;
         gfx_ucode_rej = kind == 3;
     }
