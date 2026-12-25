@@ -4730,6 +4730,9 @@ NR_FN(nr_vkcut, 3, 1, true, true, true, false)
 NR_FN(nr_vka_b, 3, 0, false, true, true, false)
 NR_FN(nr_vka_b0, 3, 0, false, false, false, false)
 NR_FN2(nr_vk_n, 1, 0, false, true, true, false, true) /* ROWNP2 (Mega Man 64) */
+#if defined(PW64)
+NR_FN(nr_vk_lp, 1, 2, true, true, true, false)       /* the ground in the haze */
+#endif
 #undef NR_FN
 #undef NR_FN2
 /* the triangle's row function, or NULL (the general ones); sets the HotTri fields only nr_row reads */
@@ -4753,6 +4756,9 @@ static NrFn nr_pick(HotTri *h, int kind, bool flat, bool rowz) {
     else if (kind == 1) f = psh ? zt && m == 1 ? nr_vk : NULL : zt ? m == 0 ? nr_vk_b : m == 2 ? nr_vk_l : NULL : m == 0 ? nr_vk_b0 : m == 1 ? nr_vk_z0 : NULL;
     else if (kind == 2) f = psh ? m == 0 ? nr_cut_b : m == 1 ? nr_cut : nr_cut_l : flat && m == 2 ? nr_cutf_l : NULL;
     else f = psh ? zt && m == 1 ? nr_vkcut : NULL : m == 0 ? zt ? nr_vka_b : nr_vka_b0 : NULL;
+#if defined(PW64)
+    if (kind == 1 && psh && zt && m == 2) f = nr_vk_lp;
+#endif
     if (!f) return NULL;
     const float w = (float)h->tex->w, t = (float)h->tex->h;
     h->nwh = (float32x4_t){ w, t, w, t };
