@@ -1825,10 +1825,10 @@ static void import_texture_any(int tile, uint8_t mirror) {
             stride = tex_bytes_per_row(width, siz);
         }
     }
-#if defined(PW64)
     /* A LoadBlock with dxt 0 leaves every row in TMEM as it is in DRAM, and the RDP samples the odd rows with their
-     * 32-bit words swapped (the TMEM interleave): the data is stored pre-swapped for that (The New Tetris's HUD labels,
-     * the radar ring). Read the odd rows the way the RDP does. TNT_ODDSWAP=0: linear (as before). */
+     * 32-bit words swapped (the TMEM interleave): the data is stored pre-swapped for that (every mipmapped texture
+     * of the 3D scenes here: the bricks, the ropes, the sand). Read the odd rows the way the RDP does. TNT_ODDSWAP=0: linear
+     * (as before: every second row two texels off, a checkered noise over the stones). */
     {
         static uint8_t swz[4096 + 64] __attribute__((aligned(8)));
         static int on SAVESTATE_EXCLUDE = -1;
@@ -1847,7 +1847,6 @@ static void import_texture_any(int tile, uint8_t mirror) {
             src = swz;
         }
     }
-#endif
     if (width * height > GFX_MAX_IMPORT_TEXELS) {
         { static int n; if (n++ < 8) port_log("gfx: texture %ux%u fmt %d siz %d over the import limit (%d texels)\n", width, height, fmt, siz, GFX_MAX_IMPORT_TEXELS); }
         height = GFX_MAX_IMPORT_TEXELS / width;
