@@ -28,7 +28,7 @@ static void pend_flush_at(const char *f);
  * SAVESTATE_EXCLUDE did: a thread's own variables are never in a state; gfx_soft_state_keep carries those that were).
  * PEND_FLUSH: the held triangles into the queue and the queue drawn, before anything that reads or changes the picture;
  * PEND_ONLY: a change of state alone, the queue goes on; pend_tex: a texture changes, drawn first if the queue uses it. */
-#if (defined(PW64) || defined(MP3) || defined(Q64) || defined(MM64)) && defined(MIYOO)
+#if (defined(PW64) || defined(MP3) || defined(Q64) || defined(MM64)) && defined(MIYOO) && !defined(YS) /* 2D backgrounds: nothing to share */
 #define HH_PQ 1
 #define RTL __thread
 #define RTX
