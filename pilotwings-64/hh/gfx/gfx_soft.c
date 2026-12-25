@@ -9024,13 +9024,17 @@ static int gfx_soft_keeptwo(void) {
     if (k < 0) { const char *e = getenv(HH_ENV("KEEPTWO")); k = !(e && e[0] == '0'); }
     return k;
 }
-static bool keep_two_start(void) { /* the native target <- the frame before the last */
-    if (!gfx_soft_keeptwo()) return false;
+static bool keep_two_alloc(void) {
     if (sKeepTwoW != sNatW || sKeepTwoH != sNatH || !sKeepTwo[0] || !sKeepTwo[1]) {
         for (int i = 0; i < 2; i++) { free(sKeepTwo[i]); sKeepTwo[i] = calloc((size_t)sNatW * sNatH, 4); }
-        if (!sKeepTwo[0] || !sKeepTwo[1]) { sKeepTwoW = 0; return false; }
+        if (!sKeepTwo[0] || !sKeepTwo[1]) { sKeepTwoW = sKeepTwoH = 0; return false; }
         sKeepTwoW = sNatW; sKeepTwoH = sNatH;
     }
+    return true;
+}
+static bool keep_two_start(void) { /* the native target <- the frame before the last */
+    if (!gfx_soft_keeptwo()) return false;
+    if (!keep_two_alloc()) return false;
     memcpy(sNatFB, sKeepTwo[sKeepTwoN & 1], (size_t)sNatW * sNatH * 4);
     /* the scenes start half way down the first line: the N64 mixes them into it by their coverage, and what a screen
      * before left there goes in half a second. A line half covered is not drawn here, so it starts black. */
@@ -9041,8 +9045,38 @@ static void keep_two_end(void) {
     if (gfx_soft_keepfb() && gfx_soft_keeptwo() && sNatFB && sKeepTwoW == sNatW && sKeepTwoH == sNatH && sKeepTwo[0] && sKeepTwo[1])
         memcpy(sKeepTwo[sKeepTwoN++ & 1], sNatFB, (size_t)sNatW * sNatH * 4);
 }
-void gfx_soft_keep_forget(void) { /* a save state was loaded: the pictures kept are of another place */
-    for (int i = 0; i < 2; i++) if (sKeepTwo[i]) memset(sKeepTwo[i], 0, (size_t)sKeepTwoW * sKeepTwoH * 4);
+/* The two pictures in a save state, 16 bits a pixel, the older one first: the photo album is drawn once and stayed black
+ * after a load. Written only as a state is saved. PW64_KEEPSTATE=0: both start black after a load. */
+#define KEEP_STATE_PX (320 * 240)
+static uint16_t sKeepState[2][KEEP_STATE_PX];
+static int sKeepStateW, sKeepStateH; /* 0: no pictures in this state */
+static bool keep_state_on(void) {
+    static int k SAVESTATE_EXCLUDE = -1;
+    if (k < 0) { const char *e = getenv(HH_ENV("KEEPSTATE")); k = !(e && e[0] == '0'); }
+    return k && gfx_soft_keepfb() && gfx_soft_keeptwo();
+}
+void gfx_savestate_pack(void) { /* savestate.c, before a state is written */
+    const size_t n = (size_t)sKeepTwoW * sKeepTwoH;
+    sKeepStateW = sKeepStateH = 0;
+    if (!keep_state_on() || !sKeepTwo[0] || !sKeepTwo[1] || !n || n > KEEP_STATE_PX) return;
+    for (int i = 0; i < 2; i++) {
+        const uint32_t *s = sKeepTwo[(sKeepTwoN + i) & 1];
+        for (size_t k = 0; k < n; k++) sKeepState[i][k] = (uint16_t)(((s[k] >> 8) & 0xF800u) | ((s[k] >> 5) & 0x07E0u) | ((s[k] >> 3) & 0x001Fu));
+    }
+    sKeepStateW = sKeepTwoW; sKeepStateH = sKeepTwoH;
+}
+void gfx_soft_keep_loaded(void) { /* a save state was loaded: the pictures kept are of another place, the state's take over */
+    const bool have = keep_state_on() && sNatFB && sKeepStateW == sNatW && sKeepStateH == sNatH && keep_two_alloc();
+    for (int i = 0; i < 2; i++) {
+        if (!sKeepTwo[i]) continue;
+        const size_t n = (size_t)sKeepTwoW * sKeepTwoH;
+        if (!have) { memset(sKeepTwo[i], 0, n * 4); continue; }
+        for (size_t k = 0; k < n; k++) {
+            const uint32_t c = sKeepState[i][k], r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
+            sKeepTwo[i][k] = 0xFF000000u | ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) | (b << 3 | b >> 2);
+        }
+    }
+    sKeepTwoN = 0;
 }
 static void keep_snapshot(void) {
     if (gfx_soft_keeptwo()) return;
