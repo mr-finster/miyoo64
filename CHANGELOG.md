@@ -34,14 +34,15 @@ Save states from the test builds do not load. The games' own saves do.
 - New: Mario Party 3 (USA ROM), 1.0.0, a beta (`MarioParty3-miyoo.zip`, `App/MarioParty3`). By static recompilation of
   the player's ROM with [N64Recomp](https://github.com/N64Recomp/N64Recomp) (MIT), as Dr. Mario 64, fed by this
   project's own analysis of the ROM. No decompilation is used. One player against the computer's. Boards, Story Mode and
-  about ten minigames were compared against an exact N64 renderer, and two Battle Royal games ran from power on to the
+  49 of its minigames were compared against an exact N64 renderer, and two Battle Royal games ran from power on to the
   final results on the test build. The board view moves an even step at every refresh of the screen (duel boards and
-  zoom-ins at 30 fps, as on the N64). Not checked: the Game Guy room, the results screens and most of the minigames
+  zoom-ins at 30 fps, as on the N64). Known: small
+  differences at edges, thin ropes and fades. Not checked: the Game Guy room, the results screens and the other minigames
   against the N64.
-- New: Mega Man 64 (USA ROM), 1.0.0, a beta (`MegaMan64-miyoo.zip`, `App/MegaMan64`). Static recompilation too. All 148
-  areas, Roll's weapon screens and 13 special weapons were compared against an exact N64 renderer, most of them opened
-  directly and not by playing up to them. Known: a few blue specks on one block of ice under water, a thin line down a
-  tree faced squarely, a few dots in a dark hedge. Not played through: the shop, the story fights and the ending.
+- New: Mega Man 64 (USA ROM), 1.0.0, a beta (`MegaMan64-miyoo.zip`, `App/MegaMan64`). Static recompilation too. 93 of
+  its 151 areas, Roll's weapon screens and 13 special weapons were compared against an exact N64 renderer, most of them
+  opened directly and not by playing up to them. Known: a few blue specks on one block of ice under water, a thin line down a
+  tree faced squarely, a few dots in a dark hedge, a dotted line across a plaza's paving, a wire fence with a coarser mesh. Not played through: the shop, the story fights and the ending.
 - New: Pokemon Snap (USA ROM), 1.0.0, a beta (`PokemonSnap-miyoo.zip`, `App/PokemonSnap`). Built from
   [ethteck/pokemonsnap](https://github.com/ethteck/pokemonsnap) on the Pilotwings 64 port's handheld layer. The seven
   courses, the camera check, Professor Oak's scoring, the report and the album, compared against the N64 game. The same
@@ -57,22 +58,29 @@ Save states from the test builds do not load. The games' own saves do.
 The older games:
 
 - Every game: the app icon fits Onion's menu, where some were cut off at the sides.
-- Banjo-Kazooie BKVER: about 13% less drawing work for the same picture. Walls close to the camera are cut as on the N64,
-  and the picture reaches the bottom edge.
-- Dr. Mario 64 DRMVER: about 22% less drawing work for the same picture. A resume no longer crashes the game.
-- The New Tetris TNTVER: about 15% less drawing work for the same picture.
-- Pilotwings 64 PWVER: about 7% less drawing work for the same picture. The picture behind the menu keeps its full size
-  while the game saves.
-- Ocarina of Time OOTVER and Majora's Mask MMVER: a long load no longer holds the game at 20 fps after a room change.
-- Harvest Moon 64 HMVER: letters and window edges keep every row of pixels.
-- Star Fox 64 SFVER: the Arwing's nose and wings stay whole close to the camera, as on the N64.
+- Banjo-Kazooie 1.0.7, Dr. Mario 64 1.0.2, The New Tetris 1.0.3 and Pilotwings 64 1.0.4: the same picture takes less work
+  to draw, and each picture stays up for an even number of the screen's refreshes, so movement is smoother at the same
+  frame rate. Banjo-Kazooie and Pilotwings 64 also share the drawing between the two cores as they go, about a fifth less
+  time a picture in busy scenes.
+- Banjo-Kazooie 1.0.7: walls close to the camera are cut as on the N64, and the picture reaches the bottom edge.
+- Dr. Mario 64 1.0.2: more pictures a second while a capsule falls (many went up twice). The menus' fades, shades,
+  dimmed buttons and tinted frames have the N64's colours. A resume no longer crashes the game.
+- Pilotwings 64 1.0.4: the pilot's arms, clouds and smoke no longer drop out of single pictures, and the picture behind
+  the menu keeps its full size while the game saves.
+- Star Fox 64 1.1.9: even pictures too, and the buttons are read just before the frame they steer, one frame fresher than
+  before.
+- Paper Mario 1.1.11: even pictures too, and the opening story takes about a quarter less work to draw.
+- Ocarina of Time 1.1.15 and Majora's Mask 1.0.20: a long load no longer holds the game at 20 fps after a room change.
+- Harvest Moon 64 1.0.7: letters and window edges keep every row of pixels.
+- Star Fox 64 1.1.9: the Arwing's nose and wings stay whole close to the camera, as on the N64.
 - Banjo-Kazooie, Dr. Mario 64, GoldenEye, Pilotwings 64, Super Mario 64 and The New Tetris: a resume no longer shows a
   picture of the fresh start first.
 - The European (PAL) versions share one menu in the game's own languages, with a warning before a reset loses unsaved
   progress. Both from SunnyBoon ([#60](https://github.com/mr-finster/miyoo64/pull/60),
   [#65](https://github.com/mr-finster/miyoo64/pull/65)).
 
-The drawing figures are counted under the emulator, not timed on a Mini.
+The speed figures come from a model of the Mini's two cores, not from a Mini. Save states made with an older version of a
+rebuilt game do not load in the new one. The game's own saves do.
 
 ## 1.6.1, updated 2026-12-07 (Majora's Mask 1.0.19)
 

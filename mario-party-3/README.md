@@ -10,7 +10,7 @@ libultra calls the runtime replaces were identified by us from the code's call g
 
 **Version 1.0.0, a beta:** Battle Royal against computer players, Story Mode, the boards and their minigames, the
 game's own saves and save states. Pictures were compared against an exact N64 renderer (angrylion) on boards, in Story
-Mode and in about ten minigames. Two whole Battle Royal games ran to their end on the test build. Earlier test builds
+Mode and in 49 of the minigames. Two whole Battle Royal games ran to their end on the test build. Earlier test builds
 were played on a Miyoo Mini. Please report what you find.
 
 **No game data is included**, here or in the zip. As with the PC recompilations, the executable holds the game's code
