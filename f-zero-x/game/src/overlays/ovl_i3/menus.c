@@ -5403,7 +5403,9 @@ Gfx* Menus_Draw(Gfx* gfx) {
         if ((gNumPlayers != 1) || (gGameMode != GAMEMODE_GP_RACE) || (sPlayer1Lives > 0) ||
             (sPlayerGameoverState[0] < PLAYER_GAMEOVER_DISPLAY)) {
             PORT_HUD_BEGIN(gfx); /* the port: the race HUD's pass, laid out at 1:1 on the square screen */
+#if defined(TARGET_HANDHELD)
             gfx = Hud_PortHudGroups(gfx);
+#endif
             if (!((gNumPlayers == 1) && (sPlayerFinishState[0] == PLAYER_FINISH_SUCCESS_COMPLETE)) &&
                 !((gNumPlayers == 1) && (gCameras[playerIndex].mode == CAMERA_MODE_FINISHED_LOSER) &&
                   (sPlayerLoserFinishTimer[0] >= 300))) {
