@@ -924,6 +924,65 @@ static inline int gfx_pw64_zonly(uint32_t l) {
     return (l & 0x03A0) == 0x03A0 && ((l >> 28) & 3) == 1 && ((l >> 20) & 3) == 1;
 }
 #endif
+#if defined(PW64)
+/* A mix of two textures by the vertices' alpha, (TEXEL0 - TEXEL1) * SHADE_ALPHA + TEXEL1: the islands' shores, where
+ * the sand goes over into the shallow water. It cannot be mixed ahead as the other two-texture combiners are
+ * (gfx_blend_tiles), so tile 0 was drawn alone: a grey rim around every island. Drawn as what it is: tile 1, and tile 0
+ * over it by the vertices' alpha; where the alpha is 255 or 0 at all three corners one of them is enough.
+ * PW64_SHADELERP=0: tile 0 alone, as before. */
+static struct {
+    bool on, linear;
+    uint32_t id0, id1;
+    uint8_t cms0, cmt0, cms1, cmt1; /* the wrap of each tile, and what tile 1's node believes (node1) */
+    struct TextureHashmapNode *node1;
+    float us, uo, vs, vo; /* tile 1's texture coordinates from S and T */
+    struct ShaderProgram *over;
+} gfx_slerp SAVESTATE_EXCLUDE;
+static float gfx_slerp_uv[MAX_BUFFERED * 3][2] SAVESTATE_EXCLUDE;
+static psp_fast_t gfx_slerp_buf[MAX_BUFFERED * 3] SAVESTATE_EXCLUDE __attribute__((aligned(32)));
+static void gfx_slerp_texture(int tile) {
+    gfx_rapi->select_texture(0, tile ? gfx_slerp.id1 : gfx_slerp.id0);
+    gfx_rapi->set_sampler_parameters(0, gfx_slerp.linear, tile ? gfx_slerp.cms1 : gfx_slerp.cms0, tile ? gfx_slerp.cmt1 : gfx_slerp.cmt0);
+}
+static void gfx_slerp_draw(void) {
+    const size_t n = buf_vbo_num_tris;
+    for (int pass = 0; pass < 3; pass++) { /* 0: tile 0 alone, 1: tile 1, 2: tile 0 over tile 1 */
+        size_t m = 0;
+        for (size_t t = 0; t < n; t++) {
+            const psp_fast_t *v = &buf_vbo[t * 3];
+            const int all = v[0].color.a & v[1].color.a & v[2].color.a, any = v[0].color.a | v[1].color.a | v[2].color.a;
+            if (pass == 0 ? all != 255 : pass == 1 ? all == 255 : all == 255 || any == 0) continue;
+            memcpy(&gfx_slerp_buf[m], v, 3 * sizeof(*v));
+            if (pass == 1) {
+                for (int i = 0; i < 3; i++) {
+                    gfx_slerp_buf[m + i].u = gfx_slerp_uv[t * 3 + i][0];
+                    gfx_slerp_buf[m + i].v = gfx_slerp_uv[t * 3 + i][1];
+                }
+            }
+            m += 3;
+        }
+        if (m == 0) continue;
+        if (pass == 1) gfx_slerp_texture(1);
+        if (pass == 2) {
+            gfx_rapi->load_shader(gfx_slerp.over);
+            gfx_rapi->set_use_alpha(true);
+            gfx_rapi->set_depth_mask(false);
+        }
+        gfx_rapi->draw_triangles((float *) gfx_slerp_buf, m * sizeof(psp_fast_t), m / 3);
+        if (pass == 1) {
+            if (gfx_slerp.node1->cms != gfx_slerp.cms1 || gfx_slerp.node1->cmt != gfx_slerp.cmt1)
+                gfx_rapi->set_sampler_parameters(0, gfx_slerp.linear, gfx_slerp.node1->cms, gfx_slerp.node1->cmt);
+            gfx_slerp_texture(0);
+        }
+        if (pass == 2) {
+            gfx_rapi->load_shader(rendering_state.shader_program);
+            gfx_rapi->set_use_alpha(rendering_state.alpha_blend);
+            gfx_rapi->set_depth_mask(rendering_state.depth_mask);
+        }
+    }
+}
+#endif
+
 static void gfx_flush(void) {
 #if defined(PW64)
     { /* the PW64 shadow passes, from the batch's render mode (gfx_sp_set_other_mode flushes on every change) */
@@ -991,6 +1050,9 @@ static void gfx_flush(void) {
 #endif
         gfx_flush_index++;
         if (gfx_vh_enabled()) gfx_vh[4] = gfx_vh_fnv(gfx_vh[4], buf_vbo, buf_vbo_len);
+#if defined(PW64)
+        if (gfx_slerp.on) gfx_slerp_draw(); else
+#endif
 #ifdef PORT_PROFILE_DL
         { uint32_t _f0 = port_time_us(); gfx_rapi->draw_triangles((float *)buf_vbo, buf_vbo_len, buf_vbo_num_tris); gfx_prof_flush += port_time_us() - _f0; }
 #else
@@ -2051,6 +2113,10 @@ static bool gfx_tile1_same_image(void) {
            !((t1->cms | t1->cmt | rdp.texture_tile.cms_raw | rdp.texture_tile.cmt_raw) & G_TX_MIRROR);
 }
 
+#if defined(PW64)
+static uint32_t gfx_tile1_w SAVESTATE_EXCLUDE, gfx_tile1_h SAVESTATE_EXCLUDE;
+static uint8_t gfx_tile1_cms SAVESTATE_EXCLUDE, gfx_tile1_cmt SAVESTATE_EXCLUDE;
+#endif
 static void import_texture_tile1(void) {
     __typeof__(rdp.texture_tile) save = rdp.texture_tile;
     rdp.texture_tile.fmt = rdp.tiles[1].fmt;
@@ -2067,6 +2133,11 @@ static void import_texture_tile1(void) {
     rdp.texture_tile.line_size_bytes = rdp.tiles[1].line_size_bytes;
     rdp.texture_tile.tmem = rdp.tiles[1].tmem;
     import_texture(1);
+#if defined(PW64)
+    gfx_tile_size(1, &gfx_tile1_w, &gfx_tile1_h); /* the size the image was imported at (gfx_slerp) */
+    gfx_tile1_cms = rdp.texture_tile.cms;
+    gfx_tile1_cmt = rdp.texture_tile.cmt;
+#endif
     rdp.texture_tile = save;
 }
 
@@ -3567,6 +3638,38 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         gfx_scegu_set_cull_mode(rsp.geometry_mode & G_CULL_BOTH);
     }
 #endif
+#if defined(PW64)
+    {
+        static int sShadeLerp = -1;
+        if (sShadeLerp < 0) { const char *e = getenv("PW64_SHADELERP"); sShadeLerp = !(e && e[0] == '0'); }
+        struct TextureHashmapNode *n0 = rendering_state.textures[0], *n1 = rendering_state.textures[1];
+        const uint8_t *m = rdp.cc1;
+        const bool sl = sShadeLerp && uses_t1 && blend_id == 0 && !use_alpha && !use_fog && m[0] == G_CCMUX_TEXEL0 && m[1] == G_CCMUX_TEXEL1 &&
+                        m[2] == G_CCMUX_SHADE_ALPHA && m[3] == G_CCMUX_TEXEL1 && n0 != NULL && n1 != NULL && n0 != n1 &&
+                        n0->mirror == 0 && n1->mirror == 0 && gfx_tile1_importable() && gfx_tile1_w != 0 && gfx_tile1_h != 0;
+        if (sl || gfx_slerp.on) {
+            gfx_flush();
+            gfx_slerp.on = sl;
+        }
+        if (sl) {
+            const float filt1 = ((rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT) ? 0.5f : 0.0f;
+            const float iw = 1.0f / (float) gfx_tile1_w, ih = 1.0f / (float) gfx_tile1_h;
+            const uint32_t over_id = (cc_id & 0xfff) | ((uint32_t) (CC_SHADE << 9) << 12) | SHADER_OPT_ALPHA;
+            gfx_slerp.linear = filt1 != 0.0f;
+            gfx_slerp.id0 = n0->texture_id;
+            gfx_slerp.id1 = n1->texture_id;
+            gfx_slerp.node1 = n1;
+            gfx_slerp.cms0 = (uint8_t) rdp.texture_tile.cms; gfx_slerp.cmt0 = (uint8_t) rdp.texture_tile.cmt;
+            gfx_slerp.cms1 = gfx_tile1_cms; gfx_slerp.cmt1 = gfx_tile1_cmt;
+            gfx_slerp.us = iw / 32.0f * gfx_tile_shift_scale(rdp.tiles[1].shifts);
+            gfx_slerp.vs = ih / 32.0f * gfx_tile_shift_scale(rdp.tiles[1].shiftt);
+            gfx_slerp.uo = (filt1 - rdp.tiles[1].uls * 8 / 32.0f) * iw;
+            gfx_slerp.vo = (filt1 - rdp.tiles[1].ult * 8 / 32.0f) * ih;
+            gfx_slerp.over = gfx_lookup_or_create_color_combiner(over_id)->prg;
+            gfx_rapi->load_shader(prg); /* (making a new one selects it) */
+        }
+    }
+#endif
     tri_state.cc_id = cc_id;
     tri_state.comb = comb;
     tri_state.use_fog = use_fog;
@@ -3777,6 +3880,13 @@ static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id
         out->color.g = (uint8_t) ((out->color.g * ia + rdp.fog_color.g * a) / 255);
         out->color.b = (uint8_t) ((out->color.b * ia + rdp.fog_color.b * a) / 255);
     }
+#if defined(PW64)
+    if (gfx_slerp.on) {
+        gfx_slerp_uv[buf_num_vert][0] = cv->u * gfx_slerp.us + gfx_slerp.uo;
+        gfx_slerp_uv[buf_num_vert][1] = cv->v * gfx_slerp.vs + gfx_slerp.vo;
+        out->color.a = cv->color.a;
+    }
+#endif
     buf_num_vert++;
     buf_vbo_len += sizeof(psp_fast_t);
 }
