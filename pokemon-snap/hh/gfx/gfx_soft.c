@@ -3595,6 +3595,10 @@ NR_FN(nr_cm, 0, true, true, true, true, false)       /* the ground and the trunk
 NR_FN(nr_vk, 1, true, true, true, true, false)       /* those with a fog or light term */
 NR_FN(nr_cut, 2, true, true, true, true, false)      /* leaves */
 NR_FN(nr_vkcut, 3, true, true, true, true, false)
+NR_FN(nr_cml, 0, true, false, true, true, false)     /* the four with the shade linear on screen (SNAP_PSHADE off, or a flat one) */
+NR_FN(nr_vkl, 1, true, false, true, true, false)
+NR_FN(nr_cutl, 2, true, false, true, true, false)
+NR_FN(nr_vkcutl, 3, true, false, true, true, false)
 NR_FN(nr_vka, 3, false, false, true, false, true)    /* the shafts of light: flat, no depth write */
 NR_FN(nr_vkag, 3, false, false, true, false, false)  /* those whose K runs across the triangle */
 NR_FN(nr_cmf, 0, true, false, true, true, true)      /* a flat opaque one */
@@ -3622,7 +3626,7 @@ static NrFn nr_pick(HotTri *h, int kind, bool flat, bool rowz) {
     }
     else if (h->mip && h->pshade && h->dmask) f = kind == 0 ? nr_cm : kind == 1 ? nr_vk : kind == 2 ? nr_cut : nr_vkcut;
     else if (kind == 3 && !h->mip && !h->pshade && !h->dmask) f = flat ? nr_vka : nr_vkag;
-    else if (kind == 0 && h->mip && !h->pshade && flat && h->dmask) f = nr_cmf;
+    else if (h->mip && !h->pshade && h->dmask) f = kind == 0 ? flat ? nr_cmf : nr_cml : kind == 1 ? nr_vkl : kind == 2 ? nr_cutl : nr_vkcutl;
     if (!f) return NULL;
     const float w = (float)h->tex->w, t = (float)h->tex->h;
     h->nwh = (float32x4_t){ w, t, w, t };
