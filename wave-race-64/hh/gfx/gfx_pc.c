@@ -2494,6 +2494,21 @@ extern bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, in
  * sample tile 1 bilinearly there: filtered and unshifted. BK_BLENDFRAC=0: whole texels (A/B). */
 static int gfx_blendfrac SAVESTATE_EXCLUDE = -1;
 
+/* Two-tile blends the pre-blend above left out or drew too coarse: a mirrored image on either tile (Pokemon Snap's
+ * rivers and sea mirror both: tile 0 was drawn alone, dark still water without the pale ripples on it), and a tile 1
+ * finer than tile 0 (shift 11..15: only every second or fourth of its texels was read). Mirrored images are kept
+ * doubled, so their period is the doubled one; along an axis where tile 1 is finer the blend is laid out up to four
+ * times as wide, both tiles filtered. <GAME>_BLENDFINE=0: as before. */
+static int gfx_blendfine SAVESTATE_EXCLUDE = -1;
+static int gfx_blendwrap SAVESTATE_EXCLUDE = -1;
+extern bool gfx_soft_blend_fine(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int ks, int kt, float s1, float t1, float ds1,
+                                float dt1, int rgb_mode, int a_mode, int krgb_src, const uint8_t krgb[3], int ka_src, uint8_t ka, int flags);
+static int gfx_blend_finer(uint32_t sh, uint32_t p) { /* out texels a tile-0 texel along one axis, p texels long */
+    int k = sh <= 10 ? 1 : sh == 15 ? 2 : 4;
+    while (k > 1 && p * k > 256) k >>= 1;
+    return k;
+}
+
 /* Cycle 1 mixes TEXEL0 and TEXEL1 (OoT's room/water/effect combiners): bind a
  * cached pre-blend of both tiles as the one texture. Returns its id (0 = draw
  * tile 0 as before) and the blended texture size in *bw, *bh. */
@@ -2514,7 +2529,10 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
                         gfx_tile1_shift(false) == 0 && gfx_tile1_shift(true) == 0);
 
     if (same) n1 = n0; /* tile 1's unit imported tile 0's descriptor: the same node */
-    if (n0 == NULL || n1 == NULL || n0->mirror != 0 || n1->mirror != 0 || !(importable || same)) {
+    if (gfx_blendfine < 0) { const char *e = getenv(HH_ENV("BLENDFINE")); gfx_blendfine = !(e && e[0] == '0'); }
+    const uint8_t mir0 = n0 != NULL ? n0->mirror : 0, mir1 = n1 != NULL ? n1->mirror : 0;
+    const bool fine = gfx_blendfine && (mir0 != 0 || mir1 != 0 || gfx_tile1_shift(false) > 10 || gfx_tile1_shift(true) > 10);
+    if (n0 == NULL || n1 == NULL || (!fine && (mir0 != 0 || mir1 != 0)) || !(importable || same)) {
         if (gfx_debug_frame) port_log("  blend skip n0 %p n1 %p tmem %u/%u\n", (void *) n0, (void *) n1, rdp.texture_tile.tmem, rdp.tiles[1].tmem);
         return 0;
     }
@@ -2537,6 +2555,7 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
         w1 = w0;
         h1 = h0;
     }
+    w0 <<= mir0 & 1; h0 <<= mir0 >> 1; w1 <<= mir1 & 1; h1 <<= mir1 >> 1; /* 0 unless fine */
     W = w0;
     H = h0;
     // Tile 1 repeats with its own period in tile-0 texels (its shift scales
@@ -2566,15 +2585,26 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     key[8] = krgb[0] | (krgb[1] << 8) | (krgb[2] << 16) | ((uint32_t) ka << 24);
     key[9] = n0->texture_id;
     key[10] = n1->texture_id;
-    /* tile 1 filtered as the RDP filters it (bilinear unless G_TF_POINT), clamped as it says */
+    /* tile 1 filtered as the RDP filters it (bilinear unless G_TF_POINT), clamped as it says: a tile larger than its mask
+     * repeats inside it (Pokemon Snap's Rainbow Cloud: a 64x64 image on a 319x703 tile; clamped at 64 the clouds had
+     * boxes in them). <GAME>_BLENDWRAP=0: the clamp bit alone, as before. */
+    if (gfx_blendwrap < 0) { const char *e = getenv(HH_ENV("BLENDWRAP")); gfx_blendwrap = !(e && e[0] == '0'); }
+    const uint8_t cs1 = gfx_tile_cm(rdp.tiles[1].cms, rdp.tiles[1].masks, rdp.tiles[1].uls, rdp.tiles[1].lrs),
+                  ct1 = gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt);
     const int filt1 = ((rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT ? 1 : 0) |
-                      ((rdp.tiles[1].cms & G_TX_CLAMP) ? 2 : 0) | ((rdp.tiles[1].cmt & G_TX_CLAMP) ? 4 : 0);
+                      ((gfx_blendwrap ? cs1 : rdp.tiles[1].cms) & G_TX_CLAMP ? 2 : 0) |
+                      ((gfx_blendwrap ? ct1 : rdp.tiles[1].cmt) & G_TX_CLAMP ? 4 : 0);
     if (gfx_blendfrac < 0) { const char *e = getenv(HH_ENV("BLENDFRAC")); gfx_blendfrac = !(e && e[0] == '0'); }
     if (gfx_blendfrac && (filt1 & 1) && gfx_tile1_shift(false) == 0 && gfx_tile1_shift(true) == 0) {
         dq_s = (int) (rdp.texture_tile.uls & 3) - (int) (rdp.tiles[1].uls & 3);
         dq_t = (int) (rdp.texture_tile.ult & 3) - (int) (rdp.tiles[1].ult & 3);
     }
     key[11] = 0x424c4e44 ^ (uint32_t) filt1 ^ ((uint32_t) (dq_s + 4) << 8) ^ ((uint32_t) (dq_t + 4) << 12);
+    if (fine) { /* the corners' quarters too */
+        key[5] = rdp.texture_tile.uls | ((uint32_t) rdp.texture_tile.ult << 16);
+        key[6] = rdp.tiles[1].uls | ((uint32_t) rdp.tiles[1].ult << 16);
+        key[11] ^= 1u << 24;
+    }
 
     for (i = 0; i < GFX_BLEND_CACHE; i++) {
         if (gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
@@ -2602,7 +2632,18 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     if (gfx_blend_cache[pick].texture_id == 0) {
         gfx_blend_cache[pick].texture_id = gfx_rapi->new_texture();
     }
-    if (!gfx_soft_blend_textures(gfx_blend_cache[pick].texture_id, n0->texture_id, n1->texture_id, (int) W, (int) H,
+    if (fine) {
+        const float ss = gfx_tile_shift_scale(gfx_tile1_shift(false)), st = gfx_tile_shift_scale(gfx_tile1_shift(true));
+        if (!gfx_soft_blend_fine(gfx_blend_cache[pick].texture_id, n0->texture_id, n1->texture_id, (int) W, (int) H,
+                                 gfx_blend_finer(gfx_tile1_shift(false), W), gfx_blend_finer(gfx_tile1_shift(true), H),
+                                 rdp.texture_tile.uls * 0.25f * ss - rdp.tiles[1].uls * 0.25f, rdp.texture_tile.ult * 0.25f * st - rdp.tiles[1].ult * 0.25f,
+                                 ss, st, rgb_mode, a_mode, krgb_src, krgb, ka_src, ka,
+                                 (filt1 & 1) | (!same && (cs1 & G_TX_CLAMP) ? 2 : 0) | (!same && (ct1 & G_TX_CLAMP) ? 4 : 0) |
+                                 (rdp.texture_tile.cms & G_TX_CLAMP ? 8 : 0) | (rdp.texture_tile.cmt & G_TX_CLAMP ? 16 : 0))) {
+            gfx_blend_cache[pick].valid = false;
+            return 0;
+        }
+    } else if (!gfx_soft_blend_textures(gfx_blend_cache[pick].texture_id, n0->texture_id, n1->texture_id, (int) W, (int) H,
                                  rdp.texture_tile.uls >> 2, rdp.texture_tile.ult >> 2, rdp.tiles[1].uls >> 2,
                                  rdp.tiles[1].ult >> 2, gfx_tile1_shift(false), gfx_tile1_shift(true), rgb_mode, a_mode,
                                  krgb_src, krgb, ka_src, ka, filt1, dq_s, dq_t, (int) same)) {
@@ -2819,9 +2860,9 @@ static void gfx_sp_pop_matrix(uint32_t count) {
             --rsp.modelview_matrix_stack_size;
         }
     }
-#if defined(MP3)
-    rsp.lights_changed = 1; /* the light directions in model space follow the modelview, as after a G_MTX load */
-#endif
+    /* the light directions in model space follow the modelview, as after a G_MTX load. <GAME>_POPLIGHT=0: only at the next */
+    { static int on SAVESTATE_EXCLUDE = -1; if (on < 0) { const char *e = getenv(HH_ENV("POPLIGHT")); on = !(e && e[0] == '0'); }
+      if (on) rsp.lights_changed = 1; }
     if (rsp.modelview_matrix_stack_size > 0) {
         gfx_matrix_mul(rsp.MP_matrix, rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1], rsp.P_matrix);
     }
