@@ -19,7 +19,9 @@
 #include "hh_plat.h"
 #include "PRinternal/controller.h"
 #include "savestate.h" /* SAVESTATE_EXCLUDE: the pak is the cartridge slot's, not the console's */
+#include "handheld_menu.h" /* handheld_menu_notify */
 #include "miyoo_sleepsave.h" /* miyoo_sleepsave_write_file: the pak file, safely */
+#include <errno.h> /* last: its macro breaks libultra's OSContPad.errno, not used here */
 
 __asm__(".globl _doom64_wadSegmentRomStart\n.set _doom64_wadSegmentRomStart, 0x10000000\n"
         ".globl _doom64_wadSegmentRomEnd\n.set _doom64_wadSegmentRomEnd, 0x1FFFFFFF\n"
@@ -129,6 +131,7 @@ u8 __osContLastCmd;
 OSPifRam __osPfsPifRam;
 static u8 sPak[PAK_SIZE] SAVESTATE_EXCLUDE;
 static char sPakPath[600] SAVESTATE_EXCLUDE;
+static int sPakKeep SAVESTATE_EXCLUDE; /* why the file could not be read at the start: nothing replaces it this session; 0: it was */
 static int sPakOpen SAVESTATE_EXCLUDE, sPakFresh SAVESTATE_EXCLUDE, sPakDirty SAVESTATE_EXCLUDE;
 
 static void pak_open(void)
@@ -139,11 +142,20 @@ static void pak_open(void)
     sPakOpen = 1;
     snprintf(sPakPath, sizeof(sPakPath), "%s/controller_pak.mpk", hh_plat_save_dir());
     miyoo_sleepsave_tmp_fallback(sPakPath, PAK_SIZE); /* a rename the power-off cut in two */
+    errno = 0;
     f = fopen(sPakPath, "rb");
+    if (f == NULL && errno != ENOENT)
+        sPakKeep = errno != 0 ? errno : EIO;
     {
         size_t n = f ? fread(sPak, 1, PAK_SIZE, f) : 0;
+        if (f && ferror(f))
+            sPakKeep = errno != 0 ? errno : EIO;
         if (f) fclose(f);
-        if (n == 0) {
+        if (sPakKeep != 0) { /* there, but the card would not read it: not a new pak, whose first save would replace it */
+            memset(sPak, 0, PAK_SIZE);
+            sPakFresh = 1;
+            fprintf(stderr, "[pak] %s cannot be read (%s): kept as it is, no game save replaces it this session\n", sPakPath, strerror(sPakKeep));
+        } else if (n == 0) {
             memset(sPak, 0, PAK_SIZE);
             sPakFresh = 1;
             printf("[pak] %s: a new Controller Pak (formatted at the game's first look)\n", sPakPath);
@@ -188,10 +200,18 @@ static void pak_flush(void)
     char why[96];
     if (!sPakDirty)
         return;
+    if (sPakKeep != 0) {
+        sPakDirty = 0;
+        fprintf(stderr, "[pak] not saving %s: it could not be read at the start (%s); kept as it is\n", sPakPath, strerror(sPakKeep));
+        handheld_menu_notify("GAME SAVE FAILED");
+        return;
+    }
     if (miyoo_sleepsave_write_file(sPakPath, sPak, PAK_SIZE, why, sizeof why))
         sPakDirty = 0;
-    else
+    else {
         fprintf(stderr, "[pak] %s not written (%s); the previous pak is kept\n", sPakPath, why);
+        handheld_menu_notify("GAME SAVE FAILED");
+    }
 }
 
 s32 __osPfsGetStatus(OSMesgQueue *queue, int channel)

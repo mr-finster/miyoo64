@@ -20,6 +20,7 @@
 #include <errno.h>
 #include "hh_xram.h"
 #include "savestate.h"
+#include "handheld_menu.h" /* handheld_menu_notify */
 
 const char *hh_plat_save_dir(void);
 
@@ -56,6 +57,8 @@ static uint8_t sPak[PAK_SIZE] SAVESTATE_EXCLUDE;
 static char sPakPath[600] SAVESTATE_EXCLUDE;
 static int sPakOpen SAVESTATE_EXCLUDE, sPakDirty SAVESTATE_EXCLUDE;
 static unsigned sPakLastWrite SAVESTATE_EXCLUDE;
+static unsigned sPakWait SAVESTATE_EXCLUDE = PAK_IDLE_VIS; /* longer after a write that failed: a full card is not tried every retrace */
+static int sPakKeep SAVESTATE_EXCLUDE; /* why the file could not be read at the start: nothing replaces it this session; 0: it was */
 int hh_cont_pak_present = 0; /* hh_hw.c: the pad reports no pak (Mega Man 64 saves to its FlashRAM) */
 extern unsigned int hh_vicount;
 
@@ -115,8 +118,10 @@ static int image_write_file(const char *path, const uint8_t *data, size_t size)
         return 0;
     n = write(fd, data, size);
     if (n != (ssize_t)size || fsync(fd) != 0) {
+        const int e = n >= 0 && n != (ssize_t)size ? ENOSPC : errno; /* a short write sets none */
         close(fd);
         unlink(tmp);
+        errno = e;
         return 0;
     }
     close(fd);
@@ -138,11 +143,21 @@ static void pak_flush(void)
 {
     if (!sPakDirty)
         return;
+    if (sPakKeep) {
+        sPakDirty = 0;
+        fprintf(stderr, "[pak] not saving %s: it could not be read at the start (%s); kept as it is\n", sPakPath, strerror(sPakKeep));
+        handheld_menu_notify("GAME SAVE FAILED");
+        return;
+    }
     if (image_write_file(sPakPath, sPak, PAK_SIZE)) {
         sPakDirty = 0;
+        sPakWait = PAK_IDLE_VIS;
         printf("[pak] %s written\n", sPakPath);
     } else {
         fprintf(stderr, "[pak] %s not written (%s); the previous pak is kept\n", sPakPath, strerror(errno));
+        sPakLastWrite = hh_vicount;
+        sPakWait = 600;
+        handheld_menu_notify("GAME SAVE FAILED");
     }
     fflush(stdout);
 }
@@ -168,12 +183,20 @@ static void pak_open(void)
                 rename(tmp, sPakPath);
         }
     }
+    errno = 0;
     f = fopen(sPakPath, "rb");
     if (f) {
         n = fread(sPak, 1, PAK_SIZE, f);
+        if (ferror(f))
+            sPakKeep = errno ? errno : EIO;
         fclose(f);
+    } else if (errno != ENOENT) {
+        sPakKeep = errno ? errno : EIO;
     }
-    if (n == 0) {
+    if (sPakKeep) { /* there, but the card would not read it: not a new pak, whose first save would replace it */
+        pak_format(sPak);
+        fprintf(stderr, "[pak] %s cannot be read (%s): kept as it is, no game save replaces it this session\n", sPakPath, strerror(sPakKeep));
+    } else if (n == 0) {
         pak_format(sPak);
         sPakDirty = 1;
         printf("[pak] %s: a new Controller Pak, formatted\n", sPakPath);
@@ -250,6 +273,8 @@ static uint8_t sFlashBuf[FLASH_PAGE] SAVESTATE_EXCLUDE; /* the chip's page buffe
 static char sFlashPath[600] SAVESTATE_EXCLUDE;
 static int sFlashOpen SAVESTATE_EXCLUDE, sFlashDirty SAVESTATE_EXCLUDE;
 static unsigned sFlashLastWrite SAVESTATE_EXCLUDE;
+static unsigned sFlashWait SAVESTATE_EXCLUDE = FLASH_IDLE_VIS; /* as the pak's */
+static int sFlashKeep SAVESTATE_EXCLUDE;
 
 static int flash_log(void)
 {
@@ -262,11 +287,21 @@ static void flash_flush(void)
 {
     if (!sFlashDirty)
         return;
+    if (sFlashKeep) {
+        sFlashDirty = 0;
+        fprintf(stderr, "[flash] not saving %s: it could not be read at the start (%s); kept as it is\n", sFlashPath, strerror(sFlashKeep));
+        handheld_menu_notify("GAME SAVE FAILED");
+        return;
+    }
     if (image_write_file(sFlashPath, sFlash, FLASH_SIZE)) {
         sFlashDirty = 0;
+        sFlashWait = FLASH_IDLE_VIS;
         printf("[flash] %s written\n", sFlashPath);
     } else {
         fprintf(stderr, "[flash] %s not written (%s); the previous save is kept\n", sFlashPath, strerror(errno));
+        sFlashLastWrite = hh_vicount;
+        sFlashWait = 600;
+        handheld_menu_notify("GAME SAVE FAILED");
     }
     fflush(stdout);
 }
@@ -293,12 +328,21 @@ static void flash_open(void)
                 rename(tmp, sFlashPath);
         }
     }
+    errno = 0;
     f = fopen(sFlashPath, "rb");
     if (f) {
         n = fread(sFlash, 1, FLASH_SIZE, f);
+        if (ferror(f))
+            sFlashKeep = errno ? errno : EIO;
         fclose(f);
         printf("[flash] %s (%d bytes)\n", sFlashPath, (int)n);
-    } else {
+    } else if (errno != ENOENT) {
+        sFlashKeep = errno ? errno : EIO;
+    }
+    if (sFlashKeep) { /* there, but the card would not read it: not an erased chip, whose first save would replace it */
+        memset(sFlash, 0xFF, FLASH_SIZE);
+        fprintf(stderr, "[flash] %s cannot be read (%s): kept as it is, no game save replaces it this session\n", sFlashPath, strerror(sFlashKeep));
+    } else if (!f) {
         printf("[flash] %s: none yet (an erased chip)\n", sFlashPath);
     }
     atexit(flash_flush);
@@ -436,9 +480,9 @@ void hh_game_vi(unsigned vicount)
             printf(" %08X", (unsigned)hh_rd32(wa[i]));
         printf("\n");
     }
-    if (sPakDirty && vicount - sPakLastWrite >= PAK_IDLE_VIS)
+    if (sPakDirty && vicount - sPakLastWrite >= sPakWait)
         pak_flush();
-    if (sFlashDirty && vicount - sFlashLastWrite >= FLASH_IDLE_VIS)
+    if (sFlashDirty && vicount - sFlashLastWrite >= sFlashWait)
         flash_flush();
 }
 

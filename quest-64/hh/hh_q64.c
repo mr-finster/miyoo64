@@ -17,6 +17,7 @@
 #include <errno.h>
 #include "hh_xram.h"
 #include "savestate.h"
+#include "handheld_menu.h" /* handheld_menu_notify */
 
 const char *hh_plat_save_dir(void);
 
@@ -53,6 +54,8 @@ static uint8_t sPak[PAK_SIZE] SAVESTATE_EXCLUDE;
 static char sPakPath[600] SAVESTATE_EXCLUDE;
 static int sPakOpen SAVESTATE_EXCLUDE, sPakDirty SAVESTATE_EXCLUDE;
 static unsigned sPakLastWrite SAVESTATE_EXCLUDE;
+static unsigned sPakWait SAVESTATE_EXCLUDE = PAK_IDLE_VIS; /* longer after a write that failed: a full card is not tried every retrace */
+static int sPakKeep SAVESTATE_EXCLUDE; /* why the file could not be read at the start: nothing replaces it this session; 0: it was */
 int hh_cont_pak_present = 1; /* hh_hw.c: the pad reports a pak inserted */
 extern unsigned int hh_vicount;
 
@@ -112,8 +115,10 @@ static int pak_write_file(void)
         return 0;
     n = write(fd, sPak, PAK_SIZE);
     if (n != PAK_SIZE || fsync(fd) != 0) {
+        const int e = n >= 0 && n != PAK_SIZE ? ENOSPC : errno; /* a short write sets none */
         close(fd);
         unlink(tmp);
+        errno = e;
         return 0;
     }
     close(fd);
@@ -135,11 +140,21 @@ static void pak_flush(void)
 {
     if (!sPakDirty)
         return;
+    if (sPakKeep) {
+        sPakDirty = 0;
+        fprintf(stderr, "[pak] not saving %s: it could not be read at the start (%s); kept as it is\n", sPakPath, strerror(sPakKeep));
+        handheld_menu_notify("GAME SAVE FAILED");
+        return;
+    }
     if (pak_write_file()) {
         sPakDirty = 0;
+        sPakWait = PAK_IDLE_VIS;
         printf("[pak] %s written\n", sPakPath);
     } else {
         fprintf(stderr, "[pak] %s not written (%s); the previous pak is kept\n", sPakPath, strerror(errno));
+        sPakLastWrite = hh_vicount;
+        sPakWait = 600;
+        handheld_menu_notify("GAME SAVE FAILED");
     }
     fflush(stdout);
 }
@@ -165,12 +180,20 @@ static void pak_open(void)
                 rename(tmp, sPakPath);
         }
     }
+    errno = 0;
     f = fopen(sPakPath, "rb");
     if (f) {
         n = fread(sPak, 1, PAK_SIZE, f);
+        if (ferror(f))
+            sPakKeep = errno ? errno : EIO;
         fclose(f);
+    } else if (errno != ENOENT) {
+        sPakKeep = errno ? errno : EIO;
     }
-    if (n == 0) {
+    if (sPakKeep) { /* there, but the card would not read it: not a new pak, whose first save would replace it */
+        pak_format(sPak);
+        fprintf(stderr, "[pak] %s cannot be read (%s): kept as it is, no game save replaces it this session\n", sPakPath, strerror(sPakKeep));
+    } else if (n == 0) {
         pak_format(sPak);
         sPakDirty = 1;
         printf("[pak] %s: a new Controller Pak, formatted\n", sPakPath);
@@ -326,6 +349,6 @@ void hh_game_vi(unsigned vicount)
             }
         }
     }
-    if (sPakDirty && vicount - sPakLastWrite >= PAK_IDLE_VIS)
+    if (sPakDirty && vicount - sPakLastWrite >= sPakWait)
         pak_flush();
 }
