@@ -42,8 +42,17 @@ extern int sched_yield(void); /* not <sched.h>: the game has a sched.h of its ow
 #include "miyoo_panel.h"
 #include "miyoo_worker.h"
 #include "miyoo_clock.h"
+#include "hh_game.h"
 #endif
 extern u32 port_time_us(void);
+#if defined(MIYOO)
+unsigned long long hh_host_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec;
+}
+#include "hh_lead.h" /* SF64_PANEL: each picture at its own refresh of the panel */
+#endif
 
 /* Mirror of gfx_pc.h's GfxDimensions (that header drags in Gfx/ultra types).
  * gfx_pc reads it only at init; the res ladder pokes it directly. */
@@ -570,6 +579,36 @@ static uint32_t pace_wait_ms(uint32_t ms) {
     return (uint32_t)((now - t0) / 1000u);
 }
 
+#if defined(MIYOO)
+/* sf64_main.c, before a frame reads the pad: with SF64_PANEL (hh_lead.h) the frame waits for its time here, and takes the
+ * buttons as they are then; gfx_run's start_frame, which used to wait with the frame's logic done and the buttons read one
+ * frame before, finds the decision made. vis: the frame's refreshes (gVIsPerFrame). */
+static int sLed SAVESTATE_EXCLUDE;
+void port_gfx_lead_frame(int vis) {
+    static int fast SAVESTATE_EXCLUDE = -1;
+    if (fast < 0) { const char *e = getenv("SF64_FAST"); fast = e && e[0] == '1'; }
+    sLed = 0;
+    if (fast) return;
+    const int64_t late = lead_late();
+    if (late == LEAD_OLD) return;
+    if (late < 0) {
+        const uint32_t t0 = port_time_us();
+        lead_wait();
+        const uint32_t waited = port_time_us() - t0;
+        PORT_PROF_ADD(PROF_SLEEP, waited); PORT_PROF_ADD(PROF_GFX, waited); /* (the PERF line takes the sleep out of gfx) */
+    }
+    /* the pacer's rule below: LATE_RUN badly late pictures in a row, then one iteration of logic only */
+    if (late < LATE_SLOWDOWN_MS * 1000000) sLateRun = 0;
+    else if (sDoRender) sLateRun++;
+    sDoRender = sLateRun < LATE_RUN;
+    if (!sDoRender) sLateRun = 0;
+    lead_begin(sDoRender ? vis < 1 ? 1 : vis > 4 ? 4 : vis : 0);
+    sSkipsInARow = 0; sDeadlineMs = 0;
+    sLed = 1;
+    gfx_sdl12_handle_events();
+}
+#endif
+
 static bool gfx_sdl12_start_frame(void) {
     { /* SF64_FAST=1 (tests, with SF64_VCLOCK=1): every frame rendered, no
        * pacing or skips -- deterministic ARM sweeps under qemu-arm */
@@ -578,6 +617,9 @@ static bool gfx_sdl12_start_frame(void) {
         if (fast) { sDoRender = true; return true; }
     }
     if (sResEnabled) ladder_step();
+#if defined(MIYOO)
+    if (sLed) { sLed = 0; sLastFrameMs = SDL_GetTicks(); return sDoRender; }
+#endif
 
     const uint32_t now = SDL_GetTicks();
     if (sDeadlineMs == 0) sDeadlineMs = now;
@@ -719,13 +761,20 @@ static int present_thread(void *arg) {
         sPresentPending = 0;
         sPresentBusy = 1;
 #if defined(MIYOO)
+        lead_take();
+#endif
+#if defined(MIYOO)
         if (sPinPresent) { sPinPresent = 0; miyoo_worker_pin_self(1); } /* core 1, beside the worker: core 0 is the game's */
         miyoo_panel_present32(sStage32, MIYOO_W, MIYOO_H); /* the notice, doubled, turned */
 #endif
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
+#if defined(MIYOO)
+        lead_hold();                       /* until the picture's refresh is the next */
+#endif
         const uint32_t t0 = port_time_us();
 #if defined(MIYOO)
         miyoo_panel_flip();
+        lead_up();
 #endif
         gPortProfFlipUs += port_time_us() - t0;
         SDL_mutexP(sPresentLock);
@@ -963,9 +1012,13 @@ static void present(void) {
         x0 = (rw - win_w) / 2;
     }
     const uint32_t t0 = port_time_us();
+#if defined(MIYOO)
+    lead_ready();
+#endif
     SDL_mutexP(sPresentLock);
     while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock); /* staging still unread */
 #if defined(MIYOO)
+    lead_taken();
     { /* the 320x240 frame (any other render size: nearest), through the N64 VI's gamma per channel when the
        * game has it on (ultra_shim.c port_vi_gamma8: the same curve the handheld's 565 table is made from) */
         const unsigned char *g8 = port_vi_gamma8();
@@ -979,6 +1032,7 @@ static void present(void) {
             }
         }
         (void)x0; (void)win_w;
+        lead_due();
         sPresentPending = 1;
         SDL_CondBroadcast(sPresentCond);
         SDL_mutexV(sPresentLock);

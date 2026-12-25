@@ -122,7 +122,10 @@ of the game data on its first run). Delete `bench` to play again, and `benchrun/
 Environment variables for testing (set them in `launch.sh`): `SF64_MIYOO_MODE=<w>x<h>` forces the panel mode;
 `SF64_ROTATE=0` draws the picture unturned (the MinUI launcher sets it: MinUI's SDL turns the panel itself);
 `SF64_THREADS=1`; `SF64_CPUCLOCK=<MHz>`; `SF64_SPLITPX=<px>` / `SF64_SPLITROWS=<n>`, the smallest triangle
-shared with the second core (1600 px of bounding box, 8 rows); `SF64_LOADPIC=0` shows the game's boot frames
+shared with the second core (1600 px of bounding box, 8 rows); `SF64_PANEL=0` paces the game by the CPU's
+clock and shows a picture as soon as it is drawn, for more or fewer refreshes of the panel by turns (on, the
+default, each picture stays up for two refreshes, an even 30, and the buttons are read just before the frame is
+played, not one frame earlier); `SF64_LOADPIC=0` shows the game's boot frames
 before RESUME GAME's load; `SF64_PANEL_CHECK=1` compares the first 30 presented frames with a scalar
 reference (the log says how many pixels differ); `SF64_LOG=-` keeps the output on the terminal;
 `SF64_GAMMADITHER=0` the plain gamma curve (blacks pure black; on, the N64 VI's gamma dither as its average:
