@@ -45,15 +45,15 @@ European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong R
 | Paper Mario | ✅ Playable | Fills the screen; battle swirls, title cards and Tidal Wave drawn; a European (PAL) version too |
 | Super Smash Bros. | ✅ Playable | Hit flashes, shields and costume colours as on the N64 |
 | Super Mario 64 | ✅ Playable | Metal Mario, coloured fog and the castle window fixed, both cores drawing; a European (PAL) version too |
-| Majora's Mask | 🧪 Beta (1.0.19) | New: the whole game, compared scene by scene against the N64; 30 fps and modern controls from cacuracaptors; known issues in its [README](majoras-mask/README.md#known-issues) |
-| Harvest Moon 64 | ✅ Playable (1.0.6) | New: the whole game, the diary saves and the farm's days as on the N64; known issues in its [README](harvest-moon-64/README.md#known-issues) |
-| Banjo-Kazooie | 🧪 Beta (1.0.6) | New: the whole game, the intro compared scene by scene against the N64; known issues in its [README](banjo-kazooie/README.md#known-issues) |
-| Pilotwings 64 | 🧪 Beta (1.0.3) | New: hang glider, rocket belt, gyrocopter and the bonus games, the title music and flight sounds checked against the N64 |
-| The New Tetris | 🧪 Beta (1.0.2) | New: every single-player mode, vs CPU, the Wonders and their 3D scenes, the music |
-| Dr. Mario 64 | 🧪 Beta (1.0.1) | New: every single-player mode, Vs. Computer and the 4-player game; made by static recompilation of your ROM, no decompilation |
+| Majora's Mask | 🧪 Beta (1.0.20) | New: the whole game, compared scene by scene against the N64; 30 fps and modern controls from cacuracaptors; known issues in its [README](majoras-mask/README.md#known-issues) |
+| Harvest Moon 64 | ✅ Playable (1.0.7) | New: the whole game, the diary saves and the farm's days as on the N64; known issues in its [README](harvest-moon-64/README.md#known-issues) |
+| Banjo-Kazooie | 🧪 Beta (1.0.7) | New: the whole game, the intro compared scene by scene against the N64; known issues in its [README](banjo-kazooie/README.md#known-issues) |
+| Pilotwings 64 | 🧪 Beta (1.0.4) | New: hang glider, rocket belt, gyrocopter and the bonus games, the title music and flight sounds checked against the N64 |
+| The New Tetris | 🧪 Beta (1.0.3) | New: every single-player mode, vs CPU, the Wonders and their 3D scenes, the music |
+| Dr. Mario 64 | 🧪 Beta (1.0.2) | New: every single-player mode, Vs. Computer and the 4-player game; made by static recompilation of your ROM, no decompilation |
 | Doom 64 | 🧪 Beta (1.0.0) | New: all 32 maps, the ending and the cast, compared against the N64; passwords, Controller Pak saves, and your options remembered; known issues in its [README](doom-64/README.md#known-issues) |
 | Mario Party 3 | 🧪 Beta (1.0.0) | New: the boards, Story Mode and the minigames, you against the computer players; static recompilation, no decompilation; known issues in its [README](mario-party-3/README.md#known-issues) |
-| Mega Man 64 | 🧪 Beta (1.0.0) | New: every area compared against the N64, the special weapons, the game's own saves; static recompilation, no decompilation; known issues in its [README](mega-man-64/README.md#known-issues) |
+| Mega Man 64 | 🧪 Beta (1.0.0) | New: 93 of its 151 areas compared against the N64, the special weapons, the game's own saves; static recompilation, no decompilation; known issues in its [README](mega-man-64/README.md#known-issues) |
 | Pokemon Snap | 🧪 Beta (1.0.0) | New: the seven courses, Professor Oak's scoring, the report and the album; known issues in its [README](pokemon-snap/README.md#known-issues) |
 | Quest 64 | 🧪 Beta (1.0.0) | New: the towns, fields, battles and spells, saves at the inns; static recompilation, no decompilation; known issues in its [README](quest-64/README.md#known-issues) |
 | Wave Race 64 | 🧪 Beta (1.0.0) | New: all eight courses, the championship, time trials and stunt mode; races at 30 fps where the N64 draws 20, at the game's own speed; static recompilation, no decompilation; known issues in its [README](wave-race-64/README.md#known-issues) |
