@@ -213,12 +213,10 @@ static int sTrilin SAVESTATE_EXCLUDE;
 static int sPShade SAVESTATE_EXCLUDE = -1;
 /* Quest 64, Mario Party 3 and Mega Man 64 keep the RDP's rule: with the fog in the shade's alpha, a large ground
  * triangle's fog is the game's look (Quest 64's sea is fogged to one blue on the N64; perspective-correct it stayed
- * dark to the horizon). */
-#if defined(Q64) || defined(MP3) || defined(MM64)
+ * dark to the horizon). The New Tetris too: the dunes of
+ * the 3D scenes fade into the haze by their corners' alpha; perspective-correct, their crests stood out dark. TNT_PSHADE=1: as
+ * before. */
 #define PSHADE_DEFAULT 0
-#else
-#define PSHADE_DEFAULT 1
-#endif
 #if defined(Q64) || defined(MP3) || defined(MM64)
 /* A draw without G_TL_LOD reads its one texture at every distance on the N64. The port's own smaller levels blur
  * small faces and mix unrelated parts of a texture sheet (Mario Party 3: stripes down Peach's skirt, eyes gone).
@@ -4681,6 +4679,13 @@ NR_FN(nr_cutf_l, 2, 2, false, true, true, true)
 NR_FN(nr_cut_b, 2, 0, true, true, true, false)
 NR_FN(nr_vkcut, 3, 1, true, true, true, false)
 NR_FN(nr_vka_b, 3, 0, false, true, true, false)
+NR_FN(nr_cml, 0, 1, false, true, true, false)        /* those of a shade that runs, linear on screen (PSHADE off) */
+NR_FN(nr_cml_l, 0, 2, false, true, true, false)
+NR_FN(nr_vkl, 1, 1, false, true, true, false)
+NR_FN(nr_cutl, 2, 1, false, true, true, false)
+NR_FN(nr_cutl_l, 2, 2, false, true, true, false)
+NR_FN(nr_cutl_b, 2, 0, false, true, true, false)
+NR_FN(nr_vkcutl, 3, 1, false, true, true, false)
 NR_FN(nr_vka_b0, 3, 0, false, false, false, false)
 NR_FN2(nr_vk_n, 1, 0, false, true, true, false, true) /* ROWNP2 (Mega Man 64) */
 #undef NR_FN
@@ -4701,11 +4706,11 @@ static NrFn nr_pick(HotTri *h, int kind, bool flat, bool rowz) {
     if (m == 2 && ((sMipLod != 1 && sMipLod != 2) || !h->tbilpair || sTbilSpan <= 0)) return NULL;
     if (kind < 2 && zt && !h->dmask) return NULL;
     if (np2) f = kind == 1 && zt && !psh ? nr_vk_n : NULL;
-    else if (kind == 0) f = zt ? psh ? m == 1 ? nr_cm : m == 2 ? nr_cm_l : NULL : !flat ? NULL : m == 1 ? nr_cmf : m == 2 ? nr_cmf_l : NULL
+    else if (kind == 0) f = zt ? psh ? m == 1 ? nr_cm : m == 2 ? nr_cm_l : NULL : m == 1 ? flat ? nr_cmf : nr_cml : m == 2 ? flat ? nr_cmf_l : nr_cml_l : NULL
                                : !psh && flat && m == 1 ? nr_cm_z0 : NULL;
-    else if (kind == 1) f = psh ? zt && m == 1 ? nr_vk : NULL : zt ? m == 0 ? nr_vk_b : m == 2 ? nr_vk_l : NULL : m == 0 ? nr_vk_b0 : m == 1 ? nr_vk_z0 : NULL;
-    else if (kind == 2) f = psh ? m == 0 ? nr_cut_b : m == 1 ? nr_cut : nr_cut_l : flat && m == 2 ? nr_cutf_l : NULL;
-    else f = psh ? zt && m == 1 ? nr_vkcut : NULL : m == 0 ? zt ? nr_vka_b : nr_vka_b0 : NULL;
+    else if (kind == 1) f = psh ? zt && m == 1 ? nr_vk : NULL : zt ? m == 0 ? nr_vk_b : m == 1 ? nr_vkl : nr_vk_l : m == 0 ? nr_vk_b0 : m == 1 ? nr_vk_z0 : NULL;
+    else if (kind == 2) f = psh ? m == 0 ? nr_cut_b : m == 1 ? nr_cut : nr_cut_l : m == 2 ? flat ? nr_cutf_l : zt ? nr_cutl_l : NULL : zt ? m == 0 ? nr_cutl_b : nr_cutl : NULL;
+    else f = psh ? zt && m == 1 ? nr_vkcut : NULL : m == 0 ? zt ? nr_vka_b : nr_vka_b0 : m == 1 && zt ? nr_vkcutl : NULL;
     if (!f) return NULL;
     const float w = (float)h->tex->w, t = (float)h->tex->h;
     h->nwh = (float32x4_t){ w, t, w, t };

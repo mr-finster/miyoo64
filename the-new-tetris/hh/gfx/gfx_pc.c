@@ -1825,10 +1825,10 @@ static void import_texture_any(int tile, uint8_t mirror) {
             stride = tex_bytes_per_row(width, siz);
         }
     }
-#if defined(PW64)
     /* A LoadBlock with dxt 0 leaves every row in TMEM as it is in DRAM, and the RDP samples the odd rows with their
-     * 32-bit words swapped (the TMEM interleave): the data is stored pre-swapped for that (The New Tetris's HUD labels,
-     * the radar ring). Read the odd rows the way the RDP does. TNT_ODDSWAP=0: linear (as before). */
+     * 32-bit words swapped (the TMEM interleave): the data is stored pre-swapped for that (every mipmapped texture
+     * of the 3D scenes here: the bricks, the ropes, the sand). Read the odd rows the way the RDP does. TNT_ODDSWAP=0: linear
+     * (as before: every second row two texels off, a checkered noise over the stones). */
     {
         static uint8_t swz[4096 + 64] __attribute__((aligned(8)));
         static int on SAVESTATE_EXCLUDE = -1;
@@ -1847,7 +1847,6 @@ static void import_texture_any(int tile, uint8_t mirror) {
             src = swz;
         }
     }
-#endif
     if (width * height > GFX_MAX_IMPORT_TEXELS) {
         { static int n; if (n++ < 8) port_log("gfx: texture %ux%u fmt %d siz %d over the import limit (%d texels)\n", width, height, fmt, siz, GFX_MAX_IMPORT_TEXELS); }
         height = GFX_MAX_IMPORT_TEXELS / width;
@@ -3601,6 +3600,17 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         tri_state.v_scale = inv_h / 32.0f * gfx_tile_shift_scale(rdp.tiles[gfx_rtile].shiftt);
         tri_state.u_off = (filt - rdp.texture_tile.uls * 8 / 32.0f) * inv_w;
         tri_state.v_off = (filt - rdp.texture_tile.ult * 8 / 32.0f) * inv_h;
+        { /* texture perspective off (G_TP_NONE): the RDP reads the triangle's S/T at half the scale (the RSP's
+           * coordinates carry the 1/w normalisation's factor 2), as in Dr. Mario 64. The blocks of the falling piece,
+           * the next ones and the one held showed their bevel in one corner and its pale edge texels over the rest.
+           * TNT_HALFST=0: as before (A/B) */
+            static int on SAVESTATE_EXCLUDE = -1;
+            if (on < 0) { const char *e = getenv("TNT_HALFST"); on = !(e && e[0] == '0'); }
+            if (on && !(rdp.other_mode_h & (1U << G_MDSFT_TEXTPERSP))) {
+                tri_state.u_scale *= 0.5f;
+                tri_state.v_scale *= 0.5f;
+            }
+        }
     }
     // Classify the combiner once: does the vertex colour depend on the shade?
     tri_state.cc2 = false; /* classify cycle 1 alone, not with the last triangle's cycle 2 */
@@ -4924,10 +4934,15 @@ static void gfx_sp_modify_vertex(uint32_t where, uint32_t idx, uint32_t val) {
     case 0x10: /* G_MWO_POINT_RGBA */
         d->color.r = val >> 24; d->color.g = val >> 16; d->color.b = val >> 8; d->color.a = val;
         break;
-    case 0x14: /* G_MWO_POINT_ST */
-        d->u = (float)(((int32_t)(int16_t)(val >> 16) * rsp.texture_scaling_factor.s) >> 16);
-        d->v = (float)(((int32_t)(int16_t)val * rsp.texture_scaling_factor.t) >> 16);
+    case 0x14: { /* G_MWO_POINT_ST: the value replaces the loaded vertex's own S and T, which G_VTX has scaled already: it is
+                * not scaled by G_TEXTURE again (the ropes of the 3D scenes set their corners this way with a scale of 0.5:
+                * their twist ran along them). TNT_MODSTSCALE=1: scaled, as before */
+        static int scaled SAVESTATE_EXCLUDE = -1;
+        if (scaled < 0) { const char *e = getenv("TNT_MODSTSCALE"); scaled = e && e[0] == '1'; }
+        d->u = scaled ? (float)(((int32_t)(int16_t)(val >> 16) * rsp.texture_scaling_factor.s) >> 16) : (float)(int16_t)(val >> 16);
+        d->v = scaled ? (float)(((int32_t)(int16_t)val * rsp.texture_scaling_factor.t) >> 16) : (float)(int16_t)val;
         break;
+    }
     case 0x18: { /* G_MWO_POINT_XYSCREEN */
         float sx = (float)(int16_t)(val >> 16), sy = (float)(int16_t)val; /* quarter pixels */
         float vs0 = SCREEN_WIDTH * 2.0f, vs1 = SCREEN_HEIGHT * 2.0f, vt0 = vs0, vt1 = vs1;
@@ -5626,6 +5641,36 @@ static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lr
     }
 }
 
+/* The menu's wall: its stones fall into place like tetrominoes, each a piece of a picture the game draws beforehand into a
+ * colour image of its own, off the screen (055500.c, 00C680.c: gDPSetColorImage to D_801290D0's image). Drawn onto the screen
+ * like everything else, the finished wall stood there at once and hid the stones. Such rectangles are written into that
+ * image, big-endian RGBA16, the coverage bit set, texel for pixel as the game draws them; what is transparent stays as it
+ * is. TNT_OFFIMAGE=0: onto the screen, as before. */
+static uint8_t *gfx_off_image(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    const uint32_t a = (uint32_t) (uintptr_t) rdp.color_image_address & 0x1FFFFFFF;
+    if (on < 0) { const char *e = getenv("TNT_OFFIMAGE"); on = !(e && e[0] == '0'); }
+    if (!on || rdp.color_image_address == NULL || rdp.color_image_address == rdp.z_buf_address) return NULL;
+    if (a >= 0x38AD00 && a < 0x38AD00 + 2 * 240000) return NULL; /* cfb (hh_tnt.c) */
+    if (gfx_n64_w != 400 || a < 0x1000 || a + 240000 > 0x800000) return NULL;
+    return (uint8_t *) (uintptr_t) (0x80000000u | a);
+}
+static void gfx_off_image_rect(uint8_t *img, int ulx, int uly, int lrx, int lry) {
+    const uint8_t *src = rdp.loaded_texture[gfx_tex_slot(0)].addr, *pal = rdp.palette;
+    const int stride = (int) rdp.loaded_texture[gfx_tex_slot(0)].stride_bytes;
+    const bool ci = rdp.texture_tile.fmt == G_IM_FMT_CI && rdp.texture_tile.siz == G_IM_SIZ_8b;
+    const int w = MIN((lrx >> 2) + 1, 400), h = MIN((lry >> 2) + 1, 300), x0 = MAX(ulx >> 2, 0), y0 = MAX(uly >> 2, 0);
+    if (src == NULL || stride == 0 || (ci ? pal == NULL : rdp.texture_tile.fmt != G_IM_FMT_RGBA || rdp.texture_tile.siz != G_IM_SIZ_16b)) return;
+    for (int y = y0; y < h; y++) {
+        const uint8_t *s = src + (y - (uly >> 2)) * stride - (ulx >> 2) * (ci ? 1 : 2);
+        uint8_t *d = img + (y * 400 + x0) * 2;
+        for (int x = x0; x < w; x++, d += 2) {
+            const uint8_t *c = ci ? pal + s[x] * 2 : s + x * 2;
+            if (c[1] & 1) { d[0] = c[0]; d[1] = c[1]; }
+        }
+    }
+}
+
 static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, uint8_t tile, int16_t uls, int16_t ult, int16_t dsdx, int16_t dtdy, bool flip) {
 #if defined(PW64)
     { static int f = -1; if (f < 0) f = getenv("TNT_RECTFLUSH") != NULL; if (f) gfx_flush(); }
@@ -5649,6 +5694,10 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
         if (draw < 0) { const char *e = getenv("TNT_ZTEXRECT"); draw = e && e[0] == '1'; }
         gfx_ztexrect_n++;
         if (!draw) return;
+    }
+    {
+        uint8_t *const off = gfx_off_image();
+        if (off != NULL) { gfx_off_image_rect(off, ulx, uly, lrx, lry); return; }
     }
 
     uint32_t saved_combine_mode = rdp.combine_mode;
