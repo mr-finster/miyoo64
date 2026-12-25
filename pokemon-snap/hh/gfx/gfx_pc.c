@@ -526,6 +526,16 @@ static const float NDCPlane[6][4] =
 	                            // -0.97 w for the PSP GE; the SM64 port 5cd6699)
 };
 
+/* Shading is stepped on screen, so which corner a clipped polygon is fanned from shows in it (Pokemon Snap's lava, river
+ * banks and craters, big triangles that reach behind the camera: patches lighter or darker than the N64's). F3DEX2's
+ * clipper (text 0x270) cuts at w, the far plane, +y, +x, -y, -x in that order, starts each pass on the edge from the last
+ * corner to the first, and fans the result around its last corner. SNAP_CLIPFAN=0: the kit's order and first corner. */
+static int gfx_clipfan SAVESTATE_EXCLUDE = -1;
+static inline int gfx_clipfan_on(void) {
+    if (gfx_clipfan < 0) { const char *e = getenv("SNAP_CLIPFAN"); gfx_clipfan = !(e && e[0] == '0'); }
+    return gfx_clipfan;
+}
+
 static uint32_t clipToHyperPlane( struct LoadedVertex *dest, const struct LoadedVertex *source, uint32_t inCount, const float plane[4] )
 {
 	uint32_t outCount;
@@ -538,14 +548,16 @@ static uint32_t clipToHyperPlane( struct LoadedVertex *dest, const struct Loaded
 	float bDotPlane;
     float temp_vec[4];
 
+	const uint32_t first = gfx_clipfan_on() ? 0 : 1;
+
 	out = dest;
 	outCount = 0;
-	b = source;
+	b = first ? source : &source[inCount ? inCount - 1 : 0];
 	bDotPlane = vec4_dot(&b->_x, plane);
     size_t i;
 
 #define EPSILON 0.00000001
-	for(i = 1; i < inCount + 1; ++i)
+	for(i = first; i < inCount + first; ++i)
 	{
 		a = &source[i%inCount];
 		aDotPlane = vec4_dot(&a->_x, plane);
@@ -633,10 +645,11 @@ static uint32_t clipToNearW( struct LoadedVertex *dest, const struct LoadedVerte
 {
 	uint32_t outCount = 0;
 	struct LoadedVertex *out = dest;
-	const struct LoadedVertex *a, *b = source;
+	const uint32_t first = gfx_clipfan_on() ? 0 : 1;
+	const struct LoadedVertex *a, *b = first ? source : &source[inCount ? inCount - 1 : 0];
 	float aOut, bOut = W_MIN - b->_w;   // > 0 == outside (too near/behind)
 	size_t i;
-	for (i = 1; i < inCount + 1; ++i) {
+	for (i = first; i < inCount + first; ++i) {
 		a = &source[i % inCount];
 		aOut = W_MIN - a->_w;
 		if (aOut <= EPSILON) {                 // a inside
@@ -689,6 +702,17 @@ uint32_t clip_to_frustum( struct LoadedVertex * v0, struct LoadedVertex * v1, ui
 	if (gfx_clipedges_mode() == 2) {	// the RSP's guard band (R33)
 		const float r = gfx_clip_ratio;
 		const float gp[4][4] = { { 1.f, 0.f, 0.f, -r }, { -1.f, 0.f, 0.f, -r }, { 0.f, 1.f, 0.f, -r }, { 0.f, -1.f, 0.f, -r } };
+		if (gfx_clipfan_on()) {
+			CLIP_PASS( clipToHyperPlane( dst, src, vOut, NDCPlane[0] ) );
+			CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[2] ) );
+			CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[0] ) );
+			CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[3] ) );
+			CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[1] ) );
+			if (gfx_nearclip_on())
+				CLIP_PASS( clipToHyperPlane( dst, src, vOut, NDCPlane[5] ) );
+			*result = src;
+			return vOut;
+		}
 		CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[0] ) );
 		CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[1] ) );
 		CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[2] ) );
@@ -857,6 +881,13 @@ void gfx_clip_single_vert( struct LoadedVertex *p_p_vertices, size_t *p_num_vert
     // Retesselate.  out <= 10 (3 verts + 7 clip planes), so this emits at most
     // 3*(10-2)=24 vertices; cap defensively at the caller's buffer size (32) so a
     // miscount can never overflow _clipped_vertices/ptr_clipped_vertices again.
+    if (gfx_clipfan_on()) {
+        for (uint32_t j = 0; j + 3 <= out && clipped_vertices_num + 3 <= 32; ++j) {
+            p_p_vertices[clipped_vertices_num++] = res[j];
+            p_p_vertices[clipped_vertices_num++] = res[j + 1];
+            p_p_vertices[clipped_vertices_num++] = res[out - 1];
+        }
+    } else
     for( uint32_t j = 0; j <= out - 3 && clipped_vertices_num + 3 <= 32; ++j )
     {
         p_p_vertices[clipped_vertices_num++] = ( res[ 0 ] );
@@ -2171,6 +2202,21 @@ extern bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, in
  * sample tile 1 bilinearly there: filtered and unshifted. BK_BLENDFRAC=0: whole texels (A/B). */
 static int gfx_blendfrac SAVESTATE_EXCLUDE = -1;
 
+/* Two-tile blends the pre-blend above left out or drew too coarse: a mirrored image on either tile (Pokemon Snap's
+ * rivers and sea mirror both: tile 0 was drawn alone, dark still water without the pale ripples on it), and a tile 1
+ * finer than tile 0 (shift 11..15: only every second or fourth of its texels was read). Mirrored images are kept
+ * doubled, so their period is the doubled one; along an axis where tile 1 is finer the blend is laid out up to four
+ * times as wide, both tiles filtered. SNAP_BLENDFINE=0: as before. */
+static int gfx_blendfine SAVESTATE_EXCLUDE = -1;
+static int gfx_blendwrap SAVESTATE_EXCLUDE = -1;
+extern bool gfx_soft_blend_fine(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int ks, int kt, float s1, float t1, float ds1,
+                                float dt1, int rgb_mode, int a_mode, int krgb_src, const uint8_t krgb[3], int ka_src, uint8_t ka, int flags);
+static int gfx_blend_finer(uint32_t sh, uint32_t p) { /* out texels a tile-0 texel along one axis, p texels long */
+    int k = sh <= 10 ? 1 : sh == 15 ? 2 : 4;
+    while (k > 1 && p * k > 256) k >>= 1;
+    return k;
+}
+
 /* Cycle 1 mixes TEXEL0 and TEXEL1 (OoT's room/water/effect combiners): bind a
  * cached pre-blend of both tiles as the one texture. Returns its id (0 = draw
  * tile 0 as before) and the blended texture size in *bw, *bh. */
@@ -2191,7 +2237,10 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
                         gfx_tile1_shift(false) == 0 && gfx_tile1_shift(true) == 0);
 
     if (same) n1 = n0; /* tile 1's unit imported tile 0's descriptor: the same node */
-    if (n0 == NULL || n1 == NULL || n0->mirror != 0 || n1->mirror != 0 || !(importable || same)) {
+    if (gfx_blendfine < 0) { const char *e = getenv("SNAP_BLENDFINE"); gfx_blendfine = !(e && e[0] == '0'); }
+    const uint8_t mir0 = n0 != NULL ? n0->mirror : 0, mir1 = n1 != NULL ? n1->mirror : 0;
+    const bool fine = gfx_blendfine && (mir0 != 0 || mir1 != 0 || gfx_tile1_shift(false) > 10 || gfx_tile1_shift(true) > 10);
+    if (n0 == NULL || n1 == NULL || (!fine && (mir0 != 0 || mir1 != 0)) || !(importable || same)) {
         if (gfx_debug_frame) port_log("  blend skip n0 %p n1 %p tmem %u/%u\n", (void *) n0, (void *) n1, rdp.texture_tile.tmem, rdp.tiles[1].tmem);
         return 0;
     }
@@ -2214,6 +2263,7 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
         w1 = w0;
         h1 = h0;
     }
+    w0 <<= mir0 & 1; h0 <<= mir0 >> 1; w1 <<= mir1 & 1; h1 <<= mir1 >> 1; /* 0 unless fine */
     W = w0;
     H = h0;
     // Tile 1 repeats with its own period in tile-0 texels (its shift scales
@@ -2243,15 +2293,26 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     key[8] = krgb[0] | (krgb[1] << 8) | (krgb[2] << 16) | ((uint32_t) ka << 24);
     key[9] = n0->texture_id;
     key[10] = n1->texture_id;
-    /* tile 1 filtered as the RDP filters it (bilinear unless G_TF_POINT), clamped as it says */
+    /* tile 1 filtered as the RDP filters it (bilinear unless G_TF_POINT), clamped as it says: a tile larger than its mask
+     * repeats inside it (Pokemon Snap's Rainbow Cloud: a 64x64 image on a 319x703 tile; clamped at 64 the clouds had
+     * boxes in them). SNAP_BLENDWRAP=0: the clamp bit alone, as before. */
+    if (gfx_blendwrap < 0) { const char *e = getenv("SNAP_BLENDWRAP"); gfx_blendwrap = !(e && e[0] == '0'); }
+    const uint8_t cs1 = gfx_tile_cm(rdp.tiles[1].cms, rdp.tiles[1].masks, rdp.tiles[1].uls, rdp.tiles[1].lrs),
+                  ct1 = gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt);
     const int filt1 = ((rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT ? 1 : 0) |
-                      ((rdp.tiles[1].cms & G_TX_CLAMP) ? 2 : 0) | ((rdp.tiles[1].cmt & G_TX_CLAMP) ? 4 : 0);
+                      ((gfx_blendwrap ? cs1 : rdp.tiles[1].cms) & G_TX_CLAMP ? 2 : 0) |
+                      ((gfx_blendwrap ? ct1 : rdp.tiles[1].cmt) & G_TX_CLAMP ? 4 : 0);
     if (gfx_blendfrac < 0) { const char *e = getenv("SNAP_BLENDFRAC"); gfx_blendfrac = !(e && e[0] == '0'); }
     if (gfx_blendfrac && (filt1 & 1) && gfx_tile1_shift(false) == 0 && gfx_tile1_shift(true) == 0) {
         dq_s = (int) (rdp.texture_tile.uls & 3) - (int) (rdp.tiles[1].uls & 3);
         dq_t = (int) (rdp.texture_tile.ult & 3) - (int) (rdp.tiles[1].ult & 3);
     }
     key[11] = 0x424c4e44 ^ (uint32_t) filt1 ^ ((uint32_t) (dq_s + 4) << 8) ^ ((uint32_t) (dq_t + 4) << 12);
+    if (fine) { /* the corners' quarters too */
+        key[5] = rdp.texture_tile.uls | ((uint32_t) rdp.texture_tile.ult << 16);
+        key[6] = rdp.tiles[1].uls | ((uint32_t) rdp.tiles[1].ult << 16);
+        key[11] ^= 1u << 24;
+    }
 
     for (i = 0; i < GFX_BLEND_CACHE; i++) {
         if (gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
@@ -2279,7 +2340,18 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     if (gfx_blend_cache[pick].texture_id == 0) {
         gfx_blend_cache[pick].texture_id = gfx_rapi->new_texture();
     }
-    if (!gfx_soft_blend_textures(gfx_blend_cache[pick].texture_id, n0->texture_id, n1->texture_id, (int) W, (int) H,
+    if (fine) {
+        const float ss = gfx_tile_shift_scale(gfx_tile1_shift(false)), st = gfx_tile_shift_scale(gfx_tile1_shift(true));
+        if (!gfx_soft_blend_fine(gfx_blend_cache[pick].texture_id, n0->texture_id, n1->texture_id, (int) W, (int) H,
+                                 gfx_blend_finer(gfx_tile1_shift(false), W), gfx_blend_finer(gfx_tile1_shift(true), H),
+                                 rdp.texture_tile.uls * 0.25f * ss - rdp.tiles[1].uls * 0.25f, rdp.texture_tile.ult * 0.25f * st - rdp.tiles[1].ult * 0.25f,
+                                 ss, st, rgb_mode, a_mode, krgb_src, krgb, ka_src, ka,
+                                 (filt1 & 1) | (!same && (cs1 & G_TX_CLAMP) ? 2 : 0) | (!same && (ct1 & G_TX_CLAMP) ? 4 : 0) |
+                                 (rdp.texture_tile.cms & G_TX_CLAMP ? 8 : 0) | (rdp.texture_tile.cmt & G_TX_CLAMP ? 16 : 0))) {
+            gfx_blend_cache[pick].valid = false;
+            return 0;
+        }
+    } else if (!gfx_soft_blend_textures(gfx_blend_cache[pick].texture_id, n0->texture_id, n1->texture_id, (int) W, (int) H,
                                  rdp.texture_tile.uls >> 2, rdp.texture_tile.ult >> 2, rdp.tiles[1].uls >> 2,
                                  rdp.tiles[1].ult >> 2, gfx_tile1_shift(false), gfx_tile1_shift(true), rgb_mode, a_mode,
                                  krgb_src, krgb, ka_src, ka, filt1, dq_s, dq_t, (int) same)) {
@@ -2489,6 +2561,12 @@ static void gfx_sp_pop_matrix(uint32_t count) {
             --rsp.modelview_matrix_stack_size;
         }
     }
+    /* The microcode marks its light directions stale here too, as after a G_MTX: they are kept in model space. Without it
+     * whatever is drawn between a pop and the next matrix took the lighting of the joint before: dark, hard-edged facets
+     * on Rapidash's body, whose corners each come from another joint. SNAP_POPLIGHT=0: kept, as before. */
+    static int poplight SAVESTATE_EXCLUDE = -1;
+    if (poplight < 0) { const char *e = getenv("SNAP_POPLIGHT"); poplight = !(e && e[0] == '0'); }
+    if (poplight) rsp.lights_changed = 1;
     if (rsp.modelview_matrix_stack_size > 0) {
         gfx_matrix_mul(rsp.MP_matrix, rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1], rsp.P_matrix);
     }
@@ -5098,7 +5176,7 @@ static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
  * was black without it). SNAP_NOMODVTX=1 (tests): ignored, as before. */
 static void gfx_sp_modify_vertex(uint16_t vtx, uint8_t where, uint32_t val) {
     struct LoadedVertex *d;
-    static int sOff SAVESTATE_EXCLUDE = -1;
+    static int sOff SAVESTATE_EXCLUDE = -1, sModSt SAVESTATE_EXCLUDE = -1;
     if (sOff < 0) sOff = getenv("SNAP_NOMODVTX") != NULL;
     gfx_census[2]++;
     if (sOff || vtx >= MAX_VERTICES) return;
@@ -5111,8 +5189,12 @@ static void gfx_sp_modify_vertex(uint16_t vtx, uint8_t where, uint32_t val) {
             d->color.a = (uint8_t) val;
             break;
         case G_MWO_POINT_ST:
-            d->u = (float) (int16_t) (val >> 16) * rsp.texture_scaling_factor.s / 65536.0f;
-            d->v = (float) (int16_t) val * rsp.texture_scaling_factor.t / 65536.0f;
+            /* The microcode stores the word as it is: G_TEXTURE's scale belongs to G_VTX alone. Scaled again, the corners
+             * Pokemon Snap moves this way (a flame's strips share corners between two images: Rapidash's mane) took a
+             * quarter of their coordinates, and pieces of the mane were missing. SNAP_MODST=0: scaled, as before. */
+            if (sModSt < 0) { const char *e = getenv("SNAP_MODST"); sModSt = !(e && e[0] == '0'); }
+            d->u = (float) (int16_t) (val >> 16) * (sModSt ? 1.0f : rsp.texture_scaling_factor.s / 65536.0f);
+            d->v = (float) (int16_t) val * (sModSt ? 1.0f : rsp.texture_scaling_factor.t / 65536.0f);
             break;
         case G_MWO_POINT_XYSCREEN: {
             /* the screen point back to clip space through the current viewport, at the vertex's own w */
