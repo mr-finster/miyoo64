@@ -4934,10 +4934,15 @@ static void gfx_sp_modify_vertex(uint32_t where, uint32_t idx, uint32_t val) {
     case 0x10: /* G_MWO_POINT_RGBA */
         d->color.r = val >> 24; d->color.g = val >> 16; d->color.b = val >> 8; d->color.a = val;
         break;
-    case 0x14: /* G_MWO_POINT_ST */
-        d->u = (float)(((int32_t)(int16_t)(val >> 16) * rsp.texture_scaling_factor.s) >> 16);
-        d->v = (float)(((int32_t)(int16_t)val * rsp.texture_scaling_factor.t) >> 16);
+    case 0x14: { /* G_MWO_POINT_ST: the value replaces the loaded vertex's own S and T, which G_VTX has scaled already: it is
+                * not scaled by G_TEXTURE again (the ropes of the 3D scenes set their corners this way with a scale of 0.5:
+                * their twist ran along them). TNT_MODSTSCALE=1: scaled, as before */
+        static int scaled SAVESTATE_EXCLUDE = -1;
+        if (scaled < 0) { const char *e = getenv("TNT_MODSTSCALE"); scaled = e && e[0] == '1'; }
+        d->u = scaled ? (float)(((int32_t)(int16_t)(val >> 16) * rsp.texture_scaling_factor.s) >> 16) : (float)(int16_t)(val >> 16);
+        d->v = scaled ? (float)(((int32_t)(int16_t)val * rsp.texture_scaling_factor.t) >> 16) : (float)(int16_t)val;
         break;
+    }
     case 0x18: { /* G_MWO_POINT_XYSCREEN */
         float sx = (float)(int16_t)(val >> 16), sy = (float)(int16_t)val; /* quarter pixels */
         float vs0 = SCREEN_WIDTH * 2.0f, vs1 = SCREEN_HEIGHT * 2.0f, vt0 = vs0, vt1 = vs1;
