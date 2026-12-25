@@ -6488,7 +6488,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                     }
                     continue;
                 }
-                if (duf == 65536 && mu >= 0 && tw <= 256 && cx1 - cx0 > tw) { /* the row repeats the texture: see modfast's */
+                if (duf == 65536 && ws2 == WRAP_REPEAT && mu >= 0 && tw <= 256 && cx1 - cx0 > tw) { /* the row repeats the texture: see modfast's */
                     uint32_t *const o = row + cx0;
                     const int n = cx1 - cx0;
                     uint32_t rep[256];
@@ -6518,7 +6518,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
             if (modfast) { /* the general loop's values for a modulated point-sampled texel (see modfast) */
                 const int *lr = sModLut[0], *lg = sModLut[1], *lb = sModLut[2], *la = sModLut[3];
                 const int asrc = !a_tex ? 0 : (!a_in ? 1 : 2); /* fa = ca, ta, (ta * ca) / 255 */
-                if (duf == 65536 && mu >= 0 && tw <= 256 && cx1 - cx0 > tw) {
+                if (duf == 65536 && ws2 == WRAP_REPEAT && mu >= 0 && tw <= 256 && cx1 - cx0 > tw) {
                     /* one texel a pixel and the row repeats the texture (Doom 64's clouds, 2026-12-22): one period
                      * worked out, then copied along the row -- if no pixel of it is cut or blended */
                     uint32_t *const o = row + cx0;
