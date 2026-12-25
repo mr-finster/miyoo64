@@ -63,6 +63,9 @@ The older games:
   frame rate. Banjo-Kazooie and Pilotwings 64 also share the drawing between the two cores as they go, about a fifth less
   time a picture in busy scenes.
 - Banjo-Kazooie 1.0.7: walls close to the camera are cut as on the N64, and the picture reaches the bottom edge.
+- Banjo-Kazooie 1.0.7: the ground and walls have the N64's light and dark (the stones of Mumbo's Mountain were too
+  bright or too dark over half the picture), and a line of dialogue that scrolls away leaves the box at its top edge
+  instead of standing over it.
 - Dr. Mario 64 1.0.2: more pictures a second while a capsule falls (many went up twice). The menus' fades, shades,
   dimmed buttons and tinted frames have the N64's colours. A resume no longer crashes the game.
 - Pilotwings 64 1.0.4: the pilot's arms, clouds and smoke no longer drop out of single pictures, and the picture behind
