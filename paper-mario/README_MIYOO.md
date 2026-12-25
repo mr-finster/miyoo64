@@ -110,6 +110,7 @@ the Mini:
 | `PM64_CPUCLOCK` | (the model's) | the CPU clock in MHz: 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus. `0` leaves it as the OS set it. The old clock comes back when the game quits |
 | `PM64_ROTATE` | 1 | `0` draws the picture unturned, for an SDL that turns the panel itself (MinUI's launcher sets this) |
 | `PM64_STRETCH` | 1 | `0` keeps the N64's black frame around the field and battle scenes (the bordered picture of the first Miyoo build) |
+| `PM64_PANEL` | 1 | `0`: the game goes by the CPU's clock and a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for two (an even 30) |
 | `PM64_LOADPIC` | 1 | `0` shows the game's boot frames before a resumed auto save loads, as before |
 | `PM64_SPLIT` | 64 | the smallest triangle (in pixels) that both cores share |
 | `PM64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's 32 kHz is resampled once, in the game; `32000`: as before 1.1.7 |

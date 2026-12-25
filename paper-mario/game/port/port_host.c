@@ -488,10 +488,13 @@ int main(int argc, char **argv) {
          * than a frame: a longer "wait" is the 32-bit clock wrapping after a stall of over 2^31 us (35.8 min: the
          * handheld menu runs inside a frame and can be left open that long), which slept the difference, up to 35
          * minutes on the last frame (ocarina-of-time 1138e29, the 2026-10-01 sweep). That is a late frame too. */
-        next += 33333;
+        extern int port_video_lead(uint32_t *us);
+        const int led = port_video_lead(&perfSleep); /* PM64_PANEL: the panel's clock (port_sdl.c) */
+        next = led ? port_time_us() : next + 33333;
         const uint32_t now = port_time_us();
         const int32_t ahead = (int32_t) (next - now);
-        if (ahead > 0 && ahead <= 33333) { perfSleep += spin_wait_us((unsigned int) ahead); } /* the time actually waited */
+        if (led) ;
+        else if (ahead > 0 && ahead <= 33333) { perfSleep += spin_wait_us((unsigned int) ahead); } /* the time actually waited */
         else if (ahead > 33333 || ahead < -100000) next = now;
 #endif
         if (perfN == 300) {
@@ -511,6 +514,15 @@ int main(int argc, char **argv) {
                      perfWork / 1000.0 / perfN, el / 1000.0 / perfN, perfMax / 1000.0, perfSleep / 1000.0 / perfN,
                      port_perf_gfx_us / 1000.0 / perfN, port_perf_audio_us / 1000.0 / perfN, perfN * 1e6 / (el ? el : 1),
                      perfLate, perfN, port_audio_out_underruns);
+#endif
+#ifdef PM64_SDL12
+            { /* for how many refreshes of the panel the pictures stayed up (hh_lead.h) */
+                extern unsigned hh_shown[4];
+                static unsigned sh[4];
+                port_log("SHOWN refreshes 1: %u, 2: %u, 3: %u, more: %u\n", hh_shown[0] - sh[0], hh_shown[1] - sh[1],
+                         hh_shown[2] - sh[2], hh_shown[3] - sh[3]);
+                memcpy(sh, hh_shown, sizeof sh);
+            }
 #endif
             port_audio_out_underruns = 0;
             perfT0 = port_time_us();

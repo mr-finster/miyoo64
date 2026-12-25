@@ -649,7 +649,9 @@ static inline int cc_clamp9(int v) { v &= 0x1ff; return v < 0x100 ? v : v < 0x18
 static int sGenPix[4][4] SAVESTATE_EXCLUDE;   /* [T0, T1, SHADE, COMB][r g b a] */
 static int sGenConst[S_N][4] SAVESTATE_EXCLUDE;
 static const int *sGenOp[2][4][4] SAVESTATE_EXCLUDE; /* [cycle][r g b a][A B C D] */
+static bool sGenTabNew SAVESTATE_EXCLUDE = true; /* the combine or its constants changed: gen_tab_build */
 static void gen_build_ops(void) {
+    sGenTabNew = true;
     for (int i = 0; i < 4; i++) {
         sGenConst[S_PRIM][i] = sGen.prim[i]; sGenConst[S_ENV][i] = sGen.env[i];
         sGenConst[S_ONE][i] = 255; sGenConst[S_ZERO][i] = 0; sGenConst[S_PLOD][i] = sGen.plod; sGenConst[S_NOISE][i] = 128;
@@ -970,6 +972,7 @@ typedef struct {
     int32x4_t gk1, gk2, gk3; bool gta;
     bool shr; uint16x4_t shk, shg; /* the shroud after a fast path's combine: (K x f + C x (32 - f)) >> 5, A kept */
     const void *px1; int w1, h1, ws1, wt1, mu1, mv1; bool t16_1;
+    int gtk; /* PM64_GENROW, mode GT_MODE: the textures the draw's table reads (0: none, 1: TEXEL0, 2: both, 3: TEXEL1) */
     int zsk; /* PM64_ZSKIP: > 0 while the triangle's spans are tested (CM_ROW); the rows keep it between them */
 } CmTri;
 static inline uint16x4_t cm_div255(uint16x4_t m) {
@@ -1285,6 +1288,175 @@ CM_S_ONE(1)
 CM_S_ONE(7)
 CM_S_TWO(4)
 CM_S_TWO(10)
+/* PM64_GENROW (2026-12-25): the generic combiner's table (pm_gen_eval) as rows of its own. A draw no fast path covers took
+ * ~300 instructions a pixel, one operand and one channel at a time, and only on the game's core; Bowser's attack on Star
+ * Haven in the opening story spent half its frame there. Here a span's pixels that pass the depth test have their texels
+ * and shade fetched into arrays, then each cycle runs over them two pixels at a time, the operands read through the same
+ * table (GenTab, built from sGen when the draw's first triangle comes), then they are blended and written: the same
+ * integers as pm_gen_eval with PM64_CC9BIT (the RDP's 9 bits), so the same pixels, on both cores as the other rows. */
+enum { GT_T0, GT_T1, GT_SH, GT_CE, GT_T0A, GT_T1A, GT_SHA, GT_CEA, GT_CS, GT_CSA, GT_SLOTS, GT_K = GT_SLOTS };
+#define GT_MODE 99
+typedef struct {
+    uint8_t r[2][4], a[2][4]; /* [cycle][A B C D]: the slot of its colour lanes and of its alpha lane; GT_K + n: constant n */
+    int16_t k[8][8];          /* the constants, extended from 9 bits, twice over (B G R A) */
+    unsigned need;            /* the slots the table reads (bits) */
+    bool one;                 /* a 1-cycle draw, or a second cycle that passes COMBINED */
+} GenTab;
+static GenTab sGenTab SAVESTATE_EXCLUDE;
+typedef struct { int16_t s[GT_SLOTS][PERSP_SPAN][4], b[4][PERSP_SPAN][4]; } __attribute__((aligned(16))) GtPix;
+static void gen_tab_build(void) {
+    GenTab *const G = &sGenTab;
+    memset(G, 0, sizeof(*G));
+    for (int k = 0; k < (sGen.two ? 2 : 1); k++)
+        for (int i = 0; i < 4; i++) {
+            const int n = k * 4 + i;
+            for (int al = 0; al < 2; al++) {
+                int sel = al ? sGen.al[k][i] : sGen.rgb[k][i], q = -1;
+                bool bc = false; /* an alpha used as an RGB input */
+                if (sel >= S_COMBA && sel <= S_ENVA) { sel -= S_COMBA; bc = true; }
+                switch (sel) {
+                    case S_T0: q = (k == 0) ? (bc ? GT_T0A : GT_T0) : (bc ? GT_T1A : GT_T1); break; /* cycle 2: swapped */
+                    case S_T1: q = (k == 0) ? (bc ? GT_T1A : GT_T1) : (bc ? GT_T0A : GT_T0); break;
+                    case S_SHADE: q = bc ? GT_SHA : GT_SH; break;
+                    case S_COMB: if (k) q = i == 2 ? (bc ? GT_CSA : GT_CS) : (bc ? GT_CEA : GT_CE); break; /* (0 in cycle 1) */
+                    default: break;
+                }
+                if (q < 0) {
+                    q = GT_K + n;
+                    for (int l = al ? 3 : 0; l < (al ? 4 : 3); l++) {
+                        const int c = bc ? 3 : l == 3 ? 3 : 2 - l, v = sel == S_COMB ? 0 : sGenConst[sel][c];
+                        G->k[n][l] = G->k[n][l + 4] = (int16_t)(i == 2 ? cc_sext9(v) : cc_ext9(v));
+                    }
+                } else G->need |= 1u << q;
+                if (al) G->a[k][i] = (uint8_t)q; else G->r[k][i] = (uint8_t)q;
+            }
+        }
+    G->one = !sGen.two || (gen_zero_product(sGen.rgb[1][0], sGen.rgb[1][1], sGen.rgb[1][2]) && sGen.rgb[1][3] == S_COMB &&
+                           gen_zero_product(sGen.al[1][0], sGen.al[1][1], sGen.al[1][2]) && sGen.al[1][3] == S_COMB);
+}
+/* each pixel's alpha in all four lanes */
+static inline void gt_spread(int16_t (*d)[4], const int16_t (*s)[4], int m) {
+    for (int i = 0; i < m; i += 2) {
+        const int16x8_t v = vld1q_s16(s[i]);
+        vst1q_s16(d[i], vcombine_s16(vdup_lane_s16(vget_low_s16(v), 3), vdup_lane_s16(vget_high_s16(v), 3)));
+    }
+}
+/* the draw's cycles over m pixels: P->s's texels and shade in, the pixels (0..255, B G R A) out in P->s[GT_CE] */
+static void __attribute__((noinline)) gt_combine(GtPix *P, int m) {
+    const GenTab *const G = &sGenTab;
+    const int16x8_t c80 = vdupq_n_s16(0x80), c1ff = vdupq_n_s16(0x1ff);
+    const uint16x8_t rgbm = vreinterpretq_u16_u64(vdupq_n_u64(0x0000FFFFFFFFFFFFull));
+    if (G->need & (1u << GT_T0A)) gt_spread(P->s[GT_T0A], (const int16_t (*)[4]) P->s[GT_T0], m);
+    if (G->need & (1u << GT_T1A)) gt_spread(P->s[GT_T1A], (const int16_t (*)[4]) P->s[GT_T1], m);
+    if (G->need & (1u << GT_SHA)) gt_spread(P->s[GT_SHA], (const int16_t (*)[4]) P->s[GT_SH], m);
+    for (int k = 0; k < (G->one ? 1 : 2); k++) {
+        const int16_t *p[4]; int st[4];
+        for (int i = 0; i < 4; i++) {
+            const int r = G->r[k][i], a = G->a[k][i];
+            const int16_t *const pr = r >= GT_K ? G->k[r - GT_K] : P->s[r][0], *const pa = a >= GT_K ? G->k[a - GT_K] : P->s[a][0];
+            p[i] = pr; st[i] = r >= GT_K ? 0 : 1;
+            if (r != a) {
+                const int sr = r >= GT_K ? 0 : 1, sa = a >= GT_K ? 0 : 1;
+                for (int j = 0; j < m; j += 2)
+                    vst1q_s16(P->b[i][j], vbslq_s16(rgbm, vld1q_s16(pr + 4 * j * sr), vld1q_s16(pa + 4 * j * sa)));
+                p[i] = P->b[i][0]; st[i] = 1;
+            }
+        }
+        const int s0 = st[0] * 8, s1 = st[1] * 8, s2 = st[2] * 8, s3 = st[3] * 8;
+        const int16_t *a = p[0], *b = p[1], *c = p[2], *d = p[3];
+        int16_t *o = P->s[GT_CE][0];
+        for (int j = 0; j < m; j += 2, a += s0, b += s1, c += s2, d += s3, o += 8) {
+            const int16x8_t ab = vsubq_s16(vld1q_s16(a), vld1q_s16(b)), C = vld1q_s16(c), D = vld1q_s16(d);
+            const int32x4_t lo = vmlal_s16(vshll_n_s16(vget_low_s16(D), 8), vget_low_s16(ab), vget_low_s16(C));
+            const int32x4_t hi = vmlal_s16(vshll_n_s16(vget_high_s16(D), 8), vget_high_s16(ab), vget_high_s16(C));
+            const int16x8_t x = vcombine_s16(vrshrn_n_s32(lo, 8), vrshrn_n_s32(hi, 8)); /* (... + 0x80) >> 8 */
+            vst1q_s16(o, vsubq_s16(vandq_s16(vaddq_s16(x, c80), c1ff), c80)); /* 9 bits, 0x180.. negative (cc_ext9) */
+        }
+        if (k == 0 && !G->one) {
+            if (G->need & (1u << GT_CEA)) gt_spread(P->s[GT_CEA], (const int16_t (*)[4]) P->s[GT_CE], m);
+            if (G->need & ((1u << GT_CS) | (1u << GT_CSA))) /* as C: 0x100.. negative (cc_sext9) */
+                for (int j = 0; j < m; j += 2) vst1q_s16(P->s[GT_CS][j], vshrq_n_s16(vshlq_n_s16(vld1q_s16(P->s[GT_CE][j]), 7), 7));
+            if (G->need & (1u << GT_CSA)) gt_spread(P->s[GT_CSA], (const int16_t (*)[4]) P->s[GT_CS], m);
+        }
+    }
+    for (int j = 0; j < m; j += 2) /* cc_clamp9 */
+        vst1q_s16(P->s[GT_CE][j], vminq_s16(vmaxq_s16(vld1q_s16(P->s[GT_CE][j]), vdupq_n_s16(0)), vdupq_n_s16(255)));
+}
+#pragma push_macro("CM_PIXELS")
+#undef CM_PIXELS
+#define CM_PIXELS(ALPHA, ZT, MODE, ...)                                                                  \
+    {   int m = 0; uint8_t at[PERSP_SPAN]; uint16_t uzs[PERSP_SPAN]; (void)end; (void)pz; (void)uzs;    \
+        for (int i = 0; i < span; i++, uf += duf, vf += dvf, zq += zdq, acc = vaddq_s32(acc, dacc)) {    \
+            if (ZT) { const int uz = clamp16_sh8(zq); if (uz > zp[i] + zbias) continue; uzs[m] = (uint16_t)uz; } \
+            uint16x4_t Tx;                                                                              \
+            if (gtk == 1 || gtk == 2) { __VA_ARGS__(px32, tw, uf, vf, 0) vst1_u16((uint16_t *) P.s[GT_T0][m], Tx); } \
+            else if (gtk) { __VA_ARGS__(px32, tw, gen_t1_l(uf, g1a0, g1c0, g1k0), gen_t1_l(vf, g1a1, g1c1, g1k1), 0) \
+                   vst1_u16((uint16_t *) P.s[GT_T1][m], Tx); }                                          \
+            if (gtk == 2) { __VA_ARGS__(px1_32, tw1, gen_t1_l(uf, g1a0, g1c0, g1k0), gen_t1_l(vf, g1a1, g1c1, g1k1), 1) \
+                            vst1_u16((uint16_t *) P.s[GT_T1][m], Tx); }                                 \
+            if (shade) vst1_u16((uint16_t *) P.s[GT_SH][m], vmin_u16(vqmovun_s32(vshrq_n_s32(acc, 16)), vdup_n_u16(255))); \
+            at[m++] = (uint8_t)i;                                                                       \
+        }                                                                                               \
+        if (m) gt_combine(&P, m);                                                                       \
+        for (int j = 0; j < m; j++) {                                                                   \
+            uint16x4_t M = vld1_u16((const uint16_t *) P.s[GT_CE][j]);                                  \
+            uint32_t *const pf = fb + at[j];                                                            \
+            if (shr) M = vshr_n_u16(vmla_u16(shk, M, shg), 5);                                          \
+            if (ALPHA) {                                                                                \
+                const int fa = P.s[GT_CE][j][3];                                                        \
+                if (fa < amin) continue;                                                                \
+                if (fa < 255 && ablend) {                                                               \
+                    const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vld1_dup_u32(pf))));  \
+                    M = cm_div255(vmla_n_u16(vmul_n_u16(M, (uint16_t)fa), D, (uint16_t)(255 - fa)));     \
+                }                                                                                       \
+            }                                                                                           \
+            M = vorr_u16(M, a255);                                                                      \
+            vst1_lane_u32(pf, vreinterpret_u32_u8(vmovn_u16(vcombine_u16(M, M))), 0);                     \
+            if (ZT && dmask) zp[at[j]] = uzs[j];                                                        \
+        }                                                                                               \
+    }
+#define CM_GT_WU(x) ((x) & gmu)
+#define CM_GT_WV(x) ((x) & gmv)
+#define CM_GT_GU(x) wrapf((x), gw, gws, gmu)
+#define CM_GT_GV(x) wrapf((x), gh, gwt, gmv)
+#define CM_GT_UNIT(U) const int gw = (U) ? tw1 : tw, gh = (U) ? th1 : th, gws = (U) ? ws1 : ws, gwt = (U) ? wt1 : wt, \
+                                gmu = (U) ? mu1 : mu, gmv = (U) ? mv1 : mv; (void)gw; (void)gh; (void)gws; (void)gwt;
+#define CM_GT_RB(PX, TW, UF, VF, U) { CM_GT_UNIT(U) CM_BILIN32_AT(PX, TW, CM_GT_WU, CM_GT_WV, UF, VF, Tx) }
+#define CM_GT_RN(PX, TW, UF, VF, U) { CM_GT_UNIT(U) CM_NEAR32_AT(PX, TW, CM_GT_WU, CM_GT_WV, UF, VF, Tx) }
+#define CM_GT_GB(PX, TW, UF, VF, U) { CM_GT_UNIT(U) CM_BILIN32_AT(PX, TW, CM_GT_GU, CM_GT_GV, UF, VF, Tx) }
+#define CM_GT_GN(PX, TW, UF, VF, U) { CM_GT_UNIT(U) CM_NEAR32_AT(PX, TW, CM_GT_GU, CM_GT_GV, UF, VF, Tx) }
+#define CM_GT_FN(NAME, ALPHA, ZT, TAP)                                                                   \
+static void __attribute__((noinline)) NAME(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, float zf, float cr, \
+                                           float cg, float cb, float ca, float uw, float vw, float sw, float rw) { \
+    const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull);                                         \
+    const uint32_t *const px32 = (const uint32_t *) T->px, *const px1_32 = (const uint32_t *) T->px1;   \
+    const int tw = T->w, th = T->h, ws = T->ws, wt = T->wt, mu = T->mu, mv = T->mv, gtk = T->gtk;       \
+    const int tw1 = T->w1, th1 = T->h1, ws1 = T->ws1, wt1 = T->wt1, mu1 = T->mu1, mv1 = T->mv1;         \
+    const float swdx = T->swdx, uwdx = T->uwdx, vwdx = T->vwdx, zdx = T->zdx;                           \
+    const float crdx = T->crdx, cgdx = T->cgdx, cbdx = T->cbdx, cadx = T->cadx;                         \
+    const float32x4_t tsz = { T->ftw, T->ftw, T->fth, T->fth };                                         \
+    const int32x4_t dacc = T->dacc;                                                                     \
+    const int32_t zdq = T->zdq;                                                                         \
+    const int zbias = T->zbias, amin = T->amin, ablend = T->ablend;                                     \
+    const bool persp = T->persp, dmask = T->dmask, shr = T->shr;                                        \
+    const bool shade = (sGenTab.need & ((1u << GT_SH) | (1u << GT_SHA))) != 0;                          \
+    const uint16x4_t shk = T->shk, shg = T->shg;                                                        \
+    const int32_t g1a0 = sGen.t1a[0], g1c0 = sGen.t1c[0], g1a1 = sGen.t1a[1], g1c1 = sGen.t1c[1];       \
+    const int g1k0 = sGen.t1k[0], g1k1 = sGen.t1k[1];                                                   \
+    GtPix P;                                                                                            \
+    (void)zbias; (void)dmask; (void)amin; (void)ablend; (void)th; (void)ws; (void)wt; (void)th1; (void)ws1; (void)wt1; \
+    CM_ROW(ALPHA, ZT, 0, TAP)                                                                           \
+}
+#define CM_GT_SET(W, TAP) CM_GT_FN(cm_row_gt_##W##_az, 1, 1, TAP) CM_GT_FN(cm_row_gt_##W##_z, 0, 1, TAP) \
+                          CM_GT_FN(cm_row_gt_##W##_a, 1, 0, TAP) CM_GT_FN(cm_row_gt_##W##_, 0, 0, TAP)
+CM_GT_SET(rrb, CM_GT_RB)
+CM_GT_SET(rrn, CM_GT_RN)
+CM_GT_SET(gb, CM_GT_GB)
+CM_GT_SET(gn, CM_GT_GN)
+#undef CM_GT_SET
+#undef CM_GT_FN
+#undef CM_PIXELS
+#pragma pop_macro("CM_PIXELS")
 typedef void (*CmRowFn)(const CmTri *, uint32_t *, uint16_t *, int, float, float, float, float, float, float, float, float, float);
 /* [mode][general wrap][nearest][depth: written, tested only, none][no alpha]; 4 and 10: repeat (rr4) only */
 static const CmRowFn sCmRowS[5][32] = {
@@ -1298,10 +1470,21 @@ static const CmRowFn sCmRowS[5][32] = {
 static const CmRowFn sCmRowF8[2][2][2] = {
     { { cm_row_f8_, cm_row_f8_a }, { cm_row_f8_z, cm_row_f8_az } }, { { cm_row_f8n_, cm_row_f8n_a }, { cm_row_f8n_z, cm_row_f8n_az } },
 };
+/* the generic combiner's table rows: [a texture that doesn't repeat at a power of two][nearest][depth tested][alpha] */
+static const CmRowFn sCmRowGT[2][2][2][2] = {
+    { { { cm_row_gt_rrb_, cm_row_gt_rrb_a }, { cm_row_gt_rrb_z, cm_row_gt_rrb_az } },
+      { { cm_row_gt_rrn_, cm_row_gt_rrn_a }, { cm_row_gt_rrn_z, cm_row_gt_rrn_az } } },
+    { { { cm_row_gt_gb_, cm_row_gt_gb_a }, { cm_row_gt_gb_z, cm_row_gt_gb_az } },
+      { { cm_row_gt_gn_, cm_row_gt_gn_a }, { cm_row_gt_gn_z, cm_row_gt_gn_az } } },
+};
 /* The row function of a triangle's rows, as cm_row_neon picked it on every row: a row of its own (sCmRowS, the split
  * rows; cm_row_f8, fast path 8); NULL: cm_row_neon's own loops. */
 static CmRowFn cm_row_own(const CmTri *T) {
     const bool rr = T->ws == WRAP_REPEAT && T->wt == WRAP_REPEAT && T->mu >= 0 && T->mv >= 0; /* wrapf = mask */
+    if (T->mode == GT_MODE) {
+        const bool m1 = T->gtk != 2 || (T->ws1 == WRAP_REPEAT && T->wt1 == WRAP_REPEAT && T->mu1 >= 0 && T->mv1 >= 0);
+        return sCmRowGT[!(rr && m1)][!T->bilin][T->ztest][T->alpha];
+    }
     const bool rr4 = rr && !T->t16 && !T->t16_1 && T->ws1 == WRAP_REPEAT && T->wt1 == WRAP_REPEAT && T->mu1 >= 0 && T->mv1 >= 0;
     if (sCmSplit && !T->t16) { /* the rows of their own (sCmRowS) */
         const int m = T->mode == 0 ? 0 : T->mode == 1 ? 1 : T->mode == 7 ? 2 : T->mode == 4 ? 3 : T->mode == 10 ? 4 : -1;
@@ -1460,6 +1643,7 @@ typedef struct {
     int ek[3];                                /* each edge's w_i_dx: 0 > 0, 1 < 0, 2 == 0 */
     uint32_t *fbuf; uint16_t *zb;
     CmRowFn fn; const CmTri *k;
+    const OwnTri *own; /* PM64_FILLRULE: the row's ends by the owned-edge test; NULL: the snap */
 } TriRows;
 /* f < 0.0f, from its bits: -0.0 and NaN false, as the compare */
 static inline int f_neg(float f) { uint32_t u; memcpy(&u, &f, 4); return u - 0x80000001u < 0x7F800000u; }
@@ -1508,7 +1692,12 @@ static inline __attribute__((always_inline)) uint32_t tri_rows_t(const TriRows *
         /* the snap: b_i + (xs - minx) * w_i_dx >= 0 for all three, in three lanes (the fourth 0 + 0 * o) */
         const float32x4_t B3 = vcombine_f32(vset_lane_f32(b1, vdup_n_f32(b0), 1), vset_lane_f32(0.0f, vdup_n_f32(b2), 1));
         float32x4_t W;
-        for (;;) {
+        if (T->own) { /* as raster_tri's: one pixel either side */
+            xs = xs > minx ? xs - 1 : minx; xe = xe < maxx ? xe + 1 : maxx;
+            while (xs < xe && !own_px(T->own, xs, py)) xs++;
+            while (xe > xs && !own_px(T->own, xe - 1, py)) xe--;
+            W = vmlaq_f32(B3, D3, vdupq_n_f32((float)(xs - minx)));
+        } else for (;;) {
             W = vmlaq_f32(B3, D3, vdupq_n_f32((float)(xs - minx)));
             const uint32x4_t ge = vcgeq_f32(W, vdupq_n_f32(0.0f));
             const uint32x2_t g2 = vpmin_u32(vget_low_u32(ge), vget_high_u32(ge));
@@ -1548,7 +1737,7 @@ static uint32_t __attribute__((noinline)) tri_rows_s(const TriRows *T, int y, in
  * per share: the worker has its own copy of the CmTri (PM64_ZSKIP's run of misses, carried row to row, only decides which
  * spans are tested, and a tested span is skipped only when it draws nothing), and its own pixel count, added after the
  * wait. pm_gen_eval's scratch (sGenPix) is used only by raster_tri's own scalar loop, never split. Not split: the
- * triangles that take raster_tri's own loop (PM64_FILLRULE's owned edges, the scalar paths), 2D and texrects.
+ * triangles that take raster_tri's own loop (the scalar paths), 2D and texrects.
  * PM64_THREADS=1 (debug.cfg too): one core, as before. PM64_SPLIT=<px>: the smallest triangle split, in pixels of area
  * (default TR_SPLIT_PX; 1 with PM64_SPLITROWS=2 splits nearly every triangle, the stress check). */
 #include "miyoo_worker.h"
@@ -1700,8 +1889,19 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
      * these on EVERY scanline (12 ldrb + 12 vmov + 12 vcvt in the y-loop).
      * uint8->float and float copies are exact, so every use is bit-identical. */
     const float z0 = v0->z, z1 = v1->z, z2 = v2->z;
-    const float r0 = v0->r, r1 = v1->r, r2 = v2->r, g0 = v0->g, g1 = v1->g, g2 = v2->g;
-    const float bl0 = v0->b, bl1 = v1->b, bl2 = v2->b, a0 = v0->a, a1 = v1->a, a2 = v2->a;
+    float r0 = v0->r, r1 = v1->r, r2 = v2->r, g0 = v0->g, g1 = v1->g, g2 = v2->g;
+    float bl0 = v0->b, bl1 = v1->b, bl2 = v2->b;
+#if defined(HH_CM_NEON)
+    /* PM64_TEXROW (2026-12-25): a draw whose colour is the texel alone (TEXEL0, alpha the texel's or x the shade's) is
+     * texture x white, texel for texel (div255(t * 255) = t), so it takes texture x shade's NEON rows. 0: the scalar loop */
+    static int sTexRow = -1;
+    if (sTexRow < 0) { const char *e = getenv("PM64_TEXROW"); sTexRow = !(e && e[0] == '0'); }
+    const bool tex_white = sTexRow && !gen && rgb_tex && !rgb_in && !rgb_texa && !rgb_decal && !sTexAdd;
+    if (tex_white) r0 = r1 = r2 = g0 = g1 = g2 = bl0 = bl1 = bl2 = 300.0f; /* past 255, clamped a pixel: exactly 255 */
+#else
+    const bool tex_white = false;
+#endif
+    const float a0 = v0->a, a1 = v1->a, a2 = v2->a;
     const float iw0 = v0->invw, iw1 = v1->invw, iw2 = v2->invw;
 
     const bool persp = tex && iw0 > 0.0f && iw1 > 0.0f && iw2 > 0.0f;
@@ -1739,7 +1939,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
      * forces a reload after every framebuffer store): pin them to locals. */
     uint32_t *const fbuf = sFB; uint16_t *const zb = sZB;
     const int zbias = sZDecal ? 4 : 0; const bool dmask = sDepthMask, texmix = sTexAdd || rgb_decal; /* the rare combines share one test */
-    const bool cm_mod = rgb_tex && rgb_in && !texmix && !rgb_texa; /* plain texture x shade: see SPAN_LOOP_CM */
+    const bool cm_mod = rgb_tex && (rgb_in || tex_white) && !texmix && !rgb_texa; /* plain texture x shade: see SPAN_LOOP_CM */
     const int tw = tex ? tex->w : 0, th = tex ? tex->h : 0;
 #ifdef PM64
     const int texunit = gen && !sGen.t0 ? 1 : 0;
@@ -1762,8 +1962,14 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
      * pm_gen_fast (the speed round). PM64_GENNEON=0: their scalar loops. */
     static int sGenNeon = -1;
     if (sGenNeon < 0) { const char *e = getenv("PM64_GENNEON"); sGenNeon = !(e && e[0] == '0'); }
-    const bool gen_rows = sCmNeon && sGenNeon && gen && tex && (ztest || sCmNoZ) &&
-                          (sGen.fast == 1 || sGen.fast == 7 || ((sGen.fast == 4 || sGen.fast == 8 || sGen.fast == 10) && gtex1 && gt0));
+    /* ...and the operand table itself (pm_gen_eval), for the draws no fast path covers (GenTab above). PM64_GENROW=0: scalar */
+    static int sGenRow = -1;
+    if (sGenRow < 0) { const char *e = getenv("PM64_GENROW"); sGenRow = !(e && e[0] == '0'); }
+    const bool gen_tab = sGenRow && gen && sGen.fast == 0 && sCc9 && !t16 &&
+                         (tex ? !(gt0 && sGen.t1) || (gtex1 && !g1_16) : !gt0 && !sGen.t1);
+    if (gen_tab && sCmNeon && sGenTabNew) { sGenTabNew = false; gen_tab_build(); }
+    const bool gen_rows = sCmNeon && sGenNeon && gen && (tex || gen_tab) && (ztest || sCmNoZ) &&
+                          (gen_tab || sGen.fast == 1 || sGen.fast == 7 || ((sGen.fast == 4 || sGen.fast == 8 || sGen.fast == 10) && gtex1 && gt0));
 #else
     const bool gen_rows = false;
 #endif
@@ -1783,7 +1989,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
         cmt.shr = false; cmt.shk = cmt.shg = vdup_n_u16(0);
         if (gen_rows) {
             cmt.amode = 0; /* the combined alpha */
-            cmt.mode = sGen.fast;
+            cmt.mode = gen_tab ? GT_MODE : sGen.fast; cmt.gtk = !tex ? 0 : !gt0 ? 3 : sGen.t1 ? 2 : 1;
             if (sGen.shroud) { /* lanes B G R A; A: x 32 >> 5, unchanged */
                 const int f = sGen.shroud;
                 const uint16_t k[4] = { (uint16_t) (sGen.sh[2] * f), (uint16_t) (sGen.sh[1] * f), (uint16_t) (sGen.sh[0] * f), 0 };
@@ -1835,8 +2041,13 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
     }
 
 #if defined(HH_CM_NEON)
-    if ((cm_rows || gen_rows) && !own && sFastRows) { /* PM64_FASTROWS: the rows in tri_rows */
+    /* PM64_FASTROWS: the rows in tri_rows; PM64_OWNROWS (2026-12-25): the owned edges' triangles too (the blended draws:
+     * the opening story's glows, smoke and backdrops), so they are drawn by both cores as the others. 0: this core's loop */
+    static int sOwnRows = -1;
+    if (sOwnRows < 0) { const char *e = getenv("PM64_OWNROWS"); sOwnRows = !(e && e[0] == '0'); }
+    if ((cm_rows || gen_rows) && (!own || sOwnRows) && sFastRows) {
         TriRows trr;
+        trr.own = own ? &oe : NULL;
         trr.va0 = (float32x4_t){ z0, r0, g0, bl0 }; trr.vb0 = (float32x4_t){ a0, uw0, vw0, iw0 };
         trr.va1 = (float32x4_t){ z1, r1, g1, bl1 }; trr.vb1 = (float32x4_t){ a1, uw1, vw1, iw1 };
         trr.va2 = (float32x4_t){ z2, r2, g2, bl2 }; trr.vb2 = (float32x4_t){ a2, uw2, vw2, iw2 };
