@@ -205,11 +205,12 @@ static void hh_card_log(const char *dir)
  * key: the line up to the '=', NUL-terminated; out: room for the BK_ name. */
 static const char *hh_card_cfg_key(const char *key, char *out, size_t outlen)
 {
+    const size_t pre = sizeof(HH_ENV("")) - 1; /* the prefix is three to five letters: "YS_", "Q64_", "MM64_" */
     size_t i, n = strlen(key);
     int lower = 0;
-    if (strncmp(key, HH_ENV(""), 4) == 0)
+    if (strncmp(key, HH_ENV(""), pre) == 0)
         return key;
-    if (n == 0 || n + 5 > outlen)
+    if (n == 0 || n + pre + 1 > outlen)
         return NULL;
     for (i = 0; i < n; i++) {
         if (!islower((unsigned char)key[i]) && !isdigit((unsigned char)key[i]) && key[i] != '_')
@@ -218,9 +219,9 @@ static const char *hh_card_cfg_key(const char *key, char *out, size_t outlen)
     }
     if (!lower) /* "2dbilin" is BK_2DBILIN; a name needs a letter */
         return NULL;
-    memcpy(out, HH_ENV(""), 4); /* until TEST3 3 bytes ("bilinear" became DRMBILINEAR, so short keys did nothing) */
+    memcpy(out, HH_ENV(""), pre);
     for (i = 0; i <= n; i++)
-        out[4 + i] = (char)toupper((unsigned char)key[i]);
+        out[pre + i] = (char)toupper((unsigned char)key[i]);
     return out;
 }
 
