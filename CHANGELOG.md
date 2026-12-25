@@ -71,7 +71,7 @@ The older games:
 - The New Tetris 1.0.3: closer to the N64. The menu's stone wall falls into place stone by stone (the finished wall stood
   there at once), the falling, next and held pieces have their solid colour, and the 3D scenes' bricks, sand and ropes are
   drawn right (checkered noise in the bricks, a twist running along the ropes).
-- Pilotwings 64 1.0.4: the pilot's arms, clouds and smoke no longer drop out of single pictures, and the picture behind
+- Pilotwings 64 1.0.4: the pilot's arms, the gyrocopter's spinning rotors, clouds and smoke no longer drop out of pictures, and the picture behind
   the menu keeps its full size while the game saves.
 - Pilotwings 64 1.0.4: the pilot and the glider no longer vanish behind the snow in the close view or after a crash.
 - Pilotwings 64 1.0.4: closer to the N64. The screens fade to black, the photo album after a hang glider flight can be seen
