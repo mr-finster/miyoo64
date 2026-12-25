@@ -719,6 +719,7 @@ Gfx* func_80069698(Gfx* gfx) {
         /* the port: the title and the menus clip to the TV-safe box x 12..308, y 8..232; the port
          * stretches it over the square screen, where no TV overscan hides the black around it
          * (races name their own box in Race_Draw) */
+#if defined(TARGET_HANDHELD)
         switch (gGameMode) {
             case GAMEMODE_FLX_TITLE:
             case GAMEMODE_FLX_MAIN_MENU:
@@ -734,6 +735,7 @@ Gfx* func_80069698(Gfx* gfx) {
             default:
                 break;
         }
+#endif
         gfx = sGamemodeDrawFuncs[GET_MODE(gGameMode)](gfx);
     }
     return Transition_Draw(gfx);

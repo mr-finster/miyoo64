@@ -120,11 +120,13 @@ extern Gfx D_8076CE28[];
 extern Gfx D_8076CF10[];
 
 Gfx* Race_Draw(Gfx* gfx) {
+#if defined(TARGET_HANDHELD)
     /* the port: a 1P race clips its picture to the TV-safe box (camera.c); the port stretches it over
      * the square screen, where no TV overscan hides the black around it */
     if ((gNumPlayers == 1) && (gGameMode != GAMEMODE_RECORDS) && (gGameMode != GAMEMODE_GP_END_CS)) {
         PORT_FRAME_CROP(gfx, 12, 16, 308, 224);
     }
+#endif
 
     if (D_i2_80106F10 != 0) {
         D_i2_80106F10--;
