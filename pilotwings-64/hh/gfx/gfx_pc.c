@@ -4107,8 +4107,8 @@ static void gfx_ge_tl_near_clip(const struct LoadedVertex *a, const struct Loade
 static uint32_t gfx_detail_census SAVESTATE_EXCLUDE; /* state rebuilds in detail mode (BK_TILECENSUS) */
 /* The detail grain (round 32; gfx_soft.c sGrain): with the TRILERP combiner in detail mode, tile 0 is
  * imported into unit 1 and the rasterizer lerps it into the base where the base is magnified.
- * Off by default (the user, 2026-09-30, after the 240 before/after: barely visible, ~3 ms on the Dam);
- * BK_DETAILGRAIN=1: on. */
+ * In Pilotwings 64 its colour is the ground's: without it the grass under the plane is a dry yellow and the snow
+ * grey. PW64_DETAILGRAIN=0: left out, as before. */
 extern void gfx_soft_set_grain(uint32_t id, float ks, float kt, float os, float ot, float minf);
 static int gfx_grain SAVESTATE_EXCLUDE = -1;
 static uint32_t gfx_grain_bound SAVESTATE_EXCLUDE;
@@ -4121,7 +4121,7 @@ static void gfx_grain_off(void) {
 }
 static void gfx_grain_bind(void) {
     const uint8_t *m = rdp.cc1;
-    if (gfx_grain < 0) { const char *e = getenv("PW64_DETAILGRAIN"); gfx_grain = (e && e[0] == '1'); }
+    if (gfx_grain < 0) { const char *e = getenv("PW64_DETAILGRAIN"); gfx_grain = !(e && e[0] == '0'); }
     /* TRILERP: (TEXEL1 - TEXEL0) * LOD_FRACTION + TEXEL0 */
     if (!gfx_grain || !(m[0] == G_CCMUX_TEXEL1 && m[1] == G_CCMUX_TEXEL0 && m[2] == G_CCMUX_LOD_FRACTION && m[3] == G_CCMUX_TEXEL0)) {
         gfx_grain_off();

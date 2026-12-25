@@ -49,6 +49,8 @@ extern void port_log(const char *fmt, ...);
 #define PROF_BEGIN() const u32 _pt0 = port_time_us()
 #define PROF_END(slot) PORT_PROF_ADD(slot, port_time_us() - _pt0)
 #include <math.h>
+#define GRAIN_ALONE 16 /* sGrain, of 256: under this much of the base the detail tile alone, from this much on the base alone */
+#define GRAIN_BASE 240
 #define AMIN_CUT 0x10000 /* or-ed to the blended spans' amin: the pixels that pass are written, not blended (EDGECUT) */
 #if defined(Q64) || defined(MP3) || defined(MM64)
 #define AMIN_OF(a) ((a) & (AMIN_CUT - 1))
@@ -2247,6 +2249,62 @@ vk_bilin_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t vf,
         else { VK_SPAN_BODY(0, CM_FETCH32(CM_WRAP_GU, CM_WRAP_GV)) }
     }
 }
+#if defined(PW64)
+/* SPAN_LOOP_VK(.., 0, GRAIN) and SPAN_LOOP_CM(1, 1, 0, GRAIN, .., 1): vk_bilin_span_neon's and cm_bilin_span_neon's
+ * pixel with the detail tile's bilinear texel lerped in (lerp_argb). Exact. PW64_GRAINNEON=0: the scalar loops. */
+static int sGrainNeon SAVESTATE_EXCLUDE = -1;
+typedef struct { int32_t ks, kt, os, ot; uint32_t f; } GrainSt;
+static inline __attribute__((always_inline)) uint16x4_t grain_bil(const CmTex *t, int32_t uf, int32_t vf, const bool rr) {
+    const int32_t su = uf - 0x8000, sv = vf - 0x8000;
+    const int iu0 = rr ? (su >> 16) & t->mu : wrapf(su >> 16, t->w, t->ws, t->mu), iu1 = rr ? ((su >> 16) + 1) & t->mu : wrapf((su >> 16) + 1, t->w, t->ws, t->mu);
+    const int b0 = (rr ? (sv >> 16) & t->mv : wrapf(sv >> 16, t->h, t->wt, t->mv)) * t->w;
+    const int b1 = (rr ? ((sv >> 16) + 1) & t->mv : wrapf((sv >> 16) + 1, t->h, t->wt, t->mv)) * t->w;
+    const uint32_t a = texel_at(t->px, t->t16, b0 + iu0), b = texel_at(t->px, t->t16, b0 + iu1);
+    const uint32_t c = texel_at(t->px, t->t16, b1 + iu0), d = texel_at(t->px, t->t16, b1 + iu1);
+    const uint32_t fu = (uint32_t)(su >> 8) & 0xff, fv = (uint32_t)(sv >> 8) & 0xff;
+    const uint16x4_t wts = vreinterpret_u16_u32(vcreate_u32(((uint64_t)((fv << 16) | (256u - fv)) << 32) | ((fu << 16) | (256u - fu))));
+    const uint16x8_t X = vmovl_u8(vreinterpret_u8_u32(vcreate_u32(((uint64_t)c << 32) | a)));
+    const uint16x8_t Y = vmovl_u8(vreinterpret_u8_u32(vcreate_u32(((uint64_t)d << 32) | b)));
+    const uint16x8_t H = vshrq_n_u16(vmlaq_lane_u16(vmulq_lane_u16(X, wts, 0), Y, wts, 1), 8);
+    return vshr_n_u16(vmla_lane_u16(vmul_lane_u16(vget_low_u16(H), wts, 2), vget_high_u16(H), wts, 3), 8);
+}
+static inline __attribute__((always_inline)) void grain_body(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t vf,
+        int32_t duf, int32_t dvf, int32_t zq, int32_t zdq, int zbias, bool dmask, const bool ztest, const CmTex *tb, const CmTex *tg,
+        const GrainSt *g, const bool vk, const bool rr, int32x4_t acc, int32x4_t dacc, int32x4_t kacc, int32x4_t dkacc) {
+    uint32_t *const end = fb + span;
+    const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull), c255 = vdup_n_u16(255);
+    const uint16_t f = (uint16_t)g->f, nf = (uint16_t)(256u - g->f);
+    for (; fb < end; fb++, zp++, uf += duf, vf += dvf, zq += zdq, acc = vaddq_s32(acc, dacc)) {
+        const int uz = clamp16_sh8(zq);
+        const int32x4_t kq = kacc;
+        if (vk) kacc = vaddq_s32(kacc, dkacc);
+        if (ztest && uz > *zp + zbias) continue;
+        const uint16x4_t T0 = grain_bil(tb, uf, vf, rr);
+        const uint16x4_t G = grain_bil(tg, (int32_t)(((int64_t)uf * g->ks) >> 16) + g->os, (int32_t)(((int64_t)vf * g->kt) >> 16) + g->ot, rr);
+        const uint16x4_t T = vshr_n_u16(vmla_n_u16(vmul_n_u16(G, nf), T0, f), 8);
+        const uint16x4_t S = vmin_u16(vqmovun_s32(vshrq_n_s32(acc, 16)), c255);
+        uint16x4_t F;
+        if (vk) {
+            const int16x4_t K = vreinterpret_s16_u16(vmin_u16(vqmovun_s32(vshrq_n_s32(kq, 16)), c255));
+            const int32x4_t P = vmull_s16(vsub_s16(vreinterpret_s16_u16(S), K), vreinterpret_s16_u16(T));
+            F = vreinterpret_u16_s16(vmovn_s32(vaddq_s32(vmovl_s16(K), vk_div255_trunc(P))));
+        } else F = cm_div255(vmul_u16(T, S));
+        F = vorr_u16(F, a255);
+        vst1_lane_u32(fb, vreinterpret_u32_u8(vmovn_u16(vcombine_u16(F, F))), 0);
+        if (ztest && dmask) *zp = (uint16_t)uz;
+    }
+}
+static void __attribute__((noinline)) grain_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t vf, int32_t duf,
+        int32_t dvf, int32_t zq, int32_t zdq, int zbias, bool dmask, bool ztest, const CmTex *tb, const CmTex *tg, const GrainSt *g,
+        bool vk, int32x4_t acc, int32x4_t dacc, int32x4_t kacc, int32x4_t dkacc) {
+    const bool rr = tb->ws == WRAP_REPEAT && tb->wt == WRAP_REPEAT && tb->mu >= 0 && tb->mv >= 0 &&
+                    tg->ws == WRAP_REPEAT && tg->wt == WRAP_REPEAT && tg->mu >= 0 && tg->mv >= 0;
+#define GRAIN_GO(VK, RR) grain_body(fb, zp, span, uf, vf, duf, dvf, zq, zdq, zbias, dmask, ztest, tb, tg, g, VK, RR, acc, dacc, kacc, dkacc)
+    if (vk) { if (rr) GRAIN_GO(true, true); else GRAIN_GO(true, false); }
+    else    { if (rr) GRAIN_GO(false, true); else GRAIN_GO(false, false); }
+#undef GRAIN_GO
+}
+#endif
 static int sVkaNeon SAVESTATE_EXCLUDE = -1;
 static void __attribute__((noinline))
 vk_bilin_blend_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t vf, int32_t duf, int32_t dvf,
@@ -2651,6 +2709,9 @@ typedef struct {
 #if defined(HH_ROWS)
     const uint8_t *hid;                           /* ROWZ: a byte for each span of the row, set: wholly hidden; NULL: not tested */
     float32x4_t nwh, nswdy; float32x2_t nuvdy; int32x4_t nda, ndk; uint32x2_t nrep; bool nclamp; /* ROWFAST (nr_pick) */
+#if defined(PW64)
+    const SoftTex *gtex; int32x2_t gk, go; int gmin; /* the detail tile (sGrain): its image, its texels a base texel, its corner */
+#endif
 #endif
 } HotTri;
 static int sHotRow SAVESTATE_EXCLUDE = -1;
@@ -4513,6 +4574,14 @@ static const float kNrN[PERSP_SPAN + 1] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
                 const uint16x8_t H_ = vshrq_n_u16(vmlaq_lane_u16(vshll_n_u8(X8, 8), vsubl_u8(Y8, X8), fr_, 0), 8); \
                 const uint16x4_t T1_ = vshr_n_u16(vmla_lane_u16(vshl_n_u16(vget_low_u16(H_), 8), vsub_u16(vget_high_u16(H_), vget_low_u16(H_)), fr_, 2), 8); \
                 T = vshr_n_u16(vmla_u16(vadd_u16(vshl_n_u16(T0_, 8), vdup_n_u16(0x80)), vsub_u16(T1_, T0_), vmf), 8); } }
+/* the base's texel with the detail tile's lerped in by gf (FETCH_GRAIN) */
+#define NR_GRAIN                                                                                        \
+        {   NR_BIL                                                                                      \
+            const uint16x4_t Tb_ = T;                                                                   \
+            {   const int32x2_t ug_ = vmla_s32(gog, uc, h->gk);                                         \
+                const int32x2_t uc = ug_; const uint8_t *const q8 = g8; const int qk = gqk, qmu4 = gqmu4, qmv = gqmv; \
+                NR_BIL }                                                                                \
+            T = vshr_n_u16(vmla_u16(vmul_u16(T, vgn), Tb_, vgf), 8); }
 /* the span's pixels. In scope: the constants of nr_row, uv, duv, zq, zdq, acc, dacc, kacc, dkacc, fe, ze, s */
 #define NR_LOOP(TEXEL, CL)                                                                              \
         for (int i = -s; i < 0; i++, uv = vadd_s32(uv, duv), zq += zdq, acc = flat ? acc : vaddq_s32(acc, dacc), \
@@ -4541,7 +4610,7 @@ static const float kNrN[PERSP_SPAN + 1] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
         }
 /* kind 0: texture x shade, 1: K + (S - K) T, 2, 3: those blended or cut by the product's alpha */
 static inline __attribute__((always_inline)) void nr_row(const HotTri *h, const int kind, const int mip, const bool psh, const bool zt,
-                                                         const bool dm_, const bool flat, const bool np2, int idx, int n, float32x4_t P, float32x4_t C, float32x4_t K) {
+                                                         const bool dm_, const bool flat, const bool np2, const bool gr, int idx, int n, float32x4_t P, float32x4_t C, float32x4_t K) {
     const bool vk = kind & 1, nl = mip == 2, dm = kind >= 2 ? h->dmask : dm_;
     uint32_t *fe = h->fbuf + idx;
     uint16_t *ze = h->zb + idx;
@@ -4585,6 +4654,7 @@ static inline __attribute__((always_inline)) void nr_row(const HotTri *h, const 
         int mu = np2 ? tws - 1 : h->tmask_u, mv = np2 ? h->th - 1 : h->tmask_v;
         bool bil = true, tri = false;
         uint32_t mf = 0;
+        int gf = 256; (void)gf;
         float32x4_t wh = h->nwh;
         if (nl) { /* mip_pick_lean's */
             const float32x2_t swdy = vget_low_f32(h->nswdy), par = vget_high_f32(h->nswdy);
@@ -4593,7 +4663,11 @@ static inline __attribute__((always_inline)) void nr_row(const HotTri *h, const 
             const float32x2_t t0 = vmul_lane_f32(vmls_lane_f32(h->nuvdy, uva, swdy, 0), rw, 0), t1 = vmul_lane_f32(vmls_lane_f32(h->nuvdy, ub, swdy, 0), rwb, 0);
             const float32x2_t dy = vabs_f32(vmul_f32(vmul_n_f32(vadd_f32(t0, t1), 0.5f), vget_low_f32(wh)));
             float32x2_t m = vpmax_f32(dx, dy);
-            m = vmul_lane_f32(vmul_lane_f32(vpmax_f32(m, m), par, 0), par, 1);
+            m = vmul_lane_f32(vpmax_f32(m, m), par, 0);
+#if defined(PW64)
+            if (gr) gf = vget_lane_s32(vcvt_n_s32_f32(m, 8), 0);
+#endif
+            m = vmul_lane_f32(m, par, 1);
             const int32_t lod = vget_lane_s32(vcvt_n_s32_f32(m, 5), 0); /* past 512 texels: at least 0x2000, as 0x7fff */
             const int top = tex->nlev - 1;
             int t1_, t2_; uint32_t f_;
@@ -4684,6 +4758,34 @@ static inline __attribute__((always_inline)) void nr_row(const HotTri *h, const 
         if (zt) zq = vget_lane_s32(vcvt_s32_f32(vmul_n_f32(vget_high_f32(P), 65535.0f * 256.0f)), 1); /* z in [-1, 2] (rowz) */
         rw = rwb; uva = uvn; first = false;
         {
+#if defined(PW64)
+            if (gr && gf < GRAIN_BASE) {
+                const SoftTex *const g = h->gtex;
+                const int32x2_t gog = vadd_s32(h->go, vsub_s32(vshl_n_s32(h->gk, 15), vdup_n_s32(0x8000)));
+                if (gf < h->gmin) gf = h->gmin;
+                if (gf < GRAIN_ALONE) { /* the detail tile alone */
+                    uv = vmla_s32(gog, uv, h->gk);
+                    const int32x2_t duv_ = vmul_s32(duv, h->gk);
+                    const int32x2_t duv = duv_;
+                    const uint8_t *const q8 = (const uint8_t *)g->px;
+                    const int sl = 31 - __builtin_clz((unsigned)g->w), qk = 14 - sl, qmu4 = (g->w - 1) << 2, qmv = (g->h - 1) << (sl + 2);
+                    fe += s; ze += s;
+                    NR_LOOP(NR_BIL, 0)
+                    fe -= s; ze -= s;
+                    goto next;
+                }
+                if (gf < GRAIN_BASE) {
+                    const int sl = 31 - __builtin_clz((unsigned)mu + 1u), qk = 14 - sl, qmu4 = mu << 2, qmv = mv << (sl + 2);
+                    const uint8_t *const g8 = (const uint8_t *)g->px;
+                    const int gl = 31 - __builtin_clz((unsigned)g->w), gqk = 14 - gl, gqmu4 = (g->w - 1) << 2, gqmv = (g->h - 1) << (gl + 2);
+                    const uint16x4_t vgf = vdup_n_u16((uint16_t)gf), vgn = vdup_n_u16((uint16_t)(256 - gf));
+                    fe += s; ze += s;
+                    NR_LOOP(NR_GRAIN, 0)
+                    fe -= s; ze -= s;
+                    goto next;
+                }
+            }
+#endif
             const int sl = 31 - __builtin_clz((unsigned)mu + 1u), qk = 14 - sl, qmu4 = mu << 2, qmv = mv << (sl + 2);
             fe += s; ze += s;
             if (np2) { if (__builtin_expect(cl, 0)) { NR_LOOP(NR_NP2C, 1) } else { NR_LOOP(NR_NP2, 0) } }
@@ -4706,9 +4808,10 @@ static inline __attribute__((always_inline)) void nr_row(const HotTri *h, const 
     } while (n > 0);
 }
 #define NR_FN(NAME, KIND, MIP, PSH, ZT, DM, FLAT) NR_FN2(NAME, KIND, MIP, PSH, ZT, DM, FLAT, false)
-#define NR_FN2(NAME, KIND, MIP, PSH, ZT, DM, FLAT, NP2)                                                 \
+#define NR_FN2(NAME, KIND, MIP, PSH, ZT, DM, FLAT, NP2) NR_FN3(NAME, KIND, MIP, PSH, ZT, DM, FLAT, NP2, false)
+#define NR_FN3(NAME, KIND, MIP, PSH, ZT, DM, FLAT, NP2, GR)                                             \
 static void __attribute__((noinline)) NAME(const HotTri *h, int idx, int n, float32x4_t P, float32x4_t C, float32x4_t K) { \
-    nr_row(h, KIND, MIP, PSH, ZT, DM, FLAT, NP2, idx, n, P, C, K);                                         \
+    nr_row(h, KIND, MIP, PSH, ZT, DM, FLAT, NP2, GR, idx, n, P, C, K);                                     \
 }
 typedef void (*NrFn)(const HotTri *h, int idx, int n, float32x4_t P, float32x4_t C, float32x4_t K);
 /* what the games' slow scenes were found to draw (counted by row): */
@@ -4732,9 +4835,14 @@ NR_FN(nr_vka_b0, 3, 0, false, false, false, false)
 NR_FN2(nr_vk_n, 1, 0, false, true, true, false, true) /* ROWNP2 (Mega Man 64) */
 #if defined(PW64)
 NR_FN(nr_vk_lp, 1, 2, true, true, true, false)       /* the ground in the haze */
+NR_FN3(nr_cm_lg, 0, 2, true, true, true, false, false, true) /* and with its detail tile (sGrain) */
+NR_FN3(nr_cmf_lg, 0, 2, false, true, true, true, false, true)
+NR_FN3(nr_vk_lg, 1, 2, false, true, true, false, false, true)
+NR_FN3(nr_vk_lpg, 1, 2, true, true, true, false, false, true)
 #endif
 #undef NR_FN
 #undef NR_FN2
+#undef NR_FN3
 /* the triangle's row function, or NULL (the general ones); sets the HotTri fields only nr_row reads */
 static NrFn nr_pick(HotTri *h, int kind, bool flat, bool rowz) {
     if (sRowFast < 0) { const char *e = getenv(HH_ENV("ROWFAST")); sRowFast = !(e && e[0] == '0'); }
@@ -4758,6 +4866,7 @@ static NrFn nr_pick(HotTri *h, int kind, bool flat, bool rowz) {
     else f = psh ? zt && m == 1 ? nr_vkcut : NULL : m == 0 ? zt ? nr_vka_b : nr_vka_b0 : NULL;
 #if defined(PW64)
     if (kind == 1 && psh && zt && m == 2) f = nr_vk_lp;
+    if (h->gtex) f = f == nr_cm_l ? nr_cm_lg : f == nr_cmf_l ? nr_cmf_lg : f == nr_vk_l ? nr_vk_lg : f == nr_vk_lp ? nr_vk_lpg : NULL;
 #endif
     if (!f) return NULL;
     const float w = (float)h->tex->w, t = (float)h->tex->h;
@@ -5414,8 +5523,24 @@ static RTL const SoftTex *sTexOverride RTX; /* a resolve's copy of its batch's t
  * alone everywhere, which reads soft up close (the user's IMG_0175). Here, on a span whose base is
  * magnified, each pixel lerps the grain's bilinear texel (its coordinate: the base's scaled by the
  * tiles' shifts, offset by their corners) into the base's by that fraction. */
-static struct { uint32_t id; int32_t ks, kt, os, ot; float minf; } sGrain SAVESTATE_EXCLUDE;
-void gfx_soft_set_grain(uint32_t id, float ks, float kt, float os, float ot, float minf) { PEND_FLUSH();
+typedef struct { uint32_t id; int32_t ks, kt, os, ot; float minf; } GrainTile;
+static RTL GrainTile sGrain RTX;
+#if defined(PW64) && defined(HH_CM_NEON)
+static bool grain_rows_on(void) { /* nr_row's own conditions that are switches */
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) {
+        static const char *const k[] = { HH_ENV("HOTROW"), HH_ENV("LEANROW"), HH_ENV("LEANVK"), HH_ENV("SPANVEC"), HH_ENV("ROWQ"), HH_ENV("ROWZ"), HH_ENV("ZSKIP"),
+            HH_ENV("ROWFAST"), HH_ENV("BILPAIR"), HH_ENV("TBILPAIR"), HH_ENV("BILSPAN"), HH_ENV("TBILSPAN"), HH_ENV("ZOUTINT"), HH_ENV("GRAINROW"),
+            HH_ENV("CMNEON"), HH_ENV("MIPNEON"), HH_ENV("VKNEON"), HH_ENV("LODFAST") };
+        on = 1;
+        for (unsigned i = 0; i < sizeof k / sizeof *k; i++) { const char *e = getenv(k[i]); if (e && e[0] == '0') on = 0; }
+        const char *e = getenv(HH_ENV("LEANTRI")), *f = getenv(HH_ENV("FASTROWS"));
+        if ((e && e[0] == '1') || (f && f[0] == '1')) on = 0;
+    }
+    return on > 0;
+}
+#endif
+void gfx_soft_set_grain(uint32_t id, float ks, float kt, float os, float ot, float minf) { PEND_ONLY();
     sGrain.id = id;
     sGrain.ks = (int32_t)(ks * 65536.0f); sGrain.kt = (int32_t)(kt * 65536.0f);
     sGrain.os = (int32_t)(os * 65536.0f); sGrain.ot = (int32_t)(ot * 65536.0f);
@@ -6037,6 +6162,19 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
      * shared edges stay crack-free), minus 12 vertex loads + 9 subs + 3 muls. */
     const SoftTex *gtex = (sGrain.id != 0 && tex && persp && ztest && (cm_mod || (vk && rgb_tex)) && !sUseAlpha && !sUiMode) ? &sTex[sGrain.id] : NULL;
     if (gtex && !gtex->valid) gtex = NULL;
+#if defined(PW64)
+    if (gtex && mip) { /* not magnified at any corner: the base's levels alone, by the quick rows */
+        bool mag = false;
+        const float cu[3] = { uw0, uw1, uw2 }, cv[3] = { vw0, vw1, vw2 }, ci[3] = { iw0, iw1, iw2 };
+        for (int i = 0; i < 3 && !mag; i++) {
+            const float ux = (uwdx * ci[i] - cu[i] * swdx) * (float)tex->w, vx = (vwdx * ci[i] - cv[i] * swdx) * (float)tex->h;
+            const float uy = (uwdy * ci[i] - cu[i] * swdy) * (float)tex->w, vy = (vwdy * ci[i] - cv[i] * swdy) * (float)tex->h;
+            const float ii = ci[i] * ci[i];
+            mag = ux * ux + vx * vx < ii * ii && uy * uy + vy * vy < ii * ii;
+        }
+        if (!mag) gtex = NULL;
+    }
+#endif
     const int gmu = gtex ? pow2mask(gtex->w) : -1, gmv = gtex ? pow2mask(gtex->h) : -1;
     const int32_t gks = sGrain.ks, gkt = sGrain.kt, gos = sGrain.os, got = sGrain.ot;
 #if defined(HH_CM_NEON)
@@ -6045,10 +6183,21 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     if (sLeanVk < 0) { const char *e = getenv(HH_ENV("LEANVK")); sLeanVk = !(e && e[0] == '0'); }
     if (sMipNeon < 0) sMipNeon = !(getenv(HH_ENV("MIPNEON")) && getenv(HH_ENV("MIPNEON"))[0] == '0');
     if (sVkNeon < 0) { const char *e = getenv(HH_ENV("VKNEON")); sVkNeon = !(e && e[0] == '0'); }
-    const bool hotrow = sHotRow && tex && ztest && cm_mod && !vk && !sUseAlpha && !sUiMode && sCmNeon && sMipNeon && !gtex;
+#if defined(PW64)
+    const bool grow = gtex && mip && nlod && tbil && !zbias && dmask && !t16 && !gtex->is16 && !rgb_texa && (vk || pshade || flat) &&
+                      (gks & 0xffff) == 0 && (gkt & 0xffff) == 0 && (gks | gkt) > 0 && tmu_l0 >= 0 && tmv_l0 >= 0 && gmu >= 0 && gmv >= 0 &&
+                      ws == WRAP_REPEAT && wt == WRAP_REPEAT && gtex->wrap_s == WRAP_REPEAT && gtex->wrap_t == WRAP_REPEAT &&
+                      tex->mw == tex->w && tex->mh == tex->h && (sMipLod == 1 || sMipLod == 2) && zdx > -0.25f && zdx < 0.25f &&
+                      z0 > -0.5f && z0 < 1.5f && z1 > -0.5f && z1 < 1.5f && z2 > -0.5f && z2 < 1.5f && maxx - minx <= PERSP_SPAN * ROWZ_SPANS &&
+                      grain_rows_on(); /* nr_row draws it (nr_pick) */
+    const SoftTex *const gslow = grow ? NULL : gtex;
+#else
+    const SoftTex *const gslow = gtex;
+#endif
+    const bool hotrow = sHotRow && tex && ztest && cm_mod && !vk && !sUseAlpha && !sUiMode && sCmNeon && sMipNeon && !gslow;
     /* VK rows: raster_tri's vk branch takes vk_bilin/vk_mip_span_neon for every span of these */
     if (sVkaNeon < 0) { const char *e = getenv(HH_ENV("VKANEON")); sVkaNeon = !(e && e[0] == '0'); }
-    const bool hotvk = sHotRow && vk && (!sUseAlpha || (sVkaNeon && (!cvg_nb || edge_cut))) && rgb_tex && sVkNeon && sMipNeon && !gtex;
+    const bool hotvk = sHotRow && vk && (!sUseAlpha || (sVkaNeon && (!cvg_nb || edge_cut))) && rgb_tex && sVkNeon && sMipNeon && !gslow;
     /* BK_LEANNOZ (2026-10-01): hot_row's case without the depth test -- raster_tri's spans called
      * cm_bilin_span_neon_noz, or the scalar loops for the nearest and two-level mip texels -- through the lean rows,
      * when both axes repeat on a power of two (every span then takes their inline loops: no fallback needed) */
@@ -6109,6 +6258,13 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
         ht.zdq = zdq; ht.rdq = rdq_t; ht.gdq = gdq_t; ht.bdq = bdq_t; ht.adq = adq_t; ht.pshade = pshade;
         ht.ztest = ztest; ht.texa = rgb_texa; ht.alpha = sUseAlpha; ht.a_tex = a_tex; ht.amin = amin_n;
         ht.a_in = a_in; ht.arows = arows;
+#if defined(PW64)
+        ht.gtex = grow ? gtex : NULL;
+        if (grow) {
+            ht.gk = (int32x2_t){ gks >> 16, gkt >> 16 }; ht.go = (int32x2_t){ gos, got };
+            ht.gmin = (int)(sGrain.minf * 256.0f);
+        }
+#endif
         if (sWhiteSpan < 0) { const char *e = getenv(HH_ENV("WHITESPAN")); sWhiteSpan = !(e && e[0] == '0'); }
         ht.walo = -1;
         if (sWhiteSpan && !vk && !t16 && flat && !ht.pshade && r0 == 255.0f && g0 == 255.0f && bl0 == 255.0f && (!hotblend || a0 == 255.0f))
@@ -6452,16 +6608,19 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                 use_bilin = bilin_l0 && (lvl == 0 || (nlod && lvl < sMipFar)) && !mtri; /* BK_MIPLOD: every level filtered */
             }
             int grain_f = 256; /* < 256: this span lerps the detail grain in (gtex) */
-            if (gtex) {
-                const float gdux = du * (float)tex->w, gdvx = dv * (float)tex->h;
-                const float gduy = (uwdy - u_a * swdy) * rw * (float)tex->w, gdvy = (vwdy - v_a * swdy) * rw * (float)tex->h;
-                const float grx = gdux * gdux + gdvx * gdvx, gry = gduy * gduy + gdvy * gdvy;
-                const float grho2 = grx > gry ? grx : gry;
-                if (grho2 < 1.0f) {
-                    float grho = sqrtf(grho2);
-                    if (grho < sGrain.minf) grho = sGrain.minf;
+            if (gtex) { /* the RDP's lod: the largest texel step (mip_pick_n64) */
+                const float gw = (float)tex->w, gh = (float)tex->h, u_e = u_a + du * fspan, v_e = v_a + dv * fspan;
+                const float gx0 = fabsf(du * gw), gx1 = fabsf(dv * gh), rwe = persp ? rw_b : rw;
+                const float gy0 = fabsf(((uwdy - u_a * swdy) * rw + (uwdy - u_e * swdy) * rwe) * 0.5f * gw);
+                const float gy1 = fabsf(((vwdy - v_a * swdy) * rw + (vwdy - v_e * swdy) * rwe) * 0.5f * gh);
+                const float gxm = gx0 > gx1 ? gx0 : gx1, gym = gy0 > gy1 ? gy0 : gy1;
+                const float grho = (gxm > gym ? gxm : gym) * sMipLin;
+                if (grho < 1.0f) {
                     grain_f = (int)(grho * 256.0f);
-                    if (grain_f > 255) grain_f = 255;
+                    if (grain_f < GRAIN_BASE) {
+                        if (grain_f < (int)(sGrain.minf * 256.0f)) grain_f = (int)(sGrain.minf * 256.0f);
+                        grain_f = grain_f < GRAIN_ALONE ? 0 : grain_f < GRAIN_BASE ? grain_f : 256;
+                    } else grain_f = 256;
                 }
             }
             int32_t uf = 0, vf = 0, duf = 0, dvf = 0;
@@ -6640,6 +6799,18 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                 SPANSKIP_ADD(span);
 #else
                 gfx_soft_spanskip_spans++; gfx_soft_spanskip_px += (uint32_t)span;
+#endif
+#if defined(PW64) && defined(HH_CM_NEON)
+            } else if (grain_f < 256 && use_bilin && !sUseAlpha && !rgb_texa && (vk || (ztest && cm_mod && !boxspan)) &&
+                       (sGrainNeon >= 0 ? sGrainNeon : (sGrainNeon = !(getenv(HH_ENV("GRAINNEON")) && getenv(HH_ENV("GRAINNEON"))[0] == '0')))) {
+                const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
+                const CmTex cg = { gtex->px, gtex->w, gtex->h, gtex->wrap_s, gtex->wrap_t, gmu, gmv, gtex->is16 };
+                const GrainSt gs = { gks, gkt, gos, got, (uint32_t)grain_f };
+                const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
+                const int32_t kaccv[4] = { kq_b, kq_g, kq_r, kq_a }, dkaccv[4] = { kdq_b, kdq_g, kdq_r, kdq_a };
+                grain_span_neon(fbuf + idx, zb + idx, span, uf, vf, duf, dvf, zq, zdq, zbias, dmask, ztest, &ct, &cg, &gs, vk,
+                                vld1q_s32(accv), vld1q_s32(daccv), vld1q_s32(kaccv), vld1q_s32(dkaccv));
+                idx += span;
 #endif
             } else if (vk && grain_f < 256 && !sUseAlpha) {
                 /* the fogged ground (K + (S - K) * texel) under the RDP's detail mode: the grain lerped in */
@@ -7012,8 +7183,10 @@ typedef struct { /* every render-state global raster_tri reads (the rest are fix
     int bilinear, magbilin, max_level;
     float gate_scale, mip_scale;
     struct ShaderProgram *shader;
+    GrainTile grain;
 } RastState;
 static void rs_save(RastState *r) {
+    r->grain = sGrain;
     r->depth_test = sDepthTest; r->depth_mask = sDepthMask; r->zdecal = sZDecal; r->use_alpha = sUseAlpha;
     r->tex_add = sTexAdd; r->tex_lerp = sTexLerp; r->force_in = sForceIn; r->ui_mode = sUiMode;
     r->n64_filter = sN64Filter; r->tex_lod = sTexLod; r->own = sOwnTri; r->max_level = sMaxLevel;
@@ -7024,6 +7197,7 @@ static void rs_save(RastState *r) {
     r->gate_scale = sGateScale; r->mip_scale = sMipScale; r->shader = sCurShader;
 }
 static void rs_load(const RastState *r) {
+    sGrain = r->grain;
     sDepthTest = r->depth_test; sDepthMask = r->depth_mask; sZDecal = r->zdecal; sUseAlpha = r->use_alpha;
     sTexAdd = r->tex_add; sTexLerp = r->tex_lerp; sForceIn = r->force_in; sUiMode = r->ui_mode;
     sN64Filter = r->n64_filter; sTexLod = r->tex_lod; sOwnTri = r->own; sMaxLevel = r->max_level;
@@ -9783,7 +9957,7 @@ static void pq_push(int n) {
             if (sPqW == 0 && held != sPqVtx) memmove(sPqVtx, held, (size_t)n * 3 * sizeof *held);
             if (rows) sARowsUse[rows - sARows] = sPqEpoch;
         }
-        for (int i = 0; i < 2; i++) if (sBoundTex[i] < MAX_TEXTURES) sTexUse[sBoundTex[i]] = sPqEpoch;
+        for (int i = 0; i < 2; i++) if (sBoundTex[i] < MAX_TEXTURES) sTexUse[sBoundTex[i]] = sPqEpoch; if (sGrain.id < MAX_TEXTURES) sTexUse[sGrain.id] = sPqEpoch;
     }
     if (sPqW == 0) { /* the first: the target, and the second core starts */
         if (gfx_soft_defer < 0) { const char *e = getenv("PW64_DEFER"); gfx_soft_defer = !(e && e[0] == '0'); }
