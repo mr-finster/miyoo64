@@ -126,6 +126,7 @@ line (every switch is in [SETTINGS.md](SETTINGS.md)). The same as an environment
 | `cpuclock=` / `SSB64_CPUCLOCK` | the model's | the CPU clock in MHz while the game runs: 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus; `0` leaves it as the OS set it. It goes back when the game quits. |
 | `SSB64_FILLBORDER=0` | `4` | the N64's black border around the picture (`1`: the stretch smoothed) |
 | `SSB64_ROTATE=0` | turned | draw the picture unturned, for an SDL that turns the panel itself (the MinUI launcher sets it) |
+| `SSB64_PANEL=1` | off | time the game by the panel's refreshes instead of the CPU's clock: no picture waits in a queue, so a button shows about 20 ms sooner (measured on a simulated panel), and the sound may skip once or twice while the game starts. The pictures are no more even with it. The PERF block's `SHOWN refreshes` line counts for how many refreshes they stayed up |
 | `SSB64_LOADPIC=0` | on | show the boot's first pictures before RESUME GAME's load |
 | `SSB64_OUTFREQ=<Hz>` | `48000` | the sound's output rate: the OS mixer's own, so the game's 32 kHz is resampled once, in the game; `32000`: as before 1.1.9 |
 

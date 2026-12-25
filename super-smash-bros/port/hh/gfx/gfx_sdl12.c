@@ -40,6 +40,13 @@
 #if defined(MIYOO)
 #include "miyoo_panel.h"
 #include "miyoo_clock.h"
+#include "hh_game.h"
+unsigned long long hh_host_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec;
+}
+#include "hh_lead.h" /* SSB64_PANEL: each picture at its own refresh of the panel */
 #endif
 
 /* Mirror of gfx_pc.h's GfxDimensions (that header drags in Gfx/ultra types).
@@ -573,6 +580,22 @@ static void argb_row_to_565(uint16_t *dst, const uint32_t *src, int n) {
  * current notice (SAVED SLOT 1, ...) is drawn onto the staged copy first */
 static void blit_stage_to_screen(void) { miyoo_panel_present32(sStage32, sStage32W, sStage32H); }
 
+#if defined(MIYOO)
+/* main.c, at the end of a tick: with SSB64_PANEL (hh_lead.h) the wait for the next one, on the panel's clock. Returns how
+ * late the tick starts (us; under 0: it waited that long), INT32_MIN: the loop's own clock. */
+int32_t gfx_wm_wait_tick(void) {
+    int64_t late = lead_late();
+    if (late == LEAD_OLD) return INT32_MIN;
+    if (late < 0) {
+        const uint64_t t0 = hh_host_ns();
+        lead_wait();
+        late = -(int64_t)(hh_host_ns() - t0);
+    }
+    lead_tick();
+    return (int32_t)(late / 1000);
+}
+#endif
+
 static int present_thread(void *arg) {
     (void)arg;
     SDL_mutexP(sPresentLock);
@@ -580,10 +603,19 @@ static int present_thread(void *arg) {
         while (!sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
         sPresentPending = 0;
         sPresentBusy = 1;
+#if defined(MIYOO)
+        lead_take();
+#endif
         blit_stage_to_screen();
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
+#if defined(MIYOO)
+        lead_hold();                       /* until the picture's refresh is the next */
+#endif
         const uint32_t t0 = port_time_us();
         miyoo_panel_flip(); /* sScreen's SDL_Flip, plus SSB64_PANEL_DUMP */
+#if defined(MIYOO)
+        lead_up();
+#endif
         gPortProfFlipUs += port_time_us() - t0;
         SDL_mutexP(sPresentLock);
         sPresentBusy = 0;
@@ -611,8 +643,10 @@ static void present(void) {
     { /* the game thread only copies the frame out; the doubling and the flip run on the present thread */
         const uint32_t t0 = port_time_us();
         const int cw = rw > STAGE32_W ? STAGE32_W : rw, ch = rh > STAGE32_H ? STAGE32_H : rh;
+        lead_ready();
         SDL_mutexP(sPresentLock);
         while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock); /* staging still unread */
+        lead_taken();
         extern bool gfx_soft_stretch_on(void);
         extern void gfx_soft_stretch_row(uint32_t *dst, int y);
         if (cw == rw && ch == rh && gfx_soft_stretch_on()) /* the N64 frame over the whole picture (fill mode 4, as the handheld) */
@@ -620,6 +654,7 @@ static void present(void) {
         else
             for (int y = 0; y < ch; y++) memcpy(sStage32 + y * cw, fb + y * rw, (size_t)cw * 4);
         sStage32W = cw; sStage32H = ch;
+        lead_due();
         sPresentPending = 1;
         SDL_CondBroadcast(sPresentCond);
         SDL_mutexV(sPresentLock);

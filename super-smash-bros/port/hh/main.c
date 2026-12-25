@@ -452,6 +452,15 @@ static void perf_report(void)
                     sRenderedFrames ? (float)gfx_soft_phase_switches / sRenderedFrames : 0.0f, texman_peak_percent(),
                     hh_audio_take_peak(), (unsigned)hh_audio_underruns(), (unsigned)hh_audio_take_ring_min(),
                     (unsigned)hh_audio_gaps() PERF_MT_ARG);
+#if defined(MIYOO)
+    { /* for how many refreshes of the panel the pictures stayed up (gfx/hh_lead.h) */
+        extern unsigned hh_shown[4];
+        static unsigned sSh[4];
+        port_log_always("SHOWN refreshes 1: %u, 2: %u, 3: %u, more: %u\n", hh_shown[0] - sSh[0], hh_shown[1] - sSh[1],
+                        hh_shown[2] - sSh[2], hh_shown[3] - sSh[3]);
+        memcpy(sSh, hh_shown, sizeof(sSh));
+    }
+#endif
 #undef PERF_MT
 #undef PERF_MT_ARG
     {
@@ -621,6 +630,9 @@ int main(int argc, char **argv)
     sRunStartUs = port_time_us();
     sRunAudioUs0 = gPortAudioUsTotal;
     free_run = getenv("SSB64_FREERUN") != NULL;
+#if defined(MIYOO)
+    setenv("SSB64_PANEL", "0", 0); /* gfx/hh_lead.h: off unless asked for (=1). The pictures are as even without it (60 a second) */
+#endif
     /* SSB64_RENDER_EVERY=<n> (tests, with SSB64_FREERUN): only every nth tick's picture is drawn, the game itself
      * runs every tick, so a long qemu capture (the attract run against the N64) takes a fraction of the time */
     { const char *e = getenv("SSB64_RENDER_EVERY"); sRenderEvery = (e != NULL && atoi(e) > 1) ? atoi(e) : 1; }
@@ -711,6 +723,17 @@ int main(int argc, char **argv)
         perf_report();
         if (exit_after >= 0 && sFrameCount >= exit_after) break;
 
+#if defined(MIYOO)
+        if (!free_run) { /* SSB64_PANEL: the panel's clock (gfx/gfx_sdl12.c) */
+            extern int32_t gfx_wm_wait_tick(void);
+            const int32_t led = gfx_wm_wait_tick();
+            if (led != INT32_MIN) {
+                sSlotLateUs = led > 0 && led < 100000 ? (uint32_t)led : 0;
+                deadline = port_time_us() - sSlotLateUs; /* (the drop rule above goes by it) */
+                continue;
+            }
+        }
+#endif
         slack = (int32_t)(deadline - port_time_us());
         sSlotLateUs = 0;
         /* No tick's remainder is over a second (at most two ticks, after a sleep a signal cut
