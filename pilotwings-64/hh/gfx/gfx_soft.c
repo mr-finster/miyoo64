@@ -9786,6 +9786,13 @@ static void pend_flush_at(const char *f) {
 }
 static void pend_flush(void) {
     if (sHoldN == 0) return;
+    /* gfx_flush sets the shadow mode for the new batch before that batch's state calls flush this older one: held draws
+     * are never shadows (gfx_soft_draw_triangles), so they are drawn as what they are. The pilot's arms and the clouds
+     * were left out of single pictures before (since 1.6.1). PW64_HOLDSTEN=0: as before. */
+    static int hs SAVESTATE_EXCLUDE = -1;
+    if (hs < 0) { const char *e = getenv(HH_ENV("HOLDSTEN")); hs = !(e && e[0] == '0'); }
+    const int sten = gfx_soft_stencil;
+    if (hs) gfx_soft_stencil = 0;
     const int n = sHoldN;
     sHoldN = 0;
 #if defined(HH_PQ)
@@ -9793,12 +9800,14 @@ static void pend_flush(void) {
         sHoldPq = false;
         gfx_soft_pend_batches++;
         pq_push(n);
+        gfx_soft_stencil = sten;
         if (sUnloadPend) { sUnloadPend = false; sCurShader = NULL; }
         return;
     }
 #endif
     gfx_soft_pend_batches++;
     gfx_soft_draw_triangles_now((float *)sHold, (size_t)n * sizeof(SoftVtx) / sizeof(float) * 3, (size_t)n);
+    gfx_soft_stencil = sten;
     if (sUnloadPend) { sUnloadPend = false; sCurShader = NULL; } /* the unload the held draws came before */
 }
 static void gfx_soft_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t num_tris) {
