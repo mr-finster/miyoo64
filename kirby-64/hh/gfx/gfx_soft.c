@@ -802,6 +802,13 @@ static bool sDepthTest = false, sDepthMask = false, sZDecal, sUseAlpha;
  * Before, every compare was a cut at 0x55 followed by a blend: the sky of 1-1 came out three times too dark with holes
  * in its first rows, and faint smoke and glows lost their edges. Set by gfx_pc.c (gfx_alpha_cut_apply). */
 static int sAlphaCut; static bool sAlphaOpq;
+/* sAlphaCut -1: G_AC_DITHER, the threshold is a random number per pixel (the haze over the sea of Aqua Star 3): a pixel
+ * passes with its alpha as the probability, then blends. The frame number seeds it, so both builds draw the same. */
+static inline __attribute__((always_inline)) int alpha_noise(uint32_t idx, uint32_t seed) {
+    uint32_t h = (idx + seed * 0x10001u) * 0x9E3779B1u;
+    h ^= h >> 15; h *= 0x85EBCA6Bu;
+    return (int)(h >> 24);
+}
 static int sVpX, sVpY, sVpW, sVpH;
 static int sScX0, sScY0, sScX1, sScY1;
 static bool sTexAdd;       /* GE ADD: texel + shade */
@@ -3529,7 +3536,7 @@ static inline __attribute__((always_inline)) bool edge_end_inside(float b, float
 
 static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z);
 static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z) {
-    if (sUseAlpha && sAlphaOpq && sCurShader && !sCurShader->cc.opt_texture_edge && !sCurShader->a_tex && v0->a >= sAlphaCut &&
+    if (sUseAlpha && sAlphaOpq && sAlphaCut >= 0 && sCurShader && !sCurShader->cc.opt_texture_edge && !sCurShader->a_tex && v0->a >= sAlphaCut &&
         v1->a >= sAlphaCut && v2->a >= sAlphaCut) { /* every pixel passes and is written whole: the opaque loops */
         int n;
 #if defined(MIYOO)
@@ -3926,6 +3933,8 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
 #endif
     sDbgBilin = use_bilin;
     const bool cvg_nb = sCvgMixed || (sAlphaOpq && !tex_edge); /* BK_CVGALPHA's mixed triangle: cut at 32, never blended (see raster_tri) */
+    const bool adith = sAlphaCut < 0 && !tex_edge && !sCvgMixed, no_neon = cvg_nb || adith; /* the scalar loops do both */
+    const uint32_t aseed = gfx_soft_frames_rendered;
     const int amin = sCvgMixed ? 32 : tex_edge ? 0x55 : sAlphaCut > 0 ? sAlphaCut : 8; /* alpha reject: texture-edge or near-zero (only under sUseAlpha) */
     const bool rgb_tex = tex && sCurShader && sCurShader->rgb_tex, rgb_in = !sCurShader || sCurShader->rgb_in || sForceIn;
     const bool a_tex = tex && sCurShader && sCurShader->a_tex, a_in = !sCurShader || sCurShader->a_in || sForceIn;
@@ -4072,7 +4081,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     const bool hotrow = sHotRow && tex && ztest && cm_mod && !vk && !sUseAlpha && !sUiMode && sCmNeon && sMipNeon && !gtex;
     /* VK rows: raster_tri's vk branch takes vk_bilin/vk_mip_span_neon for every span of these */
     if (sVkaNeon < 0) { const char *e = getenv("K64_VKANEON"); sVkaNeon = !(e && e[0] == '0'); }
-    const bool hotvk = sHotRow && vk && (!sUseAlpha || (sVkaNeon && !cvg_nb)) && rgb_tex && sVkNeon && sMipNeon && !gtex;
+    const bool hotvk = sHotRow && vk && (!sUseAlpha || (sVkaNeon && !no_neon)) && rgb_tex && sVkNeon && sMipNeon && !gtex;
     /* BK_LEANNOZ (2026-10-01): hot_row's case without the depth test -- raster_tri's spans called
      * cm_bilin_span_neon_noz, or the scalar loops for the nearest and two-level mip texels -- through the lean rows,
      * when both axes repeat on a power of two (every span then takes their inline loops: no fallback needed) */
@@ -4085,7 +4094,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     if (sLeanNp2 < 0) { const char *e = getenv("K64_LEANNP2"); sLeanNp2 = !(e && e[0] == '0'); }
     if (sLeanAsm < 0) { const char *e = getenv("K64_LEANASM"); sLeanAsm = e && e[0] == '1'; } /* default off (t6 Bench) */
     if (sCmbNeon < 0) { const char *e = getenv("K64_CMBNEON"); sCmbNeon = !(e && e[0] == '0'); }
-    const bool hotblend = sLeanBlend && sLeanRow && sHotRow && tex && ztest && cm_mod && !vk && sUseAlpha && !cvg_nb &&
+    const bool hotblend = sLeanBlend && sLeanRow && sHotRow && tex && ztest && cm_mod && !vk && sUseAlpha && !no_neon &&
                           !sUiMode && sCmNeon && sMipNeon && sCmbNeon && !gtex;
     HotTri ht;
     if (hotrow || hotvk || hotnoz || hotblend) {
@@ -4399,7 +4408,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                     fa = !a_tex ? sa : (!a_in ? ta : div255(ta*sa));                                    \
                 } else { fr=sr; fg=sg; fb=sb; fa=sa; }                                                  \
                 if (ALPHA) {                                                                            \
-                    if (fa < amin) continue;                                                            \
+                    if (fa < (adith ? alpha_noise((uint32_t)idx, aseed) : amin)) continue;              \
                     if (fa < 255 && !cvg_nb) {                                                          \
                         const uint32_t d = fbuf[idx];                                                   \
                         const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;                           \
@@ -4426,7 +4435,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                 if (rgb_tex) { fr = kr + ((sr - kr) * tr) / 255; fg = kg + ((sg - kg) * tg) / 255; fb = kb + ((sb - kb) * tb) / 255; } \
                 if (a_tex) fa = ka + ((sa - ka) * ta) / 255;                                            \
                 if (ALPHA) {                                                                            \
-                    if (fa < amin) continue;                                                            \
+                    if (fa < (adith ? alpha_noise((uint32_t)idx, aseed) : amin)) continue;              \
                     if (fa < 255 && !cvg_nb) {                                                          \
                         const uint32_t d = fbuf[idx];                                                   \
                         const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;                           \
@@ -4473,7 +4482,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                                      rgb_texa, &ct, mtri, texpx2, tw2, mfrac, vld1q_s32(accv), vld1q_s32(daccv),
                                      vld1q_s32(kaccv), vld1q_s32(dkaccv), tbil && mtri);
                     idx += span;
-                } else if (sUseAlpha && !cvg_nb && rgb_tex && sVkNeon && sMipNeon &&
+                } else if (sUseAlpha && !no_neon && rgb_tex && sVkNeon && sMipNeon &&
                            (sVkaNeon >= 0 ? sVkaNeon : (sVkaNeon = !(getenv("K64_VKANEON") && getenv("K64_VKANEON")[0] == '0')))) {
                     /* blended K spans (the Jungle's foliage): bilinear or mip, as the scalar loops below */
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
@@ -4510,14 +4519,14 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                     cm_bilin_span_neon(fbuf + idx, zb + idx, span, uf, vf, duf, dvf, zq, zdq, zbias, dmask, &ct,
                                        vld1q_s32(accv), vld1q_s32(daccv));
                     idx += span;
-                } else if (use_bilin && sUseAlpha && !cvg_nb && sCmNeon &&
+                } else if (use_bilin && sUseAlpha && !no_neon && sCmNeon &&
                            (sCmbNeon >= 0 ? sCmbNeon : (sCmbNeon = !(getenv("K64_CMBNEON") && getenv("K64_CMBNEON")[0] == '0')))) {
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                     const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
                     cm_bilin_blend_span_neon(fbuf + idx, zb + idx, span, uf, vf, duf, dvf, zq, zdq, zbias, dmask, &ct,
                                              vld1q_s32(accv), vld1q_s32(daccv), a_tex, a_in, amin);
                     idx += span;
-                } else if (!use_bilin && sUseAlpha && !cvg_nb && sCmNeon && sMipNeon > 0 && (sCmbNeon >= 0 ? sCmbNeon : (sCmbNeon = !(getenv("K64_CMBNEON") && getenv("K64_CMBNEON")[0] == '0')))) {
+                } else if (!use_bilin && sUseAlpha && !no_neon && sCmNeon && sMipNeon > 0 && (sCmbNeon >= 0 ? sCmbNeon : (sCmbNeon = !(getenv("K64_CMBNEON") && getenv("K64_CMBNEON")[0] == '0')))) {
                     /* blended nearest / two-level mip texels x shade (the Cradle's distant girders) */
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                     const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
@@ -5634,7 +5643,8 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
          * texel is the final colour (no combiner input, or a white opaque
          * prim, which is what nearly every HUD sprite and menu tile uses). */
         const bool use_alpha = sUseAlpha;
-        const bool edge2 = sCurShader && sCurShader->cc.opt_texture_edge, opq = sAlphaOpq && !edge2;
+        const bool edge2 = sCurShader && sCurShader->cc.opt_texture_edge, opq = sAlphaOpq && !edge2, adith = use_alpha && sAlphaCut < 0 && !edge2;
+        const uint32_t aseed = gfx_soft_frames_rendered;
         const int amin = use_alpha ? (edge2 ? 0x55 : sAlphaCut > 0 ? sAlphaCut : 8) : 0;
         if (!tex && (!use_alpha || ca >= 255) && cx0 == 0 && cy0 == 0 && cx1 == sW && cy1 == sH && sFB == sNatFB) {
             /* covers the whole target: deferred (see sNatFill) */
@@ -5662,7 +5672,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
         if (gfx_soft_hud_box < 0) { const char *e = getenv("K64_HUDFILTER"); gfx_soft_hud_box = !(e && e[0] == '0'); }
         /* shrunk 1..3x along S: area-average (see texel_box) */
         const bool boxf = tex && gfx_soft_hud_box && dudx > 1.02f && dudx <= 3.0f;
-        const bool texel_is_pixel = tex && rgb_tex && a_tex && !rgb_texa &&
+        const bool texel_is_pixel = !adith && tex && rgb_tex && a_tex && !rgb_texa &&
                            ((!rgb_in && !a_in) || (!sTexAdd && !sTexLerp && cr == 255 && cg == 255 && cb2 == 255 && ca == 255));
         if (sBilin2DOn < 0) { const char *e = getenv("K64_2DBILIN"); sBilin2DOn = !(e && e[0] == '0'); }
         const bool mag2 = tex && sBilin2DOn && gfx_soft_2d_bilin && !boxf &&
@@ -5707,7 +5717,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                     else              { fr=(tr*cr)/255; fg=(tg*cg)/255; fb=(tb*cb2)/255; }
                     fa = !a_tex ? ca : (!a_in ? ta : (ta*ca)/255);
                     if (use_alpha) {
-                        if (fa < amin) continue;
+                        if (fa < (adith ? alpha_noise((uint32_t)(y * sW + x), aseed) : amin)) continue;
                         if (fa < 255 && !opq) {
                             const uint32_t d = row[x];
                             const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
@@ -5723,6 +5733,11 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
         }
         for (int y = cy0; y < cy1; y++) {
             uint32_t *row = &sFB[y * sW];
+            if (!tex && adith) {
+                for (int x = cx0; x < cx1; x++)
+                    if (ca >= alpha_noise((uint32_t)(y * sW + x), aseed)) blend_solid_row(row + x, 1, cr, cg, cb2, opq ? 255 : ca);
+                continue;
+            }
             if (!tex) { /* solid rect */
                 if (!use_alpha || ca >= 255 || (opq && ca >= amin)) {
                     fill32(row + cx0, argb((uint8_t)cr, (uint8_t)cg, (uint8_t)cb2, 255), cx1 - cx0);
@@ -5805,7 +5820,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                 else              { fr=(tr*cr)/255; fg=(tg*cg)/255; fb=(tb*cb2)/255; }
                 fa = !a_tex ? ca : (!a_in ? ta : (ta*ca)/255);
                 if (use_alpha) {
-                    if (fa < amin) continue;
+                    if (fa < (adith ? alpha_noise((uint32_t)(y * sW + x), aseed) : amin)) continue;
                     if (fa < 255 && !opq) {
                         const uint32_t d = row[x];
                         const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;

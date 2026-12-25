@@ -272,7 +272,10 @@ void hh_frame_hook(void)
                 const char *c = strchr(p, ':'), *comma = strchr(p, ',');
                 const int slot = (c && (!comma || c < comma)) ? atoi(c + 1) : 1;
                 printf("[plat] test %s, slot %d, vi %u\n", k ? "load" : "save", slot, hh_vicount);
-                if (k) savestate_request_load(slot); else savestate_request_save(slot);
+                /* a load while the save's writer is on the card: a desktop build's stderr lies in the restored region
+                 * (savestate.c), and the writer's message then met another process's handle */
+                if (k) { extern void hh_eeprom_wait(void); hh_eeprom_wait(); savestate_request_load(slot); }
+                else savestate_request_save(slot);
                 memmove(p, comma ? comma + 1 : p + strlen(p), strlen(comma ? comma + 1 : "") + 1);
                 break; /* one request a frame */
             }

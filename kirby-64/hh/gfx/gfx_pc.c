@@ -366,6 +366,7 @@ static struct {
     uint8_t mirror;                        // the bound texture was imported doubled (see gfx_mirror_flags)
     uint8_t cms, cmt;                      // the render tile's wrap at the rebuild (tile 1 in detail mode): the UV drop's
     bool use_fog;                          // cycle-1 blender is CLR_FOG * A_SHADE: lerp the colour to the fog colour
+    bool fog_blend, fog_inv;               // its colour is the blend colour / its A input weighs the pixel, not the colour
     uint8_t fog_a;                         // its A input: G_BL_A_IN / A_FOG / A_SHADE / 0 (PORT_GE_RAWCC)
     bool tex_add;                          // GE ADD: texel + const_color (see the tint combiner in gfx_tri_rebuild_state)
     struct RGBA const_color;
@@ -1328,6 +1329,7 @@ static int gfx_tileshift SAVESTATE_EXCLUDE = -1;
  * as the render mode says (gfx_soft.c sAlphaCut). CVG_X_ALPHA modes and copy mode keep the texture-edge path.
  * K64_ALPHACUT=0: every compare a texture edge, as before. */
 static uint8_t gfx_blend_alpha;
+static struct RGBA gfx_blend_color; /* its colour: the blender's CLR_BL (gfx_fog_mode) */
 static void gfx_flush(void);
 extern bool gfx_soft_alpha_cut_is(int cut, bool opq);
 extern void gfx_soft_set_alpha_cut(int cut, bool opq);
@@ -1335,6 +1337,20 @@ static bool gfx_alphacut_on(void) {
     static int on SAVESTATE_EXCLUDE = -1;
     if (on < 0) { const char *e = getenv("K64_ALPHACUT"); on = !(e && e[0] == '0'); }
     return on != 0;
+}
+/* Cycle 1 of the blender as a lerp between the pixel and a constant colour. The usual fog is CLR_FOG * A + CLR_IN * (1 - A);
+ * Kirby 64 also draws CLR_IN * A_SHADE + CLR_BL * (1 - A_SHADE) (the lit sand of Rock Star 3): the colour on the other
+ * side, and the blend colour's. K64_FOGBL=0: only the first form, as before. */
+static bool gfx_fog_mode(bool *blend, bool *inv) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    const uint32_t l = rdp.other_mode_l, p = l >> 30, m = (l >> 22) & 3, b = (l >> 18) & 3;
+    if (on < 0) { const char *e = getenv("K64_FOGBL"); on = !(e && e[0] == '0'); }
+    *blend = *inv = false;
+    if (p == G_BL_CLR_FOG) return true;
+    if (!on || (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) != G_CYC_2CYCLE || b != G_BL_1MA) return false;
+    if (p == G_BL_CLR_BL && m == G_BL_CLR_IN) { *blend = true; return true; }
+    if (p == G_BL_CLR_IN && (m == G_BL_CLR_BL || m == G_BL_CLR_FOG)) { *blend = m == G_BL_CLR_BL; *inv = true; return true; }
+    return false;
 }
 static void gfx_alpha_cut_apply(int cut, bool opq) {
     if (gfx_soft_alpha_cut_is(cut, opq)) return;
@@ -3651,14 +3667,15 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
      * it by the fog factor made everything near the camera (fog 0) invisible. */
     if (!(rdp.other_mode_l & FORCE_BL)) use_alpha = false;
 #endif
-    bool use_fog = (rdp.other_mode_l >> 30) == G_BL_CLR_FOG;
+    bool fog_blend, fog_inv, use_fog = gfx_fog_mode(&fog_blend, &fog_inv);
     bool texture_edge = (rdp.other_mode_l & CVG_X_ALPHA) == CVG_X_ALPHA;
 #if defined(HH_XRAM)
     /* the alpha-compare threshold drops pixels below the blend colour's alpha in every cycle mode (Dr. Mario's sprites
      * and portraits: CI art whose clear palette entries must not paint) */
     const bool cut_on = !texture_edge && gfx_alphacut_on() && (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD;
-    const int cut = cut_on ? gfx_blend_alpha : 0;
-    const bool cut_opq = cut > 0 && !use_alpha; /* the compare, then a write that does not mix */
+    const bool cut_noise = !texture_edge && gfx_alphacut_on() && (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_DITHER;
+    const int cut = cut_noise ? -1 : cut_on ? gfx_blend_alpha : 0; /* -1: a random threshold per pixel */
+    const bool cut_opq = cut != 0 && !use_alpha; /* the compare, then a write that does not mix */
     if (cut_opq) use_alpha = true;
     if (!cut_on && (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD) texture_edge = true;
     gfx_alpha_cut_apply(cut, cut_opq);
@@ -3775,7 +3792,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
 #endif
     tri_state.cc_id = cc_id;
     tri_state.comb = comb;
-    tri_state.use_fog = use_fog;
+    tri_state.use_fog = use_fog; tri_state.fog_blend = fog_blend; tri_state.fog_inv = fog_inv;
     tri_state.use_texture = used_textures[0] || used_textures[1];
     if (tri_state.use_texture) {
         uint32_t tw, th;
@@ -3969,15 +3986,17 @@ static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id
          * lerp(K, C, texel) comes out exactly as lerp(pixel, FOG, A). A = shade alpha (the
          * RSP fog factor, FOG_SHADE_A), the fog colour's alpha (FOG_PRIM_A: GE's per-object
          * fog/darkness) or the combined alpha (taken at the vertex). */
+        const struct RGBA fc = tri_state.fog_blend ? gfx_blend_color : rdp.fog_color;
         int a = tri_state.fog_a == G_BL_A_SHADE ? cv->color.a : tri_state.fog_a == G_BL_A_FOG ? rdp.fog_color.a :
                 tri_state.fog_a == G_BL_A_IN ? out->color.a : 0;
+        if (tri_state.fog_inv) a = 255 - a;
         int ia = 255 - a;
-        out->color.r = (uint8_t) ((out->color.r * ia + rdp.fog_color.r * a) / 255);
-        out->color.g = (uint8_t) ((out->color.g * ia + rdp.fog_color.g * a) / 255);
-        out->color.b = (uint8_t) ((out->color.b * ia + rdp.fog_color.b * a) / 255);
-        out->k.r = (uint8_t) ((out->k.r * ia + rdp.fog_color.r * a) / 255);
-        out->k.g = (uint8_t) ((out->k.g * ia + rdp.fog_color.g * a) / 255);
-        out->k.b = (uint8_t) ((out->k.b * ia + rdp.fog_color.b * a) / 255);
+        out->color.r = (uint8_t) ((out->color.r * ia + fc.r * a) / 255);
+        out->color.g = (uint8_t) ((out->color.g * ia + fc.g * a) / 255);
+        out->color.b = (uint8_t) ((out->color.b * ia + fc.b * a) / 255);
+        out->k.r = (uint8_t) ((out->k.r * ia + fc.r * a) / 255);
+        out->k.g = (uint8_t) ((out->k.g * ia + fc.g * a) / 255);
+        out->k.b = (uint8_t) ((out->k.b * ia + fc.b * a) / 255);
     } else
 #endif
     if (tri_state.use_fog) {
@@ -4913,8 +4932,9 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
     }
 #if defined(HH_XRAM)
     const bool cut_on = !texture_edge && gfx_alphacut_on() && (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD;
-    const int cut = cut_on ? gfx_blend_alpha : 0;
-    const bool cut_opq = cut > 0 && !use_alpha; /* the compare, then a write that does not mix */
+    const bool cut_noise = !texture_edge && gfx_alphacut_on() && (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_DITHER;
+    const int cut = cut_noise ? -1 : cut_on ? gfx_blend_alpha : 0; /* -1: a random threshold per pixel */
+    const bool cut_opq = cut != 0 && !use_alpha; /* the compare, then a write that does not mix */
     if (cut_opq) use_alpha = true;
     if (!cut_on && (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD) texture_edge = true;
     gfx_alpha_cut_apply(cut, cut_opq);
@@ -5651,7 +5671,8 @@ static void gfx_dp_set_prim_color(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
     rdp.prim_color.a = a;
 }
 
-static void gfx_dp_set_blend_color(uint8_t a) { /* only its alpha is used: the alpha compare's threshold */
+static void gfx_dp_set_blend_color(uint8_t r, uint8_t g, uint8_t b, uint8_t a) { /* its alpha: the alpha compare's threshold */
+    gfx_blend_color.r = r; gfx_blend_color.g = g; gfx_blend_color.b = b;
     if (gfx_blend_alpha != a) tri_state.valid = false;
     gfx_blend_alpha = a;
 }
@@ -6547,7 +6568,7 @@ static void gfx_run_dl(Gfx* cmd) {
                 gfx_dp_set_prim_color(C1(24, 8), C1(16, 8), C1(8, 8), C1(0, 8));
                 break;
             case G_SETBLENDCOLOR:
-                gfx_dp_set_blend_color(C1(0, 8));
+                gfx_dp_set_blend_color(C1(24, 8), C1(16, 8), C1(8, 8), C1(0, 8));
                 break;
             case G_SETFOGCOLOR:
                 gfx_dp_set_fog_color(C1(24, 8), C1(16, 8), C1(8, 8), C1(0, 8));
