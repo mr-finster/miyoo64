@@ -5145,7 +5145,7 @@ static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
  * was black without it). SNAP_NOMODVTX=1 (tests): ignored, as before. */
 static void gfx_sp_modify_vertex(uint16_t vtx, uint8_t where, uint32_t val) {
     struct LoadedVertex *d;
-    static int sOff SAVESTATE_EXCLUDE = -1;
+    static int sOff SAVESTATE_EXCLUDE = -1, sModSt SAVESTATE_EXCLUDE = -1;
     if (sOff < 0) sOff = getenv("SNAP_NOMODVTX") != NULL;
     gfx_census[2]++;
     if (sOff || vtx >= MAX_VERTICES) return;
@@ -5158,8 +5158,12 @@ static void gfx_sp_modify_vertex(uint16_t vtx, uint8_t where, uint32_t val) {
             d->color.a = (uint8_t) val;
             break;
         case G_MWO_POINT_ST:
-            d->u = (float) (int16_t) (val >> 16) * rsp.texture_scaling_factor.s / 65536.0f;
-            d->v = (float) (int16_t) val * rsp.texture_scaling_factor.t / 65536.0f;
+            /* The microcode stores the word as it is: G_TEXTURE's scale belongs to G_VTX alone. Scaled again, the corners
+             * Pokemon Snap moves this way (a flame's strips share corners between two images: Rapidash's mane) took a
+             * quarter of their coordinates, and pieces of the mane were missing. SNAP_MODST=0: scaled, as before. */
+            if (sModSt < 0) { const char *e = getenv("SNAP_MODST"); sModSt = !(e && e[0] == '0'); }
+            d->u = (float) (int16_t) (val >> 16) * (sModSt ? 1.0f : rsp.texture_scaling_factor.s / 65536.0f);
+            d->v = (float) (int16_t) val * (sModSt ? 1.0f : rsp.texture_scaling_factor.t / 65536.0f);
             break;
         case G_MWO_POINT_XYSCREEN: {
             /* the screen point back to clip space through the current viewport, at the vertex's own w */
