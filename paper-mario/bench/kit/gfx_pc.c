@@ -295,7 +295,7 @@ static struct RenderingState {
     bool alpha_blend;
     bool edge_opaque; // TEX_EDGE without FORCE_BL: the soft backend writes it unblended (X12)
     bool edge_full_coverage;
-    int edge_soft;    // PM64_EDGESOFT: solid from this alpha, 0 = off
+    int edge_soft;    // PM64_EDGESOFT: blended below this alpha << 8 | depth written from this alpha, 0 = off
     bool own_edges;   // PM64_FILLRULE: blended / alpha-tested without AA_EN, each pixel to one triangle of an edge
     bool tex_add; // backend texture function is ADD (texel + vertex colour)
 } rendering_state __attribute__((aligned(16)));
@@ -2946,18 +2946,21 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     {   /* PM64_EDGESOFT: a texture edge without FORCE_BL (leaves, trunks, grass, fences, the paper characters). Blending the
          * whole soft edge and writing its depth kept a line of whatever was drawn before it (the sky) between it and
          * what is drawn after it and behind (the house, the trunk): light outlines round Mario's house's trees. The RDP
-         * writes the texel's own colour; the VI softens the edge afterwards. So: solid from half coverage; the faint half
-         * (down to the RDP's one coverage step, 32) is blended and writes no depth, so what comes behind it later covers
-         * it. 0: as before (PM64_EDGEOPAQUE and the PAL edge). */
+         * writes the texel's own colour; the VI softens the edge afterwards. So a pixel of the edge writes its depth only from
+         * alpha 224 on: the whole edge stays blended (soft) over what is there already, and what comes behind it later covers
+         * it. IA textures, whose alpha may be more than an edge: solid from half coverage, the faint half blended without
+         * depth. PM64_EDGESOFT=1: that for every texture (harder edges); 2 to 255: the alpha from which depth is written;
+         * 0: as before (PM64_EDGEOPAQUE and the PAL edge). */
         static int sEdgeSo = -1;
-        extern void gfx_soft_set_edge_soft(int solid);
-        if (sEdgeSo < 0) { const char *e = getenv("PM64_EDGESOFT"); sEdgeSo = !(e != NULL && e[0] == '0'); }
+        extern void gfx_soft_set_edge_soft(int blend, int depth);
+        if (sEdgeSo < 0) { const char *e = getenv("PM64_EDGESOFT"); const int n = e != NULL && e[0] != 0 ? atoi(e) : 224; sEdgeSo = n < 0 || n > 255 ? 224 : n; }
         /* an intensity texture (G_IM_FMT_I: Boo's Mansion's lamp pillars): its alpha is its brightness, not an edge:
          * solid from 32 on, or the dark stone is see-through. The PAL build's own edge (pm_m41_edge) stays as it is */
-        const int es = !sEdgeSo || !texture_edge || (rdp.other_mode_l & FORCE_BL) || pm_m41_edge(rdp.other_mode_h, rdp.other_mode_l) ? 0 : rdp.texture_tile.fmt == G_IM_FMT_I ? 32 : 128;
+        const int es = !sEdgeSo || !texture_edge || (rdp.other_mode_l & FORCE_BL) || pm_m41_edge(rdp.other_mode_h, rdp.other_mode_l) ? 0 :
+            rdp.texture_tile.fmt == G_IM_FMT_I ? 32 << 8 | 32 : sEdgeSo == 1 || rdp.texture_tile.fmt == G_IM_FMT_IA ? 128 << 8 | 128 : 255 << 8 | sEdgeSo;
         if (es != rendering_state.edge_soft) {
             gfx_flush();
-            gfx_soft_set_edge_soft(es);
+            gfx_soft_set_edge_soft(es >> 8, es & 255);
             rendering_state.edge_soft = es;
         }
     }

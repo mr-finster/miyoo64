@@ -46,7 +46,7 @@ static uint32_t *sNatFB SAVESTATE_EXCLUDE; /* native target (defined with the fr
 #ifdef PM64
 static bool sEdgeOpaque SAVESTATE_EXCLUDE; /* gfx_soft_set_edge_opaque (X12) */
 static bool sEdgeFullCoverage SAVESTATE_EXCLUDE;
-static int sEdgeSoft SAVESTATE_EXCLUDE;    /* gfx_soft_set_edge_soft (PM64_EDGESOFT) */
+static int sEdgeSoft SAVESTATE_EXCLUDE, sEdgeSoftZ SAVESTATE_EXCLUDE; /* gfx_soft_set_edge_soft (PM64_EDGESOFT) */
 static bool sOwnTri SAVESTATE_EXCLUDE;     /* gfx_soft_set_own_edges (PM64_FILLRULE) */
 static bool sHudExact SAVESTATE_EXCLUDE, sHudExactRun SAVESTATE_EXCLUDE; /* raster_tri's pixel-exact 2D (X27) */
 static bool sRtActive SAVESTATE_EXCLUDE; /* render-to-texture target, see gfx_soft_rt_begin */
@@ -1820,10 +1820,10 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
     if (tex && !tex->valid) { untex_note("tri", (uint32_t) (tex - sTex)); tex = NULL; }
     const int tmask_u = tex ? pow2mask(tex->w) : -1, tmask_v = tex ? pow2mask(tex->h) : -1;
     const bool tex_edge = sUseAlpha && sCurShader && sCurShader->cc.opt_texture_edge;
-    /* a pixel is blended below this alpha: 0, the texel's own colour past amin (X12); 128, a texture edge's faint half only,
-     * which then writes no depth (PM64_EDGESOFT); 255, any pixel not solid */
-    const int edge_soft = tex_edge ? sEdgeSoft : 0; /* solid from this alpha on */
-    const int ablend = edge_soft ? edge_soft : tex_edge && sEdgeOpaque ? 0 : 255, azmin = edge_soft;
+    /* a pixel is blended below this alpha: 0, the texel's own colour past amin (X12); 32 or 128, a texture edge's
+     * fainter part only; 255, any pixel not solid. A texture edge writes no depth below alpha azmin (PM64_EDGESOFT) */
+    const int edge_soft = tex_edge ? sEdgeSoft : 0;
+    const int ablend = edge_soft ? edge_soft : tex_edge && sEdgeOpaque ? 0 : 255, azmin = edge_soft ? sEdgeSoftZ : 0;
     const bool ztest = use_z && sDepthTest;
 #ifdef PM64
     if (ztest && sRtZDirty && sRtActive) rt_zclear(); /* the target's deferred depth clear (gfx_soft_rt_begin) */
@@ -3134,7 +3134,7 @@ void gfx_scegu_set_cull_mode(uint32_t cull) { (void)cull; /* GE-only API; windin
 void gfx_scegu_set_texfunc_add(bool on) { sTexAdd = on; }
 /* a texture edge without FORCE_BL (gfx_pc, X12): the RDP writes such a pixel as the texel's own colour or not at all */
 void gfx_soft_set_edge_opaque(bool on) { sEdgeOpaque = on; }
-void gfx_soft_set_edge_soft(int solid) { sEdgeSoft = solid; }
+void gfx_soft_set_edge_soft(int blend, int depth) { sEdgeSoft = blend; sEdgeSoftZ = depth; }
 void gfx_soft_set_edge_full_coverage(bool on) { sEdgeFullCoverage = on; }
 /* PM64_FILLRULE: gfx_pc says when the draw is blended or alpha-tested without AA_EN (see own_edge) */
 void gfx_soft_set_own_edges(bool on) { sOwnTri = on; }
