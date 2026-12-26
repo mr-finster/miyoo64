@@ -18,12 +18,13 @@ Download `SuperMario64-miyoo.zip` from https://miyoo-n64.pages.dev, and install 
 | Miyoo | Does |
 |---|---|
 | D-pad | Move |
+| SELECT (hold) | Walk slowly, tiptoe |
 | A | Jump |
 | B | Punch, kick, dive |
 | X | Crouch, ground pound |
 | Y | Camera mode |
 | L1 / R1 | Turn the camera |
-| L2 or SELECT | Look around |
+| L2 | Look around |
 | R2 | Camera back |
 | START | Pause |
 | MENU | Game menu: resume, save state, load state, controls, exit |

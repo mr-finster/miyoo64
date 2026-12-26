@@ -337,7 +337,7 @@ static int row_out(const struct miyoo_remap_row *r) {
 }
 
 static const char *row_name(const struct miyoo_remap_row *r) {
-    return r->n64 < MR_TEXT ? kN64Name[r->n64] : (r->what ? r->what : "?");
+    return r->n64 < MR_TEXT ? kN64Name[r->n64] : (r->what ? MIYOO_REMAP_TRANSLATE(r->what) : "?");
 }
 
 /* the pressed buttons that give the row now (a logical button b is given by map_inv(b); 0: none) */

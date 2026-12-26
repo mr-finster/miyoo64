@@ -27,7 +27,8 @@ Download `PaperMario-miyoo.zip` from https://miyoo-n64.pages.dev, and install it
 
 | Miyoo | Does |
 |---|---|
-| D-pad | Walk, menus |
+| D-pad | Run, menus |
+| SELECT (hold) | Walk (sneak past sleeping enemies) |
 | A | Jump, talk, confirm |
 | B | Hammer, back |
 | X | Partner's ability |
@@ -35,7 +36,7 @@ Download `PaperMario-miyoo.zip` from https://miyoo-n64.pages.dev, and install it
 | L1 | Items |
 | R1 | Partners |
 | L2 | Menus: page down, next tab (N64 R) |
-| R2 or SELECT | Status bar |
+| R2 | Status bar |
 | START | Pause |
 | MENU | Game menu: resume, save state, load state, controls, exit |
 

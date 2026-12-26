@@ -95,6 +95,7 @@ static const char *const catalog[][3] = {
     { "CAMERA MODE", "KAMERAMODUS", "MODE CAMÉRA" },
     { "PAUSE", "PAUSE", "PAUSE" },
     { "LOOK AROUND", "UMSEHEN", "REGARDER" },
+    { "HOLD: WALK", "LANGSAM", "LENTEMENT" },
     { "CAMERA BACK", "KAMERA ZURÜCK", "CAMÉRA ARRIÈRE" },
     { "CAMERA LEFT", "KAMERA LINKS", "CAMÉRA GAUCHE" },
     { "CAMERA RIGHT", "KAMERA RECHTS", "CAMÉRA DROITE" },

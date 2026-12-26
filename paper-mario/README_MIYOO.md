@@ -28,7 +28,7 @@ The European (PAL) ROM in English, German, French and Spanish has its own build 
   launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)).
 - **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE, EXIT GAME, in a built-in font.
   The OS handles volume and brightness. Notices like SAVED SLOT 1 show in the top-left corner for two seconds.
-- **Buttons:** SELECT or R2 is C-up, and L2 is N64 R (the full table is under Controls).
+- **Buttons:** R2 is C-up, SELECT held is a slow walk, and L2 is N64 R (the full table is under Controls).
 
 ## Install
 
@@ -91,7 +91,8 @@ the shared Miyoo kit) and this port's `miyoo/game.json`. With `PERSONAL=1` it pu
 | Y | spin dash (Z) |
 | L1 | items (C-left) |
 | R1 | partners (C-right) |
-| SELECT or R2 | show or hide the status bar (C-up) |
+| R2 | show or hide the status bar (C-up) |
+| SELECT (held) | walk instead of run (part of the stick's tilt) |
 | L2 | N64 R: pages lists down, moves to the pause menu's next tab |
 | START | pause |
 | MENU | the game menu (resume, save or load a state, controls, exit) |

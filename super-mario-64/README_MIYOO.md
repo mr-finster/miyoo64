@@ -25,7 +25,7 @@ GoldenEye: their folders in this repository) with the shared kit modules from th
 - **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE, EXIT GAME, in a
   built-in 8x8 font. Volume and brightness are left to the OS. Notices like SAVED SLOT 1 show in the
   top-left corner for two seconds.
-- **Camera:** L2 or SELECT is C-up (look around) and R2 is C-down, plain buttons.
+- **Camera:** L2 is C-up (look around) and R2 is C-down, plain buttons.
 - **Two cores:** the Mini has two Cortex-A7s. The game runs on the first. The
   second draws half of every big 3D triangle (its odd rows) while the first draws the other half,
   scans half the screen for the mesh cracks, makes the frame's sound while the first draws, and copies,
@@ -87,7 +87,8 @@ rebuild the game data from the ROM, so keep the ROM on the card.
 | X | Z | crouch, ground pound |
 | Y | R | camera mode |
 | L1 / R1 | C-left / C-right | turn the camera |
-| L2 or SELECT | C-up | look around |
+| L2 | C-up | look around |
+| SELECT (held) | part of the stick's tilt | walk slowly, tiptoe |
 | R2 | C-down | camera back |
 | START | START | pause |
 | MENU | | the game menu (resume, save/load state, controls, exit) |

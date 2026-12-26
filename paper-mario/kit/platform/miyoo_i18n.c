@@ -96,6 +96,7 @@ const char *miyoo_remap_translate(const char *text) {
     static const char *const actions[][4] = {
         {"JUMP, TALK", "SPRINGEN, REDEN", "SAUTER, PARLER", "SALTAR, HABLAR"},
         {"HAMMER", "HAMMER", "MARTEAU", "MARTILLO"},
+        {"HOLD: WALK", "LANGSAM", "LENTEMENT", "DESPACIO"},
         {"SPIN DASH", "DREHSPURT", "TOURBILLON", "GIRO RÁPIDO"},
         {"PAGE, TABS", "SEITE, REITER", "PAGE, ONGLETS", "PÁGINA, PESTAÑAS"},
         {"PAUSE", "PAUSE", "PAUSE", "PAUSA"},

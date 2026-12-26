@@ -61,6 +61,8 @@ The older games:
   code. Harvest Moon 64 had no descriptions at all, and Paper Mario's Y said PARTNER where it is the spin dash.
 - The New Tetris 1.0.3: R1, L2 and R2 hold a piece too. Only L1 did.
 - Mario Kart 64 1.1.11: SELECT is the camera, near or far, which no button gave before. R2 is still the HUD.
+- Super Mario 64 1.1.10 and Paper Mario 1.1.11: hold SELECT to walk slowly, past a sleeping Piranha Plant or Clubba. The
+  D-pad alone always runs. L2 still looks around in Super Mario 64, and R2 still shows Paper Mario's status bar.
 - Diddy Kong Racing 1.1.10: SELECT switches between the map and the speedometer and L2 turns the course arrows on and
   off, which no button gave before. R2 is still the camera.
 - Every game: the app icon fits Onion's menu, where some were cut off at the sides.
