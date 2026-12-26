@@ -10146,6 +10146,11 @@ static void pq_push(int n) {
         for (int i = 0; i < 2; i++) if (sBoundTex[i] < MAX_TEXTURES) sTexUse[sBoundTex[i]] = sPqEpoch; if (sGrain.id < MAX_TEXTURES) sTexUse[sGrain.id] = sPqEpoch;
     }
     if (sPqW == 0) { /* the first: the target, and the second core starts */
+#if defined(MP3)
+        /* drawing goes on in a picture that was lent to the panel, or in a buffer not read yet: that picture first, not the
+         * clear below (the mode select's scenery is drawn before its characters and signs: all of it went white) */
+        if (sNatStale && sFB == sNatFB && (sLent != NULL || sLazyAddr != 0)) nat_ready();
+#endif
         if (gfx_soft_defer < 0) { const char *e = getenv(HH_ENV("DEFER")); gfx_soft_defer = !(e && e[0] == '0'); }
         if (sCmNoZ < 0) sCmNoZ = !(getenv(HH_ENV("CMNOZ")) && getenv(HH_ENV("CMNOZ"))[0] == '0');
         def_resolve_all();
