@@ -1416,6 +1416,12 @@ static inline uint32_t gfx_mask_period(uint32_t n, uint8_t mask) {
  * repeats inside the tile (the RDP clamps to the tile, then masks), so it wraps. */
 static inline uint8_t gfx_tile_cm(uint8_t cm, uint8_t mask, uint16_t lo, uint16_t hi) {
     const int extent = ((int) hi - (int) lo + 4) / 4;
+    /* MIRROR|CLAMP with the tile exactly two mask periods wide: one copy and its mirror, then the clamp. The import bakes
+     * that doubled image, so the clamp stays. Without it the image went on repeating: Pikachu's back stripes came round
+     * to the chest. SNAP_MIRCLAMP=0: before (A/B). */
+    static int sMirClamp SAVESTATE_EXCLUDE = -1;
+    if (sMirClamp < 0) { const char *e = getenv("SNAP_MIRCLAMP"); sMirClamp = !(e && e[0] == '0'); }
+    if (sMirClamp && mask != 0 && mask < 14 && (cm & G_TX_CLAMP) && (cm & G_TX_MIRROR) && extent == (2 << mask)) return cm;
     if (mask != 0 && mask < 16 && (cm & G_TX_CLAMP) && extent > (1 << mask) && gfx_tilemask_on()) cm &= (uint8_t) ~G_TX_CLAMP;
     /* MIRROR|CLAMP with the tile no wider than the mask period: the RDP clamps first, the mirror bit is never
      * reached: a plain clamp (miyoo64 MM 1.0.4, "extra eyes") */

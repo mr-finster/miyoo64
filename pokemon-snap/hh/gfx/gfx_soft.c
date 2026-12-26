@@ -4463,7 +4463,16 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
      * (texture-edge) and opaque draws keep the old pick. BK_XLUTILE0=0: the old pick. */
     if (sXluTile0 < 0) { const char *e = getenv("SNAP_XLUTILE0"); sXluTile0 = !(e && e[0] == '0'); }
     const bool xlu_tile0 = sXluTile0 && sMipLod != 1 && !sTexLod && sUseAlpha && !tex_edge && a_tex;
-    const bool mip = tex && tex->nlev > 1 && persp && !sUiMode && !xlu_tile0 &&
+    /* A clamped image drawn past its edge (Pikachu's cheek: a red spot in yellow, stretched over the whole face), without
+     * the RDP's LOD: the N64 reads tile 0, whose edge texels are the plain colour. A small level's edge texels have the
+     * spot averaged in, and the clamp smeared them over the face. These read level 0. SNAP_MIPEDGE=0: before (A/B). */
+    static int sMipEdge SAVESTATE_EXCLUDE = -1;
+    if (sMipEdge < 0) { const char *e = getenv("SNAP_MIPEDGE"); sMipEdge = !(e && e[0] == '0'); }
+    const float pe0 = -0.0625f, pe1 = 1.0625f; /* a sixteenth of the image: less is not seen */
+    const bool past_edge = sMipEdge && tex && !sTexLod &&
+        ((ws == WRAP_CLAMP && (v0->u < pe0 || v1->u < pe0 || v2->u < pe0 || v0->u > pe1 || v1->u > pe1 || v2->u > pe1)) ||
+         (wt == WRAP_CLAMP && (v0->v < pe0 || v1->v < pe0 || v2->v < pe0 || v0->v > pe1 || v1->v > pe1 || v2->v > pe1)));
+    const bool mip = tex && tex->nlev > 1 && persp && !sUiMode && !xlu_tile0 && !past_edge &&
                      (sMipLod == 1 ? sTexLod && sMaxLevel > 0 : (!sN64Filter || sTexLod));
     /* the RDP's rule for this draw's level (mip_pick_n64): BK_MIPLOD on and a G_TL_LOD draw; 2 and 3 leave the
      * other draws (the sky, characters, the gun) on the old pick */
