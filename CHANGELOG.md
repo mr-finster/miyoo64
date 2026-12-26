@@ -3,7 +3,7 @@
 Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own
 fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
-## 1.7.0 (2026-12-26: eight new games, and speed and fixes for the older ones)
+## 1.7.0 (2026-12-27: eight new games, and speed and fixes for the older ones)
 
 New: Doom 64, Kirby 64, Mario Party 3, Mega Man 64, Pokemon Snap, Quest 64, Wave Race 64 and Yoshi's Story, all first
 betas at version 1.0.0, which makes twenty-four games. Every older game is rebuilt as well. The All Game Pack
