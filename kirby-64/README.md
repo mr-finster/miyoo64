@@ -99,6 +99,9 @@ any file); no host paths or authoring metadata; no co-author lines in the commit
   `hh/recomp/recomp.h` is from it (`hh/recomp/LICENSE.N64Recomp`).
 - The handheld layer comes from this repository's Dr. Mario 64, Pilotwings 64, Banjo-Kazooie and GoldenEye 007 ports,
   and the renderer from the Super Mario 64 PC port's Fast3D.
+- yughias, whose own port of this game ([pull request 72](https://github.com/mr-finster/miyoo64/pull/72)) found and fixed
+  three faults this one had: a crash in the fight with Whispy Woods, the black dots along the castle fountain's water and
+  the broken rings of Spark + Spark.
 
 Kirby 64 belongs to its rights holders. This is an unofficial port, not
 connected to any rights holder or to Miyoo.

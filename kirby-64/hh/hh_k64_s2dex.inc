@@ -197,7 +197,7 @@ extern void gfx_soft_k64_bg(const uint8_t *img, int stride, int siz, int iw, int
 static void gfx_s2_bg(const void *p, int copy) {
     const int32_t ix = S2_U16(p, 0), iw = S2_U16(p, 2), fx = S2_S16(p, 4), fw = S2_U16(p, 6), iy = S2_U16(p, 8), ih = S2_U16(p, 10),
                   fy = S2_S16(p, 12), fh = S2_U16(p, 14), flip = S2_U16(p, 26) & 1;
-    const uint8_t *img = seg_addr(S2_U32(p, 16));
+    const uint8_t *img = k64_texels_at(seg_addr(S2_U32(p, 16)));
     const int fmt = S2_U8(p, 22), siz = S2_U8(p, 23);
     const int32_t sw = copy ? 1024 : S2_U16(p, 28), sh = copy ? 1024 : S2_U16(p, 30);
     int32_t w, h;

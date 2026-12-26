@@ -2641,8 +2641,10 @@ static int sTjMaskW SAVESTATE_EXCLUDE, sTjMaskH SAVESTATE_EXCLUDE;
 #define TJ_MARKED(x, y) (sTjMask[(y) * sTjMaskW + (x)] & 1)
 #else
 static bool sTjHit SAVESTATE_EXCLUDE; /* a mark decided */
-#define TJ_MARKED(x, y) (sTjMask[(y) * sTjMaskW + (x)] && (sTjHit = true))
+#define TJ_MARKED(x, y) (sTjMask[(y) * sTjMaskW + (x)] == 1 && (sTjHit = true))
 #endif
+#define TJ_COVER 2 /* covered by an opaque draw without depth, before the picture's first with it (tj_fill_cover) */
+static bool sTjCover SAVESTATE_EXCLUDE; /* some pixel is */
 static bool sDbgBilin SAVESTATE_EXCLUDE; static float sDbgScr SAVESTATE_EXCLUDE, sDbgUvc SAVESTATE_EXCLUDE; /* see OOT_PICK */
 
 #if defined(HH_CM_NEON)
@@ -7411,6 +7413,70 @@ static void tj_rows_batch(const SoftVtx *v, size_t ntris) {
     if (!(lo >= -1e6f && hi <= 1e6f)) { lo = -1e6f; hi = 1e6f; }
     tj_rows_add((int)lo - 2, (int)hi + 2);
 }
+#if defined(K64)
+/* The same crack where one side has no depth to find it by. The water of the castle's fountain (Pop Star 3) is drawn
+ * first and without the z buffer, then the walls around it: the two meet along an edge with different vertices, and black
+ * dots blinked along the water's edge as the camera moved (the N64 has none). An undrawn pixel straight between, in its
+ * column or its row, a neighbour with depth and a covered one, or two covered: found and first fixed by yughias in their
+ * own port of this game (pull request 72). <P>_TJCOVER=0: left black, as before. */
+static inline bool tj_cover_gap(const uint16_t *zb, int i, int x, int y, int w, int h, int *pa, int *pb) {
+    for (int k = 0; k < 2; k++) {
+        const int st = k == 0 ? w : 1;
+        if (k == 0 ? (y == 0 || y == h - 1) : (x == 0 || x == w - 1)) continue;
+        const int a = i - st, b = i + st;
+        const bool wa = zb[a] != 0xFFFF, wb = zb[b] != 0xFFFF;
+        if (wa && wb) continue; /* tj_gap's, which asks for a continuous depth */
+        if ((wa || sTjMask[a] == TJ_COVER) && (wb || sTjMask[b] == TJ_COVER)) { *pa = a; *pb = b; return true; }
+    }
+    return false;
+}
+/* Every such gap that is closed (each undrawn pixel joined to it is one too) takes the mean of its two sides. */
+static void __attribute__((noinline)) tj_fill_cover(void) {
+    const int w = sW, h = sH, nw = (w + 63) >> 6;
+    uint32_t *const fb = sFB; const uint16_t *const zb = sZB;
+    int nseen = 0;
+    uint64_t bits[TJ_BITW];
+#define TJ_BARE(i) (zb[i] == 0xFFFF && !sTjMask[i])
+    for (int y = 0; y < h; y++) {
+        const uint8_t *const m = sTjMask + (size_t)y * w;
+        if (!sTjRow[y] && !(y > 0 && sTjRow[y - 1]) && !(y + 1 < h && sTjRow[y + 1])) continue;
+        tj_row_bits(zb + (size_t)y * w, w, bits);
+        for (int k = 0; k < nw; k++) {
+            if (bits[k] == 0) continue;
+            for (int x0 = k << 6; x0 < (k << 6) + 64 && x0 < w; x0 += 8) { /* eight pixels: none without a mark? */
+                uint64_t v = 0;
+                if (!((bits[k] >> (x0 & 63)) & 0xFF)) continue;
+                memcpy(&v, m + x0, w - x0 >= 8 ? 8 : (size_t)(w - x0));
+                if (w - x0 >= 8 && !((v - 0x0101010101010101ull) & ~v & 0x8080808080808080ull)) continue;
+                for (int x = x0; x < x0 + 8 && x < w; x++) {
+                    const int i0 = y * w + x;
+                    int a, b;
+                    if (!TJ_BARE(i0) || sTjSeen[i0] || !tj_cover_gap(zb, i0, x, y, w, h, &a, &b)) continue;
+                    const int first = nseen;
+                    bool ok = true;
+                    sTjSeen[i0] = 1; sTjCol[nseen] = tj_mean(fb[a], fb[b]); sTjList[nseen++] = i0;
+                    for (int q = first; q < nseen; q++) {
+                        const int j = sTjList[q], jx = j % w, jy = j / w;
+                        for (int e = 0; e < 4; e++) {
+                            const int nx = jx + (e == 0 ? -1 : e == 1 ? 1 : 0), ny = jy + (e == 2 ? -1 : e == 3 ? 1 : 0);
+                            if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+                            const int n = ny * w + nx;
+                            if (!TJ_BARE(n) || sTjSeen[n]) continue;
+                            if (!tj_cover_gap(zb, n, nx, ny, w, h, &a, &b)) { ok = false; continue; }
+                            sTjSeen[n] = 1; sTjCol[nseen] = tj_mean(fb[a], fb[b]); sTjList[nseen++] = n;
+                        }
+                    }
+                    if (!ok) continue;
+                    for (int q = first; q < nseen; q++) fb[sTjList[q]] = sTjFill == 2 ? 0xFFFF0000u : sTjCol[q];
+                    gfx_soft_tj_px += (uint32_t)(nseen - first);
+                }
+            }
+        }
+    }
+#undef TJ_BARE
+    for (int q = 0; q < nseen; q++) sTjSeen[sTjList[q]] = 0;
+}
+#endif
 static void __attribute__((noinline)) tj_fill(void) {
     if (sTjFill <= 0 || !sTjMask || sTjMaskW != sW || sTjMaskH != sH || !sFB || !sZB) return;
     if (gfx_soft_depth_written && sW <= TJ_BITW * 64) {
@@ -7523,8 +7589,12 @@ static void __attribute__((noinline)) tj_fill(void) {
             uint64_t *t = r2u; r2u = bu; bu = bc; bc = bd; bd = r2d; r2d = t;
         }
         for (int q = 0; q < nseen; q++) sTjSeen[sTjList[q]] = 0;
+#if defined(K64)
+        if (sTjCover) tj_fill_cover();
+#endif
     }
 done:
+    sTjCover = false;
     for (int y = 0; y < sH; y++) /* the marks are this phase's */
         if (sTjRow[y]) { memset(sTjMask + y * sTjMaskW, 0, (size_t)sTjMaskW); sTjRow[y] = 0; }
 }
@@ -7752,8 +7822,20 @@ static void __attribute__((noinline)) tj_mark_batch(const SoftVtx *v, size_t num
         sTjCutBatch = false;
     } else if (!sTjCutBatch) return;
 #endif
-    if (!sTjMask || !sPhase3D || sSkyPass || !(sDepthTest ? (sUseAlpha && sDepthMask) : gfx_soft_depth_written)) return;
+    if (!sTjMask || !sPhase3D || sSkyPass) return;
+    int mark = 1;
+    if (!(sDepthTest ? (sUseAlpha && sDepthMask) : gfx_soft_depth_written)) {
+#if defined(K64)
+        static int on SAVESTATE_EXCLUDE = -1;
+        if (on < 0) { const char *e = getenv(HH_ENV("TJCOVER")); on = !(e && e[0] == '0'); }
+        if (!on || sDepthTest || sUseAlpha) return;
+        mark = TJ_COVER; /* tj_fill_cover's */
+#else
+        return;
+#endif
+    }
     if (sTjMaskW != sW || sTjMaskH != sH) return;
+    if (mark == TJ_COVER) sTjCover = true;
 #if defined(MM64)
     if (op == 0 && sTjCut && sDepthTest) {
         if (sTjZ0Cap < sW * sH) { free(sTjZ0); sTjZ0 = (uint16_t *)malloc((size_t)sW * sH * 2); sTjZ0Cap = sTjZ0 ? sW * sH : 0; }
@@ -7805,7 +7887,7 @@ static void __attribute__((noinline)) tj_mark_batch(const SoftVtx *v, size_t num
                 sTjRow[y] = 1; continue;
             }
 #endif
-            memset(sTjMask + y * sTjMaskW + x0, 1, (size_t)(x1 - x0)); sTjRow[y] = 1;
+            memset(sTjMask + y * sTjMaskW + x0, mark, (size_t)(x1 - x0)); sTjRow[y] = 1;
         }
     }
 }
@@ -7949,6 +8031,7 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
     if (gfx_soft_defer < 0) { const char *e = getenv(HH_ENV("DEFER")); gfx_soft_defer = !(e && e[0] == '0'); }
     bool cover = false;
     const bool writes_depth = sDepthTest && sDepthMask; /* raster_tri writes depth only under its test */
+    tj_mark_batch(v, num_tris, 0); /* BK_TJFILL (before def_record, which may keep the batch for later) */
     if (gfx_soft_defer && sPhase3D && !sSkyPass && sPickX < 0) {
         if (!sUseAlpha && !sDepthTest && !sDepthMask && def_record(v, num_tris)) { PROF_END(PROF_R3D); return; }
         if (sDefN) {
@@ -7959,7 +8042,6 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
         def_resolve_all();
     }
     if (cover) sDefOp = DEF_OP_COVER;
-    tj_mark_batch(v, num_tris, 0); /* BK_TJFILL */
 #if defined(MM64)
     const SoftVtx *const tjv = v; const size_t tjn = num_tris;
 #endif
@@ -10227,6 +10309,7 @@ static void pq_batch(const PqCmd *c) {
     sBoundTex[0] = c->tex0; sBoundTex[1] = c->tex1;
     tlSplit->arows = c->arows;
     sTexOverride = c->has_tex ? &c->tex : NULL;
+    tj_mark_batch(v, (size_t)n, 0);
     if (gfx_soft_defer) { /* as gfx_soft_draw_triangles_now */
         if (!sUseAlpha && !sDepthTest && !sDepthMask && def_record(v, (size_t)n)) { sTexOverride = NULL; return; }
         if (sDefN) {
@@ -10235,7 +10318,6 @@ static void pq_batch(const PqCmd *c) {
         }
     }
     if (cover) sDefOp = DEF_OP_COVER;
-    tj_mark_batch(v, (size_t)n, 0);
     if (sDepthTest && sDepthMask) gfx_soft_depth_written = true;
     const float lo = (float)tlRowLo - 1.0f, hi = (float)tlRowHi + 1.0f;
     for (int i = 0; i < n; i++, v += 3) {

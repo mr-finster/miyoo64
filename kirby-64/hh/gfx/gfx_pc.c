@@ -2001,10 +2001,11 @@ static void import_texture_any_raw(int tile, uint8_t mirror) {
             stride = tex_bytes_per_row(width, siz);
         }
     }
-#if defined(PW64)
+#if defined(PW64) || defined(K64)
     /* A LoadBlock with dxt 0 leaves every row in TMEM as it is in DRAM, and the RDP samples the odd rows with their
      * 32-bit words swapped (the TMEM interleave): the data is stored pre-swapped for that (Dr. Mario 64's HUD labels,
-     * the radar ring). Read the odd rows the way the RDP does. Q64_ODDSWAP=0: linear (as before). */
+     * the radar ring; in Kirby 64 the rings of Spark + Spark, broken into dots without it: found by yughias, pull request
+     * 72). Read the odd rows the way the RDP does. Q64_ODDSWAP=0: linear (as before). */
     {
         static uint8_t swz[4096 + 64] __attribute__((aligned(8)));
         static int on SAVESTATE_EXCLUDE = -1;
@@ -6366,6 +6367,24 @@ static void gfx_dp_set_texture_image(uint32_t format, uint32_t size, uint32_t wi
     }
 }
 
+#if defined(K64)
+/* Where a load reads its texels or its palette. The game ends its lists of images and palettes with 0x99999999 and does
+ * not check the index an animation gives: one past the end sets that mark as the address (a bomb that hits Whispy Woods
+ * in the second half of the fight). The N64 reads zeros outside its 4 MB; this program crashed there. The port's RAM is
+ * 8 MB and the game never sees its upper half (osMemSize), so that half is zeros too: such a load reads there. Found and
+ * first fixed by yughias in their own port of this game (pull request 72). */
+#define K64_RAM_USED 0x00400000u
+static const uint8_t *k64_texels_at(const uint8_t *p) {
+    const uint32_t a = (uint32_t) (uintptr_t) p;
+    static int said SAVESTATE_EXCLUDE;
+    if (a < HH_RDRAM || a - HH_RDRAM < K64_RAM_USED || a - 0xA0000000u < K64_RAM_USED) return p;
+    if (said < 8) { said++; port_log("gfx: a texture or palette at %08X, outside the RAM: read as zeros\n", (unsigned) a); }
+    return (const uint8_t *) (uintptr_t) (HH_RDRAM + K64_RAM_USED);
+}
+#else
+#define k64_texels_at(p) (p)
+#endif
+
 /* Byte offset of texel (s, t) inside the texture image set by G_SETTIMG. */
 static uint32_t gfx_texture_image_offset(uint32_t s, uint32_t t) {
     uint32_t w = rdp.texture_to_load.width;
@@ -6481,7 +6500,7 @@ static void gfx_dp_load_tlut(UNUSED uint8_t tile, uint32_t high_index, uint32_t 
     SUPPORT_CHECK(rdp.texture_to_load.siz == G_IM_SIZ_16b);
     /* The TLUT starts (uls, ult) texels into the image (10.2 coordinates): GoldenEye keeps
      * each CI texture's palette right after its pixels and loads it from there. */
-    rdp.tlut_base = rdp.texture_to_load.addr + ((uls >> 2) + (ult >> 2) * rdp.texture_to_load.width) * 2;
+    rdp.tlut_base = k64_texels_at(rdp.texture_to_load.addr + ((uls >> 2) + (ult >> 2) * rdp.texture_to_load.width) * 2);
     rdp.tlut_tmem = rdp.tile_tmem[tile & 7];
     gfx_palette_update(rdp.texture_tile.siz);
     /* a new palette under the same texels (Dr. Mario draws its three virus colours from one sheet, a TLUT load
@@ -6526,7 +6545,7 @@ static void gfx_dp_load_block(uint8_t tile, UNUSED uint32_t uls, UNUSED uint32_t
     size_bytes = gfx_tmem_room(tile, size_bytes);
     rdp.loaded_texture[rdp.texture_to_load.tile_number].size_bytes = size_bytes;
     SUPPORT_CHECK(size_bytes <= 4096);
-    rdp.loaded_texture[rdp.texture_to_load.tile_number].addr = rdp.texture_to_load.addr;
+    rdp.loaded_texture[rdp.texture_to_load.tile_number].addr = k64_texels_at(rdp.texture_to_load.addr);
     rdp.loaded_texture[rdp.texture_to_load.tile_number].stride_bytes = 0;
     rdp.loaded_texture[rdp.texture_to_load.tile_number].oddswap = dxt == 0;
     
@@ -6566,7 +6585,7 @@ static void gfx_dp_load_tile(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t 
 
     SUPPORT_CHECK(size_bytes <= 4096);
     rdp.loaded_texture[rdp.texture_to_load.tile_number].addr =
-        rdp.texture_to_load.addr + gfx_texture_image_offset(uls >> G_TEXTURE_IMAGE_FRAC, ult >> G_TEXTURE_IMAGE_FRAC);
+        k64_texels_at(rdp.texture_to_load.addr + gfx_texture_image_offset(uls >> G_TEXTURE_IMAGE_FRAC, ult >> G_TEXTURE_IMAGE_FRAC));
     rdp.loaded_texture[rdp.texture_to_load.tile_number].stride_bytes = gfx_texture_image_offset(0, 1);
     rdp.loaded_texture[rdp.texture_to_load.tile_number].oddswap = false;
     /* only a load into the render tile's TMEM sizes the render tile: BK's dialog letters load a 1-row

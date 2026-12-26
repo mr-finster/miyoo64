@@ -21,6 +21,9 @@ Save states from the test builds do not load. The games' own saves do.
 - New: Kirby 64 (USA ROM), 1.0.0, a beta (`Kirby64-miyoo.zip`, `App/Kirby64`). Static recompilation too. The opening and
   levels of several worlds were compared against an exact N64 renderer. Not played by hand to the end: the later levels,
   most of the bosses and the endings.
+  Thanks to yughias, whose own port of this game ([pull request 72](https://github.com/mr-finster/miyoo64/pull/72)) found
+  and fixed three faults this one had: a crash in the fight with Whispy Woods, black dots along the castle fountain's
+  water and the broken rings of Spark + Spark.
 - New: Yoshi's Story (USA ROM), 1.0.0, a beta (`YoshiStory-miyoo.zip`, `App/YoshisStory`). Static recompilation too. The
   pictures were compared against an exact N64 renderer. Not played by hand to the end: most of the levels past the first
   page, and three of the bosses.
