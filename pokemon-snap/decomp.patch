@@ -1177,6 +1177,43 @@ index 62f68e0..a8790a8 100644
  
 +#endif /* SNAP_PORT */
  #endif /* STDARG_H */
+diff --git a/ultralib/src/audio/csplayer.c b/ultralib/src/audio/csplayer.c
+index adba473..19bc9d6 100644
+--- a/ultralib/src/audio/csplayer.c
++++ b/ultralib/src/audio/csplayer.c
+@@ -347,6 +347,13 @@ static ALMicroTime __CSPVoiceHandler(void *node)
+ 	    break;
+         }
+         seqp->nextDelta = alEvtqNextEvent(&seqp->evtq, &seqp->nextEvent);
++#ifdef SNAP_PORT
++        /* PORT: as in sndplayer.c, an emptied queue must not spin here for ever */
++        if (seqp->nextEvent.type == -1) {
++            seqp->nextEvent.type = AL_SEQP_API_EVT;
++            seqp->nextDelta = seqp->frameTime;
++        }
++#endif
+ 
+     } while (seqp->nextDelta == 0);
+ 
+diff --git a/ultralib/src/audio/sndplayer.c b/ultralib/src/audio/sndplayer.c
+index 0348694..826c014 100644
+--- a/ultralib/src/audio/sndplayer.c
++++ b/ultralib/src/audio/sndplayer.c
+@@ -92,6 +92,14 @@ ALMicroTime _sndpVoiceHandler(void *node)
+                 break;
+         }
+         sndp->nextDelta = alEvtqNextEvent(&sndp->evtq, &sndp->nextEvent);
++#ifdef SNAP_PORT
++        /* PORT: an overflowed queue drops the API event that keeps the player going; once the rest is handled the
++         * queue is empty, every read is "undefined, now" and this loop never ends. Start the API event again. */
++        if (sndp->nextEvent.type == -1) {
++            sndp->nextEvent.type = AL_SNDP_API_EVT;
++            sndp->nextDelta = sndp->frameTime;
++        }
++#endif
+ 
+     } while (sndp->nextDelta == 0);
+     sndp->curTime += sndp->nextDelta;
 diff --git a/ultralib/src/gu/cosf.c b/ultralib/src/gu/cosf.c
 index 5037990..76790c6 100644
 --- a/ultralib/src/gu/cosf.c
