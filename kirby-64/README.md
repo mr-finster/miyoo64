@@ -11,8 +11,8 @@ The functions' names and addresses, which N64Recomp needs, come from the symbol 
 building and is not in this repository. See [Licence](#licence).
 
 **Version 0.0.4, a beta.** Played on a Mini v4 with Onion 4.3.1: the menus, the story scenes and the first level's
-stages. On a PC build, every stage's rooms and bosses were entered and looked at, and seven stages were compared with an
-accurate N64 renderer (angrylion). It has not been played from start to end, and not on a Mini, Mini Plus or Flip.
+stages. On a PC build, every stage's rooms and bosses were entered and looked at, and the first room of all 29
+stages was compared with an accurate N64 renderer (angrylion). It has not been played from start to end, and not on a Mini, Mini Plus or Flip.
 Please report what you find.
 
 **No game data is included**, here or in the zip. The executable holds the game's code recompiled to ARM, but none of

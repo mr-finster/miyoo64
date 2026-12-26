@@ -5187,9 +5187,13 @@ static void gfx_sp_movemem(uint8_t index, uint8_t offset, const void* data) {
 #ifdef F3DEX_GBI_2
         case G_MV_LIGHT: {
             int lightidx = offset / 24 - 2;
-            if (lightidx >= 0 && lightidx <= MAX_LIGHTS) { // skip lookat
+            if (lightidx >= 0 && lightidx <= MAX_LIGHTS) {
                 // NOTE: reads out of bounds if it is an ambient light
                 memcpy(rsp.current_lights + lightidx, data, sizeof(Light_t));
+                rsp.lights_changed = 1;
+            } else if (lightidx < 0) { /* gSPLookAtX at 0, gSPLookAtY at 24: the axes of the texgen */
+                memcpy(rsp.current_lookat + (offset < 24 ? 1 : 0), data, sizeof(Light_t));
+                rsp.lights_changed = 1;
             }
             break;
         }
@@ -5242,6 +5246,16 @@ static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
 #endif
             rsp.lights_changed = 1;
             break;
+#ifdef F3DEX_GBI_2
+        case G_MW_LIGHTCOL: { /* gSPLightColor: a light's colour alone, its direction kept (the pyramid of Rock Star 4) */
+            const int l = offset / 24, copy = offset % 24; /* 0: col, 4: its copy colc */
+            if (l <= MAX_LIGHTS && (copy == 0 || copy == 4)) {
+                uint8_t *c = copy ? rsp.current_lights[l].colc : rsp.current_lights[l].col;
+                c[0] = (uint8_t) (data >> 24); c[1] = (uint8_t) (data >> 16); c[2] = (uint8_t) (data >> 8);
+            }
+            break;
+        }
+#endif
         case G_MW_FOG:
             rsp.fog_mul = (int16_t)(data >> 16);
             rsp.fog_offset = (int16_t)data;
