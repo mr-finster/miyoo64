@@ -1329,6 +1329,7 @@ static int gfx_tileshift SAVESTATE_EXCLUDE = -1;
  * as the render mode says (gfx_soft.c sAlphaCut). CVG_X_ALPHA modes and copy mode keep the texture-edge path.
  * K64_ALPHACUT=0: every compare a texture edge, as before. */
 static uint8_t gfx_blend_alpha;
+static int gfx_prim_depth; /* G_SETPRIMDEPTH's z in the depth buffer's units (0..65535; the RDP's is 15 bits) */
 static struct RGBA gfx_blend_color; /* its colour: the blender's CLR_BL (gfx_fog_mode) */
 static void gfx_flush(void);
 extern bool gfx_soft_alpha_cut_is(int cut, bool opq);
@@ -1727,9 +1728,8 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
  * wider image), or contiguous after a G_LOADBLOCK.
  */
 #define TEXEL_ROW(y) (src + (y) * stride)
-/* (No odd-row swap for dxt-0 block loads: GoldenEye's texSwapAltRowBytes, which pre-swaps
- * them for the RDP, is off under PORT, so textures stay linear in memory. DKR be3afca's
- * sampler swap would scramble them: the file select's photos.) */
+/* (No odd-row swap here for dxt-0 block loads: import_texture_any_raw does it where a game's data needs it.
+ * GoldenEye's texSwapAltRowBytes, which pre-swaps them for the RDP, is off under PORT, so its textures stay linear.) */
 
 #ifdef PORT_GFX_DEBUG
 #include <stdio.h>
@@ -1901,10 +1901,11 @@ static void import_texture_any_raw(int tile, uint8_t mirror) {
             stride = tex_bytes_per_row(width, siz);
         }
     }
-#if defined(PW64)
+#if defined(PW64) || defined(HH_XRAM)
     /* A LoadBlock with dxt 0 leaves every row in TMEM as it is in DRAM, and the RDP samples the odd rows with their
      * 32-bit words swapped (the TMEM interleave): the data is stored pre-swapped for that (Dr. Mario 64's HUD labels,
-     * the radar ring). Read the odd rows the way the RDP does. K64_ODDSWAP=0: linear (as before). */
+     * the radar ring; Kirby 64's mipmapped textures, such as the rings of Spark + Spark). Read the odd rows the way
+     * the RDP does. K64_ODDSWAP=0: linear (as before). */
     {
         static uint8_t swz[4096 + 64] __attribute__((aligned(8)));
         static int on SAVESTATE_EXCLUDE = -1;
@@ -2870,8 +2871,15 @@ static void gfx_sp_vertex_raw(size_t n_vertices, size_t dest_index, const Vtx *v
                 doty += vn->n[1] * rsp.current_lookat_coeffs[1][1];
                 doty += vn->n[2] * rsp.current_lookat_coeffs[1][2];
                 
-                U = (int32_t)((dotx / 127.0f + 1.0f) / 4.0f * rsp.texture_scaling_factor.s);
-                V = (int32_t)((doty / 127.0f + 1.0f) / 4.0f * rsp.texture_scaling_factor.t);
+                dotx /= 127.0f; doty /= 127.0f;
+                if (rsp.geometry_mode & G_TEXTURE_GEN_LINEAR) {
+                    /* F3DEX2's cubic for the angle is d * (0.5377 + 0.4623 * d * d), but the game's version (2.04H)
+                     * overwrites d with 1 before the first term: Needle + Needle's spring counts on it to stay white. */
+                    dotx = 0.5377f + 0.4623f * dotx * dotx * dotx;
+                    doty = 0.5377f + 0.4623f * doty * doty * doty;
+                }
+                U = (int32_t)((dotx + 1.0f) / 4.0f * rsp.texture_scaling_factor.s);
+                V = (int32_t)((doty + 1.0f) / 4.0f * rsp.texture_scaling_factor.t);
             }
         } else {
             d->color.r = v->cn[0];
@@ -5107,7 +5115,16 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
     {   extern bool gfx_soft_2d_bilin; /* this sprite's filter: a magnified one is bilinear (gfx_soft.c) */
         gfx_soft_2d_bilin = (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT;
     }
-    gfx_scegu_draw_triangles_2d((float*)&tri_buf[0],0,1);
+    {   /* a rectangle with a depth of its own: tested against the scene (K64_RECTZ=0: always on top) */
+        extern int gfx_soft_rect_z;
+        static int on SAVESTATE_EXCLUDE = -1;
+        const uint32_t cyc = rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE);
+        if (on < 0) { const char *e = getenv("K64_RECTZ"); on = !(e && e[0] == '0'); }
+        gfx_soft_rect_z = on && (rdp.other_mode_l & (Z_CMP | G_ZS_PRIM)) == (Z_CMP | G_ZS_PRIM) &&
+                          (cyc == G_CYC_1CYCLE || cyc == G_CYC_2CYCLE) ? gfx_prim_depth : -1;
+        gfx_scegu_draw_triangles_2d((float*)&tri_buf[0],0,1);
+        gfx_soft_rect_z = -1;
+    }
     if (gfx_trace_frames > 0) port_log("  2d: drawn\n");
 }
 
@@ -6580,6 +6597,9 @@ static void gfx_run_dl(Gfx* cmd) {
                     tri_state.valid = false;
                 }
                 gfx_dp_set_prim_color(C1(24, 8), C1(16, 8), C1(8, 8), C1(0, 8));
+                break;
+            case G_SETPRIMDEPTH:
+                gfx_prim_depth = (int) (C1(16, 16) & 0x7FFF) << 1;
                 break;
             case G_SETBLENDCOLOR:
                 gfx_dp_set_blend_color(C1(24, 8), C1(16, 8), C1(8, 8), C1(0, 8));

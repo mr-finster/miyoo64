@@ -5584,6 +5584,23 @@ static inline uint32_t texel_box_flip(const void *px, bool t16, int tw, int th, 
     return (uint32_t)(((sa / sw) << 24) | ((sr / kd) << 16) | ((sg / kd) << 8) | (sb / kd));
 }
 
+/* A rectangle's depth (G_SETPRIMDEPTH under G_ZS_PRIM with Z_CMP), 0..65535; -1: none. Kirby 64's particles are texture
+ * rectangles placed among the models so: without it a flame or a spark behind Kirby was drawn over it. The pixels nearer
+ * than the rectangle are put back after the draw, so every path of the sprite loop stays as it is. No depth is written
+ * (the game never asks for it with a rectangle). */
+int gfx_soft_rect_z SAVESTATE_EXCLUDE = -1;
+static uint32_t *sRzKeep SAVESTATE_EXCLUDE; static size_t sRzCap SAVESTATE_EXCLUDE;
+/* save: the hidden pixels of the box into sRzKeep; else back. Returns their number. */
+static size_t rect_z_keep(int x0, int y0, int x1, int y1, bool save) {
+    const int z = gfx_soft_rect_z; size_t n = 0;
+    for (int y = y0; y < y1; y++) {
+        uint32_t *const c = sFB + y * sW; const uint16_t *const d = sZB + y * sW;
+        for (int x = x0; x < x1; x++)
+            if (d[x] <= z) { if (save) sRzKeep[n] = c[x]; else c[x] = sRzKeep[n]; n++; }
+    }
+    return n;
+}
+static void draw_sprites_2d(float buf_vbo[], size_t num_sprites);
 bool gfx_soft_rect_flip SAVESTATE_EXCLUDE; /* gfx_pc: the next rectangle is a G_TEXRECTFLIP (S down, T across) */
 /* Magnified 2D sprites: the N64 filters texture rectangles like triangles, so a sprite drawn bigger
  * than its texture comes out smooth; the port sampled them nearest (the blood overlay, a 96x80
@@ -5597,6 +5614,30 @@ static int s2dSkip SAVESTATE_EXCLUDE = -1; /* BK_2DSKIP (see the sprite loop) */
 void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites) { PEND_FLUSH();
     def_resolve_all(); /* deferred backgrounds: before anything drawn outside raster_tri */
     (void)buf_vbo_len;
+    if (gfx_soft_rect_z >= 0 && sUnified && sZB) { /* one target: its depth is the scene's */
+        for (size_t i = 0; i < num_sprites; i++) {
+            float *const v = buf_vbo + i * 2 * (sizeof(Vtx2D) / sizeof(float));
+            const Vtx2D *const q = (const Vtx2D *)v;
+            const int x0 = imax(imax(imin(q[0].x, q[1].x), sScX0), 0), x1 = imin(imin(imax(q[0].x, q[1].x), sScX1), sW);
+            const int y0 = imax(imax(imin(q[0].y, q[1].y), sScY0), 0), y1 = imin(imin(imax(q[0].y, q[1].y), sScY1), sH);
+            if (x1 <= x0 || y1 <= y0) continue;
+            const size_t area = (size_t)(x1 - x0) * (size_t)(y1 - y0);
+            if (area > sRzCap) {
+                uint32_t *const nb = (uint32_t *)realloc(sRzKeep, area * 4);
+                if (!nb) { draw_sprites_2d(v, 1); continue; }
+                sRzKeep = nb; sRzCap = area;
+            }
+            target_ready();
+            const size_t hidden = rect_z_keep(x0, y0, x1, y1, true);
+            if (hidden == area) continue;
+            draw_sprites_2d(v, 1);
+            if (hidden) rect_z_keep(x0, y0, x1, y1, false);
+        }
+        return;
+    }
+    draw_sprites_2d(buf_vbo, num_sprites);
+}
+static void draw_sprites_2d(float buf_vbo[], size_t num_sprites) {
     const Vtx2D *q = (const Vtx2D *)buf_vbo;
     const SoftTex *tex = (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])) ? &sTex[sBoundTex[0]] : NULL;
     if (tex && !tex->valid) tex = NULL;
