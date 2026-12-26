@@ -19,9 +19,11 @@ Download `PokemonSnap-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 
 - **Pokemon Snap (USA)**
 - SHA-1 `edc7c49cc568c045fe48be0d18011c30f393cbaf` (16 MB, the .z64 byte order; the decompilation's `checksum.sha1`)
-- .z64, .v64 or .n64, under any name: in `App/PokemonSnap/` (as `rom.z64` it is used where it is), in `Roms/N64/`,
-  or anywhere on the card down to two folders deep. The first start checks it and keeps a copy in the game's byte
-  order, `App/PokemonSnap/data/snap.z64`.
+- .z64, .v64 or .n64, under any name: in `App/PokemonSnap/` (as `rom.z64` it is used where it is), in `Roms/N64/`, or
+  anywhere on the card down to two folders deep
+- The first start checks the ROM. A ROM that is not `App/PokemonSnap/rom.z64` is copied, in the N64's own byte order, to
+  `App/PokemonSnap/data/snap.z64` (16 MB). The game reads its pictures, sounds and other data from that copy, or from
+  `rom.z64`, while it runs, so keep that file on the card.
 
 ## Controls
 
@@ -58,9 +60,9 @@ Download `PokemonSnap-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 On the Miyoo Mini toolchain (`/opt/miyoomini-toolchain`), with Python 3.11+, ninja, the mips-linux-gnu binutils,
 `pigment64` (`cargo install pigment64`) and your ROM:
 
-    tools/setup.sh /tmp/snapt <your Pokemon Snap (USA) ROM>   # the decomp at the pinned commit + decomp.patch + hh/,
-                                                              # extracted from the ROM and built once for the N64
-    tools/build_miyoo.sh /tmp/snapt                           # PokemonSnap-miyoo.zip + the release gates
+    tools/setup.sh <dir> <your Pokemon Snap (USA) ROM>   # the decomp at the pinned commit + decomp.patch + hh/,
+                                                         # extracted from the ROM and built once for the N64
+    tools/build_miyoo.sh <dir>                           # PokemonSnap-miyoo.zip + the release gates
 
 `tools/setup.sh` clones the decompilation at the commit this port is based on (`49e0b80`), applies `decomp.patch`
 (every change behind `SNAP_PORT`; the N64 build still matches the ROM), copies `hh/`, and runs the decompilation's own

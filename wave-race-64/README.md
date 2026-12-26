@@ -28,9 +28,10 @@ Download `WaveRace64-miyoo.zip` from https://miyoo-n64.pages.dev, and install it
 - SHA-1 `887ab588c2ecc64c52fb2065f06b0a1ee4af13dc` (8 MB, the .z64 byte order)
 - .z64, .v64 or .n64, under any name: in `App/WaveRace64/` (as `rom.z64` it is used where it is), in `Roms/N64/`,
   or anywhere on the card down to two folders deep
-- Other dumps are refused; the screen says why.
-- The first start checks the ROM and keeps a copy in the N64's own byte order, `App/WaveRace64/data/wr64.z64`
-  (8 MB). The game reads its data from that copy while it runs.
+- Other dumps are refused, the later USA version (1.1) too; the screen says why.
+- The first start checks the ROM. A ROM that is not `App/WaveRace64/rom.z64` is copied, in the N64's own byte order, to
+  `App/WaveRace64/data/wr64.z64` (8 MB). The game reads its data from that copy, or from `rom.z64`, while it runs, so
+  keep that file on the card.
 
 ## Controls
 

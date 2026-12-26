@@ -29,6 +29,11 @@ Download `GoldenEye-miyoo.zip` from https://miyoo-n64.pages.dev, and install it 
 
 In the game's own menus, A selects and B goes back. In the MENU overlay, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out; the next start offers RESUME GAME or NEW GAME.
 
+## Known issues
+
+- The watch's screen static is drawn solid, not speckled.
+- The busiest views (Jungle) are the heaviest for the Mini.
+
 ## Settings
 
 Optional: a text file `App/GoldenEye/data/debug.cfg`, one `key=value` per line. The ones a player might use:
@@ -39,7 +44,7 @@ Optional: a text file `App/GoldenEye/data/debug.cfg`, one `key=value` per line. 
 | `minstep=2` | frames held to 30 a second (default `1`: in the missions up to 60 fps, motion stepped by real time; `fracstep=0` turns that off) |
 | `intres=<percent>` | the 3D's size under the full-size HUD (default 100; 85 or lower is faster and softer) |
 | `threads=1` | draw on one core only (default `2`) |
-| `cpuclock=<MHz>` | the CPU clock while the game runs (default 1500 / 1800; `0` leaves it alone) |
+| `cpuclock=<MHz>` | the CPU clock while the game runs (default 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus; `0` leaves it alone) |
 | `rotate=0` | the picture unturned, for an SDL that turns the panel itself |
 
 README_MIYOO.md lists the renderer's other keys; `#` starts a comment.

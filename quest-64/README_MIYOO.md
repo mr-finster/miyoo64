@@ -27,8 +27,9 @@ has save states. **There is no game data in it.** It reads the game's data from 
 1. Unzip `Quest64-miyoo.zip` onto the SD card's root, letting it merge with the folders there.
 2. Put your ROM in `App/Quest64/` as `rom.z64`, or in `Roms/N64/` under any name. It must be **Quest 64
    (USA)**, SHA-1 `91b96e938c6d91699057fad91d726ee5a23ce33a` (the .z64 byte order), 16 MB. Any byte order works.
-3. Start **Quest 64**. The first start finds and checks the ROM and keeps a copy in
-   `App/Quest64/data/q64.z64`, once, with a bar on the screen.
+3. Start **Quest 64**. The first start finds and checks the ROM, once, with a bar on the screen. A `rom.z64` in
+   `App/Quest64/` is used where it is, so leave it there. A ROM from anywhere else is copied to
+   `App/Quest64/data/q64.z64`.
 
 | OS | Where it shows up | From the zip |
 |---|---|---|

@@ -24,8 +24,8 @@ Known issues: [README.md](README.md#known-issues).
   quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or 50 s with no button, writes the auto save first
   (`HM64_SLEEPSAVE=0` turns it off).
-- **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE and EXIT GAME, in a built-in 8x8
-  font. Volume and brightness are left to the OS.
+- **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE, CONTROLS and EXIT GAME, in a
+  built-in 8x8 font. Volume and brightness are left to the OS.
 - **Saves:** the diary (the game's own save) goes to `data/hm64.sram`, the battery save of the cartridge. Save states
   are separate and only load in the build that made them.
 - **First start:** screens while it looks for the ROM and builds the data, in the menu's font. They are full screen on
@@ -36,9 +36,9 @@ Known issues: [README.md](README.md#known-issues).
 
 1. Unzip `HarvestMoon64-miyoo.zip` onto the SD card's root, letting it merge with the folders there.
 2. Put your ROM in `App/HarvestMoon64/` as `rom.z64`, or in `Roms/N64/` under any name. It must be **Harvest Moon 64
-   (USA)**, SHA-1 `90631460f1876a14849df0541d534012b410a34c` (the .z64 byte order), 16 MB. Any byte order works
-   (`.z64`, `.v64`, `.n64`; `.rom`, `.bin`, `.u64` and `.usa` too). The game also looks anywhere on the card down to
-   two folders deep. Other versions are refused with a message that says which one you have.
+   (USA)**, SHA-1 `90631460f1876a14849df0541d534012b410a34c` (the .z64 byte order), 16 MB. Any byte order works (`.z64`,
+   `.v64`, `.n64`; `.rom`, `.bin` and `.u64` too). The game also looks anywhere on the card down to two folders deep.
+   Other versions are refused with a message that says which one you have.
 3. Start **Harvest Moon 64**. The first start checks the ROM and builds the game data into
    `App/HarvestMoon64/data/hm64-pack.bin` (16 MB), once. Keep the ROM on the card: an update can need it again.
 
@@ -66,7 +66,7 @@ Diary saves from an N64 emulator do not load here (the port keeps the save in th
 
 | Miyoo | N64 | In the game |
 |---|---|---|
-| D-pad | Stick | walk (run is the stick's full tilt) |
+| D-pad | Stick | run (the D-pad is the stick's full tilt, so there is no slow walk) |
 | A | A | talk, pick up, throw, check, confirm |
 | B | B | use the tool, cancel |
 | X | Z | show the held item's name |
@@ -91,7 +91,7 @@ In `App/HarvestMoon64/data/debug.cfg`, one `HM64_NAME=value` per line (or in `la
 | `HM64_THREADS` | 2 | `1` draws on one core only |
 | `HM64_FLIPFILL` | 1 | `0` keeps the 2x picture with a border on a Mini v4 / Flip |
 | `HM64_SLEEPSAVE` | 1 | `0`: no auto save at a POWER press or when idle; `HM64_SLEEPSAVE_IDLE=<s>` sets the idle time (`0` no idle save) |
-| `HM64_PANEL` | 1 | `0`: the steps go by the CPU's clock and a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each stays up for three (an even 20) and the buttons are read just before the step |
+| `HM64_PANEL` | 1 | `0`: the steps go by the CPU's clock and a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each step takes three refreshes (an even 20 steps a second), its in-between pictures get their own refreshes, and the buttons are read just before the step |
 | `HM64_SMOOTH` | 1 | `0`: one picture a step, as on the N64; `2` or `3`: always that many |
 | `HM64_HZ` | 20 | the game's steps a second |
 | `HM64_WATCHDOG` | 5 | seconds without a frame before the stall report in `console.log`; `0` off. MENU then quits a stuck game |

@@ -39,7 +39,7 @@ Download `HarvestMoon64-miyoo.zip` from https://miyoo-n64.pages.dev, and install
 
 ## Known issues
 
-- Textures are drawn sharp: the N64 smooths them (bilinear filtering), so the picture is crisper than on a TV.
+- The picture is a little sharper than on a TV: the N64's video filter is not copied.
 - Diary saves from N64 emulators don't load (the port keeps the battery save in the Mini's byte order).
 - Only played on the original Mini so far. The Mini Plus, Mini v4 and Mini Flip, and Onion's Ports list, MinUI,
   Allium and spruce still need a first run.

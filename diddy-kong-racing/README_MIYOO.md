@@ -4,25 +4,24 @@ A port of Diddy Kong Racing to the Miyoo Mini family (Mini, Mini Plus, Mini v4, 
 a software renderer, save states and an in-game menu. **There is no game data in it.** It copies
 what it needs from your own US 1.1 ROM the first time you run it.
 
-**Status:** plays on a Mini Plus with Onion (2026-10-09: races hold 30 fps with 8-11 ms of every
-frame to spare, on one core). Since then the renderer also uses the Mini's second core (see "The
-second core" below): built and checked frame for frame under qemu, not yet on the device. The
-platform code is MK64's Miyoo port (`../mario-kart-64`), carried over to DKR's copy of
-the same files.
+**Status:** version 1.1.10; what changed in each version is in the [changelog](../CHANGELOG.md). It
+plays on a Mini Plus with Onion: races hold 30 fps. The platform code is MK64's Miyoo port
+(`../mario-kart-64`), carried over to DKR's copy of the same files.
 
 ## How it works on the Mini
 
-- **Screen:** the game draws at 320x240, the N64's own width, and each frame is doubled to fill the 640x480 panel. On a bigger panel
-  (752x560 on the Mini v4) the 640x480 picture sits in the middle with black borders.
+- **Screen:** the game draws at 320x240, the N64's own width, and each frame is doubled to fill the
+  640x480 panel. On a bigger panel (752x560 on the Mini v4 and the Flip) the picture is scaled up to
+  fill the screen; `DKR_FLIPFILL=0` in `launch.sh` shows it at 640x480 with black borders.
 - **Power:** when the OS shuts the game down (the power button, or any
   kill), the game saves the auto save and quits, and the next start asks RESUME GAME or NEW GAME,
   the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or 50 s with no button, writes the auto save first, so RESUME
   GAME brings you back even if the Mini then powers itself off while asleep (`DKR_SLEEPSAVE=0` in
   launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)).
-- **Menu:** the same menu as the other Miyoo ports (GoldenEye's `miyoo_menu.c`): RESUME, SAVE
-  STATE, LOAD STATE, EXIT GAME, in a built-in 8x8 font at 640x480. Volume and brightness are
-  left to the OS. Notices like SAVED SLOT 1 show in the top-left corner for two seconds.
+- **Menu:** the same menu as the other Miyoo ports (GoldenEye's `miyoo_menu.c`): RESUME, SAVE STATE,
+  LOAD STATE, CONTROLS, EXIT GAME, in a built-in 8x8 font at 640x480. Volume and brightness are left
+  to the OS. Notices like SAVED SLOT 1 show in the top-left corner for two seconds.
 - **Camera:** R2 is the camera button (C-Up), SELECT switches the map and the speedometer (C-Right), L2 the course arrows (C-Down).
 - **Two cores:** the Mini has two Cortex-A7s. The game runs on the first,
   and the second draws half of every big 3D triangle (its odd rows) and of the sky while the first
@@ -34,8 +33,8 @@ the same files.
 1. Unzip `DiddyKongRacing-miyoo.zip` onto the SD card's root (let it merge with the folders there).
 2. Put your ROM in `Roms/N64/`. It must be **Diddy Kong Racing (USA) (Rev 1)**, SHA-1
    `6d96743d46f8c0cd0edb0ec5600b003c89b93755`, 12,582,912 bytes, as `.z64`, `.v64` or `.n64`
-   (`.rom`, `.bin`, `.u64`, `.usa` and `.u1` also work), with any file name. US 1.0, PAL and
-   Japanese carts are refused, and the screen says which one you have. The game also takes
+   (`.rom`, `.bin` and `.u64` also work), with any file name. US 1.0, PAL and Japanese carts are
+   refused, and the screen says which one you have. The game also takes
    `App/DiddyKongRacing/rom.z64` (looked at first), and looks anywhere on the card down to two
    folders deep.
 3. Start **Diddy Kong Racing**. The first start copies the game data out of the ROM
@@ -72,7 +71,8 @@ or the game is listed twice.
 The first Ports entry (also 2026-10-12) sat in `Roms/PORTS/Shortcuts/_N64/`: delete that folder too.
 
 **Updating:** unzip the new zip over the old one. Game saves carry over. Save states only load in
-the build that made them: an old auto save is removed on start, and old slots are refused.
+the build that made them: an auto save from another version is not loaded and is kept as
+`state_quick.sav.rejected`, and old slots are refused.
 
 The zip comes from `miyoo/tools/miyoo_pack.py` (shared by all the ports, from the shared Miyoo kit) with this port's `miyoo/game.json`. Given `--rom`, it checks the dump and puts it in as
 `App/DiddyKongRacing/rom.z64`, the zip a ROM-builder page hands back.
@@ -172,9 +172,8 @@ Unzip `DiddyKongRacing-miyoo-PERSONAL.zip` onto the card's root. It contains you
 
 - `port/sdl/miyoo_video.c/.h`: the 320x240 surface, and the 2x scale to the 32 bpp panel, turned
   180 degrees (NEON for the game's frames, alpha forced opaque).
-- `port/sdl/miyoo_menu.c`, `miyoo_font.h`: the menu, the resume prompt and the notices, ported
-  from GoldenEye's (by way of MK64's) so every Miyoo port has the same menu. `handheld_menu.c` is
-  not used by the Miyoo build.
+- `port/sdl/miyoo_menu.c`, `miyoo_font.h`: the menu, the resume prompt and the notices, ported from
+  GoldenEye's (by way of MK64's) so every Miyoo port has the same menu.
 - `port/sdl/miyoo_worker.c/.h`: the second core (the shared Miyoo kit, the same file in every
   port): one worker thread on core 1, the game thread on core 0, a handoff that spins briefly
   before sleeping.
@@ -213,12 +212,12 @@ waiting for it. `threads=1` (or `DKR_THREADS=1`) prints `mt off` and draws exact
 
 ## Speed
 
-- **The CPU clock.** The game runs the CPU at 1500 MHz on the Mini and 1800 MHz on the Mini Plus
-  (the stock clock is 1200 MHz; Onion's own ceilings for its heaviest cores are 1600 and 1900), by
-  the same PLL sequence as Onion's `cpuclock`, and puts the clock and governor back when it quits
-  (also after a crash). `console.log` says `clock: 1200 -> 1500 MHz (model 283; ...)`. `cpuclock=`
-  in the settings file picks another clock, `cpuclock=0` leaves it alone. A game killed outright
-  (not quit) leaves the clock up until the OS sets it again.
+- **The CPU clock.** The game runs the CPU at 1500 MHz on the Mini and the Mini Flip, and 1800 MHz
+  on the Mini Plus (the stock clock is 1200 MHz; Onion's own ceilings for its heaviest cores are
+  1600 and 1900), by the same PLL sequence as Onion's `cpuclock`, and puts the clock and governor
+  back when it quits (also after a crash). `console.log` says `clock: 1200 -> 1500 MHz (model 283;
+  ...)`. `cpuclock=` in the settings file picks another clock, `cpuclock=0` leaves it alone. A game
+  killed outright (not quit) leaves the clock up until the OS sets it again.
 - **Frame rate.** The game paces itself by the 60 Hz fields that pass, as on the console: when its
   frames take under 16.7 ms for 20 frames in a row it runs at 60 fps by itself, and a slower frame
   is held to 30 fps. On the Mini the default (since 1014b) holds every frame to 30 fps, light scenes
@@ -226,7 +225,7 @@ waiting for it. `threads=1` (or `DKR_THREADS=1`) prints `mt off` and draws exact
   `DKR_FPS=60`) drops the hold: every frame shows as soon as it is drawn and the game advances by the
   time that passed (a 20 ms frame alternates one and two fields, ~50 fps); nothing is blended.
   `fps:` in `console.log` says which.
-- **Both cores** draw the 3D (see "The second core" below).
+- **Both cores** draw the 3D (see "The second core" above).
 
 ## If it freezes
 

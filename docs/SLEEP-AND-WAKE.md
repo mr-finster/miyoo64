@@ -18,7 +18,8 @@ A short press of POWER in Onion runs its sleep (keymon):
 3. On wake it runs `cpuclock <saved clock>`, writes the saved governor back, turns the screen on and sends
    SIGCONT to everything it stopped.
 
-The games run their CPU faster than the stock 1.2 GHz: 1500 MHz on the Mini and 1800 MHz on the Mini Plus. To do
+The games run their CPU faster than the stock 1.2 GHz: 1500 MHz on the Mini and the Mini Flip, and 1800 MHz on
+the Mini Plus. To do
 that they set the governor to `userspace`, write `scaling_setspeed` and program the CPU's PLL directly,
 in the same way as Onion's `cpuclock`. Onion's restore did not bring that back. On a Mini the game came back
 from sleep with `scaling_setspeed` at 400000 and the PLL at 400 MHz, still under `userspace`, so nothing
@@ -60,7 +61,7 @@ could unpin the game's threads from their cores.
 ## Switches
 
 Set them in the game's `launch.sh` (`<GAME>` is the game's prefix: MK64, DKR, OOT, GE, FZX, SF64, PM64,
-SSB64, SM64, PD):
+SSB64, SM64, PD, MM, HM64, BK, PW64, TNT, DRM, D64, MP3, MM64, SNAP, Q64, WR64, K64, YS):
 
 | Variable | Effect |
 |---|---|
@@ -129,7 +130,9 @@ the card, is not used and the previous state stays. The log says which:
     sleepsave: state_quick.sav.tmp was cut off by a power-off and is not whole (its CRC-32 does not match): not used, the previous file is kept
 
 Each save also logs `sleepsave: sealed state_quick.sav.tmp (N bytes, crc ..., N ms)`. The module's canonical copy
-is `kit-sleepsave/miyoo_sleepsave.c`; `kit-sleepsave/sync.sh` copies it into the fifteen games.
+is `kit-sleepsave/miyoo_sleepsave.c`; `kit-sleepsave/sync.sh` copies it into the fifteen games of 1.4.9.
+Dr. Mario 64 has the same file. The eight games new in 1.7.0 have their own copy, which makes no idle save before the
+first button of a session.
 
 The games' own save files (EEPROM, SRAM, flash) were already written at the moment the game saves, to a `.tmp`,
 synced and renamed; Harvest Moon 64 and Majora's Mask now also sync the renamed file and its folder, as the other

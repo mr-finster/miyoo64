@@ -346,6 +346,14 @@ static u8 *hh_card_check(const char *path, const char **why, const char **say, c
         fclose(f);
         return NULL;
     }
+#if defined(WR64)
+    if (hdr[0x3E] == 'E' && hdr[0x3F] != 0) { /* the cart's revision byte: 1 is the later USA version */
+        *why = "the USA 1.1 dump, not 1.0";
+        *say = "It is the USA 1.1 version (this needs 1.0).";
+        fclose(f);
+        return NULL;
+    }
+#endif
     if (hdr[0x3E] != 'E') { /* the cart's country code: E USA, P Europe, J Japan */
 #if defined(MP3)
         printf("[card] %s: a Mario Party 3 ROM, but not the USA one this port is built for (country code '%c')\n",

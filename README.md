@@ -23,9 +23,9 @@
 
 ## About
 
-Native ports of twenty-four N64 games to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip). No emulation: each game's C code, rebuilt by its decompilation community (for Dr. Mario 64, Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64 and Yoshi's Story, recompiled from your own ROM by N64Recomp), runs on the Mini's ARM CPU and is drawn by a software renderer that uses both of its cores. Every game has save states (9 slots and an auto save), the same in-game menu (MENU: resume, save, load, controls, exit), and picks up where you left off after a power-off.
+Native ports of twenty-four N64 games to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip). No emulation: each game's C code, rebuilt by its decompilation community (for Dr. Mario 64, Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64 and Yoshi's Story, recompiled from your own ROM by N64Recomp), runs on the Mini's ARM CPU and is drawn by a software renderer that uses both of its cores. Every game has save states (9 slots and an auto save), the same in-game menu (MENU: resume, save, load, controls, exit; a few games add an item of their own), and picks up where you left off after a power-off.
 
-Miyoo64 is made together with other people who port N64 games to the Mini. mr-finster started it and made the [website](https://miyoo-n64.pages.dev), and works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project. [cacuracaptors](https://github.com/cacuracaptors) (Kooky), who made the first Mario Kart 64 for the Mini and their own Ocarina of Time port ([oot-miyoomini](https://github.com/cacuracaptors/oot-miyoomini)), brought Ocarina of Time's 30 fps, its modern controls and the two-core drawing ideas the other games now share. SunnyBoon brought the European versions of Paper Mario and Star Fox 64 (Lylat Wars) and many fixes, and ksielick the fix for the sound's crackle in every game. See [Contributors](#contributors); pull requests are welcome.
+Miyoo64 is made together with other people who port N64 games to the Mini. mr-finster started it and made the [website](https://miyoo-n64.pages.dev), and works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project. [cacuracaptors](https://github.com/cacuracaptors) (Kooky), who made the first Mario Kart 64 for the Mini and their own Ocarina of Time port ([oot-miyoomini](https://github.com/cacuracaptors/oot-miyoomini)), brought Ocarina of Time's 30 fps, its modern controls and the two-core drawing ideas the other games now share. SunnyBoon brought all six European versions and many fixes, and ksielick the fix for the sound's crackle in every game. See [Contributors](#contributors); pull requests are welcome.
 
 Downloads: the [latest release](https://github.com/mr-finster/miyoo64/releases/latest), or https://miyoo-n64.pages.dev. What changed in each release: [Changelog](CHANGELOG.md).
 
@@ -45,12 +45,12 @@ European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong R
 | Paper Mario | ✅ Playable | Fills the screen; battle swirls, title cards and Tidal Wave drawn; a European (PAL) version too |
 | Super Smash Bros. | ✅ Playable | Hit flashes, shields and costume colours as on the N64 |
 | Super Mario 64 | ✅ Playable | Metal Mario, coloured fog and the castle window fixed, both cores drawing; a European (PAL) version too |
-| Majora's Mask | 🧪 Beta (1.0.20) | New: the whole game, compared scene by scene against the N64; 30 fps and modern controls from cacuracaptors; known issues in its [README](majoras-mask/README.md#known-issues) |
-| Harvest Moon 64 | ✅ Playable (1.0.7) | New: the whole game, the diary saves and the farm's days as on the N64; known issues in its [README](harvest-moon-64/README.md#known-issues) |
-| Banjo-Kazooie | 🧪 Beta (1.0.7) | New: the whole game, the intro compared scene by scene against the N64; known issues in its [README](banjo-kazooie/README.md#known-issues) |
-| Pilotwings 64 | 🧪 Beta (1.0.4) | New: hang glider, rocket belt, gyrocopter and the bonus games, the title music and flight sounds checked against the N64 |
-| The New Tetris | 🧪 Beta (1.0.3) | New: every single-player mode, vs CPU, the Wonders and their 3D scenes, the music |
-| Dr. Mario 64 | 🧪 Beta (1.0.2) | New: every single-player mode, Vs. Computer and the 4-player game; made by static recompilation of your ROM, no decompilation |
+| Majora's Mask | 🧪 Beta (1.0.20) | The whole game, compared scene by scene against the N64; optional 30 fps and modern controls (MENU > OPTIONS) from cacuracaptors; known issues in its [README](majoras-mask/README.md#known-issues) |
+| Harvest Moon 64 | ✅ Playable (1.0.7) | The whole game, the diary saves and the farm's days as on the N64; known issues in its [README](harvest-moon-64/README.md#known-issues) |
+| Banjo-Kazooie | 🧪 Beta (1.0.7) | The whole game, the intro compared scene by scene against the N64; known issues in its [README](banjo-kazooie/README.md#known-issues) |
+| Pilotwings 64 | 🧪 Beta (1.0.4) | Hang glider, rocket belt, gyrocopter and the bonus games, the title music and flight sounds checked against the N64 |
+| The New Tetris | 🧪 Beta (1.0.3) | Every single-player mode, vs CPU, the Wonders and their 3D scenes, the music |
+| Dr. Mario 64 | 🧪 Beta (1.0.2) | Every single-player mode, Vs. Computer and the 4-player game; made by static recompilation of your ROM, no decompilation |
 | Doom 64 | 🧪 Beta (1.0.0) | New: all 32 maps, the ending and the cast, compared against the N64; passwords, Controller Pak saves, and your options remembered; known issues in its [README](doom-64/README.md#known-issues) |
 | Mario Party 3 | 🧪 Beta (1.0.0) | New: the boards, Story Mode and the minigames, you against the computer players; static recompilation, no decompilation; known issues in its [README](mario-party-3/README.md#known-issues) |
 | Mega Man 64 | 🧪 Beta (1.0.0) | New: 93 of its 151 areas compared against the N64, the special weapons, the game's own saves; static recompilation, no decompilation; known issues in its [README](mega-man-64/README.md#known-issues) |
@@ -62,7 +62,7 @@ European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong R
 
 Every game has 9 save-state slots plus an auto save, and picks up where you left off after a power-off, also when the Mini sleeps and then powers itself off ([Sleep and wake](docs/SLEEP-AND-WAKE.md)). Super Smash Bros. can take a save from an emulator or a flash cart ([how](super-smash-bros/README_MIYOO.md#bringing-a-save-from-an-emulator-or-a-flash-cart)).
 
-On the Mini v4 and Mini Flip (752x560 screens) every game fills the whole screen (`<GAME>_FLIPFILL=0` in the game's launch.sh brings back the 640x480 picture with a border). Not tested on a real Flip yet.
+On the Mini v4 and Mini Flip (752x560 screens) every game fills the whole screen (`<GAME>_FLIPFILL=0` in the game's launch.sh brings back the 640x480 picture with a border). We have not tested it on a real Flip ourselves. Players have run Majora's Mask and Super Mario 64 on one.
 
 | Game | Folder | Built from |
 |---|---|---|
@@ -95,7 +95,7 @@ Each folder is one game and builds on its own.
 
 ## Install
 
-1. Download the game's zip from the [latest release](https://github.com/mr-finster/miyoo64/releases/latest) or https://miyoo-n64.pages.dev.
+1. Download the game's zip from the [latest release](https://github.com/mr-finster/miyoo64/releases/latest) or https://miyoo-n64.pages.dev, or `Miyoo64-all-miyoo.zip` for all twenty-four US games at once.
 2. Put your Miyoo's SD card in your computer.
 3. Unzip the download and copy the folders your OS needs to the root of the card, merging them with the folders already there (Onion: `App` and `Roms`; MinUI: `App`, `Emus` and `Roms`; Allium: `App` and `Apps`; stock and spruce: `App`). On Windows, drag them onto the card and choose to replace the files. On a Mac, don't drag folders in Finder (Replace deletes the whole folder on the card); unzip with Terminal instead: `unzip -o <zip> -d /Volumes/<card>`.
 4. Put your ROM in the game's folder as `App/<Game>/rom.z64`. Any .z64, .v64 or .n64 dump works, renamed to rom.z64. The table below has the version each game needs.
@@ -140,17 +140,30 @@ Each game checks the dump and refuses any other version (the screen says which o
 | Kirby 64 | `App/Kirby64/` | Kirby 64: The Crystal Shards (USA) | `6cea2d46b929a3bb347b060a77fccc83526fb855` |
 | Yoshi's Story | `App/YoshisStory/` | Yoshi's Story (USA) | `b13072fef6c6df48c07d8822c01e5bc59036f6da` |
 
+The European versions:
+
+| European version | ROM folder | Version | SHA-1 |
+|---|---|---|---|
+| Super Mario 64 | `App/SuperMario64PAL/` | Super Mario 64 (Europe) | `4ac5721683d0e0b6bbb561b58a71740845dceea9` |
+| Ocarina of Time (alpha) | `App/OcarinaOfTimePAL/` | Ocarina of Time (Europe), 1.0 | `328a1f1beba30ce5e178f031662019eb32c5f3b5` |
+| Diddy Kong Racing | `App/DiddyKongRacingPAL/` | Diddy Kong Racing (Europe), Rev 1 | `b7f628073237b3d211d40406aa0884ff8fdd70d5` |
+| Perfect Dark | `App/PerfectDarkPAL/` | Perfect Dark (Europe) | `a663d3f4eee0b198471132db92e9639a9edd1985` |
+| Paper Mario | `App/PaperMarioPAL/` | Paper Mario (Europe), the 64 MB or the 48 MB dump | `2111d39265a317414d359e35a7d971c4dfa5f9e1` or `1273275142b79f7443f55bd35679a19670adfe3a` |
+| Star Fox 64 (Lylat Wars) | `App/LylatWarsPAL/` | Lylat Wars (Europe), Rev 0 | `05b307b8804f992af1a1e2fbafbd588501fdf799` |
+
 The SHA-1 is of the big-endian `.z64` byte order; `.v64` and `.n64` dumps of the same ROM are
 converted. Besides `App/<Game>/rom.z64`, each game also looks in `Roms/N64/` and anywhere on the
-card down to two folders deep, under any file name. F-Zero X, Paper Mario and Perfect Dark read
-the ROM while they run, so keep it on the card for those three (Banjo-Kazooie reads its own copy, `data/banjo.z64`,
-or `App/BanjoKazooie/rom.z64` where it is).
+card down to two folders deep, under any file name. Leave the ROM on the
+card after the first start. F-Zero X and Paper Mario read it where it is while they run. Kirby 64, Mario Party 3,
+Mega Man 64, Quest 64, Wave Race 64, Yoshi's Story, Dr. Mario 64, Pilotwings 64, The New Tetris, Pokemon Snap,
+Banjo-Kazooie, GoldenEye 007 and Perfect Dark read `App/<Game>/rom.z64` where it is, or the copy they made in the
+game's `data/` folder if they found the ROM anywhere else, so keep that file.
 
 ## Controls
 
 | Button | Every game |
 |---|---|
-| <kbd>MENU</kbd> | Game menu: resume, save state, load state, controls, exit |
+| <kbd>MENU</kbd> | Game menu: resume, save state, load state, controls, exit. Ocarina of Time and Majora's Mask also have OPTIONS there, Wave Race 64 and Yoshi's Story have FRAME RATE, and the six European versions have LANGUAGE and RESET GAME |
 | <kbd>Up</kbd> / <kbd>Down</kbd> | Pick a menu entry |
 | <kbd>Left</kbd> / <kbd>Right</kbd> | Change the save slot |
 | <kbd>A</kbd> / <kbd>START</kbd> | Select |
@@ -191,21 +204,22 @@ buttons. MENU and the d-pad cannot be changed, so the menu is always reachable.
 
 ## How it's built
 
-Each game is its decompilation project's C code (for the seven without one, N64Recomp's C of your own ROM's code) compiled for the Mini's ARM CPU, with a port layer per game: a software renderer descended from the Super Mario 64 PC port's Fast3D (reworked to split each frame's drawing across both cores), audio through the Mini's SDL 1.2, and a shared kit for the panel, the game menu, save states and the CPU clock (which it puts back after the Mini sleeps: [Sleep and wake](docs/SLEEP-AND-WAKE.md)). On first start each game rebuilds its data from your ROM using recipes (numbers only, no game data) shipped in the zip.
+Each game is its decompilation project's C code (for the seven without one, N64Recomp's C of your own ROM's code) compiled for the Mini's ARM CPU, with a port layer per game: a software renderer descended from the Super Mario 64 PC port's Fast3D (reworked to split each frame's drawing across both cores), audio through the Mini's SDL 1.2, and a shared kit for the panel, the game menu, save states and the CPU clock (which it puts back after the Mini sleeps: [Sleep and wake](docs/SLEEP-AND-WAKE.md)). On first start nine of the games (Mario Kart 64, Ocarina of Time, GoldenEye 007, Star Fox 64, Paper Mario, Super Mario 64, Majora's Mask, Harvest Moon 64 and Pokemon Snap) rebuild their data from your ROM using recipes (numbers only, no game data) shipped in the zip. The others check the ROM and read their data from it, or from a file they make out of it.
 
 ## Build it yourself
 
-Every game builds in Docker, on the Miyoo Mini toolchain Onion and MinUI use (GCC 8.3, glibc 2.28
-and the device's SDL 1.2 in the sysroot, at `/opt/miyoomini-toolchain`). Most games' build images
-start from the Mario Kart 64 image, so build that one first:
+Every game builds on the Miyoo Mini toolchain Onion and MinUI use (GCC 8.3, glibc 2.28 and the device's SDL 1.2 in
+the sysroot, at `/opt/miyoomini-toolchain`). The Mario Kart 64 Docker image has it, and the images of six other games
+start from it, so build that one first:
 
 ```sh
 docker build --platform linux/amd64 -t mk64hh:build mario-kart-64/docker
 ```
 
-Each game's `dev.sh` then runs a command in that game's image. GoldenEye 007 also has its own
-Miyoo image (`goldeneye-007/docker/Dockerfile.miyoo`). Perfect Dark has no `dev.sh`: its `make`
-runs the toolchain directly, in the Mario Kart 64 image or wherever `/opt/miyoomini-toolchain` is.
+Nine games have a `dev.sh` that runs a command in Docker: Mario Kart 64, Diddy Kong Racing, Ocarina of Time,
+GoldenEye 007 (with its own Miyoo image, `goldeneye-007/docker/Dockerfile.miyoo`), F-Zero X, Star Fox 64, Paper Mario,
+Super Smash Bros. and Super Mario 64. Perfect Dark's `make` and the scripts in the other games' `tools/` run the
+toolchain directly, in the Mario Kart 64 image or wherever `/opt/miyoomini-toolchain` is.
 
 Mario Kart 64 and F-Zero X use the decompilations' tools as git submodules:
 
@@ -217,9 +231,11 @@ Most builds read your ROM: to extract what the decomp's build needs, to derive t
 game uses to rebuild its data on the Miyoo (numbers only), and for the release gates' leak scan,
 which refuses to package a zip if any file in it matches the ROM. Nothing read from the ROM is
 written into this repository (each folder's `.gitignore` is an allowlist) or the public zip.
-GoldenEye 007, Paper Mario, Super Mario 64, Majora's Mask, Harvest Moon 64, Banjo-Kazooie, Doom 64 and Pokemon Snap fetch their decompilation's code or data at build time,
-at a pinned commit; Perfect Dark fetches the PC port's asset metadata (names and IDs) the same way,
-and builds without the ROM.
+GoldenEye 007, Paper Mario, Super Mario 64, Majora's Mask, Harvest Moon 64, Banjo-Kazooie, Pilotwings 64, The New
+Tetris, Doom 64 and Pokemon Snap fetch their decompilation's code or data at build time, at a pinned commit, and the
+seven recompiled games fetch N64Recomp the same way. Perfect Dark fetches the PC port's asset metadata (names and IDs).
+Perfect Dark, Doom 64, Pilotwings 64 and The New Tetris build without the ROM (the last three need it for the leak
+scan).
 
 The steps for each game are in its README, under "Building the Miyoo zip":
 [Perfect Dark](perfect-dark/README.md#building-the-miyoo-zip),
@@ -269,7 +285,8 @@ are kept next to it.
   ([mk64-miyoomini](https://github.com/cacuracaptors/mk64-miyoomini)), then Ocarina of Time's 30 fps frame interpolation, its
   modern controls and the two-core water composite, from their own port
   [oot-miyoomini](https://github.com/cacuracaptors/oot-miyoomini) (MIT, notice kept in each file); the idea of the two
-  cores taking a frame's rows from both ends, now in Ocarina of Time, Majora's Mask, GoldenEye 007 and Perfect Dark
+  cores taking a frame's rows from both ends, in Ocarina of Time and Majora's Mask, and in GoldenEye 007 and Perfect
+  Dark until 1.7.0
   ([PRs #18, #20, #22](https://github.com/mr-finster/miyoo64/pulls?q=is%3Apr+author%3Acacuracaptors))
 - **SunnyBoon** ([SunnyBoon](https://github.com/SunnyBoon)): the European (PAL) versions of Paper Mario, Super
   Mario 64, Ocarina of Time, Diddy Kong Racing, Perfect Dark and Star Fox 64 (Lylat Wars), and many fixes, Lava Piranha's fight and the
@@ -312,6 +329,9 @@ Built on the work of the decompilation communities:
   Paper Mario port's handheld layer
 - Banjo-Kazooie: [banjo.decomp/banjo-kazooie](https://gitlab.com/banjo.decomp/banjo-kazooie) (CC0), on the
   GoldenEye 007 port's handheld layer
+- Pilotwings 64: [n64decomp/pw64](https://github.com/n64decomp/pw64) (MIT), on the Banjo-Kazooie port's handheld layer
+- The New Tetris: [chris-gilmore/tnt-splat](https://github.com/chris-gilmore/tnt-splat), with
+  [decompals/ultralib](https://github.com/decompals/ultralib), on the Banjo-Kazooie port's handheld layer
 - Dr. Mario 64: no decompilation; the player's ROM is statically recompiled by
   [N64Recomp](https://github.com/N64Recomp/N64Recomp) (Mr-Wiseguy and contributors, MIT), on the Pilotwings 64 port's
   handheld layer
@@ -322,8 +342,8 @@ Built on the work of the decompilation communities:
 - Pokemon Snap: [ethteck/pokemonsnap](https://github.com/ethteck/pokemonsnap), on the Pilotwings 64 port's handheld layer
 
 The renderers descend from the Super Mario 64 PC port's Fast3D, reworked for software rendering.
-Each folder keeps its upstream licence and notice files (`LICENSE`, `LICENSE.md`, `NOTICE.md`);
-its README's Credits section has the details.
+Where an upstream's files are in the folder, its licence and notice files are kept there (`LICENSE`, `LICENSE.md`,
+`LICENSE.N64Recomp`, `NOTICE.md`). Each README's Credits section has the details.
 
 ## Licence
 

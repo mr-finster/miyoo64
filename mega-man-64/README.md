@@ -28,8 +28,9 @@ Download `MegaMan64-miyoo.zip` from https://miyoo-n64.pages.dev, and install it 
 - .z64, .v64 or .n64, under any name: in `App/MegaMan64/` (as `rom.z64` it is used where it is), in `Roms/N64/`,
   or anywhere on the card down to two folders deep
 - Other dumps are refused; the screen says why.
-- The first start checks the ROM and keeps a copy in the N64's own byte order, `App/MegaMan64/data/mm64.z64`
-  (32 MB). The game reads its data from that copy while it runs.
+- The first start checks the ROM. A ROM that is not `App/MegaMan64/rom.z64` is copied, in the N64's own byte order, to
+  `App/MegaMan64/data/mm64.z64` (32 MB). The game reads its data from that copy, or from `rom.z64`, while it runs, so
+  keep that file on the card.
 
 ## Controls
 
@@ -53,8 +54,9 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 ## Known issues
 
 - Not played through: the shop, the story fights, and the ending.
-- A few blue specks on one block of ice under water, a thin line down a tree when the camera faces it squarely, and a few
-  dots in a dark hedge, which the N64 does not show or shows fewer of.
+- A few blue specks on one block of ice under water, a thin line down a tree when the camera faces it squarely, a few
+  dots in a dark hedge, a dotted line across a plaza's paving, and a wire fence with a coarser mesh, which the N64 does
+  not show or shows less of.
 - Only the USA ROM: the replaced libultra calls are a list of its addresses.
 
 ## More
@@ -64,8 +66,8 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 ## How it is made
 
 - `tools/mm64recomp/analyze.py`, `overlays.py`, `gen_syms.py`: our own analysis of the ROM. The boot code, the main
-  segment and its three code overlays; functions by recursive descent from the entry points along calls, branches and
-  jump tables, then a sweep of the gaps. The result is a symbols file for N64Recomp.
+  segment and its 44 code overlays; functions by recursive descent from the entry points along calls, branches and jump
+  tables, then a sweep of the gaps. The result is a symbols file for N64Recomp.
 - `tools/mm64recomp/mm64_us_hle.txt`: the libultra functions the runtime replaces with its own, by address, as we
   identified them.
 - `tools/mm64recomp/run_recomp.sh`: N64Recomp on that; the few functions it cannot translate (COP0, TLB) become stubs

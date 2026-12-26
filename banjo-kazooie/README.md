@@ -21,9 +21,9 @@ Download `BanjoKazooie-miyoo.zip` from https://miyoo-n64.pages.dev, and install 
 - .z64, .v64 or .n64, under any name: in `App/BanjoKazooie/` (as `rom.z64` it is used where it is), in `Roms/N64/`,
   or anywhere on the card down to two folders deep
 - The USA version 1.1 (Rev A), the European and the Japanese versions are refused; the screen says which one it found.
-- The first start checks the ROM and keeps a copy in the game's own byte order, `App/BanjoKazooie/data/banjo.z64`
-  (16 MB). The game reads its levels, models and sounds from that copy while it runs. After that the ROM you put on the
-  card is not read again.
+- The first start checks the ROM. A ROM that is not `App/BanjoKazooie/rom.z64` is copied, in the N64's own byte order,
+  to `App/BanjoKazooie/data/banjo.z64` (16 MB). The game reads its levels, models and sounds from that copy, or from
+  `rom.z64`, while it runs, so keep that file on the card.
 
 ## Controls
 
@@ -49,7 +49,7 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
   measured on a device). The other seasons and worlds are lighter.
 - The molehills' shadow (Bottles' hills in Spiral Mountain and the worlds) is drawn darker than on the N64.
 - Over the intro, the port's frame pacing drifts from the N64's by about 100 frames; scenes and music still match.
-- Not yet played on a real Mini with this build's renderer: speed numbers are from the emulator.
+- Not yet played on a real Mini with this build's renderer.
 
 ## More
 

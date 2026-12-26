@@ -30,6 +30,10 @@ Download `MarioKart64-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 
 In the menu, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out; the next start offers RESUME GAME or NEW GAME.
 
+## Known issues
+
+- Sherbet Land: Lakitu's ice block looks whiter on its lit side than on the N64.
+
 ## Settings
 
 Optional: a text file `App/MarioKart64/mk64_display.cfg`, one `key=value` per line. The ones a player might use:

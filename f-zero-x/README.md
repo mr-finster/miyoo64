@@ -40,7 +40,7 @@ F-Zero X's switches are environment variables: set them in `App/FZeroX/launch.sh
 |---|---|
 | `FZX_FILL=0` | the N64's picture with its black border |
 | `FZX_THREADS=1` | one core only (the same frames) |
-| `FZX_CPUCLOCK=<MHz>` | the CPU clock while the game runs (`0` leaves it alone) |
+| `FZX_CPUCLOCK=<MHz>` | the CPU clock while the game runs (default 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus; `0` leaves it alone) |
 | `FZX_PACE=cadence` | cadence frame pacing (an even 60/30 or a 52.5/50/48/45/40 cadence) instead of showing each frame as soon as it is drawn |
 | `FZX_ROTATE=0` | the picture unturned, for an SDL that turns the panel itself |
 

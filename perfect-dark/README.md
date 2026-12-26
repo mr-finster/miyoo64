@@ -6,11 +6,13 @@ A native port of Perfect Dark, built from [fgsfdsfgs/perfect_dark](https://githu
 
 Download `PerfectDark-miyoo.zip` from https://miyoo-n64.pages.dev, and install it as the [top-level README](../README.md#install) says.
 
+The European (PAL) version, by SunnyBoon, is its own download, `PerfectDarkPAL-miyoo.zip` (`App/PerfectDarkPAL/`), and needs Perfect Dark (Europe), SHA-1 `a663d3f4eee0b198471132db92e9639a9edd1985`. See [README_PAL_M0.1.md](README_PAL_M0.1.md) and [README_PAL_M7.md](README_PAL_M7.md).
+
 ## Your ROM
 
 - **Perfect Dark (USA), Rev 1 (version 1.1)**
 - SHA-1 `af8788ac4d1a57260eae9c53ffe851fcf2a3319b`
-- Any byte order (.z64, .v64 or .n64), under any file name, anywhere on the card down to two folders deep (the root, `Roms/`, `Roms/N64/`, ...), or as `App/PerfectDark/rom.z64`.
+- Any byte order (.z64, .v64 or .n64), under any file name, anywhere on the card down to two folders deep (the root, `Roms/`, `Roms/N64/`, ...), or as `App/PerfectDark/rom.z64` (there it must be in the .z64 byte order).
 - On the first start the game finds it, checks its SHA-1 and saves a .z64 copy as `App/PerfectDark/data/perfectdark.z64` (a `rom.z64` in the game's folder is used where it is, checked once). The screen shows the progress, and says why a dump is refused: the PAL or Japanese version, the USA 1.0 (Rev 0), damaged or modified, or no ROM found.
 - The game reads the ROM while it runs, so keep that copy (or the `rom.z64`) on the card. To look for your ROM again, put a file named `rebuild` in `App/PerfectDark/data/`.
 

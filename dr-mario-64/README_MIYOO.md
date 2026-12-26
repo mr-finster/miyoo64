@@ -27,8 +27,9 @@ has save states. **There is no game data in it.** It reads the game's data from 
 1. Unzip `DrMario64-miyoo.zip` onto the SD card's root, letting it merge with the folders there.
 2. Put your ROM in `App/DrMario64/` as `rom.z64`, or in `Roms/N64/` under any name. It must be **Dr. Mario 64
    (USA)**, SHA-1 `a130d3622ce40e0158db2da4247101f6e92206fc` (the .z64 byte order), 4 MB. Any byte order works.
-3. Start **Dr. Mario 64**. The first start finds and checks the ROM and keeps a copy in
-   `App/DrMario64/data/drm.z64`, once, with a bar on the screen.
+3. Start **Dr. Mario 64**. The first start finds and checks the ROM, once, with a bar on the screen. A `rom.z64` in
+   `App/DrMario64/` is used where it is, so leave it there. A ROM from anywhere else is copied to
+   `App/DrMario64/data/drm.z64`.
 
 | OS | Where it shows up | From the zip |
 |---|---|---|

@@ -25,10 +25,12 @@ has save states. **There is no game data in it.** It reads the game's data from 
 ## Install
 
 1. Unzip `WaveRace64-miyoo.zip` onto the SD card's root, letting it merge with the folders there.
-2. Put your ROM in `App/WaveRace64/` as `rom.z64`, or in `Roms/N64/` under any name. It must be
-   **Wave Race 64 (USA)**, SHA-1 `887ab588c2ecc64c52fb2065f06b0a1ee4af13dc` (the .z64 byte order), 8 MB. Any byte order works.
-3. Start **Wave Race 64**. The first start finds and checks the ROM and keeps a copy in
-   `App/WaveRace64/data/wr64.z64`, once, with a bar on the screen.
+2. Put your ROM in `App/WaveRace64/` as `rom.z64`, or in `Roms/N64/` under any name. It must be **Wave Race 64 (USA)**,
+   the first version (rev 0, not 1.1), SHA-1 `887ab588c2ecc64c52fb2065f06b0a1ee4af13dc` (the .z64 byte order), 8 MB. Any
+   byte order works.
+3. Start **Wave Race 64**. The first start finds and checks the ROM, once, with a bar on the screen. A `rom.z64` in
+   `App/WaveRace64/` is used where it is, so leave it there. A ROM from anywhere else is copied to
+   `App/WaveRace64/data/wr64.z64`.
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
@@ -37,9 +39,10 @@ has save states. **There is no game data in it.** It reads the game's data from 
 | MinUI, MyMinUI | the home screen | `Roms/Wave Race 64 (WR64)/`, `Emus/miyoomini/WR64.pak/` |
 | Allium | Apps | `Apps/Wave Race 64.pak/` |
 
-Everything the game writes stays in `App/WaveRace64/data/`: the ROM copy, the game's saves (`eeprom.bin`, `controller_pak.mpk`),
-the save states and the auto save, the button layout from MENU > CONTROLS (`controls.cfg`), `console.log` from the last
-session (its first line names the build, `SESSION wr64 Wave Race 64 1.0.0 version <commit> ...`) and `launch.log`.
+Everything the game writes stays in `App/WaveRace64/data/`: the ROM copy, the game's saves (`eeprom.bin`,
+`controller_pak.mpk`), the save states and the auto save, the button layout from MENU > CONTROLS (`controls.cfg`), the
+choice from MENU > FRAME RATE (`framerate.cfg`), `console.log` from the last session (its first line names the build,
+`SESSION wr64 Wave Race 64 1.0.0 version <commit> ...`) and `launch.log`.
 
 **Updating:** unzip the new zip over the old one. The game's saves carry over. Save states and the auto save belong to
 the build that made them.

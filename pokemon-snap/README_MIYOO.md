@@ -27,8 +27,9 @@ states. **There is no game data in it.** It reads everything from your own USA R
 1. Unzip `PokemonSnap-miyoo.zip` onto the SD card's root, letting it merge with the folders there.
 2. Put your ROM in `App/PokemonSnap/` as `rom.z64`, or in `Roms/N64/` under any name. It must be **Pokemon Snap
    (USA)**, SHA-1 `edc7c49cc568c045fe48be0d18011c30f393cbaf` (the .z64 byte order), 16 MB. Any byte order works.
-3. Start **Pokemon Snap**. The first start finds and checks the ROM and keeps a copy in
-   `App/PokemonSnap/data/snap.z64`, once, with a bar on the screen.
+3. Start **Pokemon Snap**. The first start finds and checks the ROM, once, with a bar on the screen. A `rom.z64` in
+   `App/PokemonSnap/` is used where it is, so leave it there. A ROM from anywhere else is copied to
+   `App/PokemonSnap/data/snap.z64`.
 
 | OS | Where it shows up | From the zip |
 |---|---|---|

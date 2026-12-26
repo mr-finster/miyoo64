@@ -28,8 +28,9 @@ Download `Quest64-miyoo.zip` from https://miyoo-n64.pages.dev, and install it as
 - .z64, .v64 or .n64, under any name: in `App/Quest64/` (as `rom.z64` it is used where it is), in `Roms/N64/`,
   or anywhere on the card down to two folders deep
 - Other dumps are refused; the screen says why.
-- The first start checks the ROM and keeps a copy in the N64's own byte order, `App/Quest64/data/q64.z64`
-  (16 MB). The game reads its data from that copy while it runs.
+- The first start checks the ROM. A ROM that is not `App/Quest64/rom.z64` is copied, in the N64's own byte order, to
+  `App/Quest64/data/q64.z64` (16 MB). The game reads its data from that copy, or from `rom.z64`, while it runs, so keep
+  that file on the card.
 
 ## Controls
 

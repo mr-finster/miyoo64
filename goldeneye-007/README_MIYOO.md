@@ -4,9 +4,9 @@ A port of GoldenEye 007 to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini
 software renderer, save states and an in-game menu. **There is no game data in it.** It builds what
 it needs from your own US ROM every time it starts.
 
-**Status:** plays well on a Mini Plus with Onion, started from Apps (2026-10-02). The one-zip release
-layout below (2026-10-09) still needs its first device run on Onion's Ports list, MinUI, Allium and
-spruce.
+**Status:** version 1.1.11, playable; what changed in each version is in the
+[changelog](../CHANGELOG.md). Tested on a Mini and a Mini Plus with Onion; please report anything odd on MinUI,
+Allium or spruce.
 
 ## How it works on the Mini
 
@@ -20,14 +20,13 @@ spruce.
 - **Sleep:** a POWER press to sleep, or 50 s with no button, writes the auto save first, so RESUME
   GAME brings you back even if the Mini then powers itself off while asleep (`GE_SLEEPSAVE=0` in
   launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)).
-- **Speed:** the Mini has two processor cores, and the second one shares the 3D drawing (the
-  picture is the same pixel for pixel either way). The game raises the CPU clock while it runs (1500 MHz on the Mini,
+- **Speed:** the Mini has two processor cores, and the second one shares the 3D drawing (the picture is the same
+  pixel for pixel either way). The game raises the CPU clock while it runs (1500 MHz on the Mini and the Mini Flip,
   1800 MHz on the Mini Plus, from the OS's 1200; below what Onion itself asks for its heaviest games) and puts it
-  back when it quits.
-  Frames are not held to the screen's refresh: a frame starts as soon as the last one is done, while the game's
-  own clock still follows real time. In the missions a frame may come at any screen refresh (up to 60 fps), and the
-  motion steps by the real time between frames so it stays even (`minstep=2` holds 30 a second, `fracstep=0` steps
-  whole refreshes).
+  back when it quits. Frames are not held to the screen's refresh: a frame starts as soon as the last one is done,
+  while the game's own clock still follows real time. In the missions a frame may come at any screen refresh (up to
+  60 fps), and the motion steps by the real time between frames so it stays even (`minstep=2` holds 30 a second,
+  `fracstep=0` steps whole refreshes).
 - **Menu:** RESUME, SAVE STATE, LOAD STATE (slots 1-9 and the auto save), CONTROLS (the button remap,
   kept in `data/controls.cfg`), EXIT GAME, in a built-in font. Volume and brightness are left to the OS. Notices like SAVED SLOT 1 show in the top-left
   corner for two seconds.
@@ -39,11 +38,12 @@ spruce.
    `abe01e4aeb033b6c0836819f549c791b26cfde83`, as `.z64`, `.v64` or `.n64`, with any file name.
    The game also takes `App/GoldenEye/rom.z64`, and looks anywhere on the card down to two
    folders deep.
-3. Start **GoldenEye 007**. The first start shows a progress screen while it checks the dump and keeps
-   a copy as `App/GoldenEye/data/goldeneye.z64` (after that the original dump can go; keep the copy).
-   A problem (no ROM found, the wrong dump, a full card) stays on the screen until you press a
-   button. It fills the screen on a Mini v4 or Mini Flip too. Later starts go straight to the game. To redo the first start, put an empty file named
-   `rebuild` in `App/GoldenEye/data/`.
+3. Start **GoldenEye 007**. The first start shows a progress screen while it checks the dump. A
+   `rom.z64` in `App/GoldenEye/` is used where it is, so leave it there. A dump from anywhere else
+   is copied to `App/GoldenEye/data/goldeneye.z64` (after that the original dump can go; keep the
+   copy). A problem (no ROM found, the wrong dump, a full card) stays on the screen until you press
+   a button. It fills the screen on a Mini v4 or Mini Flip too. Later starts go straight to the
+   game. To redo the first start, put an empty file named `rebuild` in `App/GoldenEye/data/`.
 
 The same zip works on every Miyoo OS. The game itself is in `App/GoldenEye/`, and every other entry
 only starts that folder, so they all share one copy and one save folder:
@@ -106,12 +106,12 @@ starts a comment). The name is the setting without its `GE_`, lowercase (`hud1to
 |---|---|---|
 | `rotate` | 1 | 0 draws the picture unturned, for an SDL that turns the panel itself (the MinUI launcher sets 0) |
 | `screen` | | `n64`: gameplay in the N64's view between black bands, as on the console (a little faster) |
-| `cpuclock` | 1500 / 1800 | the CPU clock in MHz while the game runs (Mini / Mini Plus; the OS's is 1200, Onion's heaviest cores ask up to 1600 / 1900); `0` leaves it alone |
+| `cpuclock` | 1500 / 1800 | the CPU clock in MHz while the game runs (Mini and Mini Flip / Mini Plus; the OS's is 1200, Onion's heaviest cores ask up to 1600 / 1900); `0` leaves it alone |
 | `uncap` | 1 | `0`: frames start at screen refreshes as on the N64 (slower: a frame that takes 2.2 refreshes waits for the third) |
 | `minstep` | 1 | in the missions a frame may follow the last one at the next screen refresh (up to 60 fps; with `fracstep=1` the motion stays even). `2`: frames held to 30 a second, as before 1014b |
 | `fracstep` | 1 | the motion (walking, turning, the camera, guns) steps by the real time since the last frame instead of whole screen refreshes, so frames that come 1.5 or 2.4 refreshes apart move evenly; the game's speed and its frame counters are the same. `0`: whole refreshes, as before 1014b |
 | `threads` | 2 | `1`: draw on one core only (the second core shares the 3D drawing; for comparing speed) |
-| `stealrows` | 4 | the two cores take the rows they share (a big triangle's, a batch's) from both ends until they meet, so the core that is ahead draws more (the picture is the same); `0`: the rows cut once at an estimate, as before 1.1.10. `ab` with `abframe=1`: off and on in turn, frame by frame, with an ABF line in the log giving each one's 3D time (for measuring) |
+| `pq` | 1 | the whole picture's 3D is kept as a list and both cores draw rows of it as they go (the picture is the same); `0`: the two cores share each batch of triangles as it comes |
 | `intres` | 100 | the 3D's size in percent under the full-size HUD (85 or lower: faster, softer) |
 | `outfreq` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's 22 kHz is resampled once, in the game; `32000`: as before 1.1.9 |
 
@@ -123,7 +123,7 @@ The renderer's own keys:
 | `hudcorner` | 1 | HUD in the corners (0: the N64's margins) |
 | `hudmsg1to1` | 1 | the top message box at 1:1, long lines wrapped (0: squeezed) |
 | `introtext` | 1 | mission intro captions stay put when the intro is skipped (0: they drop 8 rows) |
-| `halfsky` | 0 | 1: half-resolution sky (faster, softer; cracks the Dam's cliffs); 2: all but the Runway |
+| `halfsky` | 0 | 1: half-resolution sky (softer; cracks the Dam's cliffs); 2: all but the Runway. Either one also turns `pq` off |
 | `detailgrain` | 0 | 1: the ground detail texture where a level has one (~3 ms a frame) |
 | `pshade` | 1 | shading fixed to surfaces (0: the N64's, where baked shadows slide on big floors) |
 | `miplod` | 2 | wall and floor texture sharpness. 2: the N64's rule, half a level sharper; 1: the N64's; 3: sharpest (some shimmer); 0: the old pick (stripes crawl; a little faster) |

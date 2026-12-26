@@ -2,6 +2,8 @@
 
 A native port of Super Mario 64, built from the [n64decomp/sm64](https://github.com/n64decomp/sm64) decompilation by way of [sm64-port](https://github.com/sm64-port/sm64-port), with a software renderer that shares the 3D between the Mini's two cores. It runs on the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip).
 
+For the European version (English, French and German), see [README_PAL.md](README_PAL.md).
+
 **No game data is included**, here or in the zip. You need your own ROM.
 
 Download `SuperMario64-miyoo.zip` from https://miyoo-n64.pages.dev, and install it as the [top-level README](../README.md#install) says.
@@ -38,7 +40,7 @@ Optional: a text file `App/SuperMario64/data/sm64_display.cfg`, one `key=value` 
 | Setting | Effect |
 |---|---|
 | `threads=1` | draw on one core only (default `2`) |
-| `cpuclock=<MHz>` | the CPU clock while the game runs (default 1500 / 1800; `0` leaves it alone) |
+| `cpuclock=<MHz>` | the CPU clock while the game runs (default 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus; `0` leaves it alone) |
 
 The `SM64_*` environment variables in `launch.sh` override these (`SM64_ROTATE=0` draws the picture unturned); README_MIYOO.md lists them.
 

@@ -1,9 +1,10 @@
-# Paper Mario PAL 1.0.0 — release notes
+# Paper Mario PAL 1.0.0: release notes
 
-The release supports the European English, German, French and Spanish
-game and starts through Onion Apps or Ports. It uses `App/PaperMarioPAL/` and
-`App/PaperMarioPAL/data/`; future releases are intended to retain these paths.
-The user's own verified PAL ROM is required and is not distributed.
+The release supports the European English, German, French and Spanish game and
+starts through Onion's Apps or Ports, MinUI or Allium. It uses
+`App/PaperMarioPAL/` and `App/PaperMarioPAL/data/`; future releases are intended
+to retain these paths. The user's own verified PAL ROM is required and is not
+distributed.
 
 PAL development includes hardware-observed improvements to star pieces, texture
 sampling and caching, foliage edges, depth comparison, wall-fire combining and

@@ -4,43 +4,45 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), with a so
 states. **There is no game data in it.** The first time it runs, it builds what it needs from your own Star Fox 64 ROM (US,
 version 1.1).
 
-**Status:** built and checked under qemu (2026-10-11): first start, menu, save/load, SIGTERM and resume, one core = two cores frame for frame; not yet run on a Mini. The platform code is
-the shared Miyoo kit (the shared Miyoo kit, the same files as the Mario Kart 64, Diddy Kong Racing,
-Ocarina of Time and GoldenEye Miyoo ports).
+**Status:** version 1.1.9; what changed in each version is in the [changelog](../CHANGELOG.md). The platform
+code is the shared Miyoo kit (the same files as the Mario Kart 64, Diddy Kong Racing, Ocarina of Time and
+GoldenEye Miyoo ports).
 
 ## How it works on the Mini
 
 - **Screen:** the game draws the N64's own 320x240 picture (the HUD, the radio and the 3D exactly as the N64
-  lays them out), and each frame is doubled to fill the 640x480
-  panel. The N64 kept an 8-pixel border black (a TV's overscan hid it); here the scene is drawn into it too, so
-  the picture fills the whole panel at the right 4:3 shape (nothing is stretched: the game's view already covers
-  the full frame). `fill=0` in the settings file (or `SF64_FILL=0`) brings the border back. On a bigger panel
-  (752x560 on the Mini v4) the 640x480 picture sits in the middle.
-- **Frame rate:** the game's own, as on the N64: about 30 fps in play, lower in heavy moments if the Mini
-  can't keep up. Each frame is shown as soon as it is ready; nothing is blended or smoothed.
+  lays them out), and each frame is doubled to fill the 640x480 panel. The N64 kept an 8-pixel border black (a
+  TV's overscan hid it); here the scene is drawn into it too, so the picture fills the whole panel at the right
+  4:3 shape (nothing is stretched: the game's view already covers the full frame). `fill=0` in the settings file
+  (or `SF64_FILL=0`) brings the border back. On a bigger panel (752x560 on the Mini v4 and the Flip) the picture
+  is scaled up to fill the screen; `SF64_FLIPFILL=0` in `launch.sh` shows it at 640x480 with black borders.
+- **Frame rate:** the game's own, as on the N64: about 30 fps in play, lower in heavy moments if the Mini can't
+  keep up. Each picture that is ready in time stays up for two refreshes of the screen, an even 30 a second;
+  nothing is blended or interpolated.
 - **Power:** when the OS shuts the game down (the power button, or any kill), the
   game saves the auto save and quits, and the next start asks RESUME GAME or NEW GAME, the same as EXIT GAME
   in the menu.
 - **Sleep:** a POWER press to sleep, or 50 s with no button, writes the auto save first, so RESUME
   GAME brings you back even if the Mini then powers itself off while asleep (`SF64_SLEEPSAVE=0` in
   launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)).
-- **Menu:** the menu every Miyoo port shares: RESUME, SAVE STATE, LOAD STATE, EXIT GAME, in a built-in font.
-  Volume and brightness are the OS's. Notices like SAVED SLOT 1 show in the top-left corner for two seconds.
+- **Menu:** the menu every Miyoo port shares: RESUME, SAVE STATE, LOAD STATE, CONTROLS, EXIT GAME, in a built-in
+  font. Volume and brightness are the OS's. Notices like SAVED SLOT 1 show in the top-left corner for two
+  seconds.
 - **Buttons:** C-right (SELECT), C-up (L2) and L (R2, not used by the game) are plain buttons.
 - **Two cores:** the Mini has two Cortex-A7s. The game runs on the first, and the second
   draws every other row of each big 3D triangle while the first draws the rest. The picture is the same pixel
   for pixel either way; `threads=1` in the settings file goes back to one core.
-- **CPU clock:** 1500 MHz on the Mini and 1800 MHz on the Mini Plus while the game runs (the stock clock is
-  1200), put back when it quits. `cpuclock=` in the settings file changes it.
+- **CPU clock:** 1500 MHz on the Mini and the Mini Flip, and 1800 MHz on the Mini Plus, while the game runs (the
+  stock clock is 1200), put back when it quits. `cpuclock=` in the settings file changes it.
 
 ## Install
 
 1. Unzip `StarFox64-miyoo.zip` onto the SD card's root (let it merge with the folders there).
 2. Put your ROM in `Roms/N64/`. It must be **Star Fox 64 (USA) (Rev 1)**, SHA-1
-   `09f0d105f476b00efa5303a3ebc42e60a7753b7a`, 12,582,912 bytes, as `.z64`, `.v64` or `.n64` (`.rom`, `.bin`,
-   `.u64` and `.usa` also work), with any file name. Other versions and regions are refused, and the screen
-   says which one you have. The game also takes `App/StarFox64/rom.z64` (looked at first), and looks anywhere
-   on the card down to two folders deep.
+   `09f0d105f476b00efa5303a3ebc42e60a7753b7a`, 12,582,912 bytes, as `.z64`, `.v64` or `.n64` (`.rom`, `.bin` and
+   `.u64` also work), with any file name. Other versions and regions are refused, and the screen says which one
+   you have. The game also takes `App/StarFox64/rom.z64` (looked at first), and looks anywhere on the card down
+   to two folders deep.
 3. Start **Star Fox 64**. The first start builds the game data from the ROM (`App/StarFox64/data/sf64.rom`,
    about 12 MB) in a few seconds. Later starts skip that step. To redo it, put an empty file named `rebuild`
    in `App/StarFox64/data/`.
@@ -73,8 +75,9 @@ zip no longer has it (the game is in Apps and Ports), so delete those two folder
 or the game is listed twice.
 The first Ports entry (also 2026-10-12) sat in `Roms/PORTS/Shortcuts/_N64/`: delete that folder too.
 
-**Updating:** unzip the new zip over the old one. Your progress carries over. Save states only load in the
-build that made them: an old auto save is removed on start, and old slots are refused.
+**Updating:** unzip the new zip over the old one. Your progress carries over. Save states only load in the build
+that made them: an auto save from another version is not loaded and is kept as `state_quick.sav.rejected`, and
+old slots are refused.
 
 The zip comes from `miyoo/tools/miyoo_pack.py` (shared by all the ports, from the shared Miyoo kit) with this
 port's `miyoo/game.json`. Given `--rom`, it checks the dump and puts it in as `App/StarFox64/rom.z64`.
@@ -155,10 +158,9 @@ A PERSONAL zip contains your ROM (as `App/StarFox64/rom.z64`): keep it to yourse
 
 ## Where the code is
 
-- `port/src/port/sdl/miyoo_panel.c/.h`, `miyoo_menu.c`, `miyoo_font.h`, `miyoo_worker.c/.h`,
-  `miyoo_clock.c/.h`: the shared kit (the shared Miyoo kit, cd7e109): the panel (2x, turned 180 degrees,
-  centred), paths and SIGTERM; the menu; the second core; the CPU clock. The menu takes SF64's bilinear gate
-  default from `hh_game.h`.
+- `port/src/port/sdl/miyoo_panel.c/.h`, `miyoo_menu.c`, `miyoo_font.h`, `miyoo_worker.c/.h`, `miyoo_clock.c/.h`:
+  the shared Miyoo kit: the panel (2x, turned 180 degrees, centred), paths and SIGTERM; the menu; the second
+  core; the CPU clock. The menu takes SF64's bilinear gate default from `hh_game.h`.
 - `MIYOO` blocks in the existing files: `gfx_sdl12.c` (the 320x240 frame, gamma'd in 32 bits, to the panel;
   MENU; SIGTERM; the worker; LOADPIC), `gfx_soft.c` (the row split), `main.c` (the data folder and log, video
   before audio, the clock, the Bench), `controller_sdl.c` (buttons), `audio_sdl.c` (the granted rate),

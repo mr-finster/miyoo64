@@ -4,11 +4,9 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), with a so
 save states. **There is no game data in it.** The game reads your own US ROM while it runs, as the N64
 reads the cartridge.
 
-**Status:** built and checked under qemu (boot, menus, a Mute City GP race, the menu, save and load
-across processes, the power-off save and RESUME GAME, the first-start and no-ROM screens, the second
-core frame for frame); not yet run on a Miyoo. The platform code is the
-shared Miyoo kit (the shared Miyoo kit: the panel, the menu, the second core and the clock), as
-in the Mario Kart 64, Diddy Kong Racing, Ocarina of Time and GoldenEye Miyoo builds.
+**Status:** version 1.1.8; what changed in each version is in the [changelog](../CHANGELOG.md). The
+platform code is the shared Miyoo kit (the panel, the menu, the second core and the clock), as in
+the Mario Kart 64, Diddy Kong Racing, Ocarina of Time and GoldenEye Miyoo builds.
 
 ## How it works on the Mini
 
@@ -17,25 +15,26 @@ in the Mario Kart 64, Diddy Kong Racing, Ocarina of Time and GoldenEye Miyoo bui
   drawn out to the screen's edges (the scene's own pixels in the few extra rows at the top and bottom, nothing
   stretched), the race HUD stays pixel-sharp at the N64's size, moved out with the picture, and menu text is
   sharp where it fits. `FZX_FILL=0` in `launch.sh` brings back the bordered N64 picture. On a bigger panel
-  (752x560 on the Mini v4) the 640x480 picture sits in the middle with black borders.
+  (752x560 on the Mini v4 and the Flip) the picture is scaled up to fill the screen; `FZX_FLIPFILL=0` in
+  `launch.sh` shows it at 640x480 with black borders.
 - **Speed:** the game runs at its own 60 frames a second: every frame is shown as soon as it is
   drawn. A frame that isn't ready in time is skipped (the game itself never slows down or speeds
   up), with no smoothing, blending or frame pacing tricks.
 - **Two cores:** the game runs on the first core, and the second draws half of every 3D frame (the
   odd lines) while the first draws the even ones. The picture is the same pixel for pixel either
   way; `FZX_THREADS=1` in `launch.sh` goes back to one core.
-- **CPU clock:** 1500 MHz on the Mini and 1800 MHz on the Mini Plus while the game runs (the stock
-  clock is 1200), put back when it quits. `FZX_CPUCLOCK=<MHz>` in `launch.sh` picks another,
-  `FZX_CPUCLOCK=0` leaves the clock alone.
+- **CPU clock:** 1500 MHz on the Mini and the Mini Flip, and 1800 MHz on the Mini Plus, while the
+  game runs (the stock clock is 1200), put back when it quits. `FZX_CPUCLOCK=<MHz>` in `launch.sh`
+  picks another, `FZX_CPUCLOCK=0` leaves the clock alone.
 - **Power:** when the OS shuts the game down (the power button, or any
   kill), the game saves the auto save and quits, and the next start asks RESUME GAME or NEW GAME,
   the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or 50 s with no button, writes the auto save first, so RESUME
   GAME brings you back even if the Mini then powers itself off while asleep (`FZX_SLEEPSAVE=0` in
   launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)).
-- **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE, EXIT GAME, in a
-  built-in font. Volume and brightness are left to the OS. Notices like SAVED SLOT 1 show in the
-  top-left corner for two seconds.
+- **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE, CONTROLS, EXIT
+  GAME, in a built-in font. Volume and brightness are left to the OS. Notices like SAVED SLOT 1 show
+  in the top-left corner for two seconds.
 - **Camera:** SELECT or R2 changes the camera (C-right).
 
 ## Install
@@ -78,8 +77,9 @@ no longer has it (the game is in Apps and Ports), so delete those two folders wh
 the game is listed twice.
 The first Ports entry (also 2026-10-12) sat in `Roms/PORTS/Shortcuts/_N64/`: delete that folder too.
 
-**Updating:** unzip the new zip over the old one. Game saves carry over. Save states only load in the
-build that made them: an old auto save is removed on start, and old slots are refused.
+**Updating:** unzip the new zip over the old one. Game saves carry over. Save states only load in
+the build that made them: an auto save from another version is not loaded and is kept as
+`state_quick.sav.rejected`, and old slots are refused.
 
 **A zip with your ROM inside** (for your own card only): `PERSONAL=1 sh tools/build_miyoo.sh` (see
 Building) puts it in as `App/FZeroX/rom.z64`. Never share that zip.
@@ -118,8 +118,8 @@ a question or closes the menu (so does MENU).
   it). `FZX_MIYOO_MODE=<w>x<h>` forces the panel mode.
 - `FZX_PANEL_CHECK=1`: the first 30 presented frames are compared with a scalar reference (the log
   says how many pixels differ).
-- `FZX_WALLLOD=1`: the wall sampling made for a 240-column screen (off here, where each N64 pixel is a
-  pixel).
+- `FZX_WALLLOD=1`: the wall sampling made for a 240-column screen (off here, where each N64 pixel is
+  a pixel). `FZX_WALLLOD=ab` alternates the two every 5 s.
 - `FZX_SAVEREAPPLY=0`, `FZX_DECLICK=0`, `FZX_LOADSYNC=0`, `FZX_BOOTSYNC=0`, `FZX_LOADPIC=0` (each "as
   before" its round), and these, all on by default:
 
@@ -138,7 +138,6 @@ a question or closes the menu (so does MENU).
 | `FZX_FASTROWS=0` | the rows of the main textured triangles set up in the generic loop, as before (the same picture; on, a smaller NEON row loop) |
 | `FZX_SPANVEC=0` | the textured rows' per-span values stepped one by one, as before (the same picture; on, as two NEON vectors) |
 | `FZX_SOA=0` | the filtered pixels of the 3D (the track, the sky, the machines) one at a time, as before (the same picture; on, eight at a time in NEON) |
-| `FZX_WALLLOD=0` | the track's walls sampled once a pixel, as before (their stripes break up and crawl more than on the console in the distance); on, sampled where the console's own pixels fall in each pixel, and `FZX_WALLLOD=ab` alternates the two every 5 s |
 | `FZX_MIRRORCLAMP=0` | the machines' decals (mirrored and clamped 16-texel tiles) doubled with their mirrored copy: big decal-coloured panels, such as the Blue Falcon's yellow shoulders; on, clamped at the tile's edge as on the console (thin stripes) |
 | `FZX_STATICFADE=0` | the static fade (machine settings to the race) as an even fade; on, the picture is eaten away in random specks, as on the console |
 | `FZX_CCSHADEA=0` | the debris of an exploding machine all in the machine's colour; on, each shard whitened by its own alpha (pale and white shards), as on the console |
@@ -148,9 +147,9 @@ a question or closes the menu (so does MENU).
 ## Performance
 
 Not measured on a Miyoo yet. The estimate, from qemu:
-- The picture is 320x240, the clock is 1500 MHz on the Mini and 1800 MHz on
-  the Plus, and the second core takes the 3D's critical path to 0.65 of one core's (qemu, the thread
-  CPU time of a 20-second race stretch: each core's share, the slower one per batch summed).
+- The picture is 320x240, the clock is 1500 MHz on the Mini and the Mini Flip and 1800 MHz on the
+  Plus, and the second core takes the 3D's critical path to 0.65 of one core's (qemu, the thread CPU
+  time of a 20-second race stretch: each core's share, the slower one per batch summed).
 - That puts a race frame at about 12 ms (15 in the heaviest stretches) on the Mini and 10 (12.5) on the
   Plus, against the 16.7 ms that 60 fps needs: 60 on the Plus, 60 most of the time on the Mini with an
   occasional skipped frame in the busiest moments. The menus run at 60.
@@ -178,10 +177,10 @@ the scan, never shipped (except in the PERSONAL zip).
 
 ## Where the code is
 
-- `game/src/port/miyoo/`: the Miyoo kit (the shared Miyoo kit, the same files in every port, with
-  the console log for their messages): `miyoo_panel` (the panel, paths, SIGTERM, keys), `miyoo_menu`
-  (menu, resume prompt, notices), `miyoo_worker` (the second core), `miyoo_clock`; `hh_game.h` names
-  the game for them.
+- `game/src/port/miyoo/`: the shared Miyoo kit (the same files in every port, with the console log
+  for their messages): `miyoo_panel` (the panel, paths, SIGTERM, keys), `miyoo_menu` (menu, resume
+  prompt, notices), `miyoo_worker` (the second core), `miyoo_clock`; `hh_game.h` names the game for
+  them.
 - `MIYOO` blocks in the platform files:
   - `gfx_sdl12.c`: 320x240, the 32-bit frame to the panel, MENU (Escape), SIGTERM, no power calls; starts
     the worker and moves the present thread to core 1;

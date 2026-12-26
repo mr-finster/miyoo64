@@ -76,9 +76,9 @@ byte; no ROM data left in any texture, palette or font of the executable; a leak
 8 KB of decomp-built tables in the executable); no host paths or authoring metadata; and exactly the files
 `miyoo/game.json` lists (no ROM, no pack).
 
-The release zips are linked with `PIN_BASE=<the first release's link map and objects>` (`hh/Makefile.handheld`), so
-every game address stays where the first release had it and save states carry over from one release to the next.
-A build without it is the same code with another layout: its save states and the release zip's don't mix.
+A build linked with `PIN_BASE=<an earlier release's link map and objects>` (`hh/Makefile.handheld`) keeps every game
+address where that release had it and loads its save states. The release zips are built without it, so save states from
+an earlier version do not load.
 
 `tools/pack_miyoo_personal.sh <dir> <out.zip>` makes a card-ready zip WITH the data pack built from your ROM. Keep it
 to yourself.
@@ -87,7 +87,9 @@ to yourself.
 
 - [zeldaret/mm](https://github.com/zeldaret/mm): the decompilation. The game code is theirs.
 - The handheld layer (renderer, audio mixer, libultra on pthreads, input, the Miyoo kit) comes from this repository's
-  Ocarina of Time port, itself built with [z2442/oot-PSP](https://github.com/z2442/oot-PSP), and the renderer from
-  the Super Mario 64 PC port's Fast3D.
+  Ocarina of Time port, itself built with [z2442/oot-PSP](https://github.com/z2442/oot-PSP), and the renderer from the
+  Super Mario 64 PC port's Fast3D.
+- [cacuracaptors](https://github.com/cacuracaptors) (Kooky): 30 fps, the Modern controls, the light halos, the faster
+  sky and the two cores sharing a frame's rows.
 
 Majora's Mask is Nintendo's. This is an unofficial port, not connected to Nintendo or Miyoo.

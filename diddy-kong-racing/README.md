@@ -4,7 +4,7 @@ A native port of Diddy Kong Racing, built from the Diddy Kong Racing decompilati
 
 **No game data is included**, here or in the zip. You need your own ROM.
 
-For European PAL 1.1 (English, French and German), see the [PAL alpha instructions](README_PAL_V80.md). The US build and its installation below remain separate.
+For the European version, PAL 1.1 (English, French and German), see [README_PAL_V80.md](README_PAL_V80.md). It is a separate app, beside the US one described here.
 
 Download `DiddyKongRacing-miyoo.zip` from https://miyoo-n64.pages.dev, and install it as the [top-level README](../README.md#install) says.
 
@@ -40,7 +40,7 @@ Optional: a text file `App/DiddyKongRacing/data/dkr_display.cfg`, one `key=value
 |---|---|
 | `fps=60` | show every frame as soon as it is drawn (default `30`, the game's own hold) |
 | `threads=1` | draw on one core only (default `2`) |
-| `cpuclock=<MHz>` | the CPU clock while the game runs (default 1500 / 1800; `0` leaves it alone) |
+| `cpuclock=<MHz>` | the CPU clock while the game runs (default 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus; `0` leaves it alone) |
 | `rotate180=0` | the picture unturned, for an SDL that turns the panel itself |
 
 An empty file named `benchmark` in `App/DiddyKongRacing/data/` runs the built-in benchmark once at the next start. The `DKR_*` environment variables (README_MIYOO.md) override the file.

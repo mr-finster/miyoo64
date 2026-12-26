@@ -20,8 +20,9 @@ Download `Pilotwings64-miyoo.zip` from https://miyoo-n64.pages.dev, and install 
 - .z64, .v64 or .n64, under any name: in `App/Pilotwings64/` (as `rom.z64` it is used where it is), in `Roms/N64/`,
   or anywhere on the card down to two folders deep
 - The European and Japanese versions are refused; the screen says which one it found.
-- The first start checks the ROM and keeps a copy in the game's own byte order, `App/Pilotwings64/data/pw64.z64`
-  (8 MB). The game reads its levels, models and sounds from that copy while it runs.
+- The first start checks the ROM. A ROM that is not `App/Pilotwings64/rom.z64` is copied, in the N64's own byte order,
+  to `App/Pilotwings64/data/pw64.z64` (8 MB). The game reads its levels, models and sounds from that copy, or from
+  `rom.z64`, while it runs, so keep that file on the card.
 
 ## Controls
 
@@ -45,7 +46,7 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 - The rain curtains in Class B are fainter than on the N64.
 - In the Class B rocket belt test, thin dark streaks can show on a far snowy mountain.
 - The rocket belt pilot's shoes get a little of his shadow (on the N64 they stay lit).
-- Not yet played much on a real Mini with this build: speed numbers are from the emulator.
+- Not yet played much on a real Mini with this build.
 
 ## More
 

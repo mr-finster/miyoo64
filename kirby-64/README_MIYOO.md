@@ -27,8 +27,9 @@ has save states. **There is no game data in it.** It reads the game's data from 
 1. Unzip `Kirby64-miyoo.zip` onto the SD card's root, letting it merge with the folders there.
 2. Put your ROM in `App/Kirby64/` as `rom.z64`, or in `Roms/N64/` under any name. It must be
    **Kirby 64: The Crystal Shards (USA)**, SHA-1 `6cea2d46b929a3bb347b060a77fccc83526fb855` (the .z64 byte order), 32 MB. Any byte order works.
-3. Start **Kirby 64**. The first start finds and checks the ROM and keeps a copy in
-   `App/Kirby64/data/k64.z64`, once, with a bar on the screen.
+3. Start **Kirby 64**. The first start finds and checks the ROM, once, with a bar on the screen. A `rom.z64` in
+   `App/Kirby64/` is used where it is, so leave it there. A ROM from anywhere else is copied to
+   `App/Kirby64/data/k64.z64`.
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
@@ -57,6 +58,7 @@ In `App/Kirby64/data/debug.cfg`, one `K64_NAME=value` per line (or in `launch.sh
 |---|---|---|
 | `K64_FLIPFILL` | 1 | Mini v4 / Flip: `0` gives the 640x480 picture with a border |
 | `K64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's rate is resampled once, in the game |
+| `K64_PANEL` | 1 | `0` shows each picture as soon as it is ready, not at its own refresh of the panel |
 | `K64_CPUCLOCK` | | the CPU clock in MHz, instead of the model's default; `0` leaves it alone |
 
 ## Credits and licence

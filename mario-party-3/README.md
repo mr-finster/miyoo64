@@ -28,8 +28,9 @@ Download `MarioParty3-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 - .z64, .v64 or .n64, under any name: in `App/MarioParty3/` (as `rom.z64` it is used where it is), in `Roms/N64/`,
   or anywhere on the card down to two folders deep
 - Other dumps are refused; the screen says why.
-- The first start checks the ROM and keeps a copy in the N64's own byte order, `App/MarioParty3/data/mp3.z64`
-  (32 MB). The game reads its data from that copy while it runs.
+- The first start checks the ROM. A ROM that is not `App/MarioParty3/rom.z64` is copied, in the N64's own byte order, to
+  `App/MarioParty3/data/mp3.z64` (32 MB). The game reads its data from that copy, or from `rom.z64`, while it runs, so
+  keep that file on the card.
 
 ## Controls
 
@@ -52,8 +53,9 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 ## Known issues
 
 - The Mini is one controller, so the other players are the computer's.
-- Not checked: the Game Guy room, the results screens against the N64, and most of the minigames against the N64.
-- Boards scroll at 30 fps, as on the N64.
+- Not checked: the Game Guy room, the results screens against the N64, and 22 of the minigames against the N64.
+- The game moves at 30 fps on the boards, as on the N64. The party boards' scrolling is smoothed to an even step at
+  every refresh of the screen. Duel boards and zoom-ins stay at 30 fps.
 - Only the USA ROM: the replaced libultra calls are a list of its addresses.
 
 ## More

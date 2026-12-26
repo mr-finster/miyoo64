@@ -15,7 +15,7 @@ screen and the Flip at 1500 MHz, sound at 48 kHz, and the launchers for Onion (A
 and the stock OS. EXIT GAME shows SAVING... PLEASE WAIT while it writes. Test builds of each were played on a Miyoo Mini.
 Save states from the test builds do not load. The games' own saves do.
 
-- New: Wave Race 64 (USA ROM), 1.0.0, a beta (`WaveRace64-miyoo.zip`, `App/WaveRace64`). Static recompilation of the
+- New: Wave Race 64 (USA ROM, the first version, rev 0), 1.0.0, a beta (`WaveRace64-miyoo.zip`, `App/WaveRace64`). Static recompilation of the
   player's ROM with [N64Recomp](https://github.com/N64Recomp/N64Recomp). All eight courses were compared against an exact
   N64 renderer. Races draw up to 30 pictures a second where the N64 draws 20, at the game's own speed.
 - New: Kirby 64 (USA ROM), 1.0.0, a beta (`Kirby64-miyoo.zip`, `App/Kirby64`). Static recompilation too. The opening and
@@ -67,7 +67,7 @@ The older games:
   off, which no button gave before. R2 is still the camera.
 - Every game: the app icon fits Onion's menu, where some were cut off at the sides.
 - Banjo-Kazooie 1.0.7, Dr. Mario 64 1.0.2, The New Tetris 1.0.3 and Pilotwings 64 1.0.4: the same picture takes less work
-  to draw, and each picture stays up for an even number of the screen's refreshes, so movement is smoother at the same
+  to draw, and each picture stays up for the same number of the screen's refreshes, so movement is smoother at the same
   frame rate. Banjo-Kazooie and Pilotwings 64 also share the drawing between the two cores as they go, about a fifth less
   time a picture in busy scenes.
 - Banjo-Kazooie 1.0.7: walls close to the camera are cut as on the N64, and the picture reaches the bottom edge.

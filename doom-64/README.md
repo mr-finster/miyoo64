@@ -45,6 +45,8 @@ N64's two C buttons together are L2 + B. On the password screen, L2 deletes a ch
 
 - Brightness starts at 100 (the N64's 0 is very dark on the Mini's panel), and Display > Default puts it back to 100.
 - The Options (brightness, volumes, stick, messages) are remembered in `options.sav`; the N64 forgets them.
+- Movement in play is drawn at up to 60 pictures a second (the N64 draws 30), and at an even 30 where a scene is too
+  heavy for that. The game's own speed is the same 30 steps a second.
 - No edge smoothing: the N64 blends the 3D's outlines, the Mini draws them sharp.
 
 ## Known issues

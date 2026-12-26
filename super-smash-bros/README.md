@@ -38,7 +38,7 @@ Optional: a text file `App/SuperSmashBros/data/bench.cfg`, one `key=value` per l
 | Setting | Effect |
 |---|---|
 | `threads=1` | draw on one core only |
-| `cpuclock=<MHz>` | the CPU clock while the game runs (default 1500 / 1800; `0` leaves it alone) |
+| `cpuclock=<MHz>` | the CPU clock while the game runs (default 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus; `0` leaves it alone) |
 | `SSB64_FILLBORDER=0` | (in `launch.sh`) the N64's black border around the picture |
 | `SSB64_ROTATE=0` | (in `launch.sh`) the picture unturned, for an SDL that turns the panel itself |
 

@@ -10,7 +10,8 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 - **Screen:** the game draws its 320x240 N64 picture and the Mini scales it to the panel, nearest-neighbour. On a Mini
   v4 or Mini Flip it fills the panel's full height.
-- **Speed:** the game runs at the N64's pace; the boards at 30 fps, as on the N64.
+- **Speed:** the game runs at the N64's pace. The boards run at 30 fps, as on the N64, and the party boards' scrolling
+  moves an even step at every refresh of the screen (duel boards and zoom-ins at 30 fps).
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
   quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or a while with no button, writes the auto save first. A sleep save cut off by a
@@ -26,8 +27,9 @@ has save states. **There is no game data in it.** It reads the game's data from 
 1. Unzip `MarioParty3-miyoo.zip` onto the SD card's root, letting it merge with the folders there.
 2. Put your ROM in `App/MarioParty3/` as `rom.z64`, or in `Roms/N64/` under any name. It must be **Mario Party 3
    (USA)**, SHA-1 `6beb80ff822b96bcf85dcdb512e8b2b7969d8259` (the .z64 byte order), 32 MB. Any byte order works.
-3. Start **Mario Party 3**. The first start finds and checks the ROM and keeps a copy in
-   `App/MarioParty3/data/mp3.z64`, once, with a bar on the screen.
+3. Start **Mario Party 3**. The first start finds and checks the ROM, once, with a bar on the screen. A `rom.z64` in
+   `App/MarioParty3/` is used where it is, so leave it there. A ROM from anywhere else is copied to
+   `App/MarioParty3/data/mp3.z64`.
 
 | OS | Where it shows up | From the zip |
 |---|---|---|

@@ -23,8 +23,9 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), built on 
 1. Unzip `Pilotwings64-miyoo.zip` onto the SD card's root, letting it merge with the folders there.
 2. Put your ROM in `App/Pilotwings64/` as `rom.z64`, or in `Roms/N64/` under any name. It must be **Pilotwings 64
    (USA)**, SHA-1 `ec771aedf54ee1b214c25404fb4ec51cfd43191a` (the .z64 byte order), 8 MB. Any byte order works.
-3. Start **Pilotwings 64**. The first start finds and checks the ROM and keeps a copy in
-   `App/Pilotwings64/data/pw64.z64`, once, with a bar on the screen.
+3. Start **Pilotwings 64**. The first start finds and checks the ROM, once, with a bar on the screen. A `rom.z64` in
+   `App/Pilotwings64/` is used where it is, so leave it there. A ROM from anywhere else is copied to
+   `App/Pilotwings64/data/pw64.z64`.
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
