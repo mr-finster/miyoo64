@@ -4,7 +4,7 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), made by s
 with [N64Recomp](https://github.com/N64Recomp/N64Recomp). It uses a software renderer and has save states. **There is no
 game data in it.** It reads the game's data from your own USA ROM.
 
-**Status:** version 0.0.5, a beta. Known issues: [README.md](README.md#known-issues).
+**Status:** version 0.0.6, a beta. Known issues: [README.md](README.md#known-issues).
 
 ## How it plays
 
