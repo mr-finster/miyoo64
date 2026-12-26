@@ -8828,15 +8828,16 @@ static void fill_edge_strip(void) {
     if (!sFillEdge || gfx_pc_frame_w() != 440 || (sNatW != 240 && sNatW != 320) || !sNatFB) return;
     const int w = sNatW, h = sNatH;
     int k = 0;
-    for (; k <= 4; k++) { /* fully black columns at the right edge */
+    const int lit_max = w == 320 ? 8 : 0; /* the crosshair at the edge lights a few rows of the strip */
+    for (; k <= 4; k++) { /* black columns at the right edge */
         const int x = w - 1 - k;
-        int y = 0;
-        for (; y < h; y++) if ((sNatFB[y * w + x] & 0x00F8F8F8u) != 0) break;
-        if (y < h) break;
+        int lit = 0;
+        for (int y = 0; y < h && lit <= lit_max; y++) lit += (sNatFB[y * w + x] & 0x00F8F8F8u) != 0;
+        if (lit > lit_max) break;
     }
     if (k < 1 || k > 4) return;
     if (w == 320) { /* the Mini: the strip (4 columns) mirrors the picture beside it, so the text stays as sharp */
-        for (int y = 0; y < h; y++) { uint32_t *e = &sNatFB[y * w + w - k]; for (int x = 0; x < k; x++) e[x] = e[-1 - x]; }
+        for (int y = 0; y < h; y++) { uint32_t *e = &sNatFB[y * w + w - k]; for (int x = 0; x < k; x++) if (!(e[x] & 0x00F8F8F8u)) e[x] = e[-1 - x]; }
         return;
     }
     const int sw = w - k; /* source width: the columns with the picture */
