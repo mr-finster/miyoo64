@@ -2250,7 +2250,8 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
     /* Plain texture x shade (the combiner branch chain's last case): see SPAN_LOOP_CM. */
     const bool cm_mod = rgb_tex && rgb_in && !rgb_decal && !texlerp2 && !texlerp && !texadd && !texfog && !rgb_texa;
     const bool tl2_mod = rgb_tex && rgb_in && !rgb_decal && texlerp2 && !texfog && !rgb_texa;
-    const bool tex_only = rgb_tex && !rgb_in && !rgb_texa, decal = rgb_tex && rgb_in && rgb_decal && !rgb_texa;
+    const bool tex_only = rgb_tex && !rgb_in && !rgb_texa, decal = rgb_tex && rgb_in && rgb_decal && !texlerp2 && !rgb_texa;
+    const bool decal_sh = rgb_decal && texlerp2; /* the decal over l2b, then x shade (gfx_update_tex_lerp) */
     const bool shade_a = !rgb_tex && a_tex && sUseAlpha;
     const bool tlerp = rgb_tex && rgb_in && !rgb_decal && !texlerp2 && texlerp && !texfog && !rgb_texa;
     if (gfx_soft_hotspan < 0) { const char *e = getenv("FZX_HOTSPAN"); gfx_soft_hotspan = !(e && e[0] == '0'); }
@@ -2470,6 +2471,8 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
                     if (CM)             { fr=div255(tr*sr); fg=div255(tg*sg); fb=div255(tb*sb); }       \
                     else if (!rgb_tex)  { fr=sr; fg=sg; fb=sb; }                                        \
                     else if (!rgb_in)   { fr=tr; fg=tg; fb=tb; }                                        \
+                    else if (decal_sh)  { fr=div255(div255(tr*ta + l2br*(255-ta))*sr); fg=div255(div255(tg*ta + l2bg*(255-ta))*sg); \
+                                          fb=div255(div255(tb*ta + l2bb*(255-ta))*sb); }                \
                     else if (rgb_decal) { fr=div255(tr*ta + sr*(255-ta)); fg=div255(tg*ta + sg*(255-ta)); \
                                           fb=div255(tb*ta + sb*(255-ta)); }                             \
                     else if (texfog)    { fr=tr+div255s((tfr-tr)*sr); fg=tg+div255s((tfg-tg)*sg); fb=tb+div255s((tfb-tb)*sb); } \

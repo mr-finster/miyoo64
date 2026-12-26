@@ -2368,6 +2368,18 @@ static void gfx_update_tex_lerp(uint32_t cc_id, bool cc2, bool tri) {
             gfx_cc_const_rgb(a, (cc_id & CC_FLAG_RGB_A_ONE) != 0, ka) && gfx_cc_const_rgb(b, false, kb)) {
             on2 = true;
         }
+        /* (TEXEL0 - X) * TEXEL0_ALPHA + X then COMBINED * SHADE: a machine's painted panels, lit. The decal alone
+         * left the texture's part unlit (a locked machine's stripes at full brightness on SELECT MACHINE); with X in
+         * both colours here the backend does the decal over X, then the shade. FZX_DECALSHADE=0: as before. */
+        static int decal_shade = -1;
+        if (decal_shade < 0) { const char *e = getenv("FZX_DECALSHADE"); decal_shade = !(e && e[0] == '0'); }
+        if (decal_shade && !on2 && cc2 && tri && c2[0] == G_CCMUX_COMBINED && c2[1] >= 8 && c2[2] == G_CCMUX_SHADE && c2[3] == 7 &&
+            a == CC_TEXEL0 && c == CC_TEXEL0A && b == d && (b == CC_PRIM || b == CC_ENV) &&
+            !(cc_id & (CC_FLAG_RGB_A_ONE | CC_FLAG_RGB_D_ONE)) && !(tri_state.use_fog && !tri_state.post_fog) &&
+            gfx_cc_const_rgb(b, false, kb)) {
+            memcpy(ka, kb, 3);
+            on2 = true;
+        }
         if (on2 != rendering_state.tex_lerp2 ||
             (on2 && (memcmp(ka, rendering_state.lerp2_a, 3) != 0 || memcmp(kb, rendering_state.lerp2_b, 3) != 0))) {
             gfx_flush();
@@ -3744,7 +3756,7 @@ static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id
             break;
         default:
             if (tri_state.tex_lerp2) {
-                out->color = cv->color; // SHADE; the backend lerps the two body colours by the texel
+                out->color = cv->color; // SHADE; the backend lerps the two body colours by the texel (or decals over one)
             } else {
                 gfx_eval_vertex_color(cc_id, &cv->color, lod, &out->color);
             }
