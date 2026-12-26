@@ -922,7 +922,14 @@ static int sMipFar SAVESTATE_EXCLUDE = 99;
 static inline void mip_lod_init(void) {
     if (sMipLod < 0) {
         const char *e = getenv(HH_ENV("MIPLOD")), *f = getenv(HH_ENV("MIPFAR"));
-        sMipLod = e && e[0] >= '0' && e[0] <= '3' ? e[0] - '0' : 2;
+#if defined(DRM)
+        /* Dr. Mario 64: the N64's rule for every draw. The old pick took the title logo's edges from a smaller
+         * level each time the logo pulses to its small size, so the letters turned rough and smooth again. */
+        const int def = 1;
+#else
+        const int def = 2;
+#endif
+        sMipLod = e && e[0] >= '0' && e[0] <= '3' ? e[0] - '0' : def;
         sMipFar = f && f[0] >= '1' && f[0] <= '9' ? f[0] - '0' : 99;
     }
 }
