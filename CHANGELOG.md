@@ -83,7 +83,8 @@ The older games:
 - Super Mario 64 1.1.10, Diddy Kong Racing 1.1.10 and Mario Kart 64 1.1.11: even pictures too. In Super Mario 64 and
   Mario Kart 64 the buttons are read just before the frame they steer.
 - Ocarina of Time 1.1.15 and Majora's Mask 1.0.20: a long load no longer holds the game at 20 fps after a room change.
-- Harvest Moon 64 1.0.7: even pictures too, 20 a second as on the N64, and letters and window edges keep every row of
+- Harvest Moon 64 1.0.7: walking, the camera and the title's scroll move at up to 60 pictures a second. The game's own
+  speed is the N64's 20 steps a second, as before. Even pictures too, and letters and window edges keep every row of
   pixels.
 - Star Fox 64 1.1.9: the Arwing's nose and wings stay whole close to the camera, as on the N64.
 - F-Zero X 1.1.8: the 3D takes about a third less work to draw in a race, and Super Smash Bros. 1.1.11 about a fifth less

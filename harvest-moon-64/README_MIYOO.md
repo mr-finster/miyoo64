@@ -17,6 +17,9 @@ Known issues: [README.md](README.md#known-issues).
 - **Speed:** the game runs 20 steps a second everywhere. That is the N64 game's speed on the farm, measured against an
   N64 emulator (the in-game clock moves 10 game seconds a step, so an hour takes 18 seconds). In the emulator some
   light scenes (the inside of the house, the title) ran faster; that has not been checked on a real N64.
+- **Smooth movement:** the N64 drew one picture a step, 20 a second. Here each step is drawn up to three times, with
+  everything that moved a third, two thirds and then all of its way there, so walking, the camera and the title's scroll
+  move at up to 60 pictures a second. Where three pictures take too long it draws two, or one as before.
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
   quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or 50 s with no button, writes the auto save first
@@ -89,6 +92,7 @@ In `App/HarvestMoon64/data/debug.cfg`, one `HM64_NAME=value` per line (or in `la
 | `HM64_FLIPFILL` | 1 | `0` keeps the 2x picture with a border on a Mini v4 / Flip |
 | `HM64_SLEEPSAVE` | 1 | `0`: no auto save at a POWER press or when idle; `HM64_SLEEPSAVE_IDLE=<s>` sets the idle time (`0` no idle save) |
 | `HM64_PANEL` | 1 | `0`: the steps go by the CPU's clock and a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each stays up for three (an even 20) and the buttons are read just before the step |
+| `HM64_SMOOTH` | 1 | `0`: one picture a step, as on the N64; `2` or `3`: always that many |
 | `HM64_HZ` | 20 | the game's steps a second |
 | `HM64_WATCHDOG` | 5 | seconds without a frame before the stall report in `console.log`; `0` off. MENU then quits a stuck game |
 | `HM64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's 32 kHz is resampled once, in the game; `32000`: as before 1.0.5 |

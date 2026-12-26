@@ -67,6 +67,16 @@ int port_video_lead(uint32_t step_us) {
     return 1;
 }
 
+int port_video_led(void) { return sLeadT != 0; } /* this step's picture has a refresh of its own */
+/* the step's in-between pictures (hh_gfx.c): the first has the step's refresh, the others the ones after it */
+static void between_slot(void) {
+    extern int hh_smooth_i, hh_smooth_n;
+    static uint64_t sFirst;
+    if (hh_smooth_i == 1) { sFirst = sLeadSlot; return; }
+    sLeadT = 0; /* (sLead is about the first alone) */
+    sLeadSlot = sFirst ? sFirst + (uint64_t) ((hh_smooth_n == 2 ? 2 : hh_smooth_i - 1) * sLeadP) : 0;
+}
+
 /* SDL_TRIPLEBUF pans /dev/fb0 across three pages; a crash must put the console back on page 0 */
 static void fb_unpan(void) {
     int fd = open("/dev/fb0", O_RDWR);
@@ -328,6 +338,7 @@ void port_video_present(void) {
         return;
     }
     port_loop_stage = PORT_STAGE_FLIP; /* waiting for the present thread to take the last frame */
+    between_slot();
     lead_ready();
     SDL_mutexP(sPresLock);
     while (sPresPending) SDL_CondWait(sPresCond, sPresLock);
