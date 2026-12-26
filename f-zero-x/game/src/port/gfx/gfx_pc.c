@@ -917,7 +917,7 @@ static float hud_unit(void) { return (float) gfx_current_dimensions.height / (2.
 /* A placed element: full (leave it squeezed), or the layout x it grows around (cx) and where that
  * lands (ox), in layout units (output px / RATIO_X), so a placement made while the 3D target (80%)
  * is bound lands the same on the native one (SM64 IMG_0132-0134). */
-struct HudPlace { int full; float cx, ox, s, cy; }; /* s: x scale in units of hud_unit() (1 = 1:1; the squeeze when a kept element is moved), target-independent; cy: the y it keeps its size around */
+struct HudPlace { int full; float cx, ox, s, cy; int named; }; /* s: x scale in units of hud_unit() (1 = 1:1; the squeeze when a kept element is moved), target-independent; cy: the y it keeps its size around */
 struct HudBox { float x0, x1, y0, y1; struct HudPlace p; };
 static struct HudBox sHudGroup[40] SAVESTATE_EXCLUDE; /* this pass's named elements (PORT_HUD_GROUP) */
 static int sHudGroupN SAVESTATE_EXCLUDE;
@@ -947,7 +947,7 @@ static void hud_group_add(uint32_t xs, uint32_t ys) {
     const float cx = 0.5f * (g->x0 + g->x1);
     g->p.full = (ys >> 23) & 1; /* PORT_HUD_KEEP_Y1: the element keeps the squeeze */
     if (!g->p.full && (g->x1 - g->x0) * hud_unit() > (float) gfx_current_dimensions.width) g->p.full = 1;
-    g->p.cx = cx;
+    g->p.cx = cx; g->p.named = 1;
     g->p.cy = 0.5f * (g->y0 + g->y1);
     g->p.s = g->p.full ? RATIO_X / hud_unit() : 1.0f;
     float ox = lay2out_x(cx);
@@ -964,7 +964,7 @@ static void hud_group_add(uint32_t xs, uint32_t ys) {
  * glyph-by-glyph text can be widened in place and overlap its neighbours. */
 static struct HudPlace hud_fit_place(float x0, float x1, float y0, float y1) {
     const float cx = 0.5f * (x0 + x1), cy = 0.5f * (y0 + y1);
-    struct HudPlace p = { 1, 0.0f, 0.0f, 1.0f, 0.0f };
+    struct HudPlace p = { 1, 0.0f, 0.0f, 1.0f, 0.0f, 0 };
     int i;
     for (i = 0; i < sHudGroupN; i++) { /* inside a named element: laid out with it */
         const struct HudBox *g = &sHudGroup[i];
@@ -4839,7 +4839,7 @@ static void gfx_dp_set_scissor(uint32_t mode, uint32_t ulx, uint32_t uly, uint32
         /* a scissor around a named element (the pause menu's opening wipe) goes where the element
          * is laid out at 1:1 */
         const struct HudPlace p = hud_fit_place(ulx / 4.0f, lrx / 4.0f, uly / 4.0f, lry / 4.0f);
-        if (!p.full && p.s == 1.0f) {
+        if (p.named && lrx - ulx < 280 << 2 && !p.full && p.s == 1.0f) { /* not the race's own scissor: it cut the speed */
             x = hud_fit_x(ulx / 4.0f, &p); width = hud_fit_x(lrx / 4.0f, &p) - x;
             y = hud_fit_y(uly / 4.0f, &p); height = hud_fit_y(lry / 4.0f, &p) - y;
         }
