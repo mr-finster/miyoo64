@@ -108,7 +108,7 @@ The older games:
   quarter less time a picture at GoldenEye's Dam and a sixth less in Perfect Dark's Chicago, with the same pixels.
 - F-Zero X 1.1.8: the machines you haven't unlocked are dimmed evenly on the select screen, as on the N64. Some had bright
   stripes and fins.
-- F-Zero X 1.1.8: the speed counter in a race is no longer cut off at the bottom.
+- F-Zero X 1.1.8: the speed counter and the top row in a race are no longer cut off at the edge.
 - GoldenEye 1.1.11: the folder menus reach the right edge of the screen, where a thin black strip stood.
 - Banjo-Kazooie, Dr. Mario 64, GoldenEye, Pilotwings 64, Super Mario 64 and The New Tetris: a resume no longer shows a
   picture of the fresh start first.
