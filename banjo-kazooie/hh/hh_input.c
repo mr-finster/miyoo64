@@ -84,7 +84,7 @@ const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_A, MB_A, 0, 0, "JUMP" },
     { MR_B, MB_B, 0, 0, "ATTACK" },
     { MR_Z, MB_L1, 0, 0, "CROUCH, Z MOVES" },
-    { MR_R, MB_R1, 0, 0, "CAMERA BEHIND" },
+    { MR_R, MB_R1, 0, 0, "CAMERA BEHIND, TURN" },
     { MR_CUP, MB_X, 0, 0, "FIRST PERSON, EGGS" },
     { MR_CDOWN, MB_Y, 0, 0, "ZOOM, EGGS BACK" },
     { MR_CLEFT, MB_L2, 0, 0, "CAMERA LEFT" },

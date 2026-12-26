@@ -20,7 +20,7 @@ Download `MarioKart64-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 | D-pad | Steer |
 | A | Accelerate |
 | B | Brake, reverse |
-| R1 or X | Hop, power slide |
+| R1 or X | Hop, power slide; DATA on the main menu |
 | L1 or Y | Use item |
 | L2 | Music volume (three steps); OPTION on the main menu |
 | R2 | Change the HUD |

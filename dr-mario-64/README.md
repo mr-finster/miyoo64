@@ -42,7 +42,7 @@ Download `DrMario64-miyoo.zip` from https://miyoo-n64.pages.dev, and install it 
 | A | A | Rotate, OK |
 | B | B | Rotate the other way, back |
 | X / Y / R2 | C-up / C-down / C-right | Landing guide on and off |
-| L1 / R1 | L / R | Marathon: bring the next viruses up at once. Against the computer, L1 held + A or B on the character select: a stronger computer |
+| L1 / R1 | L / R | Marathon: bring the next viruses up at once. Against the computer, L1 held + A or B on the character select: a stronger computer. Ranking: turn the pages |
 | L2 | Z | Story, on HARD: S-HARD on and off. Held with L, R and left at a game's end: the game's password |
 | START | START | Pause |
 | MENU | | Game menu: resume, save state, load state, controls, exit |

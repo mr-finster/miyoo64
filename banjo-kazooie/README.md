@@ -34,7 +34,7 @@ Download `BanjoKazooie-miyoo.zip` from https://miyoo-n64.pages.dev, and install 
 | A | A | Jump |
 | B | B | Attack |
 | L1 | Z | Crouch; with A or B the Z moves (Beak Barge, Beak Buster, Flap Flip ...) |
-| R1 | R | Camera behind Banjo |
+| R1 | R | Camera behind Banjo; flying and swimming: turn tighter |
 | X | C-up | First person (with Z: eggs forward) |
 | Y | C-down | Camera zoom (with Z: eggs backward) |
 | L2 / R2 | C-left / C-right | Turn the camera (with Z: Talon Trot, Wonderwing) |

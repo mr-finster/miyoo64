@@ -31,10 +31,10 @@ Download `Pilotwings64-miyoo.zip` from https://miyoo-n64.pages.dev, and install 
 | SELECT (hold) | | The stick at half tilt, for gentle moves |
 | A | A | Thrust, OK |
 | B | B | Less thrust (rocket belt: the weak jet; skydiving: opens the parachute; Birdman: brake), back |
-| L1 | Z | Photo (hang glider, Birdman), missiles (gyrocopter), air brake (rocket belt) |
+| L1 | Z | Photo (hang glider, Birdman), missiles (gyrocopter), air brake (rocket belt); on the map, held with the D-pad: turn and tilt it |
 | R1 | R | Change the view |
 | X / Y | C-up / C-down | Camera up and down; zoom on the map |
-| L2 / R2 | C-left / C-right | Camera left and right |
+| L2 / R2 | C-left / C-right | Camera left and right; page through the photos |
 | START | START | Pause |
 | MENU | | Game menu: resume, save state, load state, controls, exit |
 

@@ -32,9 +32,9 @@ Download `PokemonSnap-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 | A | A | Shoot; throw Pokemon food |
 | B | B | Throw a pester ball; back |
 | X | Z | Aim (the camera): hold it and press A to shoot; the game's Options can make it a switch. With pictures: compare with the one Oak has, or show the full picture |
-| R1 | R | Dash engine |
+| R1 | R | Dash engine (once Oak has given it to you) |
 | L1 | C-up | Look ahead |
-| Y | C-down | Poke Flute |
+| Y | C-down | Poke Flute (once Oak has given it to you) |
 | L2 / R2 | C-left / C-right | Look left / right |
 | START | START | Pause |
 | MENU | | Game menu: resume, save state, load state, controls (each button with what it does here), exit |
