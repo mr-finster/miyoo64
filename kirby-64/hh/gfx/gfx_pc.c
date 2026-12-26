@@ -1256,6 +1256,33 @@ static inline bool gfx_is_static_memory(const void *p) {
     return (c >= _ftext && c < _fbss) || (c >= __assets_start && c < __assets_end);
 }
 
+#if defined(HH_XRAM)
+/* What the N64 reads past its RAM: zeros. A texture image there is read from here (gfx_image_at): Kirby 64 ends its
+ * lists of images with 0x99999999, and an animation that runs one past its last image sets that as the texture -- the
+ * console draws zeros, this program crashed in the Whispy Woods fight. */
+static const uint8_t gfx_nomem[1024] = { 0 };
+static inline bool gfx_is_nomem(const uint8_t *p) { return p >= gfx_nomem && p < gfx_nomem + sizeof(gfx_nomem); }
+static inline bool gfx_in_ram(const uint8_t *p) {
+    const uint32_t a = (uint32_t) (uintptr_t) p;
+    return a - HH_RDRAM < HH_RDRAM_SIZE || a - 0xA0000000u < HH_RDRAM_SIZE;
+}
+/* the bytes from p (gfx_in_ram) to the end of the RAM */
+static inline uint32_t gfx_ram_left(const uint8_t *p) {
+    return HH_RDRAM_SIZE - ((uint32_t) (uintptr_t) p & (HH_RDRAM_SIZE - 1));
+}
+/* `off` bytes into the image set by G_SETTIMG */
+static const uint8_t *gfx_image_at(uint32_t off) {
+    const uint8_t *const p = rdp.texture_to_load.addr + off;
+    static int sCount;
+    if (gfx_in_ram(p)) return p;
+    if (sCount < 8) { sCount++; port_log("gfx: texture image %p is outside the RAM, read as zeros\n", (const void *) p); }
+    return gfx_nomem;
+}
+#else
+#define gfx_is_nomem(p) false
+#define gfx_image_at(off) (rdp.texture_to_load.addr + (off))
+#endif
+
 /* The loaded_texture[] slot holding TMEM address `tmem`: the load at that
  * address, else the load whose extent covers it, else slot 0. */
 static int gfx_lt_find(uint16_t tmem, bool exact_only) {
@@ -1561,7 +1588,7 @@ static uint32_t gfx_texture_content_hash_raw(int tile, uint32_t fmt, uint32_t si
     // A source below real RAM is an unresolved/low segment address (e.g. a
     // course texture at seg 5 whose base was not mapped): reading it faults on
     // real hardware (the emulator tolerates its mapped low memory).  Skip.
-    if ((uintptr_t) src < PORT_REAL_PTR_MIN) {
+    if ((uintptr_t) src < PORT_REAL_PTR_MIN && !gfx_is_nomem(src)) {
         return 0;
     }
     // Texels inside the executable's text/data (ROM blobs, torch assets) never
@@ -1582,7 +1609,11 @@ static uint32_t gfx_texture_content_hash_raw(int tile, uint32_t fmt, uint32_t si
     }
     if (stride == 0) {
         uint32_t size = rdp.loaded_texture[gfx_tex_slot(tile)].size_bytes;
-        h = hash_bytes(h, src, size > 4096 ? 4096 : size);
+        if (size > 4096) size = 4096;
+#if defined(HH_XRAM)
+        if (size > gfx_ram_left(src)) size = gfx_ram_left(src);
+#endif
+        h = hash_bytes(h, src, size);
     } else {
         uint32_t width, height;
         gfx_tile_size(tile, &width, &height);
@@ -1592,6 +1623,9 @@ static uint32_t gfx_texture_content_hash_raw(int tile, uint32_t fmt, uint32_t si
             height = 8192 / (width ? width : 1);
         }
         for (y = 0; y < height; y++) {
+#if defined(HH_XRAM)
+            if (y * stride + row_bytes > gfx_ram_left(src)) break;
+#endif
             h = hash_bytes(h, src + y * stride, row_bytes);
         }
     }
@@ -2105,6 +2139,7 @@ static int hh_tile1_alpha_mask(uint32_t w, uint32_t h) {
     uint32_t x, y, pitch, base, stride;
     const uint8_t fmt = rdp.tiles[1].fmt, siz = rdp.tiles[1].siz;
     if (s1 < 0 || !hh_t1_alpha_wanted() || w * h > sizeof(hh_mask_buf)) return 0;
+    if ((uintptr_t) rdp.loaded_texture[s1].addr < PORT_REAL_PTR_MIN) return 0; /* as hh_t1_hash */
     base = (uint32_t) (uintptr_t) rdp.loaded_texture[s1].addr;
     stride = rdp.loaded_texture[s1].stride_bytes;
     pitch = stride ? stride : rdp.tiles[1].line_size_bytes;
@@ -2142,7 +2177,7 @@ static void import_texture_any(int tile, uint8_t mirror) {
     const uint8_t *src = rdp.loaded_texture[slot].addr, *pal = rdp.palette;
     uint32_t width, height, stride = rdp.loaded_texture[slot].stride_bytes, span;
     gfx_tile_size(tile, &width, &height);
-    if (src == NULL || (uintptr_t) src < PORT_REAL_PTR_MIN || width == 0 || height == 0) {
+    if (src == NULL || ((uintptr_t) src < PORT_REAL_PTR_MIN && !gfx_is_nomem(src)) || width == 0 || height == 0) {
         import_texture_any_raw(tile, mirror);
         return;
     }
@@ -2155,7 +2190,11 @@ static void import_texture_any(int tile, uint8_t mirror) {
         if (span > sizeof(xbuf)) span = sizeof(xbuf);
     }
     { extern int gfx_dump_textures; static int on = -1; if (on < 0) on = getenv("K64_TEXDUMPALL") != NULL; if (on) gfx_dump_textures = 1; }
-    hh_xram_get(xbuf, (uint32_t)(uintptr_t) src, span);
+    {
+        const uint32_t have = gfx_is_nomem(src) ? 0 : span < gfx_ram_left(src) ? span : gfx_ram_left(src);
+        hh_xram_get(xbuf, (uint32_t)(uintptr_t) src, have);
+        memset(xbuf + have, 0, span - have);
+    }
     rdp.loaded_texture[slot].addr = xbuf;
     hh_mask_alpha = (tile == 0 && hh_tile1_alpha_mask(width, height)) ? hh_mask_buf : NULL;
     hh_mask_w = width;
@@ -5544,7 +5583,7 @@ static void gfx_dp_load_tlut(UNUSED uint8_t tile, uint32_t high_index, uint32_t 
     SUPPORT_CHECK(rdp.texture_to_load.siz == G_IM_SIZ_16b);
     /* The TLUT starts (uls, ult) texels into the image (10.2 coordinates): GoldenEye keeps
      * each CI texture's palette right after its pixels and loads it from there. */
-    rdp.tlut_base = rdp.texture_to_load.addr + ((uls >> 2) + (ult >> 2) * rdp.texture_to_load.width) * 2;
+    rdp.tlut_base = gfx_image_at(((uls >> 2) + (ult >> 2) * rdp.texture_to_load.width) * 2);
     rdp.tlut_tmem = rdp.tile_tmem[tile & 7];
     gfx_palette_update(rdp.texture_tile.siz);
     /* a new palette under the same texels (Dr. Mario draws its three virus colours from one sheet, a TLUT load
@@ -5589,7 +5628,7 @@ static void gfx_dp_load_block(uint8_t tile, UNUSED uint32_t uls, UNUSED uint32_t
     size_bytes = gfx_tmem_room(tile, size_bytes);
     rdp.loaded_texture[rdp.texture_to_load.tile_number].size_bytes = size_bytes;
     SUPPORT_CHECK(size_bytes <= 4096);
-    rdp.loaded_texture[rdp.texture_to_load.tile_number].addr = rdp.texture_to_load.addr;
+    rdp.loaded_texture[rdp.texture_to_load.tile_number].addr = gfx_image_at(0);
     rdp.loaded_texture[rdp.texture_to_load.tile_number].stride_bytes = 0;
     rdp.loaded_texture[rdp.texture_to_load.tile_number].oddswap = dxt == 0;
     
@@ -5629,7 +5668,7 @@ static void gfx_dp_load_tile(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t 
 
     SUPPORT_CHECK(size_bytes <= 4096);
     rdp.loaded_texture[rdp.texture_to_load.tile_number].addr =
-        rdp.texture_to_load.addr + gfx_texture_image_offset(uls >> G_TEXTURE_IMAGE_FRAC, ult >> G_TEXTURE_IMAGE_FRAC);
+        gfx_image_at(gfx_texture_image_offset(uls >> G_TEXTURE_IMAGE_FRAC, ult >> G_TEXTURE_IMAGE_FRAC));
     rdp.loaded_texture[rdp.texture_to_load.tile_number].stride_bytes = gfx_texture_image_offset(0, 1);
     rdp.loaded_texture[rdp.texture_to_load.tile_number].oddswap = false;
     /* only a load into the render tile's TMEM sizes the render tile: BK's dialog letters load a 1-row
