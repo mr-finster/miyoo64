@@ -1270,6 +1270,18 @@ static void present(void) {
             static uint32_t last SAVESTATE_EXCLUDE;
             uint32_t st = *(const volatile uint32_t *)(uintptr_t)0x8007B2E0u >> 16;
             const uint32_t now = st;
+            if (last == 2 && (st == 3 || st == 4) && rw == BASE_W && rh == BASE_H) {
+                /* LOAD left for the title: its last two pictures come after the mode changed. Still that screen when all
+                 * around its part is black and the part's own edge is not (the title is wider, and starts dark) */
+                uint32_t out = 0, in = 0;
+                for (int y = 0; y < rh; y++) {
+                    const uint32_t *const r = fb + y * fw;
+                    if (y < 21 || y > 218) { for (int x = 0; x < rw; x++) out |= r[x]; continue; }
+                    out |= r[12] | r[16] | r[19] | r[301] | r[304] | r[307];
+                    if (y > 23 && y < 217) in |= r[32] | r[287];
+                }
+                if (!(out & 0xF0F0F0u) && (in & 0xF0F0F0u)) st = last;
+            }
             if (st < 2 || st > 5) st = last; /* the mode changes up to two pictures before its last one is shown */
             sPresBox[0] = 0;
             if (on && st >= 2 && st <= 5 && rw == BASE_W && rh == BASE_H) {
