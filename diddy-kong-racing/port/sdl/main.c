@@ -531,21 +531,26 @@ static void audio_update(void) {
  * stopped and the player hasn't finished stopping, the last frame (black: the
  * fade-out is over) stays up and the audio runs at its own pace until the
  * player has stopped and the output is quiet (peak under 1/128 of full scale),
- * for at most 60 fields (1 s). DKR_MUSICHOLD=0: off. */
+ * for at most 60 fields (1 s). DKR_MUSICHOLD=0: off.
+ * On the Mini it held the black picture for 26 to 49 fields at every way into a level, felt as a freeze. Now the
+ * tail is faded out: as it is for 12 fields, silent within the next 8 or so. DKR_MUSICFADE=0: held to its end. */
 void port_music_tail(void) {
     extern ALCSPlayer *gMusicPlayer;
     extern u8 gMusicPlaying;
     extern u32 port_ai_peak(int watch);
     extern s32 port_vi_fields(s32 minFields);
-    static int sOn = -1;
+    extern void port_ai_fade(u32 samples);
+    static int sOn = -1, sFade = -1;
     int n;
     u32 peak = 0;
     if (sOn < 0) { const char *e = getenv("DKR_MUSICHOLD"); sOn = !(e && e[0] == '0'); }
+    if (sFade < 0) { const char *e = getenv("DKR_MUSICFADE"); sFade = !(e && e[0] == '0'); }
     if (!sOn || !sAudioReady || gMusicPlaying || alCSPGetState(gMusicPlayer) == AL_STOPPED) return;
     port_ai_peak(1);
     for (n = 0; n < 60; n++) {
         peak = port_ai_peak(1);
         if (alCSPGetState(gMusicPlayer) == AL_STOPPED && peak < 256) break;
+        if (sFade && n == 12) port_ai_fade(22050 * 6 / 60); /* 6 fields long */
         /* a power-off (a signal still in gfx_sdl12.c, or already handed to savestate.c): the save
          * comes first, and it only starts after this load's iteration. */
         if (handheld_power_pending() || savestate_resume_save_pending()) break;
@@ -553,6 +558,7 @@ void port_music_tail(void) {
         audio_update();
     }
     port_ai_peak(0);
+    port_ai_fade(0);
     port_log("music tail: held %d fields at iteration %u (peak %u)\n", n, (unsigned) sFrame, (unsigned) peak);
 }
 

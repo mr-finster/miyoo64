@@ -254,7 +254,20 @@ static u32 ai_cushion_samples(void) {
     if (sFixedMs > 0) aim_us = (u64) sFixedMs * 1000u;
     return (u32) (aim_us * sAiFreq / 1000000u);
 }
+/* port_music_tail()'s fade: from now on the output goes down to silence within that many samples; 0: as it is again. */
+static u32 sAiFade, sAiFadeAt;
+void port_ai_fade(u32 samples) { sAiFade = samples; sAiFadeAt = 0; }
 s32 osAiSetNextBuffer(void *buf, u32 size) {
+    if (sAiFade) {
+        s16 *s = (s16 *) buf;
+        u32 i;
+        for (i = 0; i < size / 4; i++) {
+            const s32 g = sAiFadeAt < sAiFade ? (s32) ((sAiFade - sAiFadeAt) * 256u / sAiFade) : 0;
+            if (sAiFadeAt < sAiFade) sAiFadeAt++;
+            s[2 * i] = (s16) (s[2 * i] * g / 256);
+            s[2 * i + 1] = (s16) (s[2 * i + 1] * g / 256);
+        }
+    }
     port_audio_out_push((const s16 *) buf, size);
     if (!fast_mode()) {
         const u64 now = now_us(), gap = sAiMarkUs ? now - sAiMarkUs : 0;

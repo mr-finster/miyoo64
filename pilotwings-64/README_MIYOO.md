@@ -51,6 +51,7 @@ In `App/Pilotwings64/data/debug.cfg`, one `PW64_NAME=value` per line (or in `lau
 
 | Setting | Default | What |
 |---|---|---|
+| `PW64_STEADY` | 1 | A flight that can't hold 60 pictures a second holds an even 30 until there is room again. `0`: as many as it can, one and two refreshes by turns |
 | `PW64_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for as many as the game gives it (two is an even 30, one is 60); it goes up at most one refresh (17 ms) later |
 | `PW64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's 22 kHz is resampled once, in the game; `32000`: as before 1.0.1 |
 

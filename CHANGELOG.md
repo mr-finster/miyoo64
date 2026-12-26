@@ -73,6 +73,9 @@ The older games:
   drawn right (checkered noise in the bricks, a twist running along the ropes).
 - Pilotwings 64 1.0.4: the pilot's arms, the gyrocopter's spinning rotors, clouds and smoke no longer drop out of pictures, and the picture behind
   the menu keeps its full size while the game saves.
+- Pilotwings 64 1.0.4: a flight that can't hold 60 pictures a second holds an even 30 instead of hopping between the two.
+- Diddy Kong Racing 1.1.10: the black picture before a level is up to half a second shorter. The last of the music fades
+  out where the game waited for it to end.
 - Pilotwings 64 1.0.4: the pilot and the glider no longer vanish behind the snow in the close view or after a crash.
 - Pilotwings 64 1.0.4: closer to the N64. The screens fade to black, the photo album after a hang glider flight can be seen
   (it was missing), the ground close to the plane has its fine detail, the islands have no grey rim, the clouds no white
@@ -89,8 +92,8 @@ The older games:
 - Star Fox 64 1.1.9: the Arwing's nose and wings stay whole close to the camera, as on the N64.
 - F-Zero X 1.1.8: the 3D takes about a third less work to draw in a race, and Super Smash Bros. 1.1.11 about a fifth less
   in a four-player fight. The pixels are the same. Counted in an emulator, not measured on a Mini yet.
-- GoldenEye 1.1.11: the log counts how many refreshes of the screen each picture stays up. Perfect Dark 1.0.11: only the
-  icon changed.
+- GoldenEye 1.1.11 and Perfect Dark 1.0.11: the two cores share the drawing as they go, as in Banjo-Kazooie. About a
+  quarter less time a picture at GoldenEye's Dam and a sixth less in Perfect Dark's Chicago, with the same pixels.
 - Banjo-Kazooie, Dr. Mario 64, GoldenEye, Pilotwings 64, Super Mario 64 and The New Tetris: a resume no longer shows a
   picture of the fresh start first.
 - The European (PAL) versions share one menu in the game's own languages, with a warning before a reset loses unsaved

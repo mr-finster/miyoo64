@@ -1391,7 +1391,23 @@ diff -ruN pw64/src/kernel/memory.c port/src/kernel/memory.c
 diff -ruN pw64/src/kernel/sched.c port/src/kernel/sched.c
 --- a/src/kernel/sched.c	2026-10-31 01:47:47.796427878 +0000
 +++ b/src/kernel/sched.c	2026-11-02 04:31:03.481747746 +0000
-@@ -281,6 +281,11 @@
+@@ -167,6 +167,15 @@
+     if (osViGetCurrentFramebuffer() != osViGetNextFramebuffer()) {
+         return;
+     }
++#ifdef PORT
++    if (D_802B9C6C == 0) { /* an even 30 where 60 does not hold: this picture waits for the next retrace */
++        extern int hh_steady_hold(void);
++
++        if (hh_steady_hold()) {
++            return;
++        }
++    }
++#endif
+ 
+     gSchedRspStatus = 'g';
+     if (D_802B9C6C == 0) {
+@@ -281,6 +290,11 @@
      }
  }
  
@@ -1403,7 +1419,7 @@ diff -ruN pw64/src/kernel/sched.c port/src/kernel/sched.c
  void _uvScHandleRetrace(void) {
      OSScTask* msg;
      u32 taskType;
-@@ -306,11 +311,22 @@
+@@ -306,11 +320,22 @@
      }
  
      if (D_802B9C70 >= 51) {
@@ -1426,7 +1442,7 @@ diff -ruN pw64/src/kernel/sched.c port/src/kernel/sched.c
      if ((D_802B9C70 + 50) < D_802B9C6F) {
          D_802B9C6F = 0;
          _uvDebugPrintf("RDP timeout on %c [%d], sending wakeup...\n", gSchedRdpStatus, gSchedRdpStatus);
-@@ -349,10 +365,43 @@
+@@ -349,10 +374,43 @@
  
      if (D_802B9C58 != NULL) {
          if (gSchedRspStatus == 'g') {
@@ -1470,7 +1486,7 @@ diff -ruN pw64/src/kernel/sched.c port/src/kernel/sched.c
                  _uvDebugPrintf("_uvScHandleRetrace: gfx task didn't yield\n");
                  _uvScDlistRecover();
                  return;
-@@ -367,6 +416,9 @@
+@@ -367,6 +425,9 @@
          _uvScRunGfx();
      }
  
