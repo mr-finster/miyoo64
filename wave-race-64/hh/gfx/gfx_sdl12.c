@@ -998,7 +998,8 @@ static void blit_stage_to_screen(void) {
     uint8_t *const pix = (uint8_t *)sScreen->pixels;
     const int pitch = sScreen->pitch;
     const SDL_PixelFormat *f = sScreen->format;
-#if defined(MP3) || defined(MM64) || defined(Q64)
+/* (built with -DQ64=1 as well, whose box is not this game's: its own full screen, below) */
+#if (defined(MP3) || defined(MM64) || defined(Q64)) && !defined(WR64)
 #if defined(MP3)
     {   /* The box through a wipe (device report on 1.7.0's test: "between turns the game loses full screen for a moment"): a
          * wipe narrows the scissor from picture to picture, so those pictures (20 between two turns) had no 4:3 box of their
@@ -1111,7 +1112,7 @@ int gfx_miyoo_backdrop(uint32_t *dst, int w, int h, int pitch) {
 #if defined(WR64)
     if (wr64_fill((uint8_t *)dst, pitch, w, h, 0, sPresSrc ? sPresSrc : sStage32, sStageW, sStageH, sPresTall)) return 1;
 #endif
-#if defined(MP3) || defined(MM64) || defined(Q64)
+#if (defined(MP3) || defined(MM64) || defined(Q64)) && !defined(WR64)
     if (sPresBox[0] > 0 && box_fill((uint8_t *)dst, pitch, w, h, 0, sPresSrc ? sPresSrc : sStage32, sStageW, sStageH, sPresBox + 1)) return 1;
 #endif
     fill_frame((uint8_t *)dst, pitch, w, h, 0, sPresSrc ? sPresSrc : sStage32, sStageW, sStageH);
@@ -1379,7 +1380,7 @@ static void present(void) {
         {   extern int gfx_half_req; extern float gfx_half_d[2]; extern uint64_t gfx_half_mask[30];
             sHalfJob = gfx_half_req;
             if (sHalfJob == 2) { memcpy(sHalfD, gfx_half_d, sizeof(sHalfD)); memcpy(sHalfMask, gfx_half_mask, sizeof(sHalfMask)); } }
-#elif defined(MM64)
+#elif defined(MM64) && !defined(WR64)
         {   /* The title and the intro (stage 0, areas 0 and 1: the word at 0x801ACA5A): a Servbot waits at the right edge of
              * the frame, up to 12 pixels of it in view, where the N64's TV hid it (its overscan, about 5% a side). Those
              * two are cut to the middle 296x222 and fill the panel; the game itself is shown whole. MM64_TVBOX=0: off */
@@ -1389,7 +1390,7 @@ static void present(void) {
             sPresBox[0] = on && st[0] == 0 && st[1] <= 1 ? 3 : 0;
             sPresBox[1] = 12; sPresBox[2] = 9; sPresBox[3] = 308; sPresBox[4] = 231;
         }
-#elif defined(Q64)
+#elif defined(Q64) && !defined(WR64)
         {   /* The game's modes that leave a black frame for the TV's overscan (the halfword at 0x8007B2E0): 2 the START
              * screens (274x196 of the 320x240), 3 the title with NEW/LOAD/DELETE and 4 the logos and the story (lines 1 to
              * 223, the logos' columns 10 to 309), 5 the ending. Those parts fill the panel; mode 1, the game itself, draws
