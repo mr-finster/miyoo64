@@ -98,7 +98,7 @@ While you play the ocarina, the d-pad is the four C notes and A is A; B puts the
 boomerang), the d-pad starts as a small push of the stick, 20% of full tilt, for the first quarter second,
 then eases up to full tilt at one second (until 1.1.6: a third, full tilt at 0.4 s). A tap nudges the aim by
 about 0.4 degrees (7.9 at full tilt); holding turns as fast as before. Walking, menus and every other view are
-unchanged (full tilt). The port has no walk or half-stick button. `fineaim=0` in `debug.cfg` turns it off;
+unchanged (full tilt). The port has no walk or half-stick button. For the same reason the ocarina has no pitch bend (no song needs it). `fineaim=0` in `debug.cfg` turns it off;
 `fineaimpct=` (default 20) and `fineaimms=` (default 1000) tune it (SETTINGS.md).
 
 MENU > OPTIONS > CONTROLS > STYLE (`controls=` in `debug.cfg`, ORIGINAL by default): MODERN gives Link a jump on

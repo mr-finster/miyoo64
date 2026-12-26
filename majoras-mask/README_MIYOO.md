@@ -89,7 +89,7 @@ water work their own way. Each part has its own key too (SETTINGS.md), to try th
 Deku bubbles, Zora fins), the d-pad starts as a small push of the stick, 20% of full tilt, for the first
 quarter second, then eases up to full tilt at one second. A tap nudges the aim by about 0.4 degrees (7.9
 before); holding turns as fast as before. Walking, menus and every other view are unchanged (full tilt). The
-port has no walk or half-stick button.
+port has no walk or half-stick button. For the same reason the ocarina has no pitch bend (no song needs it).
 
 ## Settings (in `launch.sh`)
 
