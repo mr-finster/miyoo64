@@ -132,7 +132,7 @@ The renderer's own keys:
 | `mipbias` | 0 | 1: blurrier distant textures (~0.9 ms faster on the Dam); -0.5: sharper |
 | `ownfast` | 0 | 1: a faster-on-paper edge test for see-through effects (slower on the device) |
 | `2dcomb` | 1 | the gun-barrel swirl behind SELECT FILE (0: a plain gradient) |
-| `filledge` | 1 | stretch over the thin black strip at the menus' right edge |
+| `filledge` | 1 | fill the thin black strip at the menus' right edge from the picture beside it |
 | `2dbilin` | 1 | smooth enlarged 2D images (0: sharp) |
 | `fogpx` | 0 | 0: per-vertex fog, as on the N64; 2: steady fog on the Surface snowfields; 1: every level |
 | `fogpxshade` | 1 | with `fogpx` on: the snow keeps its shading where the fog is cut (0: it pulses while walking) |

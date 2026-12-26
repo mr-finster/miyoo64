@@ -104,6 +104,7 @@ The older games:
   in a four-player fight. The pixels are the same. Counted in an emulator, not measured on a Mini yet.
 - GoldenEye 1.1.11 and Perfect Dark 1.0.11: the two cores share the drawing as they go, as in Banjo-Kazooie. About a
   quarter less time a picture at GoldenEye's Dam and a sixth less in Perfect Dark's Chicago, with the same pixels.
+- GoldenEye 1.1.11: the folder menus reach the right edge of the screen, where a thin black strip stood.
 - Banjo-Kazooie, Dr. Mario 64, GoldenEye, Pilotwings 64, Super Mario 64 and The New Tetris: a resume no longer shows a
   picture of the fresh start first.
 - The European (PAL) versions share one menu in the game's own languages, with a warning before a reset loses unsaved

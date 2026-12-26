@@ -8819,13 +8819,13 @@ static void gfx_soft_start_frame(void) {
  * menus leave their last ~6 columns black (z64: 9 of 640), a margin a TV's overscan hid; on the
  * 240 screen it is a 3-px black strip. When a menu frame ends in 1-4 fully black columns and the
  * column before them is not, the rows are stretched over the full width (linear), so the strip is
- * cropped away. Frames that are black there anyway (the logos) and the 320-wide game are left
- * alone. GE_FILLEDGE=0: the strip stays. */
+ * cropped away. At 320 wide the strip is filled from the columns beside it instead. Frames that
+ * are black there anyway (the logos) are left alone. GE_FILLEDGE=0: the strip stays. */
 static int sFillEdge SAVESTATE_EXCLUDE = -1;
 static void fill_edge_strip(void) {
     extern int gfx_pc_frame_w(void);
     if (sFillEdge < 0) { const char *e = getenv(HH_ENV("FILLEDGE")); sFillEdge = !(e && e[0] == '0'); }
-    if (!sFillEdge || gfx_pc_frame_w() != 440 || sNatW != 240 || !sNatFB) return;
+    if (!sFillEdge || gfx_pc_frame_w() != 440 || (sNatW != 240 && sNatW != 320) || !sNatFB) return;
     const int w = sNatW, h = sNatH;
     int k = 0;
     for (; k <= 4; k++) { /* fully black columns at the right edge */
@@ -8835,6 +8835,10 @@ static void fill_edge_strip(void) {
         if (y < h) break;
     }
     if (k < 1 || k > 4) return;
+    if (w == 320) { /* the Mini: the strip (4 columns) mirrors the picture beside it, so the text stays as sharp */
+        for (int y = 0; y < h; y++) { uint32_t *e = &sNatFB[y * w + w - k]; for (int x = 0; x < k; x++) e[x] = e[-1 - x]; }
+        return;
+    }
     const int sw = w - k; /* source width: the columns with the picture */
     const uint32_t step = (uint32_t)(((uint64_t)(sw - 1) << 16) / (uint32_t)(w - 1));
     uint32_t tmp[256];

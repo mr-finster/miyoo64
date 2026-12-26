@@ -7210,6 +7210,14 @@ static void box_scissor(uint32_t ulx, uint32_t uly, uint32_t lrx, uint32_t lry) 
     if (hh_cimg_addr == 0 || hh_cimg_w != 320) return;
     const int x0 = (int) ulx >> 2, y0 = (int) uly >> 2, x1 = (int) lrx >> 2, y1 = (int) lry >> 2;
     const int w = x1 - x0, h = y1 - y0;
+    /* A wipe that opens or closes over a board: the scissor is the board's box, cut at one side only (x 16 to where the
+     * wipe is, or from there to 304). The first wipe after a scene that uses the whole frame (the castle's cannon to a
+     * board) had no box to keep, so the board stood small in its border and jumped to the full panel at the wipe's end. */
+    if (y0 == 12 && y1 == 228 && w >= 0 && w < 288 && (x0 == 16 || x1 == 304)) {
+        const int i = box_slot(hh_cimg_addr, 1);
+        if (sBoxR[i][0] < 0) { sBoxR[i][0] = 16; sBoxR[i][1] = 12; sBoxR[i][2] = 304; sBoxR[i][3] = 228; }
+        return;
+    }
     /* an inset box, about centred, 4:3 within 2%: the TV-safe area (not a split screen or a window) */
     if (x0 < 4 || x0 > 40 || y0 < 4 || y0 > 40 || w <= 0 || h <= 0) return;
     if (abs((320 - x1) - x0) > 4 || abs((240 - y1) - y0) > 4) return;

@@ -780,6 +780,23 @@ static int box_border_black(const uint32_t *stage, int sw, int sh, int x0, int y
     }
     return 1;
 }
+#if defined(MP3)
+/* the border is one plain colour (a scene fading in from white fades its border too): nothing of the picture is there */
+static int box_border_plain(const uint32_t *stage, int sw, int sh, int x0, int y0, int x1, int y1) {
+    const uint32_t c = stage[0];
+    const int cr = (int)(c >> 16 & 255), cg = (int)(c >> 8 & 255), cb = (int)(c & 255);
+    for (int y = 0; y < sh; y++) {
+        const uint32_t *r = stage + (size_t) y * sw;
+        const int in = y >= y0 && y < y1;
+        for (int x = 0; x < sw; x++) {
+            if (in && x == x0) x = x1;
+            if (x >= sw) break;
+            if (r[x] != c && (abs((int)(r[x] >> 16 & 255) - cr) > 8 || abs((int)(r[x] >> 8 & 255) - cg) > 8 || abs((int)(r[x] & 255) - cb) > 8)) return 0;
+        }
+    }
+    return 1;
+}
+#endif
 static int sPresBox[5] SAVESTATE_EXCLUDE; /* the presented frame's box (present(): gfx_present_box) */
 static int box_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint32_t *stage, int sw, int sh, const int *box) {
     static int mW SAVESTATE_EXCLUDE, mH SAVESTATE_EXCLUDE, mBox[4] SAVESTATE_EXCLUDE, mSw SAVESTATE_EXCLUDE, mSh SAVESTATE_EXCLUDE;
@@ -916,7 +933,8 @@ static void blit_stage_to_screen(void) {
             /* a sprite on its way in or out crosses the border a TV hides (the players' panels, the VS sign): the box
              * stays for up to 60 such pictures; a scene that goes on drawing there is shown whole */
             if (last[2] <= sw && last[3] <= sh && !box_border_black(stage, sw, sh, last[0], last[1], last[2], last[3])) {
-                if (keep && same && held < 60) { held++; sPresBox[0] = 3; }
+                if (keep && box_border_plain(stage, sw, sh, last[0], last[1], last[2], last[3])) { held = 0; sPresBox[0] = 3; }
+                else if (keep && same && held < 60) { held++; sPresBox[0] = 3; }
                 else { has = 0; held = 60; }
             } else held = 0;
         }
