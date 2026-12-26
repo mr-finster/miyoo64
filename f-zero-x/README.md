@@ -28,6 +28,7 @@ Download `FZeroX-miyoo.zip` from https://miyoo-n64.pages.dev, and install it as 
 | START | Pause |
 | START + D-pad | C buttons |
 | START + L1 | Time gap to the rival or ghost on / off (N64 L) |
+| START + L1 + R1 + left + down | On the machine select: mini cars, the N64 code (L + R + C-left + C-down) |
 | MENU | Game menu: resume, save state, load state, controls, exit |
 
 In the menu, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out; the next start offers RESUME GAME or NEW GAME.

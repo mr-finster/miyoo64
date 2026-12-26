@@ -99,6 +99,7 @@ Building) puts it in as `App/FZeroX/rom.z64`. Never share that zip.
 | L2 | C-left (machine select's Novice) |
 | START + d-pad | The four C buttons (machine-select difficulty) |
 | START + L1 | time gap to the rival or ghost on / off (N64 L) |
+| START + L1 + R1 + left + down | On the machine select: mini cars, the N64 code (L + R + C-left + C-down) |
 | MENU | The menu: resume, save / load state (slots 1-9, and the auto save), controls, exit |
 
 In the menu: up and down pick an entry, left and right change the slot (LOAD also has the auto save,

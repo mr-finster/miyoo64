@@ -44,7 +44,7 @@ Download `MarioParty3-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 | START | START | Pause, start a minigame |
 | X | C-up | The list of all items (in the item window, after B) |
 | Y / SELECT | C-left / C-right | Previous / next item in that list |
-| L2 | L | Your character's voice (on the boards) |
+| L2 | L | Your character's voice (on the boards, while another player has their turn) |
 | R2 | C-down | Not used |
 | MENU | | Game menu: resume, save state, load state, controls, exit |
 
