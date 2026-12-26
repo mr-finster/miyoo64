@@ -1671,13 +1671,15 @@ static void sky_flush(void) {
     if (!was3d) select_target(true);
     target_ready(); /* the lazy clear, if the sky is the frame's first 3D write */
     sSkyFlushing = true;
-    for (uint32_t i = 0; i < sSkyBN; i++) {
+    /* last first: where two kept batches overlap (the title's star wipe: its black border over the tiles) the later
+     * one shows, as when they are drawn in order */
+    for (uint32_t i = sSkyBN; i-- > 0;) {
         SkyBatch *b = &sSkyB[i];
         SoftTex keep[2];
         for (int t = 0; t < 2; t++) if (b->bound[t] < MAX_TEXTURES) keep[t] = sTex[b->bound[t]];
         sky_load(b);
         const SoftVtx *v = sSkyV + b->v0;
-        for (uint32_t j = 0; j < b->ntris; j++) {
+        for (uint32_t j = b->ntris; j-- > 0;) {
             const int px = raster_tri(&v[j*3+0], &v[j*3+1], &v[j*3+2], true);
             if (px >= 0) { gfx_soft_tris++; gfx_soft_span_px += (uint32_t)px; }
         }
