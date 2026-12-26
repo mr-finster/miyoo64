@@ -295,6 +295,7 @@ static struct RenderingState {
     bool alpha_blend;
     bool edge_opaque; // TEX_EDGE without FORCE_BL: the soft backend writes it unblended (X12)
     bool edge_full_coverage;
+    int edge_soft;    // PM64_EDGESOFT: solid from this alpha, 0 = off
     bool own_edges;   // PM64_FILLRULE: blended / alpha-tested without AA_EN, each pixel to one triangle of an edge
     bool tex_add; // backend texture function is ADD (texel + vertex colour)
 } rendering_state __attribute__((aligned(16)));
@@ -2940,6 +2941,24 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
             gfx_flush();
             gfx_soft_set_edge_opaque(eo);
             rendering_state.edge_opaque = eo;
+        }
+    }
+    {   /* PM64_EDGESOFT: a texture edge without FORCE_BL (leaves, trunks, grass, fences, the paper characters). Blending the
+         * whole soft edge and writing its depth kept a line of whatever was drawn before it (the sky) between it and
+         * what is drawn after it and behind (the house, the trunk): light outlines round Mario's house's trees. The RDP
+         * writes the texel's own colour; the VI softens the edge afterwards. So: solid from half coverage; the faint half
+         * (down to the RDP's one coverage step, 32) is blended and writes no depth, so what comes behind it later covers
+         * it. 0: as before (PM64_EDGEOPAQUE and the PAL edge). */
+        static int sEdgeSo = -1;
+        extern void gfx_soft_set_edge_soft(int solid);
+        if (sEdgeSo < 0) { const char *e = getenv("PM64_EDGESOFT"); sEdgeSo = !(e != NULL && e[0] == '0'); }
+        /* an intensity texture (G_IM_FMT_I: Boo's Mansion's lamp pillars): its alpha is its brightness, not an edge:
+         * solid from 32 on, or the dark stone is see-through. The PAL build's own edge (pm_m41_edge) stays as it is */
+        const int es = !sEdgeSo || !texture_edge || (rdp.other_mode_l & FORCE_BL) || pm_m41_edge(rdp.other_mode_h, rdp.other_mode_l) ? 0 : rdp.texture_tile.fmt == G_IM_FMT_I ? 32 : 128;
+        if (es != rendering_state.edge_soft) {
+            gfx_flush();
+            gfx_soft_set_edge_soft(es);
+            rendering_state.edge_soft = es;
         }
     }
     {   /* PM64_FILLRULE (gfx_soft.c own_edge; ocarina-of-time a7c4909): a blended or alpha-tested draw without AA_EN --

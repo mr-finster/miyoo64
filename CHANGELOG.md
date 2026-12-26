@@ -83,6 +83,8 @@ The older games:
 - Star Fox 64 1.1.9: even pictures too, and the buttons are read just before the frame they steer, one frame fresher than
   before.
 - Paper Mario 1.1.11: even pictures too, and the opening story takes about a quarter less work to draw.
+- Paper Mario 1.1.11: no light outlines around leaves, branches, rocks and grass (the trees by Mario's house had them over the
+  roof and the trunks), and the lamp pillars in Boo's Mansion are solid stone, as on the N64.
 - Super Mario 64 1.1.10, Diddy Kong Racing 1.1.10 and Mario Kart 64 1.1.11: even pictures too. In Super Mario 64 and
   Mario Kart 64 the buttons are read just before the frame they steer.
 - Ocarina of Time 1.1.15 and Majora's Mask 1.0.20: a long load no longer holds the game at 20 fps after a room change.

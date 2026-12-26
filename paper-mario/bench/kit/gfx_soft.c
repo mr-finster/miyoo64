@@ -46,6 +46,7 @@ static uint32_t *sNatFB SAVESTATE_EXCLUDE; /* native target (defined with the fr
 #ifdef PM64
 static bool sEdgeOpaque SAVESTATE_EXCLUDE; /* gfx_soft_set_edge_opaque (X12) */
 static bool sEdgeFullCoverage SAVESTATE_EXCLUDE;
+static int sEdgeSoft SAVESTATE_EXCLUDE;    /* gfx_soft_set_edge_soft (PM64_EDGESOFT) */
 static bool sOwnTri SAVESTATE_EXCLUDE;     /* gfx_soft_set_own_edges (PM64_FILLRULE) */
 static bool sHudExact SAVESTATE_EXCLUDE, sHudExactRun SAVESTATE_EXCLUDE; /* raster_tri's pixel-exact 2D (X27) */
 static bool sRtActive SAVESTATE_EXCLUDE; /* render-to-texture target, see gfx_soft_rt_begin */
@@ -964,7 +965,7 @@ typedef struct {
     float swdx, uwdx, vwdx, zdx, crdx, cgdx, cbdx, cadx;  /* triangle x-steps */
     float ftw, fth;                                       /* (float)tw, (float)th */
     int32x4_t dacc;                                       /* B G R A 16.16 x-steps */
-    int32_t zdq; int zbias, amode, amin, ablend; /* ablend 0: a texture edge, written unblended (X12) */
+    int32_t zdq; int zbias, amode, amin, ablend, azmin; /* a pixel with alpha < ablend is blended (255: all of them; 0: none, X12); its depth is written from alpha azmin (PM64_EDGESOFT; 0: always) */
     bool persp, dmask, alpha, bilin, ztest; /* ztest 0: no depth test or write (X23) */
     int mode; /* 0: texture x shade; 1, 4: the generic combiner's fast paths */
     /* the generic combiner's fast paths 1 and 4 (the speed round): 1's cycle-2 constants (B G R A; A passes), 4's
@@ -1012,18 +1013,19 @@ static inline uint16x4_t cm_div255(uint16x4_t m) {
             M = vshr_n_u16(vadd_u16(vmul_u16(C0, S), vdup_n_u16(0x80)), 8);                             \
         }                                                                                               \
         if (MODE != 0 && shr) M = vshr_n_u16(vmla_u16(shk, M, shg), 5);                                 \
+        int fa = 255;                                                                                   \
         if (ALPHA) { /* fa: modulated (0), texel (1) or shade (2) alpha -- the scalar fa */               \
-            const int fa = amode == 0 ? vget_lane_u16(M, 3) : amode == 1 ? vget_lane_u16(Tx, 3)          \
+            fa = amode == 0 ? vget_lane_u16(M, 3) : amode == 1 ? vget_lane_u16(Tx, 3)          \
                                                                            : vget_lane_u16(S, 3);           \
             if (fa < amin) continue;                                                                    \
-            if (fa < 255 && ablend) { /* div255(f*fa + d*(255-fa)), every term <= 255*255 */              \
+            if (fa < ablend) { /* div255(f*fa + d*(255-fa)), every term <= 255*255 */              \
                 const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vld1_dup_u32(pf))));      \
                 M = cm_div255(vmla_n_u16(vmul_n_u16(M, (uint16_t)fa), D, (uint16_t)(255 - fa)));         \
             }                                                                                           \
         }                                                                                               \
         M = vorr_u16(M, a255);                                                                          \
         vst1_lane_u32(pf, vreinterpret_u32_u8(vmovn_u16(vcombine_u16(M, M))), 0);                         \
-        if (ZT && dmask) *pz = (uint16_t)uz;                                                            \
+        if (ZT && dmask && !(ALPHA && fa < azmin)) *pz = (uint16_t)uz;                                  \
     }
 /* bilerp: four taps around (u - 0.5, v - 0.5), lerped along u then v */
 #define CM_BILIN(TAP, WU, WV) CM_BILIN_AT(TAP, WU, WV, uf, vf, tw, Tx)
@@ -1170,13 +1172,13 @@ static int sF8A SAVESTATE_EXCLUDE = 1;    /* PM64_F8A=0: fast path 8's four-chan
         uint16x4_t M = vmin_u16(vqmovun_s32(vshrq_n_s32(vmlaq_s32(gk3, gk1, vreinterpretq_s32_u32(vmovl_u16(S))), 8)), \
                                 vdup_n_u16(255));                                                       \
         if (shr) M = vshr_n_u16(vmla_u16(shk, M, shg), 5);                                              \
-        if (ALPHA && fa < 255 && ablend) {                                                              \
+        if (ALPHA && fa < ablend) {                                                              \
             const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vld1_dup_u32(pf))));         \
             M = cm_div255(vmla_u16(vmul_u16(M, vdup_n_u16((uint16_t) fa)), D, vdup_n_u16((uint16_t) (255 - fa)))); \
         }                                                                                               \
         M = vorr_u16(M, a255);                                                                          \
         vst1_lane_u32(pf, vreinterpret_u32_u8(vmovn_u16(vcombine_u16(M, M))), 0);                         \
-        if (ZT && dmask) *pz = (uint16_t)uz;                                                            \
+        if (ZT && dmask && !(ALPHA && fa < azmin)) *pz = (uint16_t)uz;                                  \
     }
 #pragma push_macro("CM_PIXELS")
 #undef CM_PIXELS
@@ -1192,14 +1194,14 @@ static void __attribute__((noinline)) NAME(const CmTri *T, uint32_t *fb, uint16_
     const float32x4_t tsz = { T->ftw, T->ftw, T->fth, T->fth };                                         \
     const int32x4_t dacc = T->dacc, gk1 = T->gk1, gk3 = T->gk3;                                         \
     const int32_t zdq = T->zdq;                                                                         \
-    const int zbias = T->zbias, amin = T->amin, ablend = T->ablend;                                     \
+    const int zbias = T->zbias, amin = T->amin, ablend = T->ablend, azmin = T->azmin;                                     \
     const bool persp = T->persp, dmask = T->dmask, shr = T->shr;                                        \
     const uint16x4_t shk = T->shk, shg = T->shg;                                                        \
     const int32_t g1a0 = sGen.t1a[0], g1c0 = sGen.t1c[0], g1a1 = sGen.t1a[1], g1c1 = sGen.t1c[1];       \
     const int g1k0 = sGen.t1k[0], g1k1 = sGen.t1k[1];                                                   \
     const int f8ka = vgetq_lane_s32(T->gk2, 0), f8kb = vgetq_lane_s32(T->gk2, 1);                       \
     const bool f8one = fire_cheap();                                                                    \
-    (void)zbias; (void)dmask; (void)amin; (void)ablend;                                                 \
+    (void)zbias; (void)dmask; (void)amin; (void)ablend; (void)azmin;                                                 \
     CM_ROW(ALPHA, ZT, TAP, )                                                                            \
 }
 CM_F8_FN(cm_row_f8_az, 1, 1, CM_F8A_TAP)
@@ -1259,12 +1261,12 @@ static void __attribute__((noinline)) NAME(const CmTri *T, uint32_t *fb, uint16_
     const float32x4_t tsz = { T->ftw, T->ftw, T->fth, T->fth };                                         \
     const int32x4_t dacc = T->dacc, gk1 = T->gk1, gk2 = T->gk2, gk3 = T->gk3;                           \
     const int32_t zdq = T->zdq;                                                                         \
-    const int zbias = T->zbias, amode = T->amode, amin = T->amin, ablend = T->ablend;                   \
+    const int zbias = T->zbias, amode = T->amode, amin = T->amin, ablend = T->ablend, azmin = T->azmin;                   \
     const bool persp = T->persp, dmask = DM, gta = T->gta, shr = T->shr;                                \
     const uint16x4_t shk = T->shk, shg = T->shg;                                                        \
     const int32_t g1a0 = sGen.t1a[0], g1c0 = sGen.t1c[0], g1a1 = sGen.t1a[1], g1c1 = sGen.t1c[1];       \
     const int g1k0 = sGen.t1k[0], g1k1 = sGen.t1k[1];                                                   \
-    (void)th; (void)ws; (void)wt; (void)mu; (void)mv; (void)zbias; (void)dmask; (void)amode; (void)amin; (void)ablend; \
+    (void)th; (void)ws; (void)wt; (void)mu; (void)mv; (void)zbias; (void)dmask; (void)amode; (void)amin; (void)ablend; (void)azmin; \
     (void)gk1; (void)gk2; (void)gk3; (void)gta; (void)shr; (void)shk; (void)shg; (void)px1_32; (void)tw1; (void)mu1; (void)mv1; \
     (void)g1a0; (void)g1c0; (void)g1a1; (void)g1c1; (void)g1k0; (void)g1k1;                             \
     CM_ROW(ALPHA, ZT, MODE, KIND(WU, WV))                                                               \
@@ -1405,14 +1407,14 @@ static void __attribute__((noinline)) gt_combine(GtPix *P, int m) {
             if (ALPHA) {                                                                                \
                 const int fa = P.s[GT_CE][j][3];                                                        \
                 if (fa < amin) continue;                                                                \
-                if (fa < 255 && ablend) {                                                               \
+                if (fa < ablend) {                                                               \
                     const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vld1_dup_u32(pf))));  \
                     M = cm_div255(vmla_n_u16(vmul_n_u16(M, (uint16_t)fa), D, (uint16_t)(255 - fa)));     \
                 }                                                                                       \
             }                                                                                           \
             M = vorr_u16(M, a255);                                                                      \
             vst1_lane_u32(pf, vreinterpret_u32_u8(vmovn_u16(vcombine_u16(M, M))), 0);                     \
-            if (ZT && dmask) zp[at[j]] = uzs[j];                                                        \
+            if (ZT && dmask && !(ALPHA && P.s[GT_CE][j][3] < azmin)) zp[at[j]] = uzs[j];                \
         }                                                                                               \
     }
 #define CM_GT_WU(x) ((x) & gmu)
@@ -1437,14 +1439,14 @@ static void __attribute__((noinline)) NAME(const CmTri *T, uint32_t *fb, uint16_
     const float32x4_t tsz = { T->ftw, T->ftw, T->fth, T->fth };                                         \
     const int32x4_t dacc = T->dacc;                                                                     \
     const int32_t zdq = T->zdq;                                                                         \
-    const int zbias = T->zbias, amin = T->amin, ablend = T->ablend;                                     \
+    const int zbias = T->zbias, amin = T->amin, ablend = T->ablend, azmin = T->azmin;                                     \
     const bool persp = T->persp, dmask = T->dmask, shr = T->shr;                                        \
     const bool shade = (sGenTab.need & ((1u << GT_SH) | (1u << GT_SHA))) != 0;                          \
     const uint16x4_t shk = T->shk, shg = T->shg;                                                        \
     const int32_t g1a0 = sGen.t1a[0], g1c0 = sGen.t1c[0], g1a1 = sGen.t1a[1], g1c1 = sGen.t1c[1];       \
     const int g1k0 = sGen.t1k[0], g1k1 = sGen.t1k[1];                                                   \
     GtPix P;                                                                                            \
-    (void)zbias; (void)dmask; (void)amin; (void)ablend; (void)th; (void)ws; (void)wt; (void)th1; (void)ws1; (void)wt1; \
+    (void)zbias; (void)dmask; (void)amin; (void)ablend; (void)azmin; (void)th; (void)ws; (void)wt; (void)th1; (void)ws1; (void)wt1; \
     CM_ROW(ALPHA, ZT, 0, TAP)                                                                           \
 }
 #define CM_GT_SET(W, TAP) CM_GT_FN(cm_row_gt_##W##_az, 1, 1, TAP) CM_GT_FN(cm_row_gt_##W##_z, 0, 1, TAP) \
@@ -1519,7 +1521,7 @@ cm_row_neon(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
     const float32x4_t tsz = { T->ftw, T->ftw, T->fth, T->fth };
     const int32x4_t dacc = T->dacc;
     const int32_t zdq = T->zdq;
-    const int zbias = T->zbias, amode = T->amode, amin = T->amin, ablend = T->ablend;
+    const int zbias = T->zbias, amode = T->amode, amin = T->amin, ablend = T->ablend, azmin = T->azmin;
     const bool persp = T->persp, dmask = T->dmask;
     const bool rr = ws == WRAP_REPEAT && wt == WRAP_REPEAT && mu >= 0 && mv >= 0; /* wrapf = mask */
     const int32x4_t gk1 = T->gk1, gk2 = T->gk2, gk3 = T->gk3;
@@ -1818,7 +1820,10 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
     if (tex && !tex->valid) { untex_note("tri", (uint32_t) (tex - sTex)); tex = NULL; }
     const int tmask_u = tex ? pow2mask(tex->w) : -1, tmask_v = tex ? pow2mask(tex->h) : -1;
     const bool tex_edge = sUseAlpha && sCurShader && sCurShader->cc.opt_texture_edge;
-    const int ablend = !(tex_edge && sEdgeOpaque); /* 0: the texel's own colour past amin (X12) */
+    /* a pixel is blended below this alpha: 0, the texel's own colour past amin (X12); 128, a texture edge's faint half only,
+     * which then writes no depth (PM64_EDGESOFT); 255, any pixel not solid */
+    const int edge_soft = tex_edge ? sEdgeSoft : 0; /* solid from this alpha on */
+    const int ablend = edge_soft ? edge_soft : tex_edge && sEdgeOpaque ? 0 : 255, azmin = edge_soft;
     const bool ztest = use_z && sDepthTest;
 #ifdef PM64
     if (ztest && sRtZDirty && sRtActive) rt_zclear(); /* the target's deferred depth clear (gfx_soft_rt_begin) */
@@ -1871,7 +1876,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
     }
     if (sHudExactRun) use_bilin = false;
 #ifdef PM64
-    const int amin = tex_edge ? (sEdgeFullCoverage ? 32 : 0x55) : 8;
+    const int amin = tex_edge ? (sEdgeFullCoverage || edge_soft ? 32 : 0x55) : 8;
 #else
     const int amin = tex_edge ? 0x55 : 8;
 #endif
@@ -1982,7 +1987,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
         cmt.ftw = (float)tw; cmt.fth = (float)th;
         cmt.dacc = vld1q_s32(d); cmt.zdq = zdq; cmt.zbias = zbias;
         cmt.amode = !a_tex ? 2 : !a_in ? 1 : 0; /* fa = !a_tex ? sa : !a_in ? ta : div255(ta*sa) */
-        cmt.ztest = ztest; cmt.amin = amin; cmt.ablend = ablend; cmt.persp = persp; cmt.dmask = dmask; cmt.alpha = sUseAlpha; cmt.bilin = use_bilin;
+        cmt.ztest = ztest; cmt.amin = amin; cmt.ablend = ablend; cmt.azmin = azmin; cmt.persp = persp; cmt.dmask = dmask; cmt.alpha = sUseAlpha; cmt.bilin = use_bilin;
         cmt.mode = 0;
         cmt.zsk = sZSkip ? 4 : 0; /* PM64_ZSKIP (CM_ROW) */
 #ifdef PM64
@@ -2283,7 +2288,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
                 } else { fr=sr; fg=sg; fb=sb; fa=sa; }                                                  \
                 if (ALPHA) {                                                                            \
                     if (fa < amin) continue;                                                            \
-                    if (fa < 255 && ablend) {                                                           \
+                    if (fa < ablend) {                                                           \
                         const uint32_t d = fbuf[idx];                                                   \
                         const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;                           \
                         fr = div255(fr*fa + dr*(255-fa));                                               \
@@ -2292,7 +2297,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
                     }                                                                                   \
                 }                                                                                       \
                 fbuf[idx] = argb((uint8_t)fr,(uint8_t)fg,(uint8_t)fb,255);                              \
-                if (ZTEST && dmask) zb[idx] = (uint16_t)uz;                                             \
+                if (ZTEST && dmask && !(ALPHA && fa < azmin)) zb[idx] = (uint16_t)uz;                   \
             }
             if (gen) {
                 /* the fast paths with nearest texels too: with P17 off a magnified texture samples nearest, and the
@@ -3129,6 +3134,7 @@ void gfx_scegu_set_cull_mode(uint32_t cull) { (void)cull; /* GE-only API; windin
 void gfx_scegu_set_texfunc_add(bool on) { sTexAdd = on; }
 /* a texture edge without FORCE_BL (gfx_pc, X12): the RDP writes such a pixel as the texel's own colour or not at all */
 void gfx_soft_set_edge_opaque(bool on) { sEdgeOpaque = on; }
+void gfx_soft_set_edge_soft(int solid) { sEdgeSoft = solid; }
 void gfx_soft_set_edge_full_coverage(bool on) { sEdgeFullCoverage = on; }
 /* PM64_FILLRULE: gfx_pc says when the draw is blended or alpha-tested without AA_EN (see own_edge) */
 void gfx_soft_set_own_edges(bool on) { sOwnTri = on; }
