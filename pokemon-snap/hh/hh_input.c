@@ -3,8 +3,8 @@
  * Layout (Pokemon Snap's controls, app_level/player.c):
  *   d-pad   control stick (look around, aim; full deflection); SELECT held: half deflection (slow aim)
  *   A       A (shoot; throw Pokemon food)               B       B (throw a pester ball; back)
- *   L1      Z (aim: the camera)                         R1      R (dash engine)
- *   X       C-up (look ahead)                           Y       C-down (Poke Flute)
+ *   X       Z (aim: the camera; beside A, which shoots)  R1      R (dash engine)
+ *   L1      C-up (look ahead)                           Y       C-down (Poke Flute)
  *   L2 / R2 C-left / C-right (look left / right)
  *   START   START (pause)         MENU    the kit's game menu (the window backend) */
 #include <ultra64.h>
@@ -86,9 +86,9 @@ void controller_handheld_key(int sym, int down)
 const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_A, MB_A, 0, 0, "SHOOT / POKEMON FOOD" },
     { MR_B, MB_B, 0, 0, "PESTER BALL / BACK" },
-    { MR_Z, MB_L1, 0, 0, "AIM (CAMERA)" },
+    { MR_Z, MB_X, 0, 0, "AIM (CAMERA)" },
     { MR_R, MB_R1, 0, 0, "DASH ENGINE" },
-    { MR_CUP, MB_X, 0, 0, "LOOK AHEAD" },
+    { MR_CUP, MB_L1, 0, 0, "LOOK AHEAD" },
     { MR_CDOWN, MB_Y, 0, 0, "POKE FLUTE" },
     { MR_CLEFT, MB_L2, 0, 0, "LOOK LEFT" },
     { MR_CRIGHT, MB_R2, 0, 0, "LOOK RIGHT" },
@@ -158,9 +158,9 @@ void hh_input_poll(void)
     }
     if (sKey[K_A]) btn |= A_BUTTON;
     if (sKey[K_B]) btn |= B_BUTTON;
-    if (sKey[K_L]) btn |= Z_TRIG;
+    if (sKey[K_X]) btn |= Z_TRIG;
     if (sKey[K_R]) btn |= R_TRIG;
-    if (sKey[K_X]) btn |= U_CBUTTONS;
+    if (sKey[K_L]) btn |= U_CBUTTONS;
     if (sKey[K_Y]) btn |= D_CBUTTONS;
     if (sKey[K_L2]) btn |= L_CBUTTONS;
     if (sKey[K_R2]) btn |= R_CBUTTONS;

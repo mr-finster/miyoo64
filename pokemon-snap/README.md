@@ -31,9 +31,9 @@ Download `PokemonSnap-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 | SELECT (hold) | | The stick at half tilt: slow aim |
 | A | A | Shoot; throw Pokemon food |
 | B | B | Throw a pester ball; back |
-| L1 | Z | Aim (the camera) |
+| X | Z | Aim (the camera): hold it and press A to shoot; the game's Options can make it a switch |
 | R1 | R | Dash engine |
-| X | C-up | Look ahead |
+| L1 | C-up | Look ahead |
 | Y | C-down | Poke Flute |
 | L2 / R2 | C-left / C-right | Look left / right |
 | START | START | Pause |
