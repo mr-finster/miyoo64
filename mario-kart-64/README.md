@@ -22,10 +22,11 @@ Download `MarioKart64-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 | B | Brake, reverse |
 | R1 or X | Hop, power slide |
 | L1 or Y | Use item |
-| L2 | N64 L |
-| R2 or SELECT | Change the HUD |
+| L2 | Music volume (three steps); OPTION on the main menu |
+| R2 | Change the HUD |
+| SELECT | Camera near or far |
 | START | Pause |
-| MENU | Game menu: save, load, exit |
+| MENU | Game menu: resume, save state, load state, controls, exit |
 
 In the menu, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out; the next start offers RESUME GAME or NEW GAME.
 

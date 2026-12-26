@@ -23,7 +23,7 @@ the same files.
 - **Menu:** the same menu as the other Miyoo ports (GoldenEye's `miyoo_menu.c`): RESUME, SAVE
   STATE, LOAD STATE, EXIT GAME, in a built-in 8x8 font at 640x480. Volume and brightness are
   left to the OS. Notices like SAVED SLOT 1 show in the top-left corner for two seconds.
-- **Camera:** SELECT or R2 is the camera button (C-Up).
+- **Camera:** R2 is the camera button (C-Up), SELECT switches the map and the speedometer (C-Right), L2 the course arrows (C-Down).
 - **Two cores:** the Mini has two Cortex-A7s. The game runs on the first,
   and the second draws half of every big 3D triangle (its odd rows) and of the sky while the first
   draws the other half, and shows the frames. The picture is the same pixel for pixel either way;
@@ -86,10 +86,11 @@ The zip comes from `miyoo/tools/miyoo_pack.py` (shared by all the ports, from th
 | B | brake, back (B + Down reverses) |
 | R1 or X | hop and powerslide; plane tricks |
 | L1 or Y | fire item |
-| L2 | N64 L |
-| R2 or SELECT | camera zoom (C-Up) |
+| L2 | course arrows on / off (C-Down) |
+| R2 | camera zoom (C-Up) |
+| SELECT | map or speedometer (C-Right) |
 | START | pause |
-| MENU | the game menu (resume, save/load state, exit) |
+| MENU | the game menu (resume, save/load state, controls, exit) |
 
 In the menu: up and down pick an entry, left and right change the slot (LOAD also has the auto
 save, one step left of slot 1), A or START selects, and B backs out of a confirmation or closes the

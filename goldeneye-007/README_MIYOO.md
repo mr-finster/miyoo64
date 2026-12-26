@@ -88,7 +88,7 @@ with this port's `miyoo/game.json`. Given `--rom`, it checks the dump and puts i
 | L2 | look down (crouch while aiming) |
 | R2 | look up |
 | START | pause (the watch) |
-| MENU | the game menu (resume, save / load state, exit game) |
+| MENU | the game menu (resume, save / load state, controls, exit game) |
 | SELECT | not used |
 
 In the game's menus, A selects and B goes back. On the watch the d-pad is the N64's d-pad: a press

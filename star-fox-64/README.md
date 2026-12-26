@@ -24,10 +24,10 @@ Download `StarFox64-miyoo.zip` from https://miyoo-n64.pages.dev, and install it 
 | X | Boost |
 | Y | Brake |
 | L2 | Camera |
-| R2 | N64 L (menus) |
+| R2 | N64 L (not used by the game) |
 | SELECT | Answer ROB |
 | START | Pause |
-| MENU | Game menu: save, load, exit |
+| MENU | Game menu: resume, save state, load state, controls, exit |
 
 In the menu, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out; the next start offers RESUME GAME or NEW GAME.
 

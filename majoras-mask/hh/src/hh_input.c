@@ -385,10 +385,11 @@ const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_CUP, MB_L2, 0, 0, "FIRST PERSON, TATL" },
     { MR_CDOWN, MB_Y, 0, 0, "ITEM" },
     { MR_CLEFT, MB_X, 0, 0, "ITEM (MODERN: JUMP)" },
+    { MR_TEXT, MB_SELECT, 0, 0, "C-LEFT (MODERN)" },
     { MR_CRIGHT, MB_R2, 0, 0, "ITEM" },
     { MR_L, MB_L1, 0, MB_START, "MAP" },
-    { MR_STICK, MB_DPAD, 0, 0, "MOVE" },
-    { MR_DPAD, MB_NONE, 0, 0, "OCARINA: D-PAD" },
+    { MR_STICK, MB_DPAD, 0, 0, "MOVE, OCARINA NOTES" },
+    { MR_DPAD, MB_NONE, 0, 0, NULL },
 };
 const int miyoo_remap_nrows = (int)(sizeof(miyoo_remap_rows) / sizeof(miyoo_remap_rows[0]));
 #endif

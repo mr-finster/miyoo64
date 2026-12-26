@@ -105,7 +105,7 @@ const char *miyoo_remap_translate(const char *text) {
         {"BRAKE", "BREMSEN", "FREINER"},
         {"BOOST", "BESCHLEUNIGEN", "ACCÉLÉRER"},
         {"ANSWER ROB", "ROB ANTWORTEN", "RÉPONDRE À ROB"},
-        {"MENUS", "MENÜS", "MENUS"},
+        {"NOT USED", "OHNE FUNKTION", "SANS FONCTION"},
         {"STEER", "STEUERN", "DIRIGER"},
     };
     for (size_t i=0; i<sizeof(actions)/sizeof(actions[0]); ++i)

@@ -30,8 +30,8 @@ Download `NewTetris-miyoo.zip` from https://miyoo-n64.pages.dev, and install it 
 | D-pad | D-pad | Move; up and down drop |
 | A / X | A | Rotate, OK |
 | B / Y | B | Rotate back, back |
-| L1 / R1 / L2 / R2 | L / R / Z | Hold piece |
-| SELECT | C-down | C-down |
+| L1 / R1 / L2 / R2 | L | Hold piece |
+| SELECT | C-down | Not used by the game |
 | START | START | Pause |
 | MENU | | Game menu: resume, save state, load state, controls, exit |
 

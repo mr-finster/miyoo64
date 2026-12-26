@@ -26,7 +26,7 @@ Ocarina of Time and GoldenEye Miyoo ports).
   launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)).
 - **Menu:** the menu every Miyoo port shares: RESUME, SAVE STATE, LOAD STATE, EXIT GAME, in a built-in font.
   Volume and brightness are the OS's. Notices like SAVED SLOT 1 show in the top-left corner for two seconds.
-- **Buttons:** C-right (SELECT), C-up (L2) and the menu-only L (R2) are plain buttons.
+- **Buttons:** C-right (SELECT), C-up (L2) and L (R2, not used by the game) are plain buttons.
 - **Two cores:** the Mini has two Cortex-A7s. The game runs on the first, and the second
   draws every other row of each big 3D triangle while the first draws the rest. The picture is the same pixel
   for pixel either way; `threads=1` in the settings file goes back to one core.
@@ -91,9 +91,9 @@ port's `miyoo/game.json`. Given `--rom`, it checks the dump and puts it in as `A
 | Y | C-down | Brake |
 | SELECT | C-right | Answer ROB / radio prompts |
 | L2 | C-up | Change the camera |
-| R2 | L | Menu-only L |
+| R2 | L | Not used by the game |
 | START | Start | Pause |
-| MENU | | The game menu: resume, save state, load state, exit |
+| MENU | | The game menu: resume, save state, load state, controls, exit |
 
 In the menu: up and down pick an entry, left and right change the slot (LOAD also has the auto save, one
 step left of slot 1), A or START selects, and B backs out of a confirmation or closes the menu (so does MENU).

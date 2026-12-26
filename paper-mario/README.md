@@ -31,13 +31,13 @@ Download `PaperMario-miyoo.zip` from https://miyoo-n64.pages.dev, and install it
 | A | Jump, talk, confirm |
 | B | Hammer, back |
 | X | Partner's ability |
-| Y | Spin dash |
+| Y | Spin dash; in battle, swap turns with the partner |
 | L1 | Items |
 | R1 | Partners |
-| L2 | N64 R |
+| L2 | Menus: page down, next tab (N64 R) |
 | R2 or SELECT | Status bar |
 | START | Pause |
-| MENU | Game menu: save, load, exit |
+| MENU | Game menu: resume, save state, load state, controls, exit |
 
 In the menu, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out; the next start offers RESUME GAME or NEW GAME.
 

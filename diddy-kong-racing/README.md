@@ -23,11 +23,12 @@ Download `DiddyKongRacing-miyoo.zip` from https://miyoo-n64.pages.dev, and insta
 | A | Accelerate |
 | B | Brake (B + Down: reverse) |
 | R1 or X | Hop, power slide |
-| L1 or Y | Fire item |
-| L2 | N64 L |
-| R2 or SELECT | Camera zoom |
+| L1 or Y | Fire item, horn (calls Taj and T.T.) |
+| L2 | Course arrows on / off |
+| R2 | Camera zoom |
+| SELECT | Map or speedometer |
 | START | Pause |
-| MENU | Game menu: save, load, exit |
+| MENU | Game menu: resume, save state, load state, controls, exit |
 
 In the menu, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out; the next start offers RESUME GAME or NEW GAME.
 

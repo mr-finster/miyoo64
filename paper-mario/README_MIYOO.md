@@ -94,7 +94,7 @@ the shared Miyoo kit) and this port's `miyoo/game.json`. With `PERSONAL=1` it pu
 | SELECT or R2 | show or hide the status bar (C-up) |
 | L2 | N64 R: pages lists down, moves to the pause menu's next tab |
 | START | pause |
-| MENU | the game menu (resume, save or load a state, exit) |
+| MENU | the game menu (resume, save or load a state, controls, exit) |
 
 In the menu, up and down pick an entry, and left and right change the slot. LOAD also offers the auto save, one step
 left of slot 1. A or START selects. B backs out of a confirmation or closes the menu, and so does MENU.

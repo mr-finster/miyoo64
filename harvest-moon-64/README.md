@@ -25,7 +25,7 @@ Download `HarvestMoon64-miyoo.zip` from https://miyoo-n64.pages.dev, and install
 
 | Miyoo | N64 | In the game |
 |---|---|---|
-| D-pad | Stick | walk (run is the stick's full tilt) |
+| D-pad | Stick | run (the d-pad is the stick's full tilt, so there is no slow walk) |
 | A | A | talk, pick up, throw, check, confirm |
 | B | B | use the tool, cancel |
 | X | Z | show the held item's name |
@@ -35,7 +35,7 @@ Download `HarvestMoon64-miyoo.zip` from https://miyoo-n64.pages.dev, and install
 | L2 | C-up | put the held item in the rucksack |
 | R2 / SELECT | R / L | turn the camera on the farm |
 | START | START | the pause screen |
-| MENU | | Game menu: resume, save state, load state, exit |
+| MENU | | Game menu: resume, save state, load state, controls, exit |
 
 ## Known issues
 

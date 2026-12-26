@@ -23,11 +23,12 @@ Download `FZeroX-miyoo.zip` from https://miyoo-n64.pages.dev, and install it as 
 | X | Air brake |
 | Y | Look back |
 | L1 / R1 | Lean (double tap: side attack) |
-| L2 | C-left |
+| L2 | C-left (machine select: the Novice cups) |
 | R2 or SELECT | Change camera |
 | START | Pause |
 | START + D-pad | C buttons |
-| MENU | Game menu: save, load, exit |
+| START + L1 | Time gap to the rival or ghost on / off (N64 L) |
+| MENU | Game menu: resume, save state, load state, controls, exit |
 
 In the menu, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out; the next start offers RESUME GAME or NEW GAME.
 

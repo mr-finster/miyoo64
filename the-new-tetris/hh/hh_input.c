@@ -3,9 +3,8 @@
  * Layout (The New Tetris reads the N64's D-pad; the stick only mirrors it):
  *   d-pad   D-pad: move, soft drop (down), hard drop (up), menus
  *   A / X   A (rotate)            B / Y   B (rotate the other way)
- *   L1      L (hold piece)        R1      R (hold piece)
- *   L2 / R2 Z (hold piece)
- *   START   START (pause)         SELECT  C-down
+ *   L1, R1, L2, R2  L (hold piece; R1 gives R and L2 / R2 give Z as well, which the game does not read)
+ *   START   START (pause)         SELECT  C-down (the game does not read it)
  *   MENU    the kit's game menu (the window backend) */
 #include <ultra64.h>
 #include <stdbool.h>
@@ -86,7 +85,7 @@ const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_R, MB_R1, 0, 0, "HOLD PIECE" },
     { MR_Z, MB_L2, MB_R2, 0, "HOLD PIECE" },
     { MR_START, MB_START, 0, 0, "PAUSE" },
-    { MR_CDOWN, MB_SELECT, 0, 0, "C-DOWN" },
+    { MR_CDOWN, MB_SELECT, 0, 0, "NOT USED" },
     { MR_DPAD, MB_DPAD, 0, 0, "MOVE, DROP (UP/DOWN)" },
 };
 const int miyoo_remap_nrows = (int)(sizeof(miyoo_remap_rows) / sizeof(miyoo_remap_rows[0]));
@@ -151,7 +150,7 @@ void hh_input_poll(void)
     }
     if (sKey[K_A] || sKey[K_X]) btn |= A_BUTTON;
     if (sKey[K_B] || sKey[K_Y]) btn |= B_BUTTON;
-    if (sKey[K_L]) btn |= L_TRIG;
+    if (sKey[K_L] || sKey[K_R] || sKey[K_L2] || sKey[K_R2]) btn |= L_TRIG; /* any shoulder holds: the game reads only L for it (tetris.c) */
     if (sKey[K_R]) btn |= R_TRIG;
     if (sKey[K_L2] || sKey[K_R2]) btn |= Z_TRIG;
     if (sKey[K_SELECT]) btn |= D_CBUTTONS;

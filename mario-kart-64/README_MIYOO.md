@@ -77,10 +77,11 @@ The zip comes from `miyoo/tools/miyoo_pack.py` (shared by all the ports, from th
 | B | brake / reverse |
 | R1 or X | hop / power slide |
 | L1 or Y | use item |
-| L2 | N64 L |
-| R2 or SELECT | switch the race HUD (C-right) |
+| L2 | music volume; OPTION on the main menu (N64 L) |
+| R2 | switch the race HUD (C-right) |
+| SELECT | camera near or far (C-up) |
 | START | pause |
-| MENU | the game menu (resume, save/load state, exit) |
+| MENU | the game menu (resume, save/load state, controls, exit) |
 
 In the menu: up and down pick an entry, left and right change the slot, A or START selects, and
 B backs out of a confirmation or closes the menu (so does MENU).

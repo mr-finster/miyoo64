@@ -70,7 +70,7 @@ const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_Z, MB_Y, 0, 0, "SHIELD" },
     { MR_R, MB_L1, 0, 0, "GRAB" },
     { MR_START, MB_START, 0, 0, "PAUSE" },
-    { MR_CUP, MB_X, 0, 0, "JUMP" },
+    { MR_CUP, MB_X, 0, 0, "JUMP / COLOUR" },
     { MR_L, MB_SELECT, 0, 0, "TAUNT" },
     { MR_TEXT, MB_R1, 0, 0, "HALF STICK (WALK)" },
     { MR_CDOWN, MB_FREE, 0, 0, "COLOUR / JUMP" }, /* no button left: unassigned until given one */

@@ -57,6 +57,12 @@ Save states from the test builds do not load. The games' own saves do.
 
 The older games:
 
+- Every game: MENU > CONTROLS says what each button does in that game, checked button by button against the game's own
+  code. Harvest Moon 64 had no descriptions at all, and Paper Mario's Y said PARTNER where it is the spin dash.
+- The New Tetris 1.0.3: R1, L2 and R2 hold a piece too. Only L1 did.
+- Mario Kart 64 1.1.11: SELECT is the camera, near or far, which no button gave before. R2 is still the HUD.
+- Diddy Kong Racing 1.1.10: SELECT switches between the map and the speedometer and L2 turns the course arrows on and
+  off, which no button gave before. R2 is still the camera.
 - Every game: the app icon fits Onion's menu, where some were cut off at the sides.
 - Banjo-Kazooie 1.0.7, Dr. Mario 64 1.0.2, The New Tetris 1.0.3 and Pilotwings 64 1.0.4: the same picture takes less work
   to draw, and each picture stays up for an even number of the screen's refreshes, so movement is smoother at the same

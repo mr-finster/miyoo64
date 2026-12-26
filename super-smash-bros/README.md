@@ -20,14 +20,14 @@ Download `SuperSmashBros-miyoo.zip` from https://miyoo-n64.pages.dev, and instal
 | D-pad | Move |
 | R1 (hold) | Walk, tilts |
 | A / B | A / B |
-| X | Jump |
+| X | Jump (on the character select: a colour) |
 | Y | Shield (with A: grab) |
-| L1 | N64 R |
+| L1 | Grab (N64 R) |
 | SELECT | Taunt |
 | L2 / R2 | N64 C-left / C-right: the fighter's colour on the character select (jump in a fight) |
 | (none) | N64 C-down: no button by default; give it one in MENU > CONTROLS (that button then gives C-down in place of its own input) |
 | START | Start |
-| MENU | Game menu: save, load, exit |
+| MENU | Game menu: resume, save state, load state, controls, exit |
 
 In the menu, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out; the next start offers RESUME GAME or NEW GAME.
 

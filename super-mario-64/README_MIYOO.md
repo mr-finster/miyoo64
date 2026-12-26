@@ -90,7 +90,7 @@ rebuild the game data from the ROM, so keep the ROM on the card.
 | L2 or SELECT | C-up | look around |
 | R2 | C-down | camera back |
 | START | START | pause |
-| MENU | | the game menu (resume, save/load state, exit) |
+| MENU | | the game menu (resume, save/load state, controls, exit) |
 
 In the menu: up and down pick an entry, left and right change the slot (LOAD also has the auto save,
 one step left of slot 1), A or START selects, and B backs out of a confirmation or closes the menu (so

@@ -76,7 +76,7 @@ Diary saves from an N64 emulator do not load here (the port keeps the save in th
 | L2 | C-up | put the held item in the rucksack |
 | R2 / SELECT | R / L | turn the camera on the farm |
 | START | START | the pause screen |
-| MENU | | the game menu (resume, save/load state, exit) |
+| MENU | | the game menu (resume, save/load state, controls, exit) |
 
 In the menu, up and down pick an entry, and left and right change the slot. A or START selects; B or MENU backs out.
 

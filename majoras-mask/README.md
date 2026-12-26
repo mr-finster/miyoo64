@@ -36,6 +36,7 @@ Download `MajorasMask-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 | START + R1, or START + up | C-up |
 | START + left / down / right | C-left / C-down / C-right |
 | START + L1 | N64 L (the minimap on/off) |
+| SELECT | C-left, with MENU > OPTIONS > CONTROLS > STYLE: MODERN (X then jumps) |
 | MENU | Game menu: resume, save state, load state, controls, options, exit |
 
 While you play an instrument, the d-pad is the four C notes and A is A; B puts it away.

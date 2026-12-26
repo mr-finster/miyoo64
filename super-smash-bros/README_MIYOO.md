@@ -108,7 +108,7 @@ Control scheme 1, plus the Mini's extra shoulder buttons:
 | L2 / R2 | C-left / C-right (the character select's fighter colours; in a fight a jump, as every C button) |
 | (none) | C-down: no button by default; MENU > CONTROLS can put it on any button, which then gives C-down in place of its own input |
 | START | START |
-| MENU | the game menu (resume, save/load state, exit) |
+| MENU | the game menu (resume, save/load state, controls, exit) |
 
 In the menu: up and down pick an entry, left and right change the slot, A or START selects, and B backs
 out of a confirmation or closes the menu (so does MENU).

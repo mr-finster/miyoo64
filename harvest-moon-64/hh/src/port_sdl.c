@@ -367,16 +367,16 @@ void port_script_read(uint16_t *button, int8_t *stick_x, int8_t *stick_y);
 /* MENU > CONTROLS (kit miyoo_remap.c): the layout below, in play, as the screen shows it; a remap moves the
  * pressed buttons, so every mode and chord here follows. */
 const struct miyoo_remap_row miyoo_remap_rows[] = {
-    { MR_A, MB_A, 0, 0, NULL },
-    { MR_B, MB_B, 0, 0, NULL },
-    { MR_Z, MB_X, 0, 0, NULL },
-    { MR_R, MB_R2, 0, 0, NULL },
-    { MR_START, MB_START, 0, 0, NULL },
-    { MR_CUP, MB_L2, 0, 0, NULL },
-    { MR_CDOWN, MB_Y, 0, 0, NULL },
-    { MR_CLEFT, MB_L1, 0, 0, NULL },
-    { MR_CRIGHT, MB_R1, 0, 0, NULL },
-    { MR_L, MB_SELECT, 0, 0, NULL },
+    { MR_A, MB_A, 0, 0, "TALK, PICK UP, OK" },
+    { MR_B, MB_B, 0, 0, "USE TOOL, CANCEL" },
+    { MR_Z, MB_X, 0, 0, "ITEM INFO" },
+    { MR_R, MB_R2, 0, 0, "TURN CAMERA (FARM)" },
+    { MR_START, MB_START, 0, 0, "PAUSE" },
+    { MR_CUP, MB_L2, 0, 0, "PUT IN RUCKSACK" },
+    { MR_CDOWN, MB_Y, 0, 0, "EAT HELD ITEM" },
+    { MR_CLEFT, MB_L1, 0, 0, "WHISTLE: HORSE" },
+    { MR_CRIGHT, MB_R1, 0, 0, "WHISTLE: DOG" },
+    { MR_L, MB_SELECT, 0, 0, "TURN CAMERA (FARM)" },
     { MR_STICK, MB_DPAD, 0, 0, "MOVE" },
     { MR_DPAD, MB_NONE, 0, 0, NULL },
 };
