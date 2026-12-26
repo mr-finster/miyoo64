@@ -3539,6 +3539,15 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
     struct LoadedVertex *v1 = &rsp.loaded_vertices[vtx1_idx];
     struct LoadedVertex *v2 = &rsp.loaded_vertices[vtx2_idx];
     struct LoadedVertex *v3 = &rsp.loaded_vertices[vtx3_idx];
+#ifdef PM64
+    /* G_SHADING_SMOOTH clear: the RSP gives the whole triangle its first vertex's colour (the alpha stays per vertex).
+     * Blended over the three, the white wall behind the castle's beams went grey at the top. */
+    struct LoadedVertex flat2, flat3;
+    if (!(rsp.geometry_mode & 0x200000)) {
+        if (memcmp(&v2->color, &v1->color, 3) != 0) { flat2 = *v2; memcpy(&flat2.color, &v1->color, 3); v2 = &flat2; }
+        if (memcmp(&v3->color, &v1->color, 3) != 0) { flat3 = *v3; memcpy(&flat3.color, &v1->color, 3); v3 = &flat3; }
+    }
+#endif
     struct LoadedVertex *v_arr[3] = {v1, v2, v3};
 
     if (v1->clip_rej & v2->clip_rej & v3->clip_rej & ~gfx_reject_keep) {
@@ -4521,6 +4530,8 @@ static void gfx_dp_set_tile(uint8_t fmt, uint32_t siz, uint32_t line, uint32_t t
 static void gfx_dp_set_tile_size(uint8_t tile, uint16_t uls, uint16_t ult, uint16_t lrs, uint16_t lrt) {
 #ifdef PM64
     pm_tiles[tile & 7].uls = uls; pm_tiles[tile & 7].ult = ult; pm_tiles[tile & 7].lrs = lrs; pm_tiles[tile & 7].lrt = lrt;
+    /* TEXEL1's tile alone moved (the sun's rays scroll theirs ray by ray): the state is stale too */
+    if ((tile & 7) == ((pm_prim_tile + 1) & 7)) { tri_state.valid = false; rdp.textures_changed[1] = true; }
 #endif
     if (tile == G_TX_RENDERTILE) {
         tri_state.valid = false;
