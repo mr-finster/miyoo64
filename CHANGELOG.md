@@ -93,6 +93,8 @@ The older games:
 - Paper Mario 1.1.11: even pictures too, and the opening story takes about a quarter less work to draw.
 - Paper Mario 1.1.11: no light outlines around leaves, branches, rocks and grass (the trees by Mario's house had them over the
   roof and the trunks), and the lamp pillars in Boo's Mansion are solid stone, as on the N64.
+- Paper Mario 1.1.11: the sun's rays are as soft as on the N64 (there was one ray too many, and brighter), and a white
+  wall in Peach's Castle is no longer grey at the top.
 - Super Mario 64 1.1.10, Diddy Kong Racing 1.1.10 and Mario Kart 64 1.1.11: even pictures too. In Super Mario 64 and
   Mario Kart 64 the buttons are read just before the frame they steer.
 - Ocarina of Time 1.1.15 and Majora's Mask 1.0.20: a long load no longer holds the game at 20 fps after a room change.
@@ -104,6 +106,8 @@ The older games:
   in a four-player fight. The pixels are the same. Counted in an emulator, not measured on a Mini yet.
 - GoldenEye 1.1.11 and Perfect Dark 1.0.11: the two cores share the drawing as they go, as in Banjo-Kazooie. About a
   quarter less time a picture at GoldenEye's Dam and a sixth less in Perfect Dark's Chicago, with the same pixels.
+- F-Zero X 1.1.8: the machines you haven't unlocked are dimmed evenly on the select screen, as on the N64. Some had bright
+  stripes and fins.
 - GoldenEye 1.1.11: the folder menus reach the right edge of the screen, where a thin black strip stood.
 - Banjo-Kazooie, Dr. Mario 64, GoldenEye, Pilotwings 64, Super Mario 64 and The New Tetris: a resume no longer shows a
   picture of the fresh start first.
