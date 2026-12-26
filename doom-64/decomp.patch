@@ -345,7 +345,7 @@ index f50b7cf..2bf23fb 100644
      {
          do
 diff --git a/doom64/i_main.c b/doom64/i_main.c
-index b798d48..3fb57ba 100644
+index b798d48..22fdaab 100644
 --- a/doom64/i_main.c
 +++ b/doom64/i_main.c
 @@ -10,6 +10,13 @@
@@ -362,17 +362,19 @@ index b798d48..3fb57ba 100644
  /*
   * Symbol genererated by "makerom" to indicate the end of the code segment
   * in virtual (and physical) memory
-@@ -199,6 +206,9 @@ char Game_Name[16] = // 8005A790
+@@ -199,6 +206,11 @@ char Game_Name[16] = // 8005A790
  
  boolean disabledrawing = false; // 8005A720
  
 +#ifdef PORT
 +s32 port_demo_late; /* PORT: see MiniLoop */
++s32 port_mid[2];    /* PORT: that side's picture is an in-between one (hh_d64_smooth.c) */
++extern int hh_smooth_mid;
 +#endif
  s32 vsync = 0;              // 8005A724
  s32 drawsync2 = 0;          // 8005A728
  s32 drawsync1 = 0;          // 8005A72C
-@@ -252,9 +262,13 @@ void I_IdleGameThread(void *arg) // 8000567C
+@@ -252,9 +264,13 @@ void I_IdleGameThread(void *arg) // 8000567C
      osSetThreadPri(&idle_thread, (OSPri)OS_PRIORITY_IDLE);
  
      /* Idle loop... */
@@ -386,10 +388,30 @@ index b798d48..3fb57ba 100644
  }
  
  void I_Main(void *arg) // 80005710
-@@ -459,6 +473,12 @@ void I_SystemTicker(void *arg) // 80005730
+@@ -448,6 +464,9 @@ void I_SystemTicker(void *arg) // 80005730
+ 
+                     if (SystemTickerStatus & 16)
+                     {
++#ifdef PORT
++                        if (!port_mid[vidside]) /* an in-between picture (hh_d64_smooth.c) is up for one retrace */
++#endif
+                         if ((u32)(vsync - drawsync2) < 2) continue;
+ 
+                         current_fbuf = (int)osViGetCurrentFramebuffer();
+@@ -457,8 +476,22 @@ void I_SystemTicker(void *arg) // 80005730
+ 
+                         SystemTickerStatus &= ~16;
  
 +#ifdef PORT
 +                        { extern void hh_d64_kick(void); hh_d64_kick(); } /* its refresh on the panel is counted from here (D64_PANEL) */
++#endif
++#ifdef PORT
++                        if (port_mid[vidside]) /* no step of the game: its retraces count when the step's own picture is up */
++                        {
++                            osSendMesg(&sys_msgque_vbi2, (OSMesg)VID_MSG_KICKSTART, OS_MESG_NOBLOCK);
++                        }
++                        else
++                        {
 +#endif
                          if (demoplayback || demorecording)
                          {
@@ -399,7 +421,17 @@ index b798d48..3fb57ba 100644
                              vsync = drawsync2 + 2;
                          }
  
-@@ -558,10 +578,12 @@ void I_Init(void) // 80005C50
+@@ -475,6 +508,9 @@ void I_SystemTicker(void *arg) // 80005730
+                         }
+ 
+                         osSendMesg(&sys_msgque_vbi2, (OSMesg)VID_MSG_KICKSTART, OS_MESG_NOBLOCK);
++#ifdef PORT
++                        }
++#endif
+                     }
+ 
+                     if(SystemTickerStatus == 0)
+@@ -558,10 +594,12 @@ void I_Init(void) // 80005C50
      D_memset(cfb, 0, ((SCREEN_WD*SCREEN_HT)*sizeof(u32))*2);
      osViSwapBuffer(cfb);
  
@@ -412,7 +444,7 @@ index b798d48..3fb57ba 100644
  
      osViBlack(FALSE);
  
-@@ -632,7 +654,20 @@ typedef struct
+@@ -632,7 +670,20 @@ typedef struct
  
  int I_GetControllerData(void) // 800060D0
  {
@@ -433,7 +465,17 @@ index b798d48..3fb57ba 100644
  }
  
  void I_CheckGFX(void) // 800060E8
-@@ -793,6 +828,12 @@ void I_DrawFrame(void)  // 80006570
+@@ -783,6 +834,9 @@ void I_DrawFrame(void)  // 80006570
+ 	if (index > MAX_VTX)
+ 		I_Error("I_DrawFrame: VTX Overflow by %d\n",index);
+ 
++#ifdef PORT
++    port_mid[vid_side] = hh_smooth_mid;
++#endif
+     vid_task->t.data_ptr = (u64 *) Gfx_base[vid_side];
+     vid_task->t.data_size = (u32)((((int)((int)GFX1 - (int)GFX2) / sizeof(Gfx)) + GfxIndex) * sizeof(Gfx));
+ 
+@@ -793,6 +847,12 @@ void I_DrawFrame(void)  // 80006570
  
  void I_GetScreenGrab(void) // 800066C0
  {
@@ -446,7 +488,7 @@ index b798d48..3fb57ba 100644
      if ((SystemTickerStatus & ~32) || (sys_msgque_vbi3.validCount != 0)) {
          osRecvMesg(&sys_msgque_vbi2, (OSMesg *)0, OS_MESG_BLOCK);
          osJamMesg(&sys_msgque_vbi2, (OSMesg)VID_MSG_KICKSTART, OS_MESG_NOBLOCK);
-@@ -846,6 +887,28 @@ void I_WIPE_MeltScreen(void) // 80006964
+@@ -846,6 +906,28 @@ void I_WIPE_MeltScreen(void) // 80006964
      I_GetScreenGrab();
      D_memcpy(&cfb[vid_side][0], &cfb[vid_side ^ 1][0], (SCREEN_WD*SCREEN_HT)*sizeof(u32));
  
@@ -475,7 +517,7 @@ index b798d48..3fb57ba 100644
      yscroll = 1;
      while( true )
      {
-@@ -903,6 +966,7 @@ void I_WIPE_MeltScreen(void) // 80006964
+@@ -903,6 +985,7 @@ void I_WIPE_MeltScreen(void) // 80006964
          I_DrawFrame();
      }
  
@@ -685,7 +727,7 @@ index acb9f37..81f826f 100644
      for(mo = mobjhead.next; mo != &mobjhead; mo = mo->next)
      {
 diff --git a/doom64/p_tick.c b/doom64/p_tick.c
-index 9b7b9e0..6d3796a 100644
+index 9b7b9e0..1fa5889 100644
 --- a/doom64/p_tick.c
 +++ b/doom64/p_tick.c
 @@ -223,6 +223,27 @@ int P_Ticker (void)//80021A00
@@ -716,7 +758,24 @@ index 9b7b9e0..6d3796a 100644
  	//
  	// check for pause and cheats
  	//
-@@ -310,9 +331,21 @@ extern void T_FadeInBrightness(fadebright_t *fb);
+@@ -270,6 +291,16 @@ extern Mtx R_ModelMatrix;       // 8005b0C8
+ 
+ void P_Drawer (void) // 80021AC8
+ {
++#ifdef PORT
++	{   /* the step's in-between picture first, where there is time for it (hh_d64_smooth.c) */
++	    extern int hh_smooth_begin(void);
++	    extern void hh_smooth_end(void);
++	    if (hh_smooth_begin()) {
++	        P_Drawer();
++	        hh_smooth_end();
++	    }
++	}
++#endif
+ 	I_ClearFrame();
+ 
+ 	gMoveWd(GFX1++, G_MW_CLIP, G_MWO_CLIP_RNX, 1);
+@@ -310,9 +341,22 @@ extern void T_FadeInBrightness(fadebright_t *fb);
  extern int start_time;  // 80063390
  extern int end_time;    // 80063394
  
@@ -729,6 +788,7 @@ index 9b7b9e0..6d3796a 100644
      fadebright_t *fb;
 +#ifdef PORT
 +    hh_d64_level_live = 1;
++    { extern void hh_smooth_reset(void); hh_smooth_reset(); }
 +    {   /* the console's level line (tests pair frames with the N64 reference from it) */
 +        extern unsigned int hh_vicount;
 +        extern int printf(const char *, ...);
@@ -738,7 +798,7 @@ index 9b7b9e0..6d3796a 100644
  
      DrawerStatus = 1;
  
-@@ -344,6 +377,9 @@ void P_Start (void) // 80021C50
+@@ -344,6 +388,9 @@ void P_Start (void) // 80021C50
  
  void P_Stop (int exit) // 80021D58
  {
@@ -781,6 +841,85 @@ index 04b05e9..54fa1df 100644
  
  	R_InitTextures();
      R_InitSprites();
+diff --git a/doom64/r_main.c b/doom64/r_main.c
+index 32d1e3f..16255ba 100644
+--- a/doom64/r_main.c
++++ b/doom64/r_main.c
+@@ -165,6 +165,14 @@ void R_RenderPlayerView(void) // 80023448
+     viewz += quakeviewy;
+ 
+ 	viewangle = cameratarget->angle + quakeviewx;
++#ifdef PORT
++	{   /* in-between pictures (hh_d64_smooth.c): the view, halfway for the first picture of a step */
++	    extern void hh_smooth_view(fixed_t *x, fixed_t *y, fixed_t *z, angle_t *a, fixed_t *pitch);
++	    fixed_t p = (cameratarget == players[0].mo) ? players[0].recoilpitch : (fixed_t)camviewpitch;
++	    hh_smooth_view(&viewx, &viewy, &viewz, &viewangle, &p);
++	    pitch = (cameratarget == players[0].mo) ? p >> ANGLETOFINESHIFT : (angle_t)p >> ANGLETOFINESHIFT;
++	}
++#endif
+ 	viewcos = finecosine[viewangle >> ANGLETOFINESHIFT];
+ 	viewsin = finesine[viewangle >> ANGLETOFINESHIFT];
+ 
+diff --git a/doom64/r_phase2.c b/doom64/r_phase2.c
+index 4390f55..1731d61 100644
+--- a/doom64/r_phase2.c
++++ b/doom64/r_phase2.c
+@@ -40,6 +40,9 @@ int         FireSide;           // 800A8150
+ int         SkyCloudOffsetX;    // 800A8154
+ int         SkyCloudOffsetY;    // 800A8158
+ int         ThunderCounter;     // 800A815C
++#ifdef PORT
++extern int  hh_smooth_mid;      /* hh_d64_smooth.c: an in-between picture, the sky does not move on */
++#endif
+ int         LightningCounter;   // 800A8160
+ int         SkyPicSpace;        // 800A8164
+ int         SkyPicMount;        // 800A8168
+@@ -247,6 +250,9 @@ void R_RenderEvilSky(void) // 80025738
+ 
+     if (Skyfadeback)
+     {
++#ifdef PORT
++        if (!hh_smooth_mid)
++#endif
+         Skyfadeback += 4;
+ 
+         if (Skyfadeback > 255)
+@@ -273,7 +279,11 @@ void R_RenderClouds(void) // 80025878
+ 
+     gDPSetPrimColorD64(GFX1++, 0, (lights[255].rgba >> 8), SkyCloudColor);
+ 
++#ifdef PORT
++    if (!gamepaused && !hh_smooth_mid)
++#else
+     if (!gamepaused)
++#endif
+     {
+         SkyCloudOffsetX = (SkyCloudOffsetX - (viewcos >> 14)) & 16383;
+         SkyCloudOffsetY = (SkyCloudOffsetY + (viewsin >> 13)) & 16383;
+@@ -391,7 +401,11 @@ void R_RenderFireSky(void) // 80025F68
+     gDPSetRenderMode(GFX1++,G_RM_OPA_SURF,G_RM_OPA_SURF2);
+     gDPSetPrimColor(GFX1++, 0, (lights[255].rgba >> 8), 0, 0, 0, 255);
+ 
++#ifdef PORT
++    if (((gamevbls < gametic) && (gametic & 1)) && (!gamepaused) && !hh_smooth_mid)
++#else
+     if (((gamevbls < gametic) && (gametic & 1)) && (!gamepaused))
++#endif
+     {
+         buff = SkyFireData[FireSide];
+         D_memcpy(buff, SkyFireData[FireSide ^ 1], (FIRESKY_WIDTH*FIRESKY_HEIGHT));
+@@ -508,7 +522,11 @@ void R_RenderFireSky(void) // 80025F68
+ void R_CloudThunder(void) // 80026418
+ {
+     int rand;
++#ifdef PORT
++    if (!(gamepaused) && !hh_smooth_mid)
++#else
+     if (!(gamepaused))
++#endif
+     {
+         ThunderCounter -= vblsinframe[0];
+ 
 diff --git a/doom64/s_sound.c b/doom64/s_sound.c
 index 00f71f6..4f6b712 100644
 --- a/doom64/s_sound.c

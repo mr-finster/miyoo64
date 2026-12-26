@@ -106,6 +106,10 @@ $(BUILD_DIR)/hh/hh_d64_audchk.o: hh/hh_d64_audchk.c
 $(BUILD_DIR)/hh/hh_d64_auto.o: hh/hh_d64_auto.c
 	@mkdir -p $(dir $@)
 	$(V)$(CC) $(CFLAGS) -c -o $@ $<
+# the in-between pictures too
+$(BUILD_DIR)/hh/hh_d64_smooth.o: hh/hh_d64_smooth.c
+	@mkdir -p $(dir $@)
+	$(V)$(CC) $(CFLAGS) -c -o $@ $<
 $(BUILD_DIR)/hh/gfx/%.o: hh/gfx/%.c
 	@mkdir -p $(dir $@)
 	$(V)$(CC) $(GFX_CFLAGS) -c -o $@ $<

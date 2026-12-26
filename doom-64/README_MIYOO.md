@@ -10,7 +10,7 @@ data in it.** It makes the game's data from your own USA 1.0 ROM.
 
 - **Screen:** the game draws its N64 picture (320x240) and the Mini scales it to the panel, nearest-neighbour. On a Mini
   v4 or Mini Flip it fills the panel's full height.
-- **Speed:** the game runs at the N64's pace, 30 fps. The title's opening demo is the heaviest scene.
+- **Speed:** the game runs at the N64's pace, 30 steps a second. In play each step is drawn twice, the first time with everything halfway, so movement is up to 60 fps; a scene without room for that holds 30. The title's opening demo is the heaviest scene.
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
   quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or a while with no button, writes the auto save first. A sleep save cut off by a
@@ -56,6 +56,7 @@ In `App/Doom64/data/debug.cfg`, one `D64_NAME=value` per line (or in `launch.sh`
 | Setting | Default | What |
 |---|---|---|
 | `D64_FLIPFILL` | 1 | Mini v4 / Flip: `0` gives the 640x480 picture with a border |
+| `D64_SMOOTH` | 1 | In-between pictures in play: the view, the monsters, shots, lifts, doors and the weapon halfway between two of the game's steps. `0`: one picture a step, 30 fps |
 | `D64_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, for 1, 2 or 3 refreshes of the panel by turns. With `1` each one that is ready in time stays up for two (an even 30); it goes up at most one refresh (17 ms) later |
 | `D64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's rate is resampled once, in the game |
 | `D64_CPUCLOCK` | | the CPU clock in MHz, instead of the model's default; `0` leaves it alone |

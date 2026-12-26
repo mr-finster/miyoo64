@@ -241,6 +241,8 @@ static u64 hh_counts_to_ns(u64 c) { return c * 64 / 3; }
  * Dark's pacer, pdmain.c). On a kernel whose sleeps are exact the deadline, and so the timing, is the same.
  * BK_SPINWAIT=0: sleep the whole wait, as before. The PERF line's sleep bucket gets the time actually waited. */
 #define HH_SPIN_NS 12000000ull
+static u32 sSleptUs SAVESTATE_EXCLUDE;
+u32 hh_host_sleep_us(void) { return sSleptUs; } /* the idle time so far (hh_d64_smooth.c: is there room for another picture?) */
 static void hh_sleep_ns(u64 ns)
 {
     static int spin SAVESTATE_EXCLUDE = -1;
@@ -263,6 +265,7 @@ static void hh_sleep_ns(u64 ns)
         }
         now = hh_host_ns();
     }
+    sSleptUs += (u32)((now - t0) / 1000u);
     PORT_PROF_ADD(PROF_SLEEP, (uint32_t)((now - t0) / 1000u)); /* the PERF line's sleep bucket (hh_gfx.c): actual */
 }
 

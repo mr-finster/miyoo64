@@ -29,7 +29,7 @@ Save states from the test builds do not load. The games' own saves do.
   Pilotwings 64 port's handheld layer. All 32 maps, the menus, the text screens and the whole cast were compared against
   the N64 game with an exact renderer (angrylion). Passwords work both ways with the cartridge's, the Controller Pak's
   saves are kept, and the port remembers the Options, with Brightness at 100 to start with (the N64's 0 is very dark on
-  the Mini). Each picture that is ready in time stays up for two refreshes, an even 30. Known: the demo behind the title is
+  the Mini). Movement in play is up to 60 pictures a second, with the game's own 30 steps a second as on the N64, and an even 30 where a scene is too heavy for that. Known: the demo behind the title is
   the heaviest scene and may drop below 30 fps in its busiest parts, a few thin lines at wall corners, and the attract demos drift from the N64's.
 - New: Mario Party 3 (USA ROM), 1.0.0, a beta (`MarioParty3-miyoo.zip`, `App/MarioParty3`). By static recompilation of
   the player's ROM with [N64Recomp](https://github.com/N64Recomp/N64Recomp) (MIT), as Dr. Mario 64, fed by this
