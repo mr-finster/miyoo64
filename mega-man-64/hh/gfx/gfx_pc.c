@@ -7331,6 +7331,33 @@ void gfx_vi_cpu_draw(uint32_t fb) {
     gfx_wapi->swap_buffers_begin();
     gfx_wapi->swap_buffers_end();
 }
+/* Mega Man 64's CAPCOM logo, between the licence screen and the sky, is a 640x480 picture: until 2026-12-26 only 320-wide ones
+ * were shown, and the screen stayed black there for 4 seconds. Drawn at half size into the target (as Pilotwings 64's own
+ * sizes below) and shown from it; it is not written to the game's memory nor read from it. MM64_HIRES=0: as before. */
+#if defined(HH_XRAM)
+static bool cimg_hires(int w) {
+#if defined(MM64)
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (w != 640) return false;
+    if (on < 0) { const char *e = getenv(HH_ENV("HIRES")); on = !(e && e[0] == '0'); }
+    return on;
+#else
+    return false;
+#endif
+}
+#if defined(MM64)
+static void cimg_frame(int w) {
+    const int n = cimg_hires(w) ? 640 : 320;
+    if (n == gfx_n64_w) return;
+    gfx_n64_w = n;
+    gfx_n64_h = n * 3 / 4;
+    if (gfx_raw_vp_valid) gfx_calc_and_set_viewport(&gfx_raw_vp);
+    if (gfx_raw_sc_valid) gfx_dp_set_scissor(0, gfx_raw_sc[0], gfx_raw_sc[1], gfx_raw_sc[2], gfx_raw_sc[3]);
+    rdp.viewport_or_scissor_changed = true;
+    tri_state.valid = false;
+}
+#endif
+#endif
 static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t width, void* address) {
     _UNUSED(format);
     _UNUSED(size);
@@ -7348,12 +7375,15 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
             if (hh_cimg_addr != 0 && (!gfx_present_vi || hh_cimg_dirty)) gfx_soft_cimg_store(hh_cimg_addr, hh_cimg_w);
             hh_cimg_dirty = 0;
 #else /* Q64 MM64 DRM */
-            if (hh_cimg_addr != 0) gfx_soft_cimg_store(hh_cimg_addr, hh_cimg_w);
+            if (hh_cimg_addr != 0 && !cimg_hires(hh_cimg_w)) gfx_soft_cimg_store(hh_cimg_addr, hh_cimg_w);
+#endif
+#if defined(MM64)
+            cimg_frame((int) width + 1);
 #endif
 #if defined(MP3)
             { extern void gfx_soft_cimg_goto(uint32_t addr, int width); gfx_soft_cimg_goto(a, (int) width + 1); }
 #else
-            gfx_soft_cimg_load(a, (int) width + 1);
+            if (!cimg_hires((int) width + 1)) gfx_soft_cimg_load(a, (int) width + 1);
 #endif
             hh_cimg_addr = a;
             hh_cimg_w = (int) width + 1;
@@ -8358,9 +8388,9 @@ void gfx_run(Gfx *commands) {
 #if defined(HH_XRAM)
     /* the picture into the colour image it stands for; only a frame that ends on a 320-wide buffer (a frame buffer)
      * is shown -- a task that drew an off-screen image (the game's background snapshot) is not */
-    if (hh_cimg_addr != 0) gfx_soft_cimg_store(hh_cimg_addr, hh_cimg_w);
+    if (hh_cimg_addr != 0 && !cimg_hires(hh_cimg_w)) gfx_soft_cimg_store(hh_cimg_addr, hh_cimg_w);
     if (hh_cimg_w == 320) gfx_cpu_draw_sum = gfx_cimg_sum(hh_cimg_addr);
-    if (hh_cimg_w == 320)
+    if (hh_cimg_w == 320 || cimg_hires(hh_cimg_w))
 #endif
     gfx_wapi->swap_buffers_begin();
     //double t1 = gfx_wapi->get_time();
