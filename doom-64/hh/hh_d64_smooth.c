@@ -66,6 +66,9 @@ static int hh_smooth_time(void)
     return sOn;
 }
 
+/* the automap is up (hh_input.c) */
+int hh_d64_map_on(void) { return !gamepaused && !MenuCall && (players[0].automapflags & (AF_LINES | AF_SUBSEC)) != 0; }
+
 /* P_Drawer, before the step's picture: 1 = draw the in-between one first (everything stands halfway until hh_smooth_end) */
 int hh_smooth_begin(void)
 {

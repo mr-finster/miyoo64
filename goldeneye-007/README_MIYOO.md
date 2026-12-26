@@ -85,8 +85,8 @@ with this port's `miyoo/game.json`. Given `--rom`, it checks the dump and puts i
 | Y (hold) | aim: the d-pad moves the crosshair; past its edge the view turns or looks up and down |
 | A | action, doors, reload |
 | X | next weapon; X+B previous weapon; X+A detonate remote mines |
-| L2 | look down (crouch while aiming) |
-| R2 | look up |
+| L2 | look down; while aiming, crouch (sniper rifle: zoom out) |
+| R2 | look up; aiming with the sniper rifle, zoom in |
 | START | pause (the watch) |
 | MENU | the game menu (resume, save / load state, controls, exit game) |
 | SELECT | not used |

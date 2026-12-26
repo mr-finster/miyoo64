@@ -43,7 +43,8 @@ Download `WaveRace64-miyoo.zip` from https://miyoo-n64.pages.dev, and install it
 | L1 | Z | Accelerate (as A) |
 | X | C-up | Near view |
 | Y | C-down | Far view |
-| L2, R2, SELECT | C-left, C-right, L | Not used |
+| L2, R2 | C-left, C-right | Camera tilt on and off |
+| SELECT | L | Not used |
 | START | START | Pause, OK |
 | MENU | | Game menu: resume, save state, load state, frame rate, controls, exit |
 

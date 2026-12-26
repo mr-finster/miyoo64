@@ -42,9 +42,9 @@ Download `Quest64-miyoo.zip` from https://miyoo-n64.pages.dev, and install it as
 | Y | C-left | Earth spells |
 | R2 | C-down | Water spells |
 | SELECT | C-right | Wind spells |
-| L2 | Z | Swing the staff |
+| L2 | Z | Attack, talk, as A |
 | R1 | R | Items |
-| L1 | L | Not used |
+| L1 | L | Camera near or far (in the open fields) |
 | START | START | Menu |
 | MENU | | Game menu: resume, save state, load state, controls, exit |
 

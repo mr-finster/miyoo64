@@ -39,10 +39,12 @@ Download `MarioParty3-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 | A | A | Hit the dice block, OK |
 | B | B | Use an item, back |
 | L1 | Z | Board view, minigames |
-| R1 | R | View the map (scroll) |
+| R1 | R | View the map (scroll); ends a practice game |
 | START | START | Pause, start a minigame |
-| X / Y / R2 / SELECT | C-up / C-left / C-down / C-right | Not used on the boards |
-| L2 | L | Not used |
+| X | C-up | The list of all items (in the item window, after B) |
+| Y / SELECT | C-left / C-right | Previous / next item in that list |
+| L2 | L | Your character's voice (on the boards) |
+| R2 | C-down | Not used |
 | MENU | | Game menu: resume, save state, load state, controls, exit |
 
 MENU > CONTROLS moves any of these to another button ([how](../README.md#controls)).

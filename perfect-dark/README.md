@@ -21,15 +21,15 @@ Download `PerfectDark-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 | D-pad | Walk and turn |
 | A | Action, reload. Hold: switch fire mode (or A + B) |
 | B | Fire |
-| X | Next weapon (hold: wheel) |
+| X | Next weapon (hold: wheel; with B: previous weapon; with A: detonate remote mines) |
 | Y (hold) | Aim: the D-pad moves the crosshair |
-| L1 / R1 | Strafe |
-| L2 / R2 | Look down / up (aiming: crouch / stand) |
-| SELECT + D-pad | N64 D-pad |
+| L1 / R1 | Strafe (lean while aiming) |
+| L2 / R2 | Look down / up (aiming: crouch / stand, or zoom out / in with a scope) |
+| SELECT + D-pad | N64 D-pad: look and strafe, as L2, R2, L1 and R1 |
 | START | Pause |
 | MENU | Game menu: resume, save state, load state, controls, exit |
 
-In the menu, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out (also with the menu open); the next start offers RESUME GAME or NEW GAME. A POWER press to sleep, or 50 s with no button, writes the auto save first, so RESUME GAME brings you back even if the Mini then powers itself off while asleep (`PD_SLEEPSAVE=0` in launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)). Your game save (`eeprom.bin`) is written safely: a power-off during a save can't empty it.
+In the game's own menus, A selects and B goes back. In the MENU overlay, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out (also with the menu open); the next start offers RESUME GAME or NEW GAME. A POWER press to sleep, or 50 s with no button, writes the auto save first, so RESUME GAME brings you back even if the Mini then powers itself off while asleep (`PD_SLEEPSAVE=0` in launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)). Your game save (`eeprom.bin`) is written safely: a power-off during a save can't empty it.
 
 ## Settings
 

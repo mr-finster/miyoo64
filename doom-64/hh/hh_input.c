@@ -166,6 +166,14 @@ void hh_input_poll(void)
         }
     }
     (void)full;
+    { /* the automap with B (use) held: the d-pad is the N64's stick too, which pans the map (the game reads only the stick there
+       * and drops the movement itself, am_main.c) */
+        extern int hh_d64_map_on(void);
+        if (sKey[K_B] && hh_d64_map_on()) {
+            sx = sKey[K_RIGHT] ? 80 : sKey[K_LEFT] ? -80 : 0;
+            sy = sKey[K_UP] ? 80 : sKey[K_DOWN] ? -80 : 0;
+        }
+    }
     if (sKey[K_UP]) btn |= U_JPAD;
     if (sKey[K_DOWN]) btn |= D_JPAD;
     if (sKey[K_LEFT]) btn |= L_JPAD;

@@ -34,12 +34,12 @@ Download `Doom64-miyoo.zip` from https://miyoo-n64.pages.dev, and install it as 
 | L1 / R1 | L / R | Strafe left / right |
 | L2 (hold) | C-left | Run |
 | R2 (hold) | C-down | Strafe |
-| SELECT | C-up | Automap |
+| SELECT | C-up | Automap; hold B there: the D-pad moves the map, L1 / R1 zoom |
 | START | START | Menu, pause |
 | MENU | | Game menu: resume, save state, load state, controls, exit |
 
 MENU > CONTROLS moves any of these to another button ([how](../README.md#controls)). On the Controller Pak screens, the
-N64's two C buttons together are L2 + B.
+N64's two C buttons together are L2 + B. On the password screen, L2 deletes a character.
 
 ## What differs from the N64
 

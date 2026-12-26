@@ -40,7 +40,7 @@ Download `YoshiStory-miyoo.zip` from https://miyoo-n64.pages.dev, and install it
 | L1 | Z | Throw an egg |
 | R1 | R | Sniff, look closer |
 | SELECT | L | Show or hide the ring of fruit |
-| X, Y, L2, R2 | C buttons | Not used |
+| X, Y, L2, R2 | C buttons | Throw an egg, as L1 |
 | START | START | Pause, OK |
 | MENU | | Game menu: resume, save state, load state, frame rate, controls, exit |
 

@@ -41,7 +41,7 @@ Download `MegaMan64-miyoo.zip` from https://miyoo-n64.pages.dev, and install it 
 | L1 | Z | Slide left; held with R1: lock on |
 | R1 | R | Slide right; held with L1: lock on |
 | Y | C-down | Investigate, talk, open |
-| X | C-up | Map (hold) |
+| X | C-up | Map; X or B closes it |
 | L2 | C-left | Kick; fires the special weapon when one is fitted |
 | R2 | C-right | Close view (hold) |
 | SELECT | L | Slide left, as L1 |
