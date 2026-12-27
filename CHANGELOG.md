@@ -3,6 +3,20 @@
 Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own
 fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
+## 1.7.0, updated 2026-12-28 (Wave Race 64 1.0.1)
+
+One fix for Wave Race 64, swapped into the 1.7.0 release (`WaveRace64-miyoo.zip`, and the All Game Pack
+`Miyoo64-all-miyoo.zip`, which holds it). Every other zip is unchanged.
+
+- Wave Race 64 1.0.1 (beta), from yughias ([PR #78](https://github.com/mr-finster/miyoo64/pull/78)). The picture is no longer
+  stretched ([issue #76](https://github.com/mr-finster/miyoo64/issues/76), found by TeenTin). The N64's picture is wider than
+  the Mini's screen, and 1.0.0 made it 15% too tall to fill it (5% with two players). It now shows a little more of the sky
+  above and the water below, so it fills the screen at the right shape. `WR64_FILL=2` in `data/debug.cfg` gives the N64's own picture
+  with black above and below. Save states from 1.0.0 do not load. The game's own save does.
+- For the next builds of Banjo-Kazooie, Doom 64, Kirby 64, Mario Party 3, Mega Man 64, Pilotwings 64, Pokemon Snap, Quest 64,
+  The New Tetris and Yoshi's Story, and in this one of Wave Race 64: palettes of 16 colours loaded side by side stay apart, from alondero
+  ([PR #77](https://github.com/mr-finster/miyoo64/pull/77)). No picture that was compared changes.
+
 ## 1.7.0, updated 2026-12-28 (Pokemon Snap 1.0.1)
 
 One fix for Pokemon Snap, swapped into the 1.7.0 release (`PokemonSnap-miyoo.zip`, and the All Game Pack

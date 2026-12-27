@@ -8,7 +8,7 @@ and compiled for the Mini's ARM CPU. It runs on this repository's handheld layer
 **No decompilation is used.** The game's functions are found by our own analysis of the ROM (`tools/wr64recomp`), and the
 libultra calls the runtime replaces were identified by us from the code's call graph and hardware accesses.
 
-**Version 1.0.0, a beta:** the championship, time trials, two players' screens, the stunt mode and all eight courses, the options, the game's
+**Version 1.0.1, a beta:** the championship, time trials, two players' screens, the stunt mode and all eight courses, the options, the game's
 own saves and save states. **Races are drawn at 30 pictures a second** where the N64 draws 20: the game itself keeps its
 own 20 steps a second, and the pictures between two steps are worked out from both (MENU > FRAME RATE 20 gives the
 original's). The pictures were compared against an exact N64 renderer (angrylion) on all eight courses. Test builds were

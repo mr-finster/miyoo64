@@ -265,6 +265,7 @@ static struct RDP {
     const uint8_t *palette;
     const uint8_t *tlut_base; /* the last TLUT load: its source and TMEM word address (palette = base + entry) */
     uint16_t tlut_tmem;
+    const uint8_t *tlut_slot[16]; /* where each 16-colour palette was last loaded from */
     uint8_t tile_pal;         /* the render tile's palette number (CI4: entries 16 * pal on) */
     struct {
         const uint8_t *addr;
@@ -6384,6 +6385,10 @@ static uint32_t gfx_texture_image_offset(uint32_t s, uint32_t t) {
 static void gfx_palette_update(uint32_t siz) {
     int entry;
     if (rdp.tlut_base == NULL) return;
+    if (siz == G_IM_SIZ_4b && rdp.tlut_slot[rdp.tile_pal & 15] != NULL) {
+        rdp.palette = rdp.tlut_slot[rdp.tile_pal & 15];
+        return;
+    }
     entry = 256 + (siz == G_IM_SIZ_4b ? 16 * (int) rdp.tile_pal : 0) - (int) rdp.tlut_tmem;
     if (entry < 0 || entry > 255) entry = 0;
     rdp.palette = rdp.tlut_base + entry * 2;
@@ -6472,15 +6477,25 @@ static void gfx_dp_set_tile_size(uint8_t tile, uint16_t uls, uint16_t ult, uint1
     }
 }
 
+/* A TLUT load of count entries replaces the 16-colour palettes whose first entry it covers and leaves the others in
+ * TMEM: Automobili Lamborghini loads four side by side (0x100, 0x110, 0x120, 0x130), then draws one CI4 tile from each. */
+static void gfx_tlut_slots_load(int count) {
+    int p;
+    for (p = 0; p < 16; p++) {
+        const int entry = 256 + 16 * p - (int) rdp.tlut_tmem;
+        if (entry >= 0 && entry < count) rdp.tlut_slot[p] = rdp.tlut_base + entry * 2;
+    }
+}
+
 static void gfx_dp_load_tlut(UNUSED uint8_t tile, uint32_t high_index, uint32_t uls, uint32_t ult) {
     tri_state.valid = false;
-    _UNUSED(high_index);
 
     SUPPORT_CHECK(rdp.texture_to_load.siz == G_IM_SIZ_16b);
     /* The TLUT starts (uls, ult) texels into the image (10.2 coordinates): GoldenEye keeps
      * each CI texture's palette right after its pixels and loads it from there. */
     rdp.tlut_base = rdp.texture_to_load.addr + ((uls >> 2) + (ult >> 2) * rdp.texture_to_load.width) * 2;
     rdp.tlut_tmem = rdp.tile_tmem[tile & 7];
+    gfx_tlut_slots_load((int) high_index - (int) (uls >> 2) + 1);
     gfx_palette_update(rdp.texture_tile.siz);
     /* a new palette under the same texels (Dr. Mario draws its three virus colours from one sheet, a TLUT load
      * between the batches): the bound texture is looked up again (its hash covers the palette) */
