@@ -108,9 +108,11 @@ The older games:
 - Star Fox 64 1.1.9: the Arwing's nose and wings stay whole close to the camera, as on the N64. No thin line flashes
   through the sky in Katina's and Corneria's intros.
 - F-Zero X 1.1.8: the 3D takes about a third less work to draw in a race, and Super Smash Bros. 1.1.11 about a fifth less
-  in a four-player fight. The pixels are the same. Counted in an emulator, not measured on a Mini yet.
+  in a four-player fight. The pixels are the same. The savings were counted in an emulator. On a Mini a race in F-Zero X and
+  a fight in Super Smash Bros. held 60 pictures a second.
 - GoldenEye 1.1.11 and Perfect Dark 1.0.11: the two cores share the drawing as they go, as in Banjo-Kazooie. About a
-  quarter less time a picture at GoldenEye's Dam and a sixth less in Perfect Dark's Chicago, with the same pixels.
+  quarter less time a picture at GoldenEye's Dam and a sixth less in Perfect Dark's Chicago, with the same pixels. On a
+  Mini the Dam averaged 53 pictures a second, up from 39 before, and Perfect Dark's first mission averaged 49.
 - F-Zero X 1.1.8: the machines you haven't unlocked are dimmed evenly on the select screen, as on the N64. Some had bright
   stripes and fins.
 - F-Zero X 1.1.8: the speed counter and the top row in a race are no longer cut off at the edge.
@@ -122,7 +124,7 @@ The older games:
   progress. Both from SunnyBoon ([#60](https://github.com/mr-finster/miyoo64/pull/60),
   [#65](https://github.com/mr-finster/miyoo64/pull/65)).
 
-The speed figures come from a model of the Mini's two cores, not from a Mini. Save states made with an older version of a
+The speed figures come from a model of the Mini's two cores, except where they say on a Mini. Save states made with an older version of a
 rebuilt game do not load in the new one. The game's own saves do.
 
 ## 1.6.1, updated 2026-12-07 (Majora's Mask 1.0.19)

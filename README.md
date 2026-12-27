@@ -39,7 +39,7 @@ European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong R
 | Mario Kart 64 | ✅ Playable | Course fog, mirror mode and chrome reflections drawn as on the N64 |
 | Diddy Kong Racing | ✅ Playable | Steady 30 fps; ground lighting, fog bands and HUD icons fixed; a European (PAL) version too |
 | Ocarina of Time | ✅ Playable | 30 fps and modern controls from cacuracaptors' (Kooky's) port; shop backgrounds, torch flames and Lake Hylia's water fixed (USA 1.0 ROM); a European (PAL) alpha too |
-| GoldenEye 007 | ✅ Playable | Fills the screen, smooth real-time motion, 36–50 fps on Dam; the busiest views (Jungle) are heavier |
+| GoldenEye 007 | ✅ Playable | Fills the screen, smooth real-time motion, about 53 fps on the Dam on a Mini; the busiest views (Jungle) are heavier |
 | F-Zero X | ✅ Playable | Fills the screen; full speed with fog, sparks and the energy aura |
 | Star Fox 64 | ✅ Playable | Fills the screen; motion-blur warps, fog and explosions as on the N64; a European (PAL) version too, Lylat Wars |
 | Paper Mario | ✅ Playable | Fills the screen; battle swirls, title cards and Tidal Wave drawn; a European (PAL) version too |

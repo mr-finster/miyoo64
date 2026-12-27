@@ -50,7 +50,7 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 
 - Not played by hand to the end: the later levels, most of the bosses, the endings.
 - The mini-games for several players need more controllers, which the Mini does not have.
-- The opening's quickest parts run at 60 pictures a second on the N64. The Mini shows 30 of them, at the right pace.
+- The cutscenes' quickest parts run at 60 pictures a second, as on the N64. If the Mini can't keep up there, it holds an even 30.
 - Only the USA ROM: the replaced libultra calls are a list of its addresses.
 
 ## More
