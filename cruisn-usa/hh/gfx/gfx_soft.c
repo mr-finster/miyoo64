@@ -978,6 +978,7 @@ static void gfx_soft_set_depth_test(bool d) { if (d != sDepthTest) PEND_FLUSH();
  * loops here write depth only where they test it, so this is a state of its own (gfx_pc.c sets it). Cruis'n USA draws its
  * whole scenery so, back to front, and then the cars against it: without the writes the cars show through the hills. */
 static bool sZAlways;
+static bool sWasAlpha; /* an opaque batch the game drew as see-through (batch_opaque): keeps that draw's level pick */
 #define Z_ALWAYS_BIAS 0x10000 /* a test that always passes, for the draws that skip pixels (alpha) */
 void gfx_soft_set_zalways(bool a) { if (a != sZAlways) PEND_FLUSH(); sZAlways = a; }
 static void gfx_soft_set_depth_mask(bool m) { if (m != sDepthMask) PEND_FLUSH(); sDepthMask = m; }
@@ -1104,10 +1105,12 @@ static __thread bool tlAlphaOff, tlCvgMixed;
 static const AlphaRows *alpha_rows(uint32_t id, const SoftTex *t) {
     if (sSpanSkip < 0) { const char *e = getenv("CUSA_SPANSKIP"); sSpanSkip = !(e && e[0] == '0'); }
     if (!sSpanSkip || id == 0 || id >= MAX_TEXTURES || t->w > 4096 || t->h > 256) return NULL;
-    for (int i = 0; i < AROWS_N; i++)
-        if (sARows[i].id == id && sARows[i].gen == sTexGen[id] && sARows[i].w == t->w && sARows[i].h == t->h)
-            return sARows[i].full ? NULL : &sARows[i]; /* opaque in every texel: no span is ever clear */
-    AlphaRows *r = &sARows[sARowsNext++ % AROWS_N];
+    static uint8_t slot[MAX_TEXTURES] SAVESTATE_EXCLUDE; /* where a texture's rows were put (a race asks hundreds of times a frame) */
+    AlphaRows *r = &sARows[slot[id]];
+    if (r->id == id && r->gen == sTexGen[id] && r->w == t->w && r->h == t->h)
+        return r->full ? NULL : r; /* opaque in every texel: no span is ever clear */
+    slot[id] = (uint8_t)(sARowsNext++ % AROWS_N);
+    r = &sARows[slot[id]];
     r->id = id; r->gen = sTexGen[id]; r->w = t->w; r->h = t->h;
     int full = 1;
     for (int y = 0; y < t->h; y++) {
@@ -3972,7 +3975,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     const bool vk = tex && ((v0->kr | v0->kg | v0->kb | v0->ka | v1->kr | v1->kg | v1->kb | v1->ka |
                              v2->kr | v2->kg | v2->kb | v2->ka) != 0);
     if (sPShade < 0) { const char *e = getenv("CUSA_PSHADE"); sPShade = !(e && e[0] == '0'); }
-    const bool pshade = sPShade && tex && ztest && !sUiMode && !flat && v0->invw > 0.0f && v1->invw > 0.0f && v2->invw > 0.0f;
+    const bool pshade = sPShade && tex && (ztest || zfill) && !sUiMode && !flat && v0->invw > 0.0f && v1->invw > 0.0f && v2->invw > 0.0f;
     const float pm0 = pshade ? v0->invw : 1.0f, pm1 = pshade ? v1->invw : 1.0f, pm2 = pshade ? v2->invw : 1.0f;
     const float kr0 = v0->kr * pm0, kr1 = v1->kr * pm1, kr2 = v2->kr * pm2, kg0 = v0->kg * pm0, kg1 = v1->kg * pm1, kg2 = v2->kg * pm2;
     const float kb0 = v0->kb * pm0, kb1 = v1->kb * pm1, kb2 = v2->kb * pm2, ka0 = v0->ka * pm0, ka1 = v1->ka * pm1, ka2 = v2->ka * pm2;
@@ -4024,7 +4027,8 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     /* Per-pixel loop reloads these globals/fields otherwise (-fno-strict-aliasing
      * forces a reload after every framebuffer store): pin them to locals. */
     uint32_t *const fbuf = sFB; uint16_t *const zb = sZB;
-    const int zbias = zalways ? Z_ALWAYS_BIAS : sZDecal ? gfx_soft_decal_bias() : 0; const bool dmask = sDepthMask, texadd = sTexAdd;
+    const int zbias = zalways || !ztest ? Z_ALWAYS_BIAS : sZDecal ? gfx_soft_decal_bias() : 0; /* untested: the loops that always test pass */
+    const bool dmask = sDepthMask && ztest, texadd = sTexAdd;
     const bool texlerp = sTexLerp; const int lkr = sLerpR, lkg = sLerpG, lkb = sLerpB;
     const bool cm_mod = rgb_tex && rgb_in && !texlerp && !texadd && !rgb_texa; /* texture x shade: see SPAN_LOOP_CM */
     int tw = tex ? tex->w : 0, th = tex ? tex->h : 0; /* per span with mips */
@@ -4042,7 +4046,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
      * drew as a stepped dark trapezoid. Those draws now read level 0 as the RDP does (and BK_MIPLOD=1); alpha-tested
      * (texture-edge) and opaque draws keep the old pick. BK_XLUTILE0=0: the old pick. */
     if (sXluTile0 < 0) { const char *e = getenv("CUSA_XLUTILE0"); sXluTile0 = !(e && e[0] == '0'); }
-    const bool xlu_tile0 = sXluTile0 && sMipLod != 1 && !sTexLod && sUseAlpha && !tex_edge && a_tex;
+    const bool xlu_tile0 = sXluTile0 && sMipLod != 1 && !sTexLod && (sUseAlpha || sWasAlpha) && !tex_edge && a_tex;
     /* A clamped texture keeps its full size (the N64 has no such levels): its border texels stretch over the rest of the
      * surface, and a box-filtered level mixes the picture into them. Kirby's cheeks and eyes drew lines all round his
      * body. The grounds and walls repeat, and keep the levels. */
@@ -4093,7 +4097,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
      * product and the final subtract/scale remain -- the SAME operations in the
      * same order as edge() (bit-identical, still no row-to-row accumulation, so
      * shared edges stay crack-free), minus 12 vertex loads + 9 subs + 3 muls. */
-    const SoftTex *gtex = (sGrain.id != 0 && tex && persp && ztest && (cm_mod || (vk && rgb_tex)) && !sUseAlpha && !sUiMode) ? &sTex[sGrain.id] : NULL;
+    const SoftTex *gtex = (sGrain.id != 0 && tex && persp && (ztest || zfill) && (cm_mod || (vk && rgb_tex)) && !sUseAlpha && !sUiMode) ? &sTex[sGrain.id] : NULL;
     if (gtex && !gtex->valid) gtex = NULL;
     const int gmu = gtex ? pow2mask(gtex->w) : -1, gmv = gtex ? pow2mask(gtex->h) : -1;
     const int32_t gks = sGrain.ks, gkt = sGrain.kt, gos = sGrain.os, got = sGrain.ot;
@@ -4108,11 +4112,11 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     if (sVkaNeon < 0) { const char *e = getenv("CUSA_VKANEON"); sVkaNeon = !(e && e[0] == '0'); }
     const bool hotvk = sHotRow && vk && (!sUseAlpha || (sVkaNeon && !no_neon)) && rgb_tex && sVkNeon && sMipNeon && !gtex;
     /* BK_LEANNOZ (2026-10-01): hot_row's case without the depth test -- raster_tri's spans called
-     * cm_bilin_span_neon_noz, or the scalar loops for the nearest and two-level mip texels -- through the lean rows,
-     * when both axes repeat on a power of two (every span then takes their inline loops: no fallback needed) */
+     * cm_bilin_span_neon_noz, or the scalar loops for the nearest and two-level mip texels -- through the lean rows
+     * (a span they hand on to the tested loops passes there and writes no depth: zbias and dmask above) */
     if (sLeanNoz < 0) { const char *e = getenv("CUSA_LEANNOZ"); sLeanNoz = !(e && e[0] == '0'); }
     const bool hotnoz = sLeanNoz && sLeanRow && sHotRow && tex && !ztest && cm_mod && !vk && !sUseAlpha && !sUiMode &&
-                        sCmNeon && sMipNeon && !gtex && ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmu_l0 >= 0 && tmv_l0 >= 0;
+                        sCmNeon && sMipNeon && !gtex;
     /* BK_LEANBLEND (2026-10-01): the blended texture x shade rows (explosions and smoke, cut-outs at a distance) --
      * raster_tri's spans called the span skip and cm_bilin_blend_span_neon / cm_mip_blend_span_neon a span */
     if (sLeanBlend < 0) { const char *e = getenv("CUSA_LEANBLEND"); sLeanBlend = !(e && e[0] == '0'); }
@@ -4816,7 +4820,7 @@ static void pick_dump_texture(uint32_t id) {
 #define DEF_VTX (3 * 64)        /* vertices kept across them */
 #define DEF_TEXB (256 * 1024)   /* texel bytes kept across them (the sky: 64x64 x 4 + levels, ~22 KB) */
 typedef struct { /* every render-state global raster_tri reads (the rest are fixed knobs) */
-    bool depth_test, depth_mask, zdecal, use_alpha, tex_add, tex_lerp, force_in, ui_mode, n64_filter, tex_lod, own, alpha_opq, zalways;
+    bool depth_test, depth_mask, zdecal, use_alpha, tex_add, tex_lerp, force_in, ui_mode, n64_filter, tex_lod, own, alpha_opq, zalways, was_alpha;
     int alpha_cut;
     int vpx, vpy, vpw, vph, scx0, scy0, scx1, scy1, lerp_r, lerp_g, lerp_b;
     int bilinear, magbilin, max_level;
@@ -4825,7 +4829,7 @@ typedef struct { /* every render-state global raster_tri reads (the rest are fix
 } RastState;
 static void rs_save(RastState *r) {
     r->depth_test = sDepthTest; r->depth_mask = sDepthMask; r->zdecal = sZDecal; r->use_alpha = sUseAlpha;
-    r->alpha_cut = sAlphaCut; r->alpha_opq = sAlphaOpq; r->zalways = sZAlways;
+    r->alpha_cut = sAlphaCut; r->alpha_opq = sAlphaOpq; r->zalways = sZAlways; r->was_alpha = sWasAlpha;
     r->tex_add = sTexAdd; r->tex_lerp = sTexLerp; r->force_in = sForceIn; r->ui_mode = sUiMode;
     r->n64_filter = sN64Filter; r->tex_lod = sTexLod; r->own = sOwnTri; r->max_level = sMaxLevel;
     r->vpx = sVpX; r->vpy = sVpY; r->vpw = sVpW; r->vph = sVpH;
@@ -4836,7 +4840,7 @@ static void rs_save(RastState *r) {
 }
 static void rs_load(const RastState *r) {
     sDepthTest = r->depth_test; sDepthMask = r->depth_mask; sZDecal = r->zdecal; sUseAlpha = r->use_alpha;
-    sAlphaCut = r->alpha_cut; sAlphaOpq = r->alpha_opq; sZAlways = r->zalways;
+    sAlphaCut = r->alpha_cut; sAlphaOpq = r->alpha_opq; sZAlways = r->zalways; sWasAlpha = r->was_alpha;
     sTexAdd = r->tex_add; sTexLerp = r->tex_lerp; sForceIn = r->force_in; sUiMode = r->ui_mode;
     sN64Filter = r->n64_filter; sTexLod = r->tex_lod; sOwnTri = r->own; sMaxLevel = r->max_level;
     sVpX = r->vpx; sVpY = r->vpy; sVpW = r->vpw; sVpH = r->vph;
@@ -4919,6 +4923,7 @@ static bool def_row(int y, int xs, int xe) {
  * Every other pixel is untouched (port/hh/tools/tjfill_test.sh). BK_TJFILL=0: off (the old frames); =2: each filled
  * pixel drawn red, its depth's high byte in blue (census). */
 static int sTjFill SAVESTATE_EXCLUDE = -1;
+int gfx_soft_tj_off SAVESTATE_EXCLUDE; /* hh_gfx.c: this frame is a race (the sky between a bridge's cables is no crack) */
 uint32_t gfx_soft_tj_px SAVESTATE_EXCLUDE; /* pixels filled since start (tests, census) */
 static void tj_prepare(void) { /* select_target(true): the mask for the 3D target */
     if (sTjFill < 0) { const char *e = getenv("CUSA_TJFILL"); sTjFill = !(e && e[0] == '0') ? (e && e[0] == '2' ? 2 : 1) : 0; }
@@ -5053,7 +5058,7 @@ static void tj_fill_cover(void) {
     for (int q = 0; q < nseen; q++) sTjSeen[sTjList[q]] = 0;
 }
 static void __attribute__((noinline)) tj_fill(void) {
-    if (sTjFill <= 0 || !sTjMask || sTjMaskW != sW || sTjMaskH != sH || !sFB || !sZB) return;
+    if (sTjFill <= 0 || gfx_soft_tj_off || !sTjMask || sTjMaskW != sW || sTjMaskH != sH || !sFB || !sZB) return;
     if (gfx_soft_depth_written && sW <= TJ_BITW * 64) {
         const int w = sW, h = sH;
         uint32_t *const fb = sFB; uint16_t *const zb = sZB;
@@ -5324,7 +5329,7 @@ static uint32_t sPollWork SAVESTATE_EXCLUDE;
  * batch: nothing in raster_tri). See-through draws that write no depth (water, smoke, glass) are not marked: a crack
  * under them takes its neighbours' colour, which carries the same overlay. */
 static void __attribute__((noinline)) tj_mark_batch(const SoftVtx *v, size_t num_tris) {
-    if (!sTjMask || !sPhase3D || sSkyPass) return;
+    if (!sTjMask || !sPhase3D || sSkyPass || gfx_soft_tj_off) return;
     const bool cover = !sUseAlpha && !sDepthTest && !sZAlways && !gfx_soft_depth_written; /* tj_fill_cover's */
     if (!cover && !(sDepthTest || sZAlways ? (sUseAlpha && sDepthMask) : gfx_soft_depth_written)) return;
     if (sTjMaskW != sW || sTjMaskH != sH) return;
@@ -5421,7 +5426,43 @@ static void stencil_tri(const SoftVtx *a, const SoftVtx *b, const SoftVtx *c, in
         }
     }
 }
+/* Cruis'n USA draws all its scenery as see-through or alpha-tested, most of it with every alpha at 255: roads, buildings
+ * and the sky took the blended loops, the owned-edge row solve and the crack filler's marks for nothing. A 3D batch whose
+ * vertices are all opaque, and whose texture is too where it supplies the alpha, is drawn as an opaque one: the depth
+ * first (zfill_row), the lean opaque rows, and a sky under it left out (def_record). CUSA_OPAQUE=0: as the game says. */
+static bool tex_opaque(uint32_t id, const SoftTex *t) {
+    static uint32_t gen[MAX_TEXTURES] SAVESTATE_EXCLUDE; /* sTexGen + 1 when looked at */
+    static uint8_t opq[MAX_TEXTURES] SAVESTATE_EXCLUDE;
+    if (id >= MAX_TEXTURES) return false;
+    if (gen[id] != sTexGen[id] + 1u) {
+        int i = 0;
+        const int n = t->w * t->h;
+        while (i < n && texel_at(t->px, t->is16, i) >> 24 == 255) i++;
+        opq[id] = i == n;
+        gen[id] = sTexGen[id] + 1u;
+    }
+    return opq[id];
+}
+static bool batch_opaque(const SoftVtx *v, size_t num_tris) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("CUSA_OPAQUE"); on = !(e && e[0] == '0'); }
+    if (!on || !sUseAlpha || !sPhase3D || sUiMode || !sCurShader || gfx_soft_stencil) return false;
+    uint32_t a = 255;
+    for (size_t i = 0; i < num_tris * 3; i++) a &= v[i].a;
+    if (a != 255) return false;
+    if (!sCurShader->a_tex || !(sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])) return true;
+    const SoftTex *const t = sTexOverride ? NULL : &sTex[sBoundTex[0]];
+    return t && t->valid && tex_opaque(sBoundTex[0], t);
+}
+static void gfx_soft_draw_triangles_as(float buf_vbo[], size_t buf_vbo_len, size_t num_tris);
 static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, size_t num_tris) {
+    if (!batch_opaque((const SoftVtx *)buf_vbo, num_tris)) { gfx_soft_draw_triangles_as(buf_vbo, buf_vbo_len, num_tris); return; }
+    const bool own = sOwnTri;
+    sUseAlpha = false; sOwnTri = false; sWasAlpha = true;
+    gfx_soft_draw_triangles_as(buf_vbo, buf_vbo_len, num_tris);
+    sUseAlpha = true; sOwnTri = own; sWasAlpha = false;
+}
+static void gfx_soft_draw_triangles_as(float buf_vbo[], size_t buf_vbo_len, size_t num_tris) {
     (void)buf_vbo_len;
     PROF_BEGIN();
     const SoftVtx *v = (const SoftVtx *)buf_vbo;
