@@ -399,15 +399,22 @@ void port_test_menu_press(void) {
     ev.key.state = SDL_PRESSED;
     ev.key.keysym.sym = SDLK_ESCAPE;
     SDL_PushEvent(&ev);
+    ev.type = SDL_KEYUP; SDL_PushEvent(&ev); ev.type = SDL_KEYDOWN; /* let go: it opens */
     SDL_PushEvent(&ev);
 }
 
+extern int miyoo_menu_key(int down); /* miyoo_sleepsave.c: the menu opens as MENU is let go; MENU+POWER is a screenshot */
 static void gfx_sdl12_handle_events(void) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         switch (event.type) {
             case SDL_KEYDOWN:
+                if (event.key.keysym.sym == SDLK_ESCAPE) { (void)miyoo_menu_key(1); break; } /* MENU: on its release, below */
+                controller_handheld_key(event.key.keysym.sym, 1);
+                break;
+            case SDL_KEYUP:
                 if (event.key.keysym.sym == SDLK_ESCAPE) { /* MENU button (the Mini's SDL) */
+                    if (!miyoo_menu_key(0)) break;
                     { const u32 t0 = port_time_us();
                       present_acquire();
                       handheld_menu_run(sScreen);
@@ -416,9 +423,6 @@ static void gfx_sdl12_handle_events(void) {
                     sLastFrameMs = SDL_GetTicks(); /* don't count menu time as lag */
                     break;
                 }
-                controller_handheld_key(event.key.keysym.sym, 1);
-                break;
-            case SDL_KEYUP:
                 controller_handheld_key(event.key.keysym.sym, 0);
                 break;
             case SDL_QUIT:

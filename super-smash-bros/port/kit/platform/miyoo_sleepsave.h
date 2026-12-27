@@ -48,6 +48,10 @@ int miyoo_sleepsave_due(void);
 void miyoo_sleepsave_done(int kind, int ok);
 /* The MENU overlay, each pass: 1 = a POWER press is waiting; close, the game loop saves and opens it again. */
 int miyoo_sleepsave_menu_should_close(void);
+/* MENU went down (1) or up (0) in the game: 1 = open the menu now. It opens as MENU is let go, and not when POWER was
+ * down with it: MENU+POWER is Onion's screenshot, taken as POWER is let go with MENU still held, so the picture is the
+ * game's. In the menu, MENU closes it as it goes down; that press's release does nothing here. */
+int miyoo_menu_key(int down);
 /* Run fn(arg) on a helper thread (the fsync and rename of a sleep save). Joins any earlier one first; runs it
  * here if no thread can be made. */
 void miyoo_sleepsave_async(void (*fn)(void *), void *arg);

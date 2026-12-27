@@ -445,7 +445,9 @@ static void input_events(void) {
         if (e.type == SDL_QUIT) port_quit = 1;
         if (e.type != SDL_KEYDOWN && e.type != SDL_KEYUP) continue;
         const int sym = e.key.keysym.sym, down = e.type == SDL_KEYDOWN;
-        if (sym == MIYOO_KEY_MENU && down) { /* MENU: modal until RESUME or EXIT GAME; a save it asks for runs next */
+        extern int miyoo_menu_key(int down); /* miyoo_sleepsave.c: the menu opens as MENU is let go; MENU+POWER is a screenshot */
+        if (sym == MIYOO_KEY_MENU && !miyoo_menu_key(down)) continue;
+        if (sym == MIYOO_KEY_MENU) { /* MENU: modal until RESUME or EXIT GAME; a save it asks for runs next */
             present_acquire();
             hh_watch_menu(1); /* modal: no retraces while it is up, and that is no stall */
             handheld_menu_run(sScreen);

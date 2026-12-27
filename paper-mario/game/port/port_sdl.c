@@ -547,7 +547,9 @@ void port_input_poll(void) {
         if (e.type == SDL_QUIT) port_quit = 1;
         if (e.type != SDL_KEYDOWN && e.type != SDL_KEYUP) continue;
         const int sym = e.key.keysym.sym, down = e.type == SDL_KEYDOWN;
-        if (sym == MIYOO_KEY_MENU && down) { /* MENU: modal until RESUME or EXIT GAME; a save it asks for runs next */
+        extern int miyoo_menu_key(int down); /* miyoo_sleepsave.c: the menu opens as MENU is let go; MENU+POWER is a screenshot */
+        if (sym == MIYOO_KEY_MENU && !miyoo_menu_key(down)) continue;
+        if (sym == MIYOO_KEY_MENU) { /* MENU: modal until RESUME or EXIT GAME; a save it asks for runs next */
             present_acquire();
             handheld_menu_run(sScreen);
             present_release();

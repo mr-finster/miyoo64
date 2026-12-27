@@ -272,6 +272,8 @@ static volatile double sPowerAtMs SAVESTATE_EXCLUDE;    /* the last POWER press 
 static volatile unsigned sPowerSeq SAVESTATE_EXCLUDE;   /* POWER presses seen by the thread */
 static unsigned sPowerSeen SAVESTATE_EXCLUDE;           /* ... and handled at a boundary */
 static volatile int sMenuHeld SAVESTATE_EXCLUDE;        /* MENU down (MENU+POWER is Onion's screenshot) */
+static volatile int sPowerHeld SAVESTATE_EXCLUDE;       /* POWER down */
+static volatile int sShot SAVESTATE_EXCLUDE;            /* POWER was down with this press of MENU: a screenshot, not the menu */
 static double sIdleBaseMs SAVESTATE_EXCLUDE;            /* idle time counts from max(last input, this) */
 static double sIdleDoneFor SAVESTATE_EXCLUDE = -1;      /* the idle period already saved (its last button's time) */
 static double sPrevBoundaryMs SAVESTATE_EXCLUDE;
@@ -299,8 +301,14 @@ static void *reader_main(void *arg) {
             if (ev[i].type != EV_KEY) continue;
             const double now = miyoo_sleepsave_ms();
             sLastInputMs = now;
-            if (ev[i].code == KEY_ESC) sMenuHeld = ev[i].value != 0;
-            else if (ev[i].code == KEY_POWER && ev[i].value == 1 && !sMenuHeld) {
+            if (ev[i].code == KEY_ESC) {
+                if (ev[i].value == 1) sShot = sPowerHeld;
+                sMenuHeld = ev[i].value != 0;
+            } else if (ev[i].code == KEY_POWER) {
+                sPowerHeld = ev[i].value != 0;
+                if (ev[i].value == 1 && sMenuHeld) sShot = 1;
+            }
+            if (ev[i].code == KEY_POWER && ev[i].value == 1 && !sMenuHeld) {
                 sPowerAtMs = now;
                 __sync_synchronize();
                 sPowerSeq++;
@@ -357,7 +365,13 @@ static void reopen_menu(void) {
     ev.key.state = SDL_PRESSED;
     ev.key.keysym.sym = SDLK_ESCAPE;
     SDL_PushEvent(&ev);
+    ev.type = SDL_KEYUP; /* the menu opens as MENU is let go (miyoo_menu_key) */
+    ev.key.type = SDL_KEYUP;
+    ev.key.state = SDL_RELEASED;
+    SDL_PushEvent(&ev);
 }
+
+static int menu_shot(void) { return sShot; }
 
 int miyoo_sleepsave_due(void) {
     if (!sOn) return MIYOO_SLEEPSAVE_NONE;
@@ -446,4 +460,13 @@ int miyoo_sleepsave_menu_should_close(void) { return 0; }
 void miyoo_sleepsave_async(void (*fn)(void *), void *arg) { fn(arg); }
 void miyoo_sleepsave_join(void) {}
 int miyoo_sleepsave_busy(void) { return 0; }
+static int menu_shot(void) { return 0; }
 #endif
+
+int miyoo_menu_key(int down) {
+    static int sDown SAVESTATE_EXCLUDE;
+    if (down) { sDown = 1; return 0; }
+    if (!sDown) return 0; /* the press closed the menu */
+    sDown = 0;
+    return !menu_shot();
+}
