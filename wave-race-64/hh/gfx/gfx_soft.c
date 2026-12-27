@@ -9434,7 +9434,34 @@ static void fill_edge_strip(void) {
         }
     }
 }
+#if defined(WR64)
+/* The taller view (gfx_pc.c gfx_wr64_view): the wipe between two screens is black shapes that come in from the left or the right, drawn for
+ * the game's own rows 20 to 218. Plain black from the same side in the first, the middle and the last of them is a wipe: it covers the
+ * rows added above and below as far as it has come. */
+static int wr64_black_run(int y, int right) {
+    const uint32_t *const r = sFB + y * sW; int n = 0;
+    while (n < 303 && (r[right ? 310 - n : 8 + n] & 0xFFFFFFu) == 0) n++;
+    return n;
+}
+static void wr64_view_wipe(void) {
+    extern int gfx_wr64_view(void), gfx_wr64_tall;
+    if (!gfx_wr64_view() || gfx_wr64_tall || sW != 320 || sH != 240 || sFB == NULL) return;
+    for (int right = 0; right < 2; right++) {
+        const int top = wr64_black_run(20, right), low = top ? wr64_black_run(218, right) : 0;
+        if (top < 2 || low < 2 || wr64_black_run(119, right) < 2) continue;
+        for (int y = 6; y < 233; y++) {
+            if (y == 20) y = 219;
+            uint32_t *const d = sFB + y * sW; const int n = y < 20 ? top : low;
+            for (int k = 0; k < n; k++) d[right ? 310 - k : 8 + k] = 0xFF000000u;
+        }
+    }
+}
+#endif
 static void gfx_soft_end_frame(void) { PEND_FLUSH();
+#if defined(WR64)
+    wr64_view_wipe();
+#endif
+
 #if defined(PW64)
     if (sUnified) keep_snapshot(); /* a frame with no 2D phase */
 #endif
