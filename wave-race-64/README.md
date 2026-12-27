@@ -104,6 +104,8 @@ any file); no host paths or authoring metadata; no co-author lines in the commit
   `hh/recomp/recomp.h` is from it (`hh/recomp/LICENSE.N64Recomp`).
 - The handheld layer comes from this repository's Dr. Mario 64, Pilotwings 64, Banjo-Kazooie and GoldenEye 007 ports,
   and the renderer from the Super Mario 64 PC port's Fast3D.
+- yughias, whose fix for their own port of Kirby 64 ([pull request 72](https://github.com/mr-finster/miyoo64/pull/72))
+  also takes away the specks along the horizon in this game.
 
 Wave Race 64 belongs to its rights holders. This is an unofficial port, not
 connected to any rights holder or to Miyoo.

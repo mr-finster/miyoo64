@@ -17,7 +17,8 @@ Save states from the test builds do not load. The games' own saves do.
 
 - New: Wave Race 64 (USA ROM, the first version, rev 0), 1.0.0, a beta (`WaveRace64-miyoo.zip`, `App/WaveRace64`). Static recompilation of the
   player's ROM with [N64Recomp](https://github.com/N64Recomp/N64Recomp). All eight courses were compared against an exact
-  N64 renderer. Races draw up to 30 pictures a second where the N64 draws 20, at the game's own speed.
+  N64 renderer. Races draw up to 30 pictures a second where the N64 draws 20, at the game's own speed. No specks along the
+  sea's horizon, with the fix yughias made for Kirby 64.
 - New: Kirby 64 (USA ROM), 1.0.0, a beta (`Kirby64-miyoo.zip`, `App/Kirby64`). Static recompilation too. The opening and
   levels of several worlds were compared against an exact N64 renderer. Not played by hand to the end: the later levels,
   most of the bosses and the endings.
@@ -112,7 +113,8 @@ The older games:
 - F-Zero X 1.1.8: the machines you haven't unlocked are dimmed evenly on the select screen, as on the N64. Some had bright
   stripes and fins.
 - F-Zero X 1.1.8: the speed counter and the top row in a race are no longer cut off at the edge.
-- GoldenEye 1.1.11: the folder menus reach the right edge of the screen, where a thin black strip stood.
+- GoldenEye 1.1.11: the folder menus reach the right edge of the screen, where a thin black strip stood, and the letters
+  of the Rareware logo at the start are whole.
 - Banjo-Kazooie, Dr. Mario 64, GoldenEye, Pilotwings 64, Super Mario 64 and The New Tetris: a resume no longer shows a
   picture of the fresh start first.
 - The European (PAL) versions share one menu in the game's own languages, with a warning before a reset loses unsaved
