@@ -4105,6 +4105,25 @@ static void gfx_emit_triangle(const struct LoadedVertex *a, const struct LoadedV
     gfx_emit_vertex(a, cc_id, lod);
     gfx_emit_vertex(b, cc_id, lod);
     gfx_emit_vertex(c, cc_id, lod);
+#if defined(HH_XRAM)
+    /* The RDP takes S/T at a pixel's corner, the rasterizer at its middle. tri_state's half texel (filt) stands for that
+     * where a texel covers many pixels; a flat triangle at the texture's own size (Cruis'n USA draws its text so) then
+     * read exactly between two texels: the letters' first row was lost and rounding shook the others. On a triangle
+     * without perspective the step per pixel is one number, so take the exact half pixel off. CUSA_FLATUV=0: as before. */
+    if (tri_state.use_texture && a->_w == b->_w && a->_w == c->_w && ((rdp.other_mode_h >> G_MDSFT_TEXTFILT) & 3) != 0) {
+        static int on SAVESTATE_EXCLUDE = -1;
+        if (on < 0) { const char *e = getenv("CUSA_FLATUV"); on = !(e && e[0] == '0'); }
+        psp_fast_t *o = &buf_vbo[buf_num_vert - 3];
+        const float x1 = o[1].x - o[0].x, y1 = o[1].y - o[0].y, x2 = o[2].x - o[0].x, y2 = o[2].y - o[0].y;
+        const float det = x1 * y2 - x2 * y1;
+        if (on && (det > 1e-3f || det < -1e-3f)) {
+            const float k = 0.5f / det;
+            const float u1 = o[1].u - o[0].u, u2 = o[2].u - o[0].u, v1 = o[1].v - o[0].v, v2 = o[2].v - o[0].v;
+            const float du = (u1 * (y2 - x2) + u2 * (x1 - y1)) * k, dv = (v1 * (y2 - x2) + v2 * (x1 - y1)) * k;
+            for (int i = 0; i < 3; i++) { o[i].u -= du; o[i].v -= dv; }
+        }
+    }
+#endif
     if (tri_state.use_texture) {
 #ifndef PORT_NO_UVDROP
         // Drop the whole texture repeats shared by the three vertices (periodic under REPEAT).
