@@ -7430,54 +7430,71 @@ static inline bool tj_cover_gap(const uint16_t *zb, int i, int x, int y, int w, 
     }
     return false;
 }
-static inline bool tj_bare8(const uint16_t *zb, const uint8_t *m) { /* eight pixels, none drawn */
-    uint64_t a, b, c;
-    memcpy(&a, zb, 8); memcpy(&b, zb + 4, 8); memcpy(&c, m, 8);
-    return (a & b) == ~0ull && c == 0;
+/* bit x of bits[]: pixel x of row y is bare, nothing drawn there at all (the mask is per pixel, so its zero bytes join the depth's bits) */
+static void tj_bare_bits(int y, uint64_t *bits) {
+    const uint8_t *const m = sTjMask + (size_t)y * sW;
+    const int w = sW;
+    tj_row_bits(sZB + (size_t)y * w, w, bits);
+    if (!sTjRow[y]) return; /* no marks */
+    int x = 0;
+#if defined(HH_CM_NEON)
+    static const uint8_t kWt[16] = { 1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128 };
+    const uint8x16_t wt = vld1q_u8(kWt), z = vdupq_n_u8(0);
+    for (; x + 64 <= w; x += 64) {
+        const uint8x16_t t0 = vandq_u8(vceqq_u8(vld1q_u8(m + x), z), wt), t1 = vandq_u8(vceqq_u8(vld1q_u8(m + x + 16), z), wt);
+        const uint8x16_t t2 = vandq_u8(vceqq_u8(vld1q_u8(m + x + 32), z), wt), t3 = vandq_u8(vceqq_u8(vld1q_u8(m + x + 48), z), wt);
+        const uint8x8_t q0 = vpadd_u8(vpadd_u8(vget_low_u8(t0), vget_high_u8(t0)), vpadd_u8(vget_low_u8(t1), vget_high_u8(t1)));
+        const uint8x8_t q1 = vpadd_u8(vpadd_u8(vget_low_u8(t2), vget_high_u8(t2)), vpadd_u8(vget_low_u8(t3), vget_high_u8(t3)));
+        uint8_t *const o = (uint8_t *)(bits + (x >> 6));
+        vst1_u8(o, vand_u8(vld1_u8(o), vpadd_u8(q0, q1)));
+    }
+#endif
+    for (; x < w; x++) if (m[x]) bits[x >> 6] &= ~(1ull << (x & 63));
 }
 /* Every such gap that is closed (each undrawn pixel joined to it is one too) takes the mean of its two sides. */
 static void __attribute__((noinline)) tj_fill_cover(void) {
     const int w = sW, h = sH, nw = (w + 63) >> 6;
     uint32_t *const fb = sFB; const uint16_t *const zb = sZB;
     int nseen = 0;
-    uint64_t bits[TJ_BITW];
+    uint64_t row[3][TJ_BITW];
+    int have[3] = { -1, -1, -1 }; /* the row in row[y % 3] */
+    const uint64_t endm = (w & 63) ? (1ull << (w & 63)) - 1 : ~0ull; /* the last word's pixels */
 #define TJ_BARE(i) (zb[i] == 0xFFFF && !sTjMask[i])
     for (int y = 0; y < h; y++) {
-        const uint8_t *const m = sTjMask + (size_t)y * w;
         if (!sTjRow[y] && !(y > 0 && sTjRow[y - 1]) && !(y + 1 < h && sTjRow[y + 1])) continue;
-        tj_row_bits(zb + (size_t)y * w, w, bits);
+        const bool in = y > 0 && y < h - 1;
+        for (int q = in ? y - 1 : y; q <= (in ? y + 1 : y); q++) if (have[q % 3] != q) { tj_bare_bits(q, row[q % 3]); have[q % 3] = q; }
+        const uint64_t *const bc = row[y % 3], *const bu = row[(y + 2) % 3], *const bd = row[(y + 1) % 3];
         for (int k = 0; k < nw; k++) {
-            if (bits[k] == 0) continue;
-            for (int x0 = k << 6; x0 < (k << 6) + 64 && x0 < w; x0 += 8) { /* eight pixels: none without a mark? */
-                uint64_t v = 0;
-                if (!((bits[k] >> (x0 & 63)) & 0xFF)) continue;
-                memcpy(&v, m + x0, w - x0 >= 8 ? 8 : (size_t)(w - x0));
-                if (w - x0 >= 8 && !((v - 0x0101010101010101ull) & ~v & 0x8080808080808080ull)) continue;
-                /* none of the eight drawn, nor of the eight above or below them (the black border): in the middle of nothing */
-                if (v == 0 && w - x0 >= 8 && ((bits[k] >> (x0 & 63)) & 0xFF) == 0xFF
-                    && (y == 0 || y == h - 1 || tj_bare8(zb + (size_t)(y - 1) * w + x0, m - w + x0) || tj_bare8(zb + (size_t)(y + 1) * w + x0, m + w + x0))) continue;
-                for (int x = x0; x < x0 + 8 && x < w; x++) {
-                    const int i0 = y * w + x;
-                    int a, b;
-                    if (!TJ_BARE(i0) || sTjSeen[i0] || !tj_cover_gap(zb, i0, x, y, w, h, &a, &b)) continue;
-                    const int first = nseen;
-                    bool ok = true;
-                    sTjSeen[i0] = 1; sTjCol[nseen] = tj_mean(fb[a], fb[b]); sTjList[nseen++] = i0;
-                    for (int q = first; q < nseen; q++) {
-                        const int j = sTjList[q], jx = j % w, jy = j / w;
-                        for (int e = 0; e < 4; e++) {
-                            const int nx = jx + (e == 0 ? -1 : e == 1 ? 1 : 0), ny = jy + (e == 2 ? -1 : e == 3 ? 1 : 0);
-                            if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
-                            const int n = ny * w + nx;
-                            if (!TJ_BARE(n) || sTjSeen[n]) continue;
-                            if (!tj_cover_gap(zb, n, nx, ny, w, h, &a, &b)) { ok = false; continue; }
-                            sTjSeen[n] = 1; sTjCol[nseen] = tj_mean(fb[a], fb[b]); sTjList[nseen++] = n;
-                        }
+            /* the bare pixels with something drawn on both sides, up and down or left and right (64 at once); tj_cover_gap decides */
+            if (bc[k] == 0) continue;
+            const uint64_t m = k == nw - 1 ? endm : ~0ull, wc = ~bc[k] & m;
+            const uint64_t wp = k ? ~bc[k - 1] : 0, wn = k + 1 < nw ? ~bc[k + 1] & (k + 1 == nw - 1 ? endm : ~0ull) : 0;
+            uint64_t cand = bc[k] & m & ((in ? ~bu[k] & ~bd[k] : 0) | ((wc << 1 | wp >> 63) & (wc >> 1 | wn << 63)));
+            while (cand) {
+                const uint32_t lo = (uint32_t)cand; /* (a 32-bit count: libgcc's 64-bit one is a call on ARM) */
+                const int x = (k << 6) + (lo ? __builtin_ctz(lo) : 32 + __builtin_ctz((uint32_t)(cand >> 32)));
+                cand &= cand - 1;
+                const int i0 = y * w + x;
+                int a, b;
+                if (sTjSeen[i0] || !tj_cover_gap(zb, i0, x, y, w, h, &a, &b)) continue;
+                const int first = nseen;
+                bool ok = true;
+                sTjSeen[i0] = 1; sTjCol[nseen] = tj_mean(fb[a], fb[b]); sTjList[nseen++] = i0;
+                for (int q = first; q < nseen; q++) {
+                    const int j = sTjList[q], jx = j % w, jy = j / w;
+                    for (int e = 0; e < 4; e++) {
+                        const int nx = jx + (e == 0 ? -1 : e == 1 ? 1 : 0), ny = jy + (e == 2 ? -1 : e == 3 ? 1 : 0);
+                        if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+                        const int n = ny * w + nx;
+                        if (!TJ_BARE(n) || sTjSeen[n]) continue;
+                        if (!tj_cover_gap(zb, n, nx, ny, w, h, &a, &b)) { ok = false; continue; }
+                        sTjSeen[n] = 1; sTjCol[nseen] = tj_mean(fb[a], fb[b]); sTjList[nseen++] = n;
                     }
-                    if (!ok) continue;
-                    for (int q = first; q < nseen; q++) fb[sTjList[q]] = sTjFill == 2 ? 0xFFFF0000u : sTjCol[q];
-                    gfx_soft_tj_px += (uint32_t)(nseen - first);
                 }
+                if (!ok) continue;
+                for (int q = first; q < nseen; q++) fb[sTjList[q]] = sTjFill == 2 ? 0xFFFF0000u : sTjCol[q];
+                gfx_soft_tj_px += (uint32_t)(nseen - first);
             }
         }
     }
