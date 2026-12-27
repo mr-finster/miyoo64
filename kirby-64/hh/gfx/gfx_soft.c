@@ -2643,7 +2643,8 @@ static int sTjMaskW SAVESTATE_EXCLUDE, sTjMaskH SAVESTATE_EXCLUDE;
 static bool sTjHit SAVESTATE_EXCLUDE; /* a mark decided */
 #define TJ_MARKED(x, y) (sTjMask[(y) * sTjMaskW + (x)] == 1 && (sTjHit = true))
 #endif
-#define TJ_COVER 2 /* covered by an opaque draw without depth, before the picture's first with it (tj_fill_cover) */
+#define TJ_COVER 8 /* covered by an opaque draw without depth, before the picture's first with it (tj_fill_cover); a bit of its
+                    * own beside the cut-outs' 2 and 4 (tj_mark_batch) */
 static bool sTjCover SAVESTATE_EXCLUDE; /* some pixel is */
 static bool sDbgBilin SAVESTATE_EXCLUDE; static float sDbgScr SAVESTATE_EXCLUDE, sDbgUvc SAVESTATE_EXCLUDE; /* see OOT_PICK */
 
@@ -7426,7 +7427,7 @@ static inline bool tj_cover_gap(const uint16_t *zb, int i, int x, int y, int w, 
         const int a = i - st, b = i + st;
         const bool wa = zb[a] != 0xFFFF, wb = zb[b] != 0xFFFF;
         if (wa && wb) continue; /* tj_gap's, which asks for a continuous depth */
-        if ((wa || sTjMask[a] == TJ_COVER) && (wb || sTjMask[b] == TJ_COVER)) { *pa = a; *pb = b; return true; }
+        if ((wa || (sTjMask[a] & TJ_COVER)) && (wb || (sTjMask[b] & TJ_COVER))) { *pa = a; *pb = b; return true; }
     }
     return false;
 }
