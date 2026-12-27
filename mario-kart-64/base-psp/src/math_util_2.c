@@ -1,4 +1,5 @@
 #include <ultra64.h>
+#include "port/gfx/between.h"
 #include <macros.h>
 #include <common_structs.h>
 #include "math_util_2.h"
@@ -959,6 +960,7 @@ void rsp_set_matrix_transformation(Vec3f translate, Vec3su orientation, f32 scal
     Mat4 matrix;
 
     mtxf_set_matrix_transformation(matrix, translate, orientation, scale);
+    between_pos(translate);
     convert_to_fixed_point_matrix(&gGfxPool->mtxHud[gMatrixHudCount], matrix);
     gSPMatrix(gDisplayListHead++, VIRTUAL_TO_PHYSICAL(&gGfxPool->mtxHud[gMatrixHudCount++]),
               G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
@@ -981,6 +983,7 @@ void rsp_set_matrix_transformation_inverted_x_y_orientation(Vec3f arg0, Vec3su a
     orientation[1] = arg1[1] + 0x8000; // change the sign
     orientation[2] = arg1[2];
     mtxf_set_matrix_transformation(matrix, arg0, orientation, arg2);
+    between_pos(arg0);
     convert_to_fixed_point_matrix(&gGfxPool->mtxHud[gMatrixHudCount], matrix);
 
     gSPMatrix(gDisplayListHead++, VIRTUAL_TO_PHYSICAL(&gGfxPool->mtxHud[gMatrixHudCount++]),
@@ -991,6 +994,7 @@ void rsp_set_matrix_transl_rot_scale(Vec3f arg0, Vec3f arg1, f32 arg2) {
     Mat4 matrix;
 
     set_transform_matrix(matrix, arg1, arg0, 0, arg2);
+    between_pos(arg0);
     convert_to_fixed_point_matrix(&gGfxPool->mtxHud[gMatrixHudCount], matrix);
     gSPMatrix(gDisplayListHead++, VIRTUAL_TO_PHYSICAL(&gGfxPool->mtxHud[gMatrixHudCount++]),
               G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
@@ -1000,6 +1004,7 @@ void rsp_set_matrix_gObjectList(s32 transformIndex) {
     Mat4 matrix;
 
     mtxf_set_matrix_gObjectList(transformIndex, matrix);
+    between_pos(gObjectList[transformIndex].pos);
     convert_to_fixed_point_matrix(&gGfxPool->mtxHud[gMatrixHudCount], matrix);
 
     gSPMatrix(gDisplayListHead++, VIRTUAL_TO_PHYSICAL(&gGfxPool->mtxHud[gMatrixHudCount++]),

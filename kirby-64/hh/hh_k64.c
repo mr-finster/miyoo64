@@ -7,6 +7,9 @@
 #include "recomp.h"
 #include "hh_xram.h"
 #include "savestate.h"
+#if defined(HH_BETWEEN)
+#include "gfx/hh_between.h"
+#endif
 #define HH_VI_COUNTS 781250u /* hh_os.h */
 void port_log_always(const char *fmt, ...);
 
@@ -227,8 +230,31 @@ static int sRun SAVESTATE_EXCLUDE;          /* pictures left out in a row */
 static int sHalf SAVESTATE_EXCLUDE, sEven SAVESTATE_EXCLUDE; /* the 60 a second parts */
 static uint32_t sAvgUs SAVESTATE_EXCLUDE;   /* a drawn picture's usual time */
 static uint64_t sSlot SAVESTATE_EXCLUDE;    /* when this picture is due on the screen (host ns), 0 at once */
-uint64_t k64_present_slot(void) { return sSlot; }
 static int sPer SAVESTATE_EXCLUDE;          /* retraces since the picture before */
+/* the picture halfway (gfx/hh_between.h) goes up a refresh before the frame's own */
+uint64_t k64_present_slot(void) { return hh_between_drawing && sSlot ? sSlot - 16666667ull : sSlot; }
+
+/* the part of the game: 0x0F play, 0x1D to 0x1F the mini-games, 0x0B and 0x0C the maps ... */
+static uint32_t k64_part(void) { return hh_rd32(0x800BE4F0u); }
+/* Between two frames of the 30 a second parts: play, the maps, the minigames (the cutscenes' quickest parts are at 60) */
+static int sLeft SAVESTATE_EXCLUDE; /* the picture before was left out */
+int hh_between_due(long *since_us, long *period_us)
+{
+    extern long hh_os_lag_us(void);
+    extern int hh_vi_black_game;
+    const int left = sLeft;
+    sLeft = 0;
+    if (sPer != 2 || left || hh_vi_black_game) return 0;
+    hh_between_game.far = k64_part() - 0x1Du <= 2u ? 300.0f : 80.0f; /* the mini-games' players hop 150 a frame, in play Kirby goes 20 */
+    *since_us = hh_os_lag_us(); *period_us = 33333;
+    return 1;
+}
+/* An object keeps its matrices (an OMMtx of the game's object library) for as long as it lives, and they are written where
+ * they are: the address is the name. */
+static uint32_t k64_matrix_place(uint32_t a) { return a; }
+/* The shadows: laid on the ground, or over an edge, by the game, each in its own 0x128 bytes. All other vertices are the ROM's. */
+static int k64_shadow(uint32_t a) { return a - 0x801294B8u < 0x128u * 64; }
+struct hh_between_game hh_between_game = { k64_matrix_place, NULL, k64_part, k64_shadow, 20.0f, 80.0f, 12.0f, 150.0f, 0.90f, 1 };
 
 int k64_skip_picture(unsigned dl)
 {
@@ -288,7 +314,7 @@ int k64_skip_picture(unsigned dl)
         sSlot = t ? t + (sPer <= 1 && !sHalf ? 1 : 2) * 16666667ull : 0;
         sRun = 0; sLastFb = sDlFb; return 0;
     }
-    sRun++; sPicSkip++;
+    sRun++; sPicSkip++; sLeft = 1;
     if (sDlFb != sLastFb) memcpy((void *)(uintptr_t)(0x80000000u | sDlFb), (const void *)(uintptr_t)(0x80000000u | sLastFb), K64_FB_BYTES);
     return 1;
 }
@@ -327,6 +353,7 @@ void k64_perf(void)
         port_log_always("PERF2 game %.1f/s shown %.1f/s left out %u of %u | clock behind max %.1f ms%s | shown after <=20 ms %u <=36 %u <=53 %u longer %u, longest %.1f ms\n", sPicGame / s,
                         (sPicGame - sPicSkip) / s, sPicSkip, sPicGame, sLagMax / 1000.0f, sHalf ? " | half" : "", sGap[0], sGap[1], sGap[2], sGap[3], sGap[4] / 1000.0f);
     }
+    hh_between_perf();
     t0 = t; sPicGame = sPicSkip = 0; sLagMax = 0; memset(sGap, 0, sizeof sGap);
 }
 

@@ -15,6 +15,9 @@
 #include "object_list_processor.h"
 #include "spawn_object.h"
 #include "types.h"
+#ifdef TARGET_HANDHELD
+#include "between.h"
+#endif
 
 /**
  * An unused linked list struct that seems to have been replaced by ObjectNode.
@@ -91,6 +94,9 @@ struct Object *try_allocate_object(struct ObjectNode *destList, struct ObjectNod
         nextObj->next = destList;
         destList->prev->next = nextObj;
         destList->prev = nextObj;
+#ifdef TARGET_HANDHELD
+        between_born(nextObj);
+#endif
     } else {
 #ifdef USE_SYSTEM_MALLOC
         nextObj = (struct ObjectNode *) malloc(sizeof(struct Object));

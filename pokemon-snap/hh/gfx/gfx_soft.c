@@ -6757,9 +6757,30 @@ void gfx_soft_depth_fill(int ulx, int uly, int lrx, int lry, int w, int h) {
     if (sFillLog) port_log_always("ZCLEAR %d,%d-%d,%d\n", x0, y0, x1, y1);
 }
 #endif
+#if defined(HH_BETWEEN)
+/* The picture halfway (hh_between.h) has a buffer of its own: the frame's own picture is drawn while the present thread still
+ * reads that one. */
+static uint32_t *sTwoFB SAVESTATE_EXCLUDE; /* the one not drawn into now */
+static int sTwoUse SAVESTATE_EXCLUDE;
+void gfx_soft_between(int step) { /* 1: the picture halfway, 2: then the frame's own, 0: both are done */
+    uint32_t *t;
+    PEND_FLUSH();
+    sTwoUse = step != 0;
+    if (step == 0) return;
+    if (step == 1) {
+        if (sNatFB == NULL || sNatW != 320 || sNatH != 240 || (!sTwoFB && (sTwoFB = (uint32_t *)malloc(320 * 240 * 4)) == NULL)) { sTwoUse = 0; return; }
+    } else if (sTwoFB == NULL) return;
+    t = sNatFB; if (sFB == t) sFB = sTwoFB;
+    sNatFB = sTwoFB; sTwoFB = t;
+}
+#endif
 static void gfx_soft_start_frame(void) {
     if (gfx_soft_zoutint < 0) { const char *e = getenv("SNAP_ZOUTINT"); gfx_soft_zoutint = !(e && e[0] == '0'); } PEND_FLUSH();
 #if defined(MIYOO)
+#if defined(HH_BETWEEN)
+    if (sTwoUse) { extern void gfx_miyoo_present_fence_src(const uint32_t *px); gfx_miyoo_present_fence_src(sNatFB); } /* only while it is this buffer that is being read */
+    else
+#endif
     { extern void gfx_miyoo_present_fence(void); gfx_miyoo_present_fence(); } /* the last frame taken (gfx_sdl12.c sPresSrc) */
 #endif
     ensure_targets();

@@ -1,4 +1,5 @@
 #include "global.h"
+#include "src/port/gfx/between.h"
 #include "assets/ast_corneria.h"
 #include "assets/ast_sector_x.h"
 #include "assets/ast_sector_y.h"
@@ -185,6 +186,7 @@ void Scenery_Initialize(Scenery* this) {
     s32 i;
     u8* ptr = (u8*) this;
 
+    between_born(this);
     for (i = 0; i < sizeof(Scenery); i++, ptr++) {
         *ptr = 0;
     }
@@ -194,6 +196,7 @@ void Sprite_Initialize(Sprite* this) {
     s32 i;
     u8* ptr = (u8*) this;
 
+    between_born(this);
     for (i = 0; i < sizeof(Sprite); i++, ptr++) {
         *ptr = 0;
     }
@@ -203,6 +206,7 @@ void Actor_Initialize(Actor* this) {
     s32 i;
     u8* ptr = (u8*) this;
 
+    between_born(this);
     for (i = 0; i < sizeof(Actor); i++, ptr++) {
         *ptr = 0;
     }
@@ -213,6 +217,7 @@ void Boss_Initialize(Boss* this) {
     s32 i;
     u8* ptr = (u8*) this;
 
+    between_born(this);
     for (i = 0; i < sizeof(Boss); i++, ptr++) {
         *ptr = 0;
     }
@@ -223,6 +228,7 @@ void Item_Initialize(Item* this) {
     s32 i;
     u8* ptr = (u8*) this;
 
+    between_born(this);
     for (i = 0; i < sizeof(Item); i++, ptr++) {
         *ptr = 0;
     }
@@ -232,6 +238,7 @@ void Effect_Initialize(Effect* this) {
     s32 i;
     u8* ptr = (u8*) this;
 
+    between_born(this);
     for (i = 0; i < sizeof(Effect); i++, ptr++) {
         *ptr = 0;
     }

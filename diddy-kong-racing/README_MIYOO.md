@@ -5,7 +5,7 @@ a software renderer, save states and an in-game menu. **There is no game data in
 what it needs from your own US 1.1 ROM the first time you run it.
 
 **Status:** version 1.1.10; what changed in each version is in the [changelog](../CHANGELOG.md). It
-plays on a Mini Plus with Onion: races hold 30 fps. The platform code is MK64's Miyoo port
+plays on a Mini Plus with Onion: the game runs at its own 30 frames a second. The platform code is MK64's Miyoo port
 (`../mario-kart-64`), carried over to DKR's copy of the same files.
 
 ## How it works on the Mini
@@ -106,7 +106,7 @@ line:
 | `rotate180=` | `1` | `0` draws the picture unturned, for an SDL that turns the panel itself |
 | `threads=` | `2` | `1` draws on one core only, as before (for an A/B on the device) |
 | `cpuclock=` | (the model's) | the CPU clock in MHz: 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus by default (the stock clock is 1200), `0` leaves it as the OS set it; put back when the game quits |
-| `fps=` | `30` | a firm 30 fps hold (since 1014b also in light scenes, which used to jump to 60 and back; `DKR_HOLD30=0`: the game's own rule again); `60` shows every frame as soon as it is drawn (see "Speed" below) |
+| `fps=` | (none) | without a line, the game holds a firm 30 frames a second (since 1014b also in light scenes, which used to jump to 60 and back; `DKR_HOLD30=0`: the game's own rule again) and is shown at 60 pictures a second when there is time for it; `30` shows one picture for each frame, as on the N64; `60` drops the hold and shows every frame as soon as it is drawn (see "Speed" below) |
 | `fillrule=` | `1` | `0` draws see-through effects with the old edge rule (a thin bright line where two triangles meet) |
 | `vdsoclock=` | `1` | `0` reads the clock through the kernel instead (the game is the same either way) |
 
@@ -119,7 +119,7 @@ Environment variables for testing (set them in `launch.sh`):
   panel itself).
 - `DKR_LOG=0` keeps the output on the terminal.
 - `DKR_THREADS=1` or `2` overrides `threads=`.
-- `DKR_CPUCLOCK=<MHz>` overrides `cpuclock=`; `DKR_FPS=30` or `60` overrides `fps=`. `DKR_HOLD30=0`: with fps=30, let light scenes run at 60 as the game's own rule does (before 1014b). `DKR_RATELOG=1`: every 300 frames, the fields per frame and game time against the clock in `console.log`.
+- `DKR_CPUCLOCK=<MHz>` overrides `cpuclock=`; `DKR_FPS=30` or `60` overrides `fps=`. `DKR_BETWEEN=0`: no picture between two frames. `DKR_HOLD30=0`: with the 30 fps hold, let light scenes run at 60 as the game's own rule does (before 1014b). `DKR_RATELOG=1`: every 300 frames, the fields per frame and game time against the clock in `console.log`.
 - `DKR_WATCHDOG=<s>`: the stall report after that many seconds without a picture (default 3; 0 turns
   it off). See "If it freezes" below.
 - `DKR_FIXEDSTACK=0`: the game loop on the process's own stack, as before (see "If it freezes").
@@ -225,6 +225,14 @@ waiting for it. `threads=1` (or `DKR_THREADS=1`) prints `mt off` and draws exact
   `DKR_FPS=60`) drops the hold: every frame shows as soon as it is drawn and the game advances by the
   time that passed (a 20 ms frame alternates one and two fields, ~50 fps); nothing is blended.
   `fps:` in `console.log` says which.
+- **60 pictures a second.** With the 30 fps hold each frame is drawn twice: first with the camera, the
+  racers, the bananas, balloons and weapons, the waves, the shadows and the snow halfway from the frame
+  before (`port/gfx/between.c`), then as the game made it, one refresh of the screen apart. Nothing is
+  blended, so nothing ghosts, and the game itself still runs at 30: its speed, its physics and its times
+  are the same. The race display and the menus' text, colors, fades and moving textures still step 30
+  times a second. A camera cut gets one picture, and where there isn't time for both pictures the game
+  goes back to an even 30 until there is. `fps=30` in the settings file (or `DKR_BETWEEN=0`) turns the
+  second picture off; the TWO line in `console.log` counts the frames of each kind.
 - **Both cores** draw the 3D (see "The second core" above).
 
 ## If it freezes

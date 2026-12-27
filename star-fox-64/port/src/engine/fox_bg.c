@@ -1,4 +1,5 @@
 #include "global.h"
+#include "src/port/gfx/between.h"
 #include "assets/ast_katina.h"
 #include "assets/ast_venom_1.h"
 #include "assets/ast_venom_2.h"
@@ -117,6 +118,9 @@ void Background_DrawStarfield(void) {
     f32* xStar;
     f32* yStar;
     u32* color;
+#if defined(TARGET_HANDHELD)
+    Gfx* firstStar;
+#endif
 
     gDPPipeSync(gMasterDisp++);
     gDPSetCycleType(gMasterDisp++, G_CYC_FILL);
@@ -151,6 +155,9 @@ void Background_DrawStarfield(void) {
         zCos = __cosf(gStarfieldRoll);
         zSin = __sinf(gStarfieldRoll);
 
+#if defined(TARGET_HANDHELD)
+        firstStar = gMasterDisp;
+#endif
         for (i = 0; i < starCount; i++, yStar++, xStar++, color++) {
             bx = *xStar + xField;
             by = *yStar + yField;
@@ -172,6 +179,7 @@ void Background_DrawStarfield(void) {
                 gDPFillRectangle(gMasterDisp++, vx, vy, vx, vy);
             }
         }
+        between_stars(firstStar, gMasterDisp, starCount, 0, SCREEN_HEIGHT);
     }
     gDPPipeSync(gMasterDisp++);
     gDPSetColorDither(gMasterDisp++, G_CD_MAGICSQ);
@@ -191,6 +199,9 @@ void Background_DrawPartialStarfield(s32 yMin, s32 yMax) {
     f32* sp60;
     f32* sp5C;
     u32* sp58;
+#if defined(TARGET_HANDHELD)
+    Gfx* firstStar;
+#endif
 
     gDPPipeSync(gMasterDisp++);
     gDPSetCycleType(gMasterDisp++, G_CYC_FILL);
@@ -221,6 +232,9 @@ void Background_DrawPartialStarfield(s32 yMin, s32 yMax) {
     cos = __cosf(gStarfieldRoll);
     sin = __sinf(gStarfieldRoll);
 
+#if defined(TARGET_HANDHELD)
+    firstStar = gMasterDisp;
+#endif
     for (i = 0; i < var_s2; i++, sp5C++, sp60++, sp58++) {
         bx = *sp60 + spf68;
         by = *sp5C + spf64;
@@ -241,6 +255,7 @@ void Background_DrawPartialStarfield(s32 yMin, s32 yMax) {
             gDPFillRectangle(gMasterDisp++, vx, vy, vx, vy);
         }
     }
+    between_stars(firstStar, gMasterDisp, var_s2, yMin, yMax);
     gDPPipeSync(gMasterDisp++);
     gDPSetColorDither(gMasterDisp++, G_CD_MAGICSQ);
 }
@@ -298,6 +313,7 @@ void Background_DrawBackdrop(void) {
                     } else if (gCurrentLevel == LEVEL_KATINA) {
                         Matrix_Translate(gGfxMatrix, 0.0f, -2500.0f, 0, MTXF_APPLY);
                     }
+                    between_period(0, 7280.0f);
                     Matrix_SetGfxMtx(&gMasterDisp);
 
                     switch (gCurrentLevel) {
@@ -321,6 +337,7 @@ void Background_DrawBackdrop(void) {
                             break;
                     }
                     Matrix_Translate(gGfxMatrix, BG_COPY_X, 0.0f, 0.0f, MTXF_APPLY);
+                    between_period(0, 7280.0f);
                     Matrix_SetGfxMtx(&gMasterDisp);
 
                     switch (gCurrentLevel) {
@@ -352,6 +369,7 @@ void Background_DrawBackdrop(void) {
                         Math_ModF(Math_RadToDeg(gPlayer[gPlayerNum].camYaw) * (-7280.0f / 360.0f) * 5.0f, 7280.0f);
                     Matrix_RotateZ(gGfxMatrix, gPlayer[gPlayerNum].camRoll * M_DTOR, MTXF_APPLY);
                     Matrix_Translate(gGfxMatrix, bgXpos2, -2000.0f + bgYpos, -6000.0f, MTXF_APPLY);
+                    between_period(0, 7280.0f);
                     Matrix_SetGfxMtx(&gMasterDisp);
 
                     switch (gCurrentLevel) {
@@ -364,6 +382,7 @@ void Background_DrawBackdrop(void) {
                     }
 
                     Matrix_Translate(gGfxMatrix, BG_COPY_X, 0.0f, 0.0f, MTXF_APPLY);
+                    between_period(0, 7280.0f);
                     Matrix_SetGfxMtx(&gMasterDisp);
 
                     switch (gCurrentLevel) {
@@ -405,9 +424,11 @@ void Background_DrawBackdrop(void) {
                             Matrix_RotateZ(gGfxMatrix, gPlayer[gPlayerNum].camRoll * M_DTOR, MTXF_APPLY);
                             Matrix_Translate(gGfxMatrix, bgXpos2, -2000.0f + bgYpos, -6000.0f, MTXF_APPLY);
                             Matrix_Translate(gGfxMatrix, 0.0f, -2500.0f, 0.0f, MTXF_APPLY);
+                            between_period(0, 7280.0f);
                             Matrix_SetGfxMtx(&gMasterDisp);
                             gSPDisplayList(gMasterDisp++, aVe2AndBrainBackdropDL);
                             Matrix_Translate(gGfxMatrix, BG_COPY_X, 0.0f, 0.0f, MTXF_APPLY);
+                            between_period(0, 7280.0f);
                             Matrix_SetGfxMtx(&gMasterDisp);
                             gSPDisplayList(gMasterDisp++, aVe2AndBrainBackdropDL);
                         } else {
@@ -451,6 +472,7 @@ void Background_DrawBackdrop(void) {
                         Matrix_Scale(gGfxMatrix, 1.5f, 1.0f, 1.0f, MTXF_APPLY);
                         Matrix_Push(&gGfxMatrix);
                         Matrix_Translate(gGfxMatrix, bgXpos2, bgYpos, -7000.0f, MTXF_APPLY);
+                        between_period(0, 7280.0f);
                         Matrix_SetGfxMtx(&gMasterDisp);
 
                         if (gPlayer[0].state == PLAYERSTATE_LEVEL_INTRO) {
@@ -465,6 +487,7 @@ void Background_DrawBackdrop(void) {
                             bgXpos2 = -1.0f;
                         }
                         Matrix_Translate(gGfxMatrix, BG_COPY_X * bgXpos2, 0.0f, 0.0f, MTXF_APPLY);
+                        between_period(0, 7280.0f);
                         Matrix_SetGfxMtx(&gMasterDisp);
                         if (gPlayer[0].state == PLAYERSTATE_LEVEL_INTRO) {
                             gSPDisplayList(gMasterDisp++, aAqBackdropIntroDL);
@@ -508,6 +531,7 @@ void Background_DrawBackdrop(void) {
                     } else if (gCurrentLevel == LEVEL_MACBETH) {
                         Matrix_Translate(gGfxMatrix, bgXpos2, -4000.0f + bgYpos, -7000.0f, MTXF_APPLY);
                     }
+                    between_period(0, 7280.0f);
                     Matrix_SetGfxMtx(&gMasterDisp);
 
                     if (gCurrentLevel == LEVEL_TITANIA) {
@@ -527,6 +551,7 @@ void Background_DrawBackdrop(void) {
                     }
 
                     Matrix_Translate(gGfxMatrix, BG_COPY_X * bgXpos2, 0.0f, 0.0f, MTXF_APPLY);
+                    between_period(0, 7280.0f);
                     Matrix_SetGfxMtx(&gMasterDisp);
 
                     if (gCurrentLevel == LEVEL_TITANIA) {
@@ -712,6 +737,7 @@ void Background_DrawBackdrop(void) {
                 gDPSetPrimColor(gMasterDisp++, 0x00, 0x00, 128, 128, 255, 255);
 
                 zRot = 0.0f;
+                BETWEEN(BTW_ALONE, 0);
                 for (i = 0; i < 300; i++, xStar++, yStar++) {
                     *xStar = RAND_FLOAT_SEEDED(480.0f) - 80.0f;
                     *yStar = RAND_FLOAT_SEEDED(360.0f) - 60.0f;
@@ -958,6 +984,8 @@ void Background_DrawGround(void) {
         }
     }
 
+    /* (the ground of an all-range place jumps with the camera, a tile at a time: it stands still) */
+    BETWEEN((gLevelMode == LEVELMODE_ALL_RANGE) ? BTW_LAND : BTW_GROUND, 0);
     Matrix_Push(&gGfxMatrix);
     Matrix_Translate(gGfxMatrix, gPlayer[gPlayerNum].xPath, -3.0f + gCameraShakeY, zPos, MTXF_APPLY);
 
@@ -984,6 +1012,7 @@ void Background_DrawGround(void) {
 
                 gDPSetupTile(gMasterDisp++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 32, 32, xScroll, yScroll,
                              G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 5, 5, G_TX_NOLOD, G_TX_NOLOD);
+                between_scroll(gMasterDisp - 1, xScroll, yScroll, 128.0f);
 
                 switch (gGroundSurface) {
                     case SURFACE_GRASS:
@@ -1048,6 +1077,7 @@ void Background_DrawGround(void) {
             xScroll = Math_ModF((10000.0f - gPlayer[gPlayerNum].xPath) * 0.32f, 128.0f);
             gDPSetupTile(gMasterDisp++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 32, 32, xScroll, yScroll,
                          G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 5, 5, G_TX_NOLOD, G_TX_NOLOD);
+            between_scroll(gMasterDisp - 1, xScroll, yScroll, 128.0f);
             Matrix_Push(&gGfxMatrix);
             Matrix_Translate(gGfxMatrix, 0.0f, 0.0f, -3000.0f, MTXF_APPLY);
             Matrix_Scale(gGfxMatrix, 1.0f, 1.0f, 0.5f, MTXF_APPLY);
@@ -1071,6 +1101,7 @@ void Background_DrawGround(void) {
                 Matrix_Push(&gGfxMatrix);
                 Matrix_Translate(gGfxMatrix, 0.0f, 0.0f, -3000.0f + gPathTexScroll, MTXF_APPLY);
                 Matrix_Scale(gGfxMatrix, 1.0f, 1.0f, 0.5f, MTXF_APPLY);
+                between_period(2, 290.0f / 0.5f);
                 Matrix_SetGfxMtx(&gMasterDisp);
                 gSPDisplayList(gMasterDisp++, aTrGroundDL);
                 Matrix_Pop(&gGfxMatrix);
@@ -1078,6 +1109,7 @@ void Background_DrawGround(void) {
                 Matrix_Push(&gGfxMatrix);
                 Matrix_Translate(gGfxMatrix, 0.0f, 0.0f, 3000.0f + gPathTexScroll, MTXF_APPLY);
                 Matrix_Scale(gGfxMatrix, 1.0f, 1.0f, 0.5f, MTXF_APPLY);
+                between_period(2, 290.0f / 0.5f);
                 Matrix_SetGfxMtx(&gMasterDisp);
                 gSPDisplayList(gMasterDisp++, aTrGroundDL);
                 Matrix_Pop(&gGfxMatrix);
@@ -1109,6 +1141,7 @@ void Background_DrawGround(void) {
 
                 gDPSetupTile(gMasterDisp++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 32, 32, xScroll, yScroll,
                              G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 5, 5, G_TX_NOLOD, G_TX_NOLOD);
+                between_scroll(gMasterDisp - 1, xScroll, yScroll, 128.0f);
 
                 Matrix_Push(&gGfxMatrix);
                 Matrix_Translate(gGfxMatrix, 0.0f, 0.0f, -3000.0f, MTXF_APPLY);
@@ -1135,6 +1168,7 @@ void Background_DrawGround(void) {
 
                 gDPSetupTile(gMasterDisp++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 32, 32, xScroll, yScroll,
                              G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 5, 5, G_TX_NOLOD, G_TX_NOLOD);
+                between_scroll(gMasterDisp - 1, xScroll, yScroll, 128.0f);
 
                 if (gAqDrawMode != 0) {
                     RCP_SetupDL(&gMasterDisp, SETUPDL_47);
@@ -1216,6 +1250,11 @@ void Background_DrawGround(void) {
             Matrix_Translate(gGfxMatrix, 0.0f, 0.0f, -2000.0f, MTXF_APPLY);
             Matrix_Scale(gGfxMatrix, 3.0f, 2.0f, 3.0f, MTXF_APPLY);
             Matrix_SetGfxMtx(&gMasterDisp);
+            { /* (Play_UpdateDynaFloor) */
+                Vtx* m1 = SEGMENTED_TO_VIRTUAL(aSoDynaFloorVTX1);
+                Vtx* m2 = SEGMENTED_TO_VIRTUAL(aSoDynaFloorVTX2);
+                between_vertices((gGameFrameCount % 2) != 0 ? m1 : m2, (gGameFrameCount % 2) != 0 ? m2 : m1, 17 * 17);
+            }
             if ((gGameFrameCount % 2) != 0) {
                 gSPDisplayList(gMasterDisp++, aSoLava1DL);
             } else {
@@ -1228,6 +1267,11 @@ void Background_DrawGround(void) {
             Matrix_Translate(gGfxMatrix, 0.0f, 0.0f, -1500.0f, MTXF_APPLY);
             Matrix_Scale(gGfxMatrix, 3.0f, 2.0f, 3.0f, MTXF_APPLY);
             Matrix_SetGfxMtx(&gMasterDisp);
+            {
+                Vtx* m1 = SEGMENTED_TO_VIRTUAL(D_ZO_6009ED0);
+                Vtx* m2 = SEGMENTED_TO_VIRTUAL(D_ZO_600C780);
+                between_vertices((gGameFrameCount % 2) != 0 ? m1 : m2, (gGameFrameCount % 2) != 0 ? m2 : m1, 17 * 17);
+            }
             if ((gGameFrameCount % 2) != 0) {
                 gSPDisplayList(gMasterDisp++, aZoWater1DL);
             } else {
@@ -1236,6 +1280,7 @@ void Background_DrawGround(void) {
             break;
     }
     Matrix_Pop(&gGfxMatrix);
+    BETWEEN_END();
 }
 
 // Unused. Early water implementation in Aquas?

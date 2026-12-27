@@ -1,5 +1,8 @@
 #include "objects.h"
 #include "memory.h"
+#if defined(PORT)
+#include "../../port/gfx/between.h" /* the pictures between two frames */
+#endif
 
 #include "asset_enums.h"
 #include "asset_loading.h"
@@ -2439,6 +2442,9 @@ Object *spawn_object(LevelObjectEntryCommon *entry, s32 spawnFlags) {
     }
     model_anim_offset(0);
     update_object_stack_trace(OBJECT_SPAWN, -1);
+#if defined(PORT)
+    between_born(curObj);
+#endif
     return curObj;
 }
 
@@ -3445,6 +3451,9 @@ void render_misc_model(Object *obj, Vertex *verts, u32 numVertices, Triangle *tr
         hasTexture = TRUE;
     }
     material_set(&gObjectCurrDisplayList, tex, flags, texOffset);
+#if defined(PORT)
+    between_mesh(verts, numVertices, triangles);
+#endif
     gSPVertexDKR(gObjectCurrDisplayList++, OS_K0_TO_PHYSICAL(verts), numVertices, 0);
     gSPPolygon(gObjectCurrDisplayList++, OS_K0_TO_PHYSICAL(triangles), numTriangles, hasTexture);
     mtx_pop(&gObjectCurrDisplayList);
@@ -3582,6 +3591,9 @@ void render_3d_billboard(Object *obj) {
                 bubbleTrap = obj;
             }
         }
+#if defined(PORT)
+        between_follows(bubbleTrap);
+#endif
         render_bubble_trap(&bubbleTrap->trans, sprite, (Object *) &objTrans,
                            RENDER_Z_COMPARE | RENDER_SEMI_TRANSPARENT | RENDER_Z_UPDATE);
     } else {
@@ -3673,6 +3685,9 @@ void render_3d_model(Object *obj) {
             }
         }
         obj->curVertData = modInst->vertices[modInst->animationTaskNum];
+#if defined(PORT)
+        between_mesh(obj->curVertData, objModel->numberOfVertices, modInst);
+#endif
         if (obj->behaviorId == BHV_DOOR) {
             obj_door_number(objModel, obj);
         }
@@ -4083,8 +4098,14 @@ void set_temp_model_transforms(Object *obj) {
  * Afterwards, undo that.
  */
 void render_object_parts(Object *obj) {
+#if defined(PORT)
+    BETWEEN(obj);
+#endif
     set_temp_model_transforms(obj);
     if (obj->trans.flags & OBJ_FLAGS_PARTICLE) {
+#if defined(PORT)
+        between_new_of(((Particle *) obj)->parentObj);
+#endif
         render_particle((Particle *) obj, &gObjectCurrDisplayList, &gObjectCurrMatrix, &gObjectCurrVertexList,
                         PARTICLE_UNK_FLAG_8000);
     } else {
@@ -4097,6 +4118,9 @@ void render_object_parts(Object *obj) {
         }
     }
     unset_temp_model_transforms(obj);
+#if defined(PORT)
+    BETWEEN_END();
+#endif
 }
 
 /**
@@ -4142,6 +4166,9 @@ void func_800135B8(Object *boostObj) {
     asset = (Object_Boost *) get_misc_asset(ASSET_MISC_20);
     asset = &asset[D_8011B058[racerIndex]];
     object_do_player_tumble(boostObj->properties.boost.obj);
+#if defined(PORT)
+    between_follows(boostObj->properties.boost.obj);
+#endif
     mtx_cam_push(&gObjectCurrDisplayList, &gObjectCurrMatrix, &boostObj->properties.boost.obj->trans, 1.0f, 0.0f);
     object_undo_player_tumble(boostObj->properties.boost.obj);
     objTransform.trans.x_position = boostData->position.x;
@@ -4174,6 +4201,9 @@ void func_800135B8(Object *boostObj) {
 
         vtx = &gBoostVerts[gBoostVertFlip][(boostObj->properties.boost.indexes >> 14) & 0x3FFF];
         tri = &gBoostTris[gBoostVertFlip][boostObj->properties.boost.indexes & 0x3FFF];
+#if defined(PORT)
+        between_mesh(vtx, BOOST_VERT_COUNT, NULL);
+#endif
         gSPVertexDKR(gObjectCurrDisplayList++, OS_K0_TO_PHYSICAL(vtx), BOOST_VERT_COUNT, 0);
         gSPPolygon(gObjectCurrDisplayList++, OS_K0_TO_PHYSICAL(tri), BOOST_TRI_COUNT, hasTexture);
     }
@@ -4271,7 +4301,14 @@ void render_racer_shield(Gfx **dList, Mtx **mtx, Vertex **vtxList, Object *obj) 
         } else {
             gDPSetPrimColor(gObjectCurrDisplayList++, 0, 0, 255, 255, 255, 255);
         }
+#if defined(PORT)
+        BETWEEN(obj);
+        between_follows(obj);
+#endif
         mtx_shear_push(&gObjectCurrDisplayList, &gObjectCurrMatrix, gShieldEffectObject, obj, shear);
+#if defined(PORT)
+        BETWEEN_END();
+#endif
         render_mesh(mdl, gShieldEffectObject, 0, RENDER_SEMI_TRANSPARENT, 0);
         gSPSelectMatrixDKR(gObjectCurrDisplayList++, G_MTX_DKR_INDEX_0);
         if (racer->shieldTimer < 64) {
@@ -4332,7 +4369,14 @@ void render_racer_magnet(Gfx **dList, Mtx **mtx, Vertex **vtxList, Object *obj) 
             opacity = ((gRacerFXData[racerIndex].unk1 * 8) & 0x7F) + 0x80;
             gfx_init_basic_xlu(&gObjectCurrDisplayList, DRAW_BASIC_2CYCLE, COLOUR_RGBA32(255, 255, 255, opacity),
                                gMagnetColours[racer->magnetModelID]);
+#if defined(PORT)
+            BETWEEN(obj);
+            between_follows(obj);
+#endif
             mtx_shear_push(&gObjectCurrDisplayList, &gObjectCurrMatrix, gMagnetEffectObject, obj, shear);
+#if defined(PORT)
+            BETWEEN_END();
+#endif
             gObjectTexAnim = TRUE;
             render_mesh(mdl, gMagnetEffectObject, 0, RENDER_SEMI_TRANSPARENT, 0);
             gObjectTexAnim = FALSE;

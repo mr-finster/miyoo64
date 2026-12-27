@@ -1,0 +1,66 @@
+/* hh_between.h: 60 pictures a second from a game that makes 30. Each of the game's frames is drawn twice: first the picture
+ * halfway from the frame before (every matrix halfway), then the frame as it is, a refresh of the panel apart. The game, its
+ * clock and its sound know nothing of it: the first picture takes its time from the wait at the frame's end, writes nothing
+ * into the N64's memory and leaves the renderer's state as it was (gfx_pc.c gfx_between_keep).
+ *
+ * hh_between.c finds the frame before's matrix for each of this frame's (hh_between_frame), decides whether both pictures fit
+ * (hh_between_go) and hands the matrices halfway to the interpreter (hh_between_matrix). What only the game knows is in its
+ * hh_between_game (its hooks file, hh_k64.c). <GAME>_BETWEEN=0, or fps=30 in debug.cfg: off, one picture a frame. */
+#ifndef HH_BETWEEN_H
+#define HH_BETWEEN_H
+#include <stdint.h>
+
+struct hh_between_game {
+    /* a matrix's own place, the same in every frame for as long as the thing it moves exists: its address, or for a pool that
+     * is one of two in turn the offset in it. 0: this address says nothing (a matrix written wherever the list stands). NULL: never */
+    uint32_t (*place)(uint32_t addr);
+    /* 1: memory the game writes anew each frame (display lists, vertices it computes): no name for what is drawn */
+    int (*fresh)(uint32_t addr);
+    /* a number for the scene (its level, room, camera set): another number is a cut. NULL: none */
+    uint32_t (*scene)(void);
+    /* 1: vertices the game computes each frame, in the same order while the thing is the same (a shadow laid on the ground):
+     * they go halfway too. Only for these: each is copied. NULL: none */
+    int (*computed)(uint32_t addr);
+    float vert;      /* ... unless one went further than this: then its thing stays where the newer frame has it */
+    float far;       /* nothing goes further than this in one frame, in the units of the game's world: beyond it, it is newly placed */
+    float near;      /* and what is paired by its looks or its place alone no further than this */
+    float cut_far;   /* a camera that went further than this in one frame was cut */
+    float cut_turn;  /* or turned by more than the angle with this cosine */
+    int flat;        /* 1: what is drawn without perspective moves halfway too, 0: it stays the newer frame's (the HUD) */
+    /* 1: a colour image on the side, drawn for the game to read, not a frame buffer: the picture halfway leaves it out (and what
+     * is copied into it from the frame buffer). NULL: a frame that draws one is not drawn twice */
+    int (*aside)(uint32_t image);
+    /* a game that has its camera in the modelview and can say which: the camera (world into its space) that the matrix loaded
+     * from this address was multiplied with, and a number that is the same for it in every frame. Its things then go halfway in
+     * the world and are seen from halfway between the two cameras. NULL (the function, or what it gives): not known */
+    const float *(*view)(uint32_t addr, uint32_t *key);
+};
+extern struct hh_between_game hh_between_game; /* (hh_between_due may set its limits for the scene) */
+
+int hh_between_wanted(void);                        /* the switch */
+void hh_between_reset(void);                        /* forget the frame before (a state loaded, a picture left out, 60 a second) */
+int hh_between_held(void);                          /* 1: held at one picture a frame for some frames yet: the list need not be read */
+int hh_between_frame(const void *dl, int s2d);      /* read a frame's list; 1: a picture halfway can be drawn */
+void hh_between_read(uint32_t us);                  /* what that took */
+int hh_between_go(long since_us, long period_us);   /* 1: it fits. since: how long ago the frame's time was, < 0: tests without a clock */
+void hh_between_drawn(uint32_t us, int first);      /* what a picture took to draw */
+void hh_between_perf(void);                         /* the TWO line of the log */
+void hh_between_none(void);                         /* one picture: a cut, the first frame */
+void hh_between_late(void);                         /* the picture halfway came too late for its refresh and was left out */
+
+/* while the picture halfway is drawn (gfx_pc.c) */
+extern int hh_between_drawing;                      /* 1: this picture is the one halfway */
+extern const void *hh_between_at;                   /* the display list command being run */
+void hh_between_begin(void);
+void hh_between_end(void);
+void hh_between_matrix(float m[4][4]);              /* the matrix of a G_MTX: replaced by the one halfway */
+void hh_between_rect(int32_t *ulx, int32_t *uly, int32_t *lrx, int32_t *lry); /* a texture rectangle's corners */
+const void *hh_between_vertices(const void *vertices, int n); /* the vertices of a G_VTX, or those halfway */
+int hh_between_call(const void *cmd);               /* a display list called, and back from it (it may have ended early) */
+void hh_between_back(int call);
+
+/* gfx_pc.c, for the reading */
+uintptr_t *gfx_between_segments(void);
+void *gfx_between_addr(uintptr_t a);
+void gfx_between_keep(int restore);
+#endif

@@ -8,6 +8,9 @@
 #define HH_SS_MAGIC  0x50575353u      /* 'BKSS': save-state header magic */
 #define HH_SS_SPARSE 1                /* states skip all-zero 4 KB pages */
 #define HH_DEFAULT_3D_PCT 100
+#ifndef HH_BETWEEN
+#define HH_BETWEEN 1                  /* 60 pictures a second where the game makes 30: gfx/hh_between.h (PW64_BETWEEN=0: off) */
+#endif
 
 #if !defined(__ASSEMBLER__)
 #include <stddef.h>

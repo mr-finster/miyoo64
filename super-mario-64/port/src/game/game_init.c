@@ -20,6 +20,9 @@
 #include "segment_symbols.h"
 #include "rumble_init.h"
 #ifdef TARGET_HANDHELD
+#include "between.h"
+#endif
+#ifdef TARGET_HANDHELD
 #include "hh/port.h"
 #endif
 #include <prevent_bss_reordering.h>
@@ -381,6 +384,9 @@ void select_gfx_pool(void) {
 #else
     gDisplayListHead = gGfxPool->buffer;
     gGfxPoolEnd = (u8 *) (gGfxPool->buffer + GFX_POOL_SIZE);
+#endif
+#ifdef TARGET_HANDHELD
+    between_frame();
 #endif
 }
 

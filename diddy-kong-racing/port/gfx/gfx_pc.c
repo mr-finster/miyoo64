@@ -30,6 +30,7 @@
 #define GU_PSM_T32  7
 #endif
 
+#include "between.h"
 #include "gfx_pc.h"
 #include "gfx_cc.h"
 #include "gfx_window_manager_api.h"
@@ -1821,10 +1822,13 @@ static void gfx_dkr_select_matrix(int slot) {
 }
 /* gSPMatrixDKR: load a whole MVP into slot (w0 >> 22) & 3, which becomes current. */
 extern int gfx_trace_frames;
+static const int32_t *sDkrMtx[3] SAVESTATE_EXCLUDE;
 static void gfx_dkr_matrix(int slot, const int32_t *addr) {
     gfx_flush();
     if (slot > 2) slot = 2;
-    gfx_dkr_decode_matrix(rsp.dkr_mtx[slot], addr);
+    if (!between_matrix(addr, rsp.dkr_mtx[slot])) /* (the picture between two frames: this matrix halfway) */
+        gfx_dkr_decode_matrix(rsp.dkr_mtx[slot], addr);
+    sDkrMtx[slot] = addr;
     gfx_dkr_select_matrix(slot);
     if (gfx_trace_frames > 0) {
         port_log("  mtxraw %p: %08x %08x %08x %08x %08x %08x %08x %08x | %08x %08x %08x %08x %08x %08x %08x %08x\n", (void *) addr,
@@ -3821,6 +3825,16 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
 
 /* This will be going away possibly, it all depends on how we end up treating hw sprites */
 #ifdef F3DDKR_GBI
+static void gfx_dkr_vertex_load(int n, int dest, const uint8_t *src, Vtx *tmp) {
+    for (int i = 0; i < n; i++) {
+        const Vertex *v = (const Vertex *) (src + i * 10);
+        Vtx_t *t = &tmp[i].v;
+        t->ob[0] = v->x; t->ob[1] = v->y; t->ob[2] = v->z;
+        t->flag = 0; t->tc[0] = 0; t->tc[1] = 0;
+        t->cn[0] = v->r; t->cn[1] = v->g; t->cn[2] = v->b; t->cn[3] = v->a;
+    }
+    gfx_sp_vertex(n, dest, tmp);
+}
 /* gSPVertexDKR: n 10-byte vertices (s16 x, y, z; u8 r, g, b, a). No UVs --
  * those come with each triangle (G_TRIN). */
 static void gfx_dkr_vertex(int n, bool append, const uint8_t *src) {
@@ -3837,14 +3851,21 @@ static void gfx_dkr_vertex(int n, bool append, const uint8_t *src) {
     if (n > 32) n = 32;
     if (dest + n > MAX_VERTICES) n = MAX_VERTICES - dest;
     if (n <= 0) return;
-    for (int i = 0; i < n; i++) {
-        const Vertex *v = (const Vertex *) (src + i * 10);
-        Vtx_t *t = &tmp[i].v;
-        t->ob[0] = v->x; t->ob[1] = v->y; t->ob[2] = v->z;
-        t->flag = 0; t->tc[0] = 0; t->tc[1] = 0;
-        t->cn[0] = v->r; t->cn[1] = v->g; t->cn[2] = v->b; t->cn[3] = v->a;
+    { /* the picture between two frames: these vertices halfway; or seen as the newer frame has them */
+        int newer;
+        const void *half = between_vertices(src, n, &newer);
+        if (half) src = (const uint8_t *) half;
+        if (newer) {
+            const int slot = rsp.dkr_mtx_slot;
+            float keep[4][4];
+            memcpy(keep, rsp.dkr_mtx[slot], sizeof(keep));
+            gfx_dkr_decode_matrix(rsp.dkr_mtx[slot], sDkrMtx[slot]);
+            gfx_dkr_select_matrix(slot);
+            gfx_dkr_vertex_load(n, dest, src, tmp);
+            memcpy(rsp.dkr_mtx[slot], keep, sizeof(keep));
+            gfx_dkr_select_matrix(slot);
+        } else gfx_dkr_vertex_load(n, dest, src, tmp);
     }
-    gfx_sp_vertex(n, dest, tmp);
     if (dest == 0 && !rsp.dkr_billboard) { /* a possible anchor: remember gfx_sp_vertex's x widening */
         rsp.dkr_anchor_xk = rsp.is_persp ? (4.0f / 3.0f) / (gfx_output_aspect()) : 1.0f;
     }
@@ -5468,6 +5489,7 @@ void gfx_overlay_state_dirty(void) {
  * the next frame (same coordinated flush the arena-full path uses each frame).
  * Then forget cached GE state so the whole pipeline is re-sent. */
 void gfx_savestate_fixup(void) {
+    between_reset(); /* the frames before the load are no partners for the ones after it */
     gfx_texture_cache_reset(false);
     gfx_overlay_state_dirty();
     /* The state carries gfx_current_dimensions from when it was saved, which is another size if it
@@ -5499,20 +5521,8 @@ void gfx_start_frame(void) {
     gfx_wapi->handle_events();
 }
 
-void gfx_run(Gfx *commands) {
-    gfx_sp_reset();
-    gfx_cmd_budget = 0;
-    if (gfx_trace_frames > 0) gfx_debug_frame = 1; /* DKR_TRACE_AT: per-draw state too */
-    
-    //INFO_MSG("New frame");
-    
-    if (!gfx_wapi->start_frame()) {
-        dropped_frame = true;
-        return;
-    }
-    dropped_frame = false;
-    //double t0 = gfx_wapi->get_time();
-    unsigned int t0 = sceKernelLibcClock();
+/* the whole display list drawn, and handed to the screen */
+static void gfx_draw_picture(Gfx *commands) {
     gfx_rapi->start_frame();
     gfx_in_frame = true;
 #if defined(TARGET_HANDHELD)
@@ -5539,6 +5549,40 @@ void gfx_run(Gfx *commands) {
     gfx_rapi->end_frame();
     gfx_in_frame = false;
     gfx_wapi->swap_buffers_begin();
+}
+
+void gfx_run(Gfx *commands) {
+    gfx_sp_reset();
+    gfx_cmd_budget = 0;
+    if (gfx_trace_frames > 0) gfx_debug_frame = 1; /* DKR_TRACE_AT: per-draw state too */
+    
+    //INFO_MSG("New frame");
+    
+    if (!gfx_wapi->start_frame()) {
+        dropped_frame = true;
+        return;
+    }
+    dropped_frame = false;
+    //double t0 = gfx_wapi->get_time();
+    unsigned int t0 = sceKernelLibcClock();
+    { /* two pictures for this frame: the one halfway from the frame before first (between.h) */
+        extern int port_gfx_two_pictures(void);
+        extern void port_gfx_first_picture_done(void), gfx_soft_first_picture(int on);
+        if (port_gfx_two_pictures()) {
+            const int trace = gfx_trace_frames, debug = gfx_debug_frame;
+            gfx_trace_frames = gfx_debug_frame = 0; /* (DKR_TRACE_AT: the game's own picture) */
+            between_begin();
+            gfx_soft_first_picture(1);
+            gfx_draw_picture(commands);
+            gfx_soft_first_picture(0);
+            between_end();
+            gfx_sp_reset();
+            gfx_cmd_budget = 0;
+            gfx_trace_frames = trace; gfx_debug_frame = debug;
+            port_gfx_first_picture_done();
+        }
+    }
+    gfx_draw_picture(commands);
     //double t1 = gfx_wapi->get_time();
     unsigned int t1 = sceKernelLibcClock();
     //printf("Process %f %f\n", t1, t1 - t0);

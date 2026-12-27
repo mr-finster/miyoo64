@@ -18,6 +18,11 @@ The PAL loader validates the normalized ROM on first import. On subsequent start
 MENU > LANGUAGE sets the Mini's menu to AUTO, English, German or French (AUTO follows the game). RESET GAME restarts the
 game, after a warning that unsaved progress is lost.
 
+The European game runs at 25 frames a second, as on the N64. Where there is time for it, each frame is shown as two
+pictures, the first one halfway from the frame before, so 50 pictures a second; `fps=30` in
+`App/DiddyKongRacingPAL/data/pal-v80/dkr_display.cfg` turns the second picture off
+([README_MIYOO.md](README_MIYOO.md) has the other settings).
+
 ## Testing
 
 An earlier build of this version was tested on a real Miyoo Mini Plus: startup, language selection, racing, HUD, audio,

@@ -62,4 +62,5 @@ int handheld_cfg_threads(void);
  * runs the CPU at that many MHz (400..2000); 0 leaves the clock as the OS set it. -1: no line, the
  * default: 1500 MHz on the Mini, 1800 on the Mini Plus. MK64_CPUCLOCK=<MHz> wins. */
 int handheld_cfg_cpuclock(void);
+int handheld_cfg_fps(void); /* fps=30: one picture a frame in a race, 60 (the default): two (Miyoo) */
 #endif

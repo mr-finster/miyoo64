@@ -8,6 +8,8 @@ Unzip `StarFox64PAL-miyoo.zip` onto the SD card. It installs to `App/LylatWarsPA
 
 The first run constructs its image from the ROM. `App/LylatWarsPAL/data/` holds the generated image, EEPROM progress, save states, logs and `menu-language.cfg`; it is separate from the US port's data. Save states are tied to the build that created them and cannot be transferred between different builds. The upstream sleep-save seal and recovery mechanism is retained: a complete sealed temporary state can be recovered after an interrupted write; an incomplete or invalid one leaves the previous state in place. The in-game EU language screen changes the game's text and voice selections; MENU > LANGUAGE changes only the Miyoo menu language. RESET GAME in the same menu restarts the game, after a warning that unsaved progress is lost. Invalid game text-language values fall back to English.
 
+As in the US port, the game runs at 30 frames a second and is shown at 60 pictures a second where there is time for it; `fps=30` in `App/LylatWarsPAL/sf64_display.cfg` turns the second picture off ([README_MIYOO.md](README_MIYOO.md) has the other settings).
+
 ## Build
 
 The normal Star Fox 64 host tools, Miyoo ARM toolchain and Python dependencies are required; see [README_MIYOO.md](README_MIYOO.md) and `tools/fetch_tools.sh`. The following starts with the verified EU ROM in z64 byte order at `port/baserom.eu.rev0.z64`. Extraction and build outputs contain ROM data and must remain local.

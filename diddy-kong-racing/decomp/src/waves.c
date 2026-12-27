@@ -11,6 +11,9 @@
 #include "tracks.h"
 #include "types.h"
 #include <ultra64.h>
+#if defined(PORT)
+#include "../../port/gfx/between.h" /* the pictures between two frames */
+#endif
 
 /************ .data ************/
 
@@ -1078,11 +1081,18 @@ void waves_render(Gfx **dList, Mtx **mtx, s32 viewportID) {
                 for (sp11C = 0; sp11C < 2; sp11C++) {
                     transform.x_position = spE0->originX;
                     for (var_fp = 0; var_fp < 2; var_fp++) {
+#if defined(PORT)
+                        BETWEEN((gWaveBlockIDs[i] << 2) + (sp11C << 1) + var_fp + 1);
+#endif
                         mtx_cam_push(&gWaveDL, &gWaveMtx, &transform, 1.0f, 0.0f);
                         if (sp104 & 0xFF) {
                             numTris = gWaveController.subdivisions << 1;
                             numVerts = gWaveController.subdivisions + 1;
                             var_t0 = ((sp104 & 0xFF) - 1) * numVerts * numVerts;
+#if defined(PORT)
+                            between_mesh(&gWaveVertices[gWaveVertexFlip + viewportID][var_t0], numVerts * numVerts,
+                             (void *) viewportID);
+#endif
                             for (j = 0; j < gWaveController.subdivisions; j++) {
                                 vtx = &gWaveVertices[gWaveVertexFlip + viewportID][var_t0];
                                 tri = &gWaveTriangles[gWaveVertexFlip + viewportID]
@@ -1105,10 +1115,17 @@ void waves_render(Gfx **dList, Mtx **mtx, s32 viewportID) {
                     transform.z_position += gWaveBoundingBoxH * 0.5f;
                 }
             } else {
+#if defined(PORT)
+                BETWEEN((gWaveBlockIDs[i] << 2) + 1);
+#endif
                 mtx_cam_push(&gWaveDL, &gWaveMtx, &transform, 1.0f, 0.0f);
                 numTris = gWaveController.subdivisions << 1;
                 numVerts = gWaveController.subdivisions + 1;
                 var_t0 = ((sp104 & 0xFF) - 1) * numVerts * numVerts;
+#if defined(PORT)
+                between_mesh(&gWaveVertices[gWaveVertexFlip + viewportID][var_t0], numVerts * numVerts,
+                             (void *) viewportID);
+#endif
                 for (j = 0; j < gWaveController.subdivisions; j++) {
                     vtx = &gWaveVertices[gWaveVertexFlip + viewportID][var_t0];
                     tri = &gWaveTriangles[gWaveVertexFlip + viewportID][j * (gWaveController.subdivisions << 1)];
@@ -1125,6 +1142,9 @@ void waves_render(Gfx **dList, Mtx **mtx, s32 viewportID) {
             gSPSetGeometryMode(gWaveDL++, G_FOG);
             gDPSetPrimColor(gWaveDL++, 0, 0, 255, 255, 255, 255);
         }
+#if defined(PORT)
+        BETWEEN_END();
+#endif
         *dList = gWaveDL;
         *mtx = gWaveMtx;
     }

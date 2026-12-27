@@ -8,6 +8,9 @@
 #include "tracks.h"
 #include <ultra64.h>
 #if defined(PORT)
+#include "../../port/gfx/between.h" /* the pictures between two frames */
+#endif
+#if defined(PORT)
 // Port: ROM assets are big-endian; the swappers normalize them to host order.
 #include "asset_swap.h"
 #endif
@@ -1851,6 +1854,9 @@ Particle *particle_allocate(s32 kind) {
             break;
     }
     if (particle != NULL) {
+#if defined(PORT)
+        between_born(particle);
+#endif
         particle->unk_48 = -1;
     }
     return particle;
@@ -2492,6 +2498,9 @@ void render_particle(Particle *particle, Gfx **dList, Mtx **mtx, Vertex **vtx, s
                 temp = ((PointParticle *) particle)->modelFrame;
                 temp <<= 3;
                 tempvtx = &model->vertices[temp];
+#if defined(PORT)
+                between_mesh(tempvtx, model->vertexCount, model);
+#endif
                 material_set(dList, model->texture, renderFlags, particle->textureFrame << 8);
                 gSPVertexDKR((*dList)++, OS_K0_TO_PHYSICAL(tempvtx), model->vertexCount, 0);
                 gSPPolygon((*dList)++, OS_K0_TO_PHYSICAL(model->triangles), model->triangleCount, TRIN_ENABLE_TEXTURE);

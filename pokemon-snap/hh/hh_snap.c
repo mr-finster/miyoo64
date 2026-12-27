@@ -20,6 +20,7 @@
 u32 hh_ai_queued(void); /* hh_hw.c */
 #include "savestate.h"
 #include "hh_ovl.h"
+#include "gfx/hh_between.h"
 
 /* no asset region after the bss (gfx_pc.c's static-texture test): the game's data is in .data/.rodata */
 __asm__(".globl __assets_start\n.set __assets_start, 0\n.globl __assets_end\n.set __assets_end, 0\n");
@@ -208,6 +209,49 @@ int hh_snap_cimg_display(const void *addr)
     }
     return !any || addr == osViGetNextFramebuffer();
 }
+/* ------------------------------------------------------------------------------------ */
+/* the picture halfway between two frames (gfx/hh_between.h)                             */
+/* The game writes most matrices anew each frame, into the heap of its graphics context (two in turn), some in place in the
+ * object's own OMMtx. sys/render.c says which OMMtx each is of: that is its name for as long as the object lives. */
+extern struct { void *start; u32 length; } gtlDLBuffers[2][4];     /* include/sys/gtl.h DLBuffer */
+extern struct { u32 id; void *start, *end, *ptr; } gtlGfxHeaps[2]; /* include/sys/ml.h DynamicBuffer */
+extern s32 gtlContextId;
+extern unsigned snap_scenes; /* hh_rate.c */
+#define NAMES 8192
+static uint32_t sName[2][NAMES] SAVESTATE_EXCLUDE; /* by the matrix's place in the heap, 64 bytes each */
+static uint16_t sNameOf[2][NAMES] SAVESTATE_EXCLUDE, sNameNow[2] SAVESTATE_EXCLUDE;
+static void names_new(int c) { if (++sNameNow[c] == 0) { memset(sNameOf[c], 0, sizeof sNameOf[c]); sNameNow[c] = 1; } }
+void snap_names_new(void) { if ((unsigned)gtlContextId < 2) names_new(gtlContextId); }
+void snap_names_forget(void) { names_new(0); names_new(1); } /* a state is loaded */
+void snap_name(void *mtx, void *ommtx)
+{
+    const int c = gtlContextId;
+    uint32_t i;
+    if ((unsigned)c >= 2 || (i = ((uint32_t)mtx - (uint32_t)gtlGfxHeaps[c].start) / 64u) >= NAMES) return;
+    sName[c][i] = (uint32_t)ommtx; sNameOf[c][i] = sNameNow[c];
+}
+static uint32_t snap_place(uint32_t a)
+{
+    int c;
+    for (c = 0; c < 2; c++) {
+        const uint32_t i = (a - (uint32_t)gtlGfxHeaps[c].start) / 64u;
+        if (a >= (uint32_t)gtlGfxHeaps[c].start && a < (uint32_t)gtlGfxHeaps[c].end) return i < NAMES && sNameOf[c][i] == sNameNow[c] ? sName[c][i] : 0;
+    }
+    return a - 8u /* include/sys/om.h OMMtx: its own matrix */;
+}
+static int snap_fresh(uint32_t a)
+{
+    int c, k;
+    for (c = 0; c < 2; c++) {
+        if (a >= (uint32_t)gtlGfxHeaps[c].start && a < (uint32_t)gtlGfxHeaps[c].end) return 1;
+        for (k = 0; k < 4; k++) if (a - (uint32_t)gtlDLBuffers[c][k].start < gtlDLBuffers[c][k].length) return 1;
+    }
+    return 0;
+}
+static uint32_t snap_scene(void) { return snap_scenes; }
+static int snap_aside(uint32_t a) { return !hh_snap_cimg_display((const void *)a); }
+struct hh_between_game hh_between_game = { snap_place, snap_fresh, snap_scene, NULL, 0.0f, 400.0f, 60.0f, 600.0f, 0.90f, 0, snap_aside };
+
 s32 hh_bk_map(void) { return 0; } /* the logs' "stage" column: no scene number yet */
 
 /* the crash screen's thread waits for a CPU fault before reading this (sys/error.c) */

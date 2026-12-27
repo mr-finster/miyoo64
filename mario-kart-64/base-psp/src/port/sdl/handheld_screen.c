@@ -27,6 +27,7 @@ static int sSpeed[HH_SPEED_KEYS] SAVESTATE_EXCLUDE = { -1, -1, -1, -1, -1, -1, -
 #if defined(MIYOO)
 static int sRot180 SAVESTATE_EXCLUDE = 1;             /* rotate180=0/1 (Miyoo: miyoo_video.c; on by default) */
 static int sThreads SAVESTATE_EXCLUDE = -1;           /* threads=1/2 (Miyoo: miyoo_worker.c): -1 absent */
+static int sFps SAVESTATE_EXCLUDE = 60;               /* fps=30|60 (Miyoo): pictures a second in a race */
 static int sCpuClock SAVESTATE_EXCLUDE = -1;          /* cpuclock=<MHz> (Miyoo: miyoo_clock.c): -1 absent, 0 leave it */
 #endif
 
@@ -67,8 +68,8 @@ static void screen_read(void) {
             if (p[9] >= '0' && p[9] <= '9') sCpuClock = atoi(p + 9);
             continue;
         }
-        if (strncmp(p, "fps=", 4) == 0) { /* fps=60 (2026-10-10, frame interpolation) was taken out: ignored */
-            fprintf(stderr, "fps: %.*s ignored (30 fps, as on the console)\n", (int) strcspn(p, "\r\n"), p);
+        if (strncmp(p, "fps=", 4) == 0) { /* 30: a race shows one picture a frame, as on the console; 60 (the default): two */
+            sFps = atoi(p + 4) == 30 ? 30 : 60;
             continue;
         }
 #endif
@@ -132,6 +133,7 @@ int handheld_cfg_rotate180(void) {
 /* threads=1|2 in the cfg (-1: no line); MK64_THREADS, read by miyoo_worker.c, wins (gfx_sdl12.c) */
 int handheld_cfg_threads(void) { screen_read(); return sThreads; }
 /* cpuclock=<MHz> in the cfg (-1: no line, the model's default; 0: the clock left alone); MK64_CPUCLOCK wins (main.c) */
+int handheld_cfg_fps(void) { screen_read(); return sFps; }
 int handheld_cfg_cpuclock(void) { screen_read(); return sCpuClock; }
 #endif
 int handheld_cfg_unsquish3d(void) { screen_read(); return sUnsq3D < 0 ? 1 : sUnsq3D; }

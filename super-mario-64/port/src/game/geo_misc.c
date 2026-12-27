@@ -16,6 +16,9 @@
 #include "rendering_graph_node.h"
 #include "save_file.h"
 #include "segment2.h"
+#ifdef TARGET_HANDHELD
+#include "between.h"
+#endif
 
 /**
  * @file geo_misc.c
@@ -166,6 +169,9 @@ Gfx *geo_exec_flying_carpet_create(s32 callContext, struct GraphNode *node, UNUS
             make_vertex(verts, n, x, y, z, tx, ty, 0, 127, 0, 255);
         }
 
+#ifdef TARGET_HANDHELD
+        between_mesh(verts, NUM_FLYING_CARPET_VERTICES, node, BTW_PLACES);
+#endif
         gSPDisplayList(displayListHead++, dl_flying_carpet_begin);
 
         // The forward half.

@@ -43,6 +43,8 @@ Download `PokemonSnap-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 
 ## Known issues
 
+- The courses run at the N64's 30 frames a second and show 60 pictures, one of them halfway between two frames, when the Mini has
+  time for both (`fps=30` in [`debug.cfg`](README_MIYOO.md#settings): one a frame).
 - PKMN Report > Best Shot with nothing in the report stops the game (the N64 stops there too). With one Pokemon in the
   report it works.
 - The camera check counts the pictures up faster than the N64 (the N64's count waits on its graphics chip).

@@ -1,4 +1,5 @@
 #include <ultra64.h>
+#include "port/gfx/between.h"
 #include <macros.h>
 #include <mk64.h>
 #include "math_util.h"
@@ -14,6 +15,7 @@ s16 sMatrixShouldNotPop;
 s16 sMatrixStackSize;
 
 void convert_to_fixed_point_matrix_animation(Mtx* dest, Mat4 src) {
+    between_note_limb(dest);
 #ifdef AVOID_UB
     // Avoid type-casting which is technically UB by calling the equivalent
     // guMtxF2L function. This helps little-endian systems, as well.

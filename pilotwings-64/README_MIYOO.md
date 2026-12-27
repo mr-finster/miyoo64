@@ -10,7 +10,11 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), built on 
 
 - **Screen:** the game draws its N64 picture and the Mini scales it to the panel. On a Mini v4 or Mini Flip it fills
   the panel's full height. It is turned 180 degrees, as the panel is mounted.
-- **Speed:** the game runs at the N64's pace (its frames come from the same 60 Hz retrace count).
+- **Speed:** the game runs at the N64's pace (its frames come from the same 60 Hz retrace count). It makes 60 frames a second
+  where the Mini can draw them, else an even 30. Where it is held at 30 and there is time for a second picture, the Mini still
+  shows 60: each frame is drawn twice, first with the camera and everything in it halfway from the frame before, then as the
+  game made it. Nothing is blended, so nothing ghosts. Most flights over the big islands are too heavy for that and stay at 30.
+  The photos are always the game's own pictures. `fps=30` turns the second picture off (below).
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
   quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or a while with no button, writes the auto save first.
@@ -48,10 +52,11 @@ START selects; B or MENU backs out.
 
 ## Settings
 
-In `App/Pilotwings64/data/debug.cfg`, one `PW64_NAME=value` per line (or in `launch.sh`):
+In `App/Pilotwings64/data/debug.cfg`, one `name=value` per line (the `PW64_` ones also in `launch.sh`):
 
 | Setting | Default | What |
 |---|---|---|
+| `fps=30` | | no second picture in the scenes held at 30; without it they show 60 where there is time for both |
 | `PW64_STEADY` | 1 | A flight that can't hold 60 pictures a second holds an even 30 until there is room again. `0`: as many as it can, one and two refreshes by turns |
 | `PW64_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for as many as the game gives it (two is an even 30, one is 60); it goes up at most one refresh (17 ms) later |
 | `PW64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's 22 kHz is resampled once, in the game; `32000`: as before 1.0.1 |

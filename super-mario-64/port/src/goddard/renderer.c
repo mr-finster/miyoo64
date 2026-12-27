@@ -824,7 +824,14 @@ static Lights4 *next_light(void) {
 /**
  * Increments the current display list's matrix index list and returns a pointer to the next matrix element
  */
+#ifdef TARGET_HANDHELD
+extern void between_particle(const Mtx *mtx, const void *particle); /* between.h: whose matrix this is */
+const void *gGdParticle; /* the sparkle that is being drawn (draw_objects.c), or NULL */
+#endif
 static Mtx *next_mtx(void) {
+#ifdef TARGET_HANDHELD
+    between_particle(&DL_CURRENT_MTX(sCurrentGdDl), gGdParticle);
+#endif
     if (sCurrentGdDl->curMtxIdx >= sCurrentGdDl->totalMtx) {
         dump_disp_list();
         fatal_printf("Mtx list overflow");

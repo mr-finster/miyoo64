@@ -191,6 +191,10 @@ void hh_plat_audio_out(const void *pcm, u32 len, u32 rate)
  * before; back to every retrace once the pictures have been ready in one for 5 seconds. Each time that proves wrong within 10
  * seconds the next try waits twice as long, up to 40. Scenes that hold 60 are left alone, and unpaced runs (PW64_NOPACE). */
 static int sSteady SAVESTATE_EXCLUDE;
+#if defined(HH_BETWEEN)
+extern uint32_t hh_between_us; /* hh_gfx.c: what the last picture took longer for the one halfway before it */
+extern uint64_t hh_vi_host_ns(unsigned v);
+#endif
 int hh_steady_hold(void)
 {
     extern double hh_os_real_retraces(void);
@@ -199,9 +203,22 @@ int hh_steady_hold(void)
     static uint32_t sTwo SAVESTATE_EXCLUDE;
     const unsigned vi = hh_vicount;
     if (sOn < 0) { const char *e = getenv("PW64_STEADY"); sOn = !(e && e[0] == '0') && hh_os_real_retraces() >= 0.0; }
+#if defined(HH_BETWEEN)
+    { static int two SAVESTATE_EXCLUDE = -1; /* (tests) PW64_STEADY=2: always at 30, unpaced too */
+      if (two < 0) { const char *e = getenv("PW64_STEADY"); two = e && e[0] == '2'; }
+      if (two) { if (vi >= sLast && vi - sLast < 2) return 1; sLast = vi; return 0; } }
+#endif
     if (!sOn) return 0;
     if (vi < sLast || vi - sLast > 12) { sLast = sReady = vi; return 0; } /* the first, a load, a state */
-    if (sReady <= sLast) sReady = vi;                 /* this picture could start now */
+    if (sReady <= sLast) {                            /* this picture could start now */
+        sReady = vi;
+#if defined(HH_BETWEEN)
+        if (hh_between_us) { /* ... and would have sooner without the picture halfway: 60 again is not kept off by it */
+            const uint64_t t = hh_host_ns() - hh_between_us * 1000ull;
+            while (sReady > sLast + 1 && hh_vi_host_ns(sReady) > t) sReady--;
+        }
+#endif
+    }
     if (sSteady && vi - sLast < 2) return 1;
     if (!sSteady) {
         sTwo = sTwo << 1 | (vi - sLast >= 2);
@@ -220,6 +237,44 @@ int hh_steady_hold(void)
 }
 #if defined(TARGET_MIYOO)
 int hh_minstep(void) { return sSteady ? 2 : 1; } /* the PERF line */
+#endif
+
+#if defined(HH_BETWEEN)
+/* hh_gfx.c: a picture halfway before this frame's own? Where the game is held at an even 30 and made this one two retraces after
+ * the last. since: how long ago the retrace it was begun at is, < 0: unpaced (tests) */
+int hh_between_due(long *since_us, long *period_us)
+{
+    extern int hh_vi_black_game;
+    *period_us = 33333; *since_us = -1;
+    if (hh_vi_black_game) return 0;
+    if (!hh_vi_host_ns(hh_vicount)) return 1;
+#if defined(TARGET_MIYOO)
+    {
+        extern void hh_even_begin(void);
+        extern unsigned hh_even_from(unsigned *step);
+        unsigned step, from;
+        uint64_t at, now;
+        hh_even_begin();
+        from = hh_even_from(&step);
+        at = hh_vi_host_ns(from); now = hh_host_ns();
+        if (!sSteady || step != 2 || now < at || now - at > 30000000u) return 0;
+        *since_us = (long)((now - at) / 1000u);
+        return 1;
+    }
+#else
+    return 0;
+#endif
+}
+/* The game moves by the time from one picture's end to the next (uvGfxEnd): what that has more or less for the pictures halfway,
+ * in seconds, to be added. So it moves as it does without them. */
+double hh_between_clock(double dt)
+{
+    static uint32_t was SAVESTATE_EXCLUDE;
+    const uint32_t us = hh_vi_host_ns(hh_vicount) ? hh_between_us : 0;
+    const double t = dt + ((double)was - (double)us) * 1e-6;
+    was = us;
+    return t > 0.002 ? t : dt;
+}
 #endif
 
 /* hh_os_run, once a frame with the game threads parked: the kit's save/load/the power-off resume requests. */

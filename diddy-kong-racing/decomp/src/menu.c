@@ -1,4 +1,7 @@
 #include "menu.h"
+#if defined(PORT)
+#include "../../port/gfx/between.h" /* the pictures between two frames */
+#endif
 #include "asset_enums.h"
 #include "asset_loading.h"
 #include "audio.h"
@@ -13956,8 +13959,14 @@ void menu_element_render(s32 elementID) {
                         gDPSetPrimColor(sMenuCurrDisplayList++, 0, 0, 255, 255, 255, 255);
                     };
                     gDPSetEnvColor(sMenuCurrDisplayList++, 255, 255, 255, 0);
+#if defined(PORT)
+                    BETWEEN(&gMenuImages[elementID]);
+#endif
                     mtx_cam_push(&sMenuCurrDisplayList, &sMenuCurrHudMat, &gMenuImages[elementID].trans,
                                  gTrackSelectWoodFrameHeightScale, 0);
+#if defined(PORT)
+                    BETWEEN_END();
+#endif
                     model = gMenuAssets[gMenuImages[elementID].trans.spriteID];
                     render_track_selection_viewport_border(model->objModel);
                     mtx_pop(&sMenuCurrDisplayList);

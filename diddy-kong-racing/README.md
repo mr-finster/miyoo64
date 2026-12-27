@@ -1,6 +1,6 @@
 # Diddy Kong Racing for the Miyoo Mini
 
-A native port of Diddy Kong Racing, built from the Diddy Kong Racing decompilation (DavidSM64 and contributors) with a software renderer that shares the 3D and the sky between the Mini's two cores. Races hold the game's own 30 fps. It runs on the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip).
+A native port of Diddy Kong Racing, built from the Diddy Kong Racing decompilation (DavidSM64 and contributors) with a software renderer that shares the 3D and the sky between the Mini's two cores. The game runs at its own 30 frames a second and is shown at 60 pictures a second where there is time for it. It runs on the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip).
 
 **No game data is included**, here or in the zip. You need your own ROM.
 
@@ -38,7 +38,8 @@ Optional: a text file `App/DiddyKongRacing/data/dkr_display.cfg`, one `key=value
 
 | Setting | Effect |
 |---|---|
-| `fps=60` | show every frame as soon as it is drawn (default `30`, the game's own hold) |
+| `fps=30` | 30 pictures a second, as on the N64 (default: 60 when there is time for it, with the game at its own 30) |
+| `fps=60` | no 30 fps hold: the game itself runs as fast as it is drawn |
 | `threads=1` | draw on one core only (default `2`) |
 | `cpuclock=<MHz>` | the CPU clock while the game runs (default 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus; `0` leaves it alone) |
 | `rotate180=0` | the picture unturned, for an SDL that turns the panel itself |

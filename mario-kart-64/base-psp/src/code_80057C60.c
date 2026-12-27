@@ -4,6 +4,7 @@
  */
 
 #include <ultra64.h>
+#include "port/gfx/between.h"
 #include <macros.h>
 #include <PR/gbi.h>
 #include <mk64.h>
@@ -6565,6 +6566,7 @@ void func_8006D474(Player* player, s8 playerId, s8 screenId) {
     s16 var_s2;
     if ((player->unk_002 & (SIDE_OF_KART << (screenId * 4))) == (SIDE_OF_KART << (screenId * 4))) {
         for (var_s2 = 0; var_s2 < 10; var_s2++) {
+            between_particle(playerId, 0, var_s2, player->particlePool0[var_s2].timer);
             switch (player->particlePool0[var_s2].type) {
                 case 1:
                     if (gActiveScreenMode == SCREEN_MODE_3P_4P_SPLITSCREEN) {
@@ -6585,6 +6587,7 @@ void func_8006D474(Player* player, s8 playerId, s8 screenId) {
                     }
                     break;
             }
+            between_particle(playerId, 3, var_s2, player->particlePool3[var_s2].timer);
             switch (player->particlePool3[var_s2].type) {
                 case 1:
                 case 9:
@@ -6644,6 +6647,7 @@ void func_8006D474(Player* player, s8 playerId, s8 screenId) {
                     }
                     break;
             }
+            between_particle(playerId, 1, var_s2, player->particlePool1[var_s2].timer);
             switch (player->particlePool1[var_s2].type) {
                 case DRIFT_PARTICLE:
                     if (gActiveScreenMode == SCREEN_MODE_3P_4P_SPLITSCREEN) {
@@ -6687,6 +6691,7 @@ void func_8006D474(Player* player, s8 playerId, s8 screenId) {
             }
         }
     }
+    BETWEEN_END();
     if ((gModeSelection == BATTLE) && (player->unk_002 & (UNK_002_UNKNOWN_0x2 << (screenId * 4)))) {
         render_remaining_battle_balloons(player, playerId, screenId);
     }
@@ -6700,9 +6705,11 @@ void func_8006DC54(Player* player, s8 playerIndex, s8 screenId) {
     if (bitwiseMask == (player->unk_002 & bitwiseMask)) {
         for (i = 0; i < 10; i++) {
             if (player->particlePool0[i].type == 7) {
+                BETWEEN(BTW_KART_FX, playerIndex, 32 + i);
                 func_800658A0(player, playerIndex, i, screenId);
             }
         }
+        BETWEEN_END();
     }
 }
 
@@ -6713,6 +6720,7 @@ void func_8006DD3C(Player* arg0, s8 arg1, s8 arg2) {
     temp_v0 = SIDE_OF_KART << (arg2 * 4);
     if (temp_v0 == (arg0->unk_002 & temp_v0)) {
         for (temp_s0 = 0; temp_s0 < 10; ++temp_s0) {
+            BETWEEN(BTW_KART_FX, arg1, temp_s0);
             temp_v0 = arg0->particlePool0[temp_s0].type;
             if (temp_v0 != 3) {
                 if (temp_v0 == 5) {
@@ -6728,6 +6736,7 @@ void func_8006DD3C(Player* arg0, s8 arg1, s8 arg2) {
         }
 
         if (((arg0->type & PLAYER_HUMAN) == PLAYER_HUMAN) && (arg2 == arg1)) {
+            BETWEEN(BTW_KART_FX, arg1, 16 + arg0->particlePool2[0].type);
             switch (arg0->particlePool2[0].type) {
                 case 2:
                     render_player_onomatopoeia_crash(arg0, arg1, arg0->particlePool2[0].scale, arg2, 0);
@@ -6745,12 +6754,14 @@ void func_8006DD3C(Player* arg0, s8 arg1, s8 arg2) {
                     render_player_onomatopoeia_pomp(arg0, arg1, arg0->particlePool2[0].scale, arg2, 0);
                     break;
             }
+            BETWEEN(BTW_KART_FX, arg1, 31);
             if (arg0->particlePool2[1].type == 5) {
                 render_player_speech_bubble(arg0, arg2, D_8018D480, 1, 1.6f, 0xFFFFFF);
                 render_music_note(arg0, arg2, D_8018D484, 1, 1.6f, 0xFF);
             }
         }
     }
+    BETWEEN_END();
 }
 
 void func_8006E058(void) {

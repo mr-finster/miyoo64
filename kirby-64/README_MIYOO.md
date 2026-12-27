@@ -10,8 +10,11 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 - **Screen:** the game draws its picture inside a black frame that a TV hid. The Mini shows the picture without the frame, over
   the whole panel.
-- **Speed:** the levels run at the N64's 30 pictures a second. When drawing falls behind, a picture is left out: the game keeps its
-  pace.
+- **Speed:** the game runs at the N64's own pace. In the levels, the maps and the mini-games it makes 30 frames a second, and
+  the Mini shows 60 pictures: each frame is drawn twice, first with the camera and everything in it halfway from the frame
+  before, then as the game made it. Nothing is blended, so nothing ghosts. Scrolling textures, water and faces still change 30
+  times a second. When there isn't time for both pictures, the game goes back to an even 30 until there is. When even one falls
+  behind, a picture is left out: the game keeps its pace. `fps=30` turns it off (below).
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
   quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or a while with no button, writes the auto save first. A sleep save cut off by a
@@ -52,12 +55,13 @@ START selects; B or MENU backs out.
 
 ## Settings
 
-In `App/Kirby64/data/debug.cfg`, one `K64_NAME=value` per line (or in `launch.sh`):
+In `App/Kirby64/data/debug.cfg`, one `name=value` per line (the `K64_` ones also in `launch.sh`):
 
 | Setting | Default | What |
 |---|---|---|
 | `K64_FLIPFILL` | 1 | Mini v4 / Flip: `0` gives the 640x480 picture with a border |
 | `K64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's rate is resampled once, in the game |
+| `fps=30` | | 30 pictures a second in the levels, as on the N64; without it 60, when there is time for them |
 | `K64_PANEL` | 1 | `0` shows each picture as soon as it is ready, not at its own refresh of the panel |
 | `K64_CPUCLOCK` | | the CPU clock in MHz, instead of the model's default; `0` leaves it alone |
 

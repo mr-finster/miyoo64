@@ -867,6 +867,9 @@ void draw_shape_faces(struct ObjShape *shape) {
 /**
  * Rendering function for `ObjParticle`.
  */
+#ifdef TARGET_HANDHELD
+extern const void *gGdParticle; /* renderer.c */
+#endif
 void draw_particle(struct GdObj *obj) {
     struct ObjParticle *ptc = (struct ObjParticle *) obj;
     UNUSED u8 unused1[16];
@@ -891,8 +894,14 @@ void draw_particle(struct GdObj *obj) {
 
     if (ptc->timeout > 0) {
         ptc->shapePtr->unk50 = ptc->timeout;
+#ifdef TARGET_HANDHELD
+        gGdParticle = ptc;
+#endif
         draw_shape_2d(ptc->shapePtr, 2, 1.0f, 1.0f, 1.0f, ptc->pos.x, ptc->pos.y, ptc->pos.z, 0.0f,
                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1, 0);
+#ifdef TARGET_HANDHELD
+        gGdParticle = NULL;
+#endif
     }
     if (ptc->unk60 == 3) {
         if (ptc->subParticlesGrp != NULL) {

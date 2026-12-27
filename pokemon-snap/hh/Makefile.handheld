@@ -70,7 +70,7 @@ ULTRA_C   := $(ULTRA_AUDIO) $(addprefix ultralib/src/,gu/cosf.c gu/sinf.c gu/mtx
              gu/normalize.c sp/clearattribute.c sp/color.c sp/hide.c sp/setattribute.c sp/show.c sp/spscale.c \
              vimodes/vimodempallan1.c vimodes/vimodentsclan1.c vimodes/vimodepallan1.c)
 HH_C      := $(sort $(wildcard hh/*.c))
-GFX_C     := hh/gfx/gfx_pc.c hh/gfx/gfx_cc.c hh/gfx/gfx_soft.c \
+GFX_C     := hh/gfx/gfx_pc.c hh/gfx/hh_between.c hh/gfx/gfx_cc.c hh/gfx/gfx_soft.c \
              $(if $(filter miyoo,$(PLAT)),hh/gfx/gfx_sdl12.c,hh/gfx/gfx_null.c)
 AUDIO_C   := hh/audio/hh_aspclassic.c $(if $(filter miyoo,$(PLAT)),hh/audio/hh_audio_sdl.c,hh/audio/hh_audio_null.c)
 HH_SS     := hh/hh_ctx.S

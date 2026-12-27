@@ -283,3 +283,72 @@ void hh_cheat_perfect(void *results)
     if (!hh_dbg_env("PW64_PERFECT")) return;
     for (i = 0; i < sizeof offs / sizeof offs[0]; i++) *(s16 *)((u8 *)results + offs[i]) = 100;
 }
+
+/* ---------------------------------------------------------------- the picture halfway (hh/gfx/hh_between.h)
+ * The game writes its matrices one after the other into one of two pools in turn, so an address says nothing. As each is written
+ * (graphics.c uvGfxMstackPushF, L) it is noted where it came from: the object's own matrix, which stays where it is for as long
+ * as the object lives, or for an effect its number and how many had that number before. And the camera it was multiplied with
+ * (uvGfx_802236CC: the world's camera is in the modelview). */
+#if defined(HH_BETWEEN)
+#include "gfx/hh_between.h"
+#include "savestate.h"
+#define PW_MTX 0x15E   /* UV_GFX_NUM_MATRICES */
+#define PW_VTX 0x320   /* UV_GEOM_NUM_VERTICES */
+#define PW_VIEWS 8
+extern u8 gGfxMstack[2][PW_MTX][64], gGeomVertexData[2][PW_VTX][16], gGfxDisplayListBase[2][4200][8];
+extern s16 gGfxViewports[4][16]; /* [4..7]: left, right, top, bottom */
+static struct { u32 name; s8 view; } sMtx[2][PW_MTX] SAVESTATE_EXCLUDE;
+static struct { float m[4][4]; u32 key; } sView[2][PW_VIEWS] SAVESTATE_EXCLUDE;
+static int sViews[2] SAVESTATE_EXCLUDE, sViewed SAVESTATE_EXCLUDE;
+static u32 sHint SAVESTATE_EXCLUDE;
+static u16 sFxGen[120] SAVESTATE_EXCLUDE;
+
+void hh_mtx_frame(int fb) { sViews[fb & 1] = 0; sHint = 0; sViewed = 0; }
+/* the camera from here on (uvGfxPushMtxUnk); key: which of the game's. Another window is another camera: the photo album draws one
+ * photo after the other, each in its place. */
+void hh_mtx_camera(int fb, const void *look, const void *key)
+{
+    const int n = sViews[fb &= 1] < PW_VIEWS ? sViews[fb]++ : PW_VIEWS - 1;
+    const s16 *w = &gGfxViewports[0][4];
+    memcpy(sView[fb][n].m, look, 64);
+    sView[fb][n].key = (u32)(uintptr_t)key ^ (u32)(w[0] * 7 + w[1] * 1543 + w[2] * 98317 + w[3] * 12582917);
+}
+void hh_fx_new(int fx) { if ((unsigned)fx < 120) sFxGen[fx]++; }
+void hh_mtx_fx(int fx) { if ((unsigned)fx < 120) sHint = 0x7F000000u | (u32)fx << 16 | sFxGen[fx]; } /* the next matrix is this effect's */
+void hh_mtx_from(const void *src) { sHint = (u32)(uintptr_t)src; } /* the next matrix is a copy of this one */
+/* the next matrix is src seen by the camera */
+void hh_mtx_viewed(const void *src)
+{
+    const uintptr_t here = (uintptr_t)__builtin_frame_address(0), p = (uintptr_t)src;
+    sViewed = 1;
+    if (!sHint && (p > here ? p - here : here - p) > 0x10000u) sHint = (u32)p;
+}
+void hh_mtx_note(int fb, int i, const void *src)
+{
+    const uintptr_t here = (uintptr_t)__builtin_frame_address(0), p = (uintptr_t)src;
+    fb &= 1;
+    if ((unsigned)i < PW_MTX) {
+        sMtx[fb][i].name = sHint ? sHint : (p > here ? p - here : here - p) > 0x10000u ? (u32)p : 0; /* (not one on the stack) */
+        sMtx[fb][i].view = (s8)(sViewed ? sViews[fb] - 1 : -1);
+    }
+    sHint = 0; sViewed = 0;
+}
+static int pw_slot(u32 addr, int *fb)
+{
+    const u32 o = addr - (u32)(uintptr_t)gGfxMstack;
+    if (o >= sizeof gGfxMstack) return -1;
+    *fb = (int)(o / sizeof gGfxMstack[0]);
+    return (int)(o % sizeof gGfxMstack[0] / 64);
+}
+static uint32_t pw_place(uint32_t addr) { int fb, i = pw_slot(addr, &fb); return i < 0 ? 0 : sMtx[fb][i].name; }
+static const float *pw_view(uint32_t addr, uint32_t *key)
+{
+    int fb, i = pw_slot(addr, &fb), v = i < 0 ? -1 : sMtx[fb][i].view;
+    if (v < 0 || v >= sViews[fb] || v >= PW_VIEWS) return NULL;
+    *key = sView[fb][v].key;
+    return sView[fb][v].m[0];
+}
+static int pw_computed(uint32_t addr) { return addr - (u32)(uintptr_t)gGeomVertexData < sizeof gGeomVertexData; } /* uvVtx */
+static int pw_fresh(uint32_t addr) { return pw_computed(addr) || addr - (u32)(uintptr_t)gGfxDisplayListBase < sizeof gGfxDisplayListBase; }
+struct hh_between_game hh_between_game = { pw_place, pw_fresh, NULL, pw_computed, 400.0f, 20.0f, 5.0f, 40.0f, 0.85f, 0, NULL, pw_view };
+#endif

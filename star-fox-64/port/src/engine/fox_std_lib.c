@@ -1,4 +1,5 @@
 #include "global.h"
+#include "src/port/gfx/between.h"
 #include "assets/ast_text.h"
 
 char gGfxPrintBuffer[100];
@@ -770,6 +771,9 @@ u16* Graphics_SetupTextureRender(Gfx** gfxPtr, u8 width, u8 height) {
     gDPPipeSync((*gfxPtr)++);
     guPerspective(gGfxMtx, &norm, gFovY, (f32) width / height, 10.0f, 12800.0f, 1.0f);
     gSPPerspNormalize((*gfxPtr)++, norm);
+    BETWEEN(BTW_PROJECTION, 0);
+    between_note(*gfxPtr);
+    BETWEEN_END();
     gSPMatrix((*gfxPtr)++, gGfxMtx++, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_PROJECTION);
     guLookAt(gGfxMtx, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -12800.0f, 0.0f, 1.0f, 0.0f);
     gSPMatrix((*gfxPtr)++, gGfxMtx++, G_MTX_NOPUSH | G_MTX_MUL | G_MTX_PROJECTION);

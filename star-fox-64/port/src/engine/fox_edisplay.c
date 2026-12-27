@@ -4,6 +4,7 @@
  */
 
 #include "prevent_bss_reordering.h"
+#include "src/port/gfx/between.h"
 #include "global.h"
 #include "sf64object.h"
 #include "assets/ast_katina.h"
@@ -1730,6 +1731,7 @@ void Object_DrawAll(s32 cullDirection) {
                     scenery360->obj.rot.y = scenery360->unk_54 + gBosses->obj.rot.y;
                 }
                 Matrix_Push(&gGfxMatrix);
+                BETWEEN(BTW_OBJECT, scenery360);
                 Scenery360_Draw(scenery360);
                 Matrix_Pop(&gGfxMatrix);
             }
@@ -1743,6 +1745,7 @@ void Object_DrawAll(s32 cullDirection) {
                     Display_SetSecondLight(&scenery->obj.pos);
                 }
                 Matrix_Push(&gGfxMatrix);
+                BETWEEN(BTW_OBJECT, scenery);
                 Scenery_Draw(scenery, cullDirection);
                 Matrix_Pop(&gGfxMatrix);
                 Object_UpdateSfxSource(scenery->sfxSource);
@@ -1761,10 +1764,12 @@ void Object_DrawAll(s32 cullDirection) {
 
             Object_SetCullDirection(cullDirection);
             Matrix_Push(&gGfxMatrix);
+            BETWEEN(BTW_OBJECT, boss);
             Boss_Draw(boss, cullDirection);
             Matrix_Pop(&gGfxMatrix);
             if (boss->drawShadow && (D_edisplay_801615D0.y > 0.0f)) {
                 Matrix_Push(&gGfxMatrix);
+                BETWEEN(BTW_OBJSHADOW, boss);
                 Object_DrawShadow(i, &boss->obj);
                 Matrix_Pop(&gGfxMatrix);
             }
@@ -1784,6 +1789,7 @@ void Object_DrawAll(s32 cullDirection) {
                 RCP_SetupDL_60(gFogRed, gFogGreen, gFogBlue, gFogAlpha, gFogNear, gFogFar);
             }
 
+            BETWEEN(BTW_ACTOR, sprite);
             Sprite_Draw(sprite, cullDirection);
             Matrix_Pop(&gGfxMatrix);
         }
@@ -1818,11 +1824,13 @@ void Object_DrawAll(s32 cullDirection) {
                     }
 
                     Object_SetCullDirection(cullDirection);
+                    BETWEEN(BTW_ACTOR, actor);
                     Actor_DrawOnRails(actor);
                     Matrix_Pop(&gGfxMatrix);
 
                     if (actor->drawShadow) {
                         Matrix_Push(&gGfxMatrix);
+                        BETWEEN(BTW_OBJSHADOW, actor);
                         Object_DrawShadow(i, &actor->obj);
                         Matrix_Pop(&gGfxMatrix);
                     }
@@ -1830,11 +1838,13 @@ void Object_DrawAll(s32 cullDirection) {
 
                 case LEVELMODE_ALL_RANGE:
                     Matrix_Push(&gGfxMatrix);
+                    BETWEEN(BTW_ACTOR, actor);
                     Actor_DrawAllRange(actor);
                     Matrix_Pop(&gGfxMatrix);
                     if (actor->drawShadow && sDrewActor &&
                         ((sViewPos.z > -4000.0f) || (gCurrentLevel != LEVEL_KATINA))) {
                         Matrix_Push(&gGfxMatrix);
+                        BETWEEN(BTW_OBJSHADOW, actor);
                         Object_DrawShadow(i, &actor->obj);
                         Matrix_Pop(&gGfxMatrix);
                     }
@@ -1843,6 +1853,7 @@ void Object_DrawAll(s32 cullDirection) {
         }
     }
 
+    BETWEEN_END();
     gDPSetFogColor(gMasterDisp++, gFogRed, gFogGreen, gFogBlue, gFogAlpha);
     gSPFogPosition(gMasterDisp++, gFogNear, gFogFar);
 
@@ -1853,10 +1864,12 @@ void Object_DrawAll(s32 cullDirection) {
             Matrix_Push(&gGfxMatrix);
             RCP_SetupDL(&gMasterDisp, SETUPDL_29);
             Object_SetCullDirection(cullDirection);
+            BETWEEN(BTW_ACTOR, item);
             Item_Draw(item, cullDirection);
             Matrix_Pop(&gGfxMatrix);
         }
     }
+    BETWEEN_END();
 
     Lights_SetOneLight(&gMasterDisp, gLight1x, gLight1y, gLight1z, gLight1R, gLight1G, gLight1B, gAmbientR, gAmbientG,
                        gAmbientB);
@@ -1878,15 +1891,18 @@ void Effect_DrawAll(s32 arg0) {
 
             if (gLevelMode == LEVELMODE_ALL_RANGE) {
                 Matrix_Push(&gGfxMatrix);
+                BETWEEN(BTW_EFFECT, effect);
                 Effect_DrawAllRange(effect);
                 Matrix_Pop(&gGfxMatrix);
             } else {
                 Matrix_Push(&gGfxMatrix);
+                BETWEEN(BTW_EFFECT, effect);
                 Effect_DrawOnRails(effect, arg0);
                 Matrix_Pop(&gGfxMatrix);
                 Object_UpdateSfxSource(effect->sfxSource);
                 if (effect->obj.id == OBJ_EFFECT_FLAME_PILLAR) {
                     Matrix_Push(&gGfxMatrix);
+                    BETWEEN(BTW_OBJSHADOW, effect);
                     Object_DrawShadow(i, &effect->obj);
                     Matrix_Pop(&gGfxMatrix);
                 }
@@ -1903,10 +1919,12 @@ void Effect_DrawAll(s32 arg0) {
                 gDPSetPrimColor(gMasterDisp++, 0x00, 0x00, 64, 64, 255, 255);
             }
             Matrix_Push(&gGfxMatrix);
+            BETWEEN(BTW_OBJECT, boss);
             Boss_Draw(boss, arg0);
             Matrix_Pop(&gGfxMatrix);
         }
     }
+    BETWEEN_END();
 }
 
 void Object_Draw(s32 arg0) {
@@ -1968,6 +1986,7 @@ void TexturedLine_Draw(void) {
         TexturedLine* texLine = &gTexturedLines[i];
 
         if (gTexturedLines[i].mode != 0) {
+            BETWEEN(BTW_LINE, i);
             Matrix_Push(&gGfxMatrix);
             Matrix_Translate(gGfxMatrix, texLine->posAA.x, texLine->posAA.y, texLine->posAA.z + gPathProgress,
                              MTXF_APPLY);
@@ -2006,6 +2025,7 @@ void TexturedLine_Draw(void) {
             Matrix_Pop(&gGfxMatrix);
         }
     }
+    BETWEEN_END();
 }
 
 void TexturedLine_DrawPath(s32 index) {

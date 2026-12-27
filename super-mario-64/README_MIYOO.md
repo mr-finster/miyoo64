@@ -14,9 +14,13 @@ GoldenEye: their folders in this repository) with the modules of the shared Miyo
   panel. On a bigger panel (752x560 on the Mini v4 and the Flip) the picture is scaled up to fill
   the screen; `SM64_FLIPFILL=0` in `launch.sh` shows it at 640x480 with black borders. The HUD, text
   and menus are where the N64 puts them.
-- **Frame rate:** 30 fps, the game's own rate on the N64. Each picture that is ready in time stays
-  up for two refreshes of the screen, an even 30 a second; nothing is blended or interpolated. A
-  frame that takes longer plays a little slower, as on the console.
+- **Frame rate:** the game runs at 30 frames a second, its own rate on the N64, and the Mini shows 60
+  pictures: each frame is drawn twice, first with the camera, Mario and everything else halfway from
+  the frame before, then as the game made it. Nothing is blended, so nothing ghosts. Text, the
+  counters, screen wipes, blinking eyes and the frames of flames and smoke still change 30 times a
+  second, and the file select and the star select stay at 30. When there isn't time for both pictures, the game goes back to an
+  even 30 until there is; `fps=30` keeps it there (see Settings). A frame that takes longer than
+  that plays a little slower, as on the console.
 - **Power:** when the OS shuts the game down (the power button, or any
   kill), the game writes the auto save and quits, and the next start asks RESUME GAME or NEW GAME,
   the same as EXIT GAME in the menu.
@@ -106,11 +110,12 @@ does MENU).
 | Key | Default | Meaning |
 |---|---|---|
 | `threads=` | `2` | `1` draws on one core only (for an A/B on the device) |
+| `fps=` | `60` | `30` shows one picture for each frame of the game, as on the N64 |
 | `cpuclock=` | (the model's) | the CPU clock in MHz: 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus by default; `0` leaves it as the OS set it |
 | `hwblit=` | `0` | experimental: `1` the Mini's 2D engine (MI_GFX) doubles and turns each frame onto the panel instead of the CPU, the same picture (only where a check at start finds its output identical to the CPU's, pixel for pixel); `2` its smooth scaler (a softer picture; also fills a Mini v4 / Flip panel). Anything the engine can't do leaves the CPU drawing, with one `hwblit:` line in `console.log` saying why |
 
 Environment variables for testing (set them in `launch.sh`): `SM64_THREADS=1|2` and
-`SM64_CPUCLOCK=<MHz>` override the file; `SM64_ROTATE=0` draws the picture unturned (the MinUI launcher
+`SM64_CPUCLOCK=<MHz>` override the file; `SM64_BETWEEN=0` is `fps=30`, `SM64_BETWEEN=1` turns the second picture on; `SM64_ROTATE=0` draws the picture unturned (the MinUI launcher
 sets it: MinUI's SDL turns the panel itself); `SM64_MIYOO_MODE=640x480` forces the panel mode;
 `SM64_PANEL_CHECK=1` checks the first 30 presented frames against a scalar reference (the log says
 how many pixels differ); `SM64_HWBLIT=0|1|2` (or `MIYOO_HWBLIT`, the same for every game that has it)
@@ -118,8 +123,9 @@ overrides `hwblit=`; `SM64_PANEL_TIME=1` logs the present's average time every 3
 `2D engine`: the time to hand the frame over, the engine finishing on its own before the flip); `SM64_SPLIT=<px>` is the smallest triangle (in pixels of area) shared with the
 second core (default 64, with at least 4 rows); `SM64_LOG=0` keeps the output on the terminal;
 `SM64_PANEL=0` paces the game by the CPU's clock and shows a picture as soon as it is drawn, for more or fewer
-refreshes of the panel by turns (on, the default, each stays up for two refreshes, an even 30; in the European game,
-25 pictures a second, two and three by turns; and the buttons are read just before the frame is played);
+refreshes of the panel by turns (on, the default, each of a frame's two pictures stays up for one refresh, or a single
+picture for two, an even 30; in the European game a frame lasts two or three refreshes by turns; and the buttons are
+read just before the frame is played);
 `SM64_OUTFREQ=<Hz>` is the sound's output rate (default 48000, the OS mixer's own rate, so the game's
 32 kHz mix is resampled once, in the game; `32000` hands it to the OS as before).
 
@@ -128,7 +134,8 @@ The PERF lines in `console.log` (every 25 s) end with the second core's counts, 
 pixels drawn by both cores, the worker's jobs, how often the game thread had to wait for it, and the
 rows a share handed back to the game thread (and shares that stopped early). The line starts with
 `work X ms avg (iter Y ...) rendered N/M`: work is the time a frame takes without the pacing sleep, so
-under 33.3 ms means 30 fps with room, over it means the game plays a little slower.
+under 33.3 ms means 30 fps with room, over it means the game plays a little slower. The `TWO pictures`
+line below it counts the frames drawn twice and those drawn once, and why.
 
 Each part of the second core's work has its own switch (`=0`: as before, for an A/B):
 `SM64_PRESJOB` (the copy, doubling and depth clear on the second core), `SM64_AUDIOJOB` (the frame's

@@ -488,14 +488,17 @@ static float predict_work(int from, int to) {
     return sEmaWork - sEmaR3d + sEmaR3d * scale;
 }
 
+static u32 sFirstUs SAVESTATE_EXCLUDE;
 static void ladder_step(void) {
     extern int gfx_soft_last_frame_had_3d;
     /* Only rendered frames with 3D carry information: a skipped iteration is
      * cheap by construction, and a menu frame costs the same at every rung. */
     if (!sDoRender || !gfx_soft_last_frame_had_3d) { sOverCount = 0; return; }
-    const u32 work_us = gPortProfLast[PROF_ITER] > gPortProfLast[PROF_SLEEP] ? gPortProfLast[PROF_ITER] - gPortProfLast[PROF_SLEEP] : 0;
+    u32 work_us = gPortProfLast[PROF_ITER] > gPortProfLast[PROF_SLEEP] ? gPortProfLast[PROF_ITER] - gPortProfLast[PROF_SLEEP] : 0;
+    const int two = sFirstUs > 0; /* the picture between is left out before the resolution goes down */
+    work_us = work_us > sFirstUs ? work_us - sFirstUs : 0;
     const float work = work_us / 1000.0f; /* iteration WORK: pacing sleep/menu/save excluded */
-    const float r3d  = gPortProfLast[PROF_R3D] / 1000.0f;
+    const float r3d  = gPortProfLast[PROF_R3D] / (two ? 2000.0f : 1000.0f);
     sEmaWork = sEmaWork * (1.0f - EMA_ALPHA) + work * EMA_ALPHA;
     sEmaR3d  = sEmaR3d  * (1.0f - EMA_ALPHA) + r3d  * EMA_ALPHA;
     sOverCount = (work > BUDGET_MS) ? sOverCount + 1 : 0;
@@ -579,6 +582,96 @@ static uint32_t pace_wait_ms(uint32_t ms) {
     return (uint32_t)((now - t0) / 1000u);
 }
 
+/* Two pictures for a frame of two refreshes (../gfx/between.h): the one halfway from the frame before, then the frame's own, a refresh
+ * apart: 60 a second, with the game at its 30. Only while both fit: a frame that would take more than the two refreshes it
+ * has is drawn once, for both; the third such frame within a second, and they are all drawn once until there has been room for
+ * a while: 20 frames, and twice as long each time it didn't last 10 seconds, up to 160 (an even 30 a second looks better than
+ * one that jumps between the two). fps=30 in sf64_display.cfg or
+ * SF64_BETWEEN=0: one picture a frame, as before. SF64_FAST=1 (tests): always two. */
+static int sTwo SAVESTATE_EXCLUDE = -1, sTwoOn SAVESTATE_EXCLUDE = 1, sTwoRoom SAVESTATE_EXCLUDE,
+           sTwoNeed SAVESTATE_EXCLUDE = 20, sTwoLasted SAVESTATE_EXCLUDE = 1000;
+static float sTwoMiss SAVESTATE_EXCLUDE;
+static u32 sDrawT0 SAVESTATE_EXCLUDE, sDrawUs SAVESTATE_EXCLUDE, sDrawAvg SAVESTATE_EXCLUDE; /* what one picture takes to draw: the most lately, and about */
+static u32 sFirstUs SAVESTATE_EXCLUDE;                 /* what this frame's first picture took: not the ladder's business */
+static int sIsFirst SAVESTATE_EXCLUDE;
+static int sTwoWas SAVESTATE_EXCLUDE;                  /* the last frame drawn had two (the longest lead, below) */
+unsigned gPortTwo[4] SAVESTATE_EXCLUDE; /* the log: frames of two refreshes with two pictures, with one: a cut or a start, no room, held at 30 */
+#if defined(MIYOO)
+static u32 frame_us(void) { return sLeadT2 ? (u32)((hh_host_ns() - sLeadT2) / 1000u) : 0; } /* since the frame's time */
+#endif
+
+/* fps=30|60 in sf64_display.cfg (60 without a line): pictures a second where the game runs at 30 */
+static int cfg_fps(void) {
+    const char *dir = getenv("SF64_DATA");
+    char path[512], line[64];
+    int fps = 60;
+    snprintf(path, sizeof(path), "%s/sf64_display.cfg", dir ? dir : ".");
+    FILE *f = fopen(path, "r");
+    if (!f) return fps;
+    while (fgets(line, sizeof(line), f))
+        if (strncmp(line, "fps=", 4) == 0) fps = atoi(line + 4) == 30 ? 30 : 60;
+    fclose(f);
+    return fps;
+}
+
+int port_gfx_two_pictures(void) {
+    extern int between_ready(void);
+    static int nopace SAVESTATE_EXCLUDE = -1;
+    int two = 0;
+    sFirstUs = 0; sIsFirst = 0; sTwoWas = 0;
+    if (sTwo < 0) {
+        const char *e = getenv("SF64_BETWEEN"), *n = getenv("SF64_FAST");
+        extern int port_bench_on(void);
+        sTwo = e ? e[0] != '0' : cfg_fps() != 30 && !port_bench_on(); /* (the Bench measures one picture a frame) */
+        nopace = n && n[0] == '1';
+    }
+    sDrawT0 = port_time_us();
+    if (!sTwo) return 0;
+#if defined(MIYOO)
+    if (savestate_boot_load_pending()) return 0; /* (not shown) */
+#endif
+    if (!between_ready()) { extern u8 gVIsPerFrame; if (gVIsPerFrame == 2) gPortTwo[1]++; return 0; }
+    if (nopace) two = 1;
+#if defined(MIYOO)
+    else if (__atomic_load_n(&sLeadBehind, __ATOMIC_RELAXED) >= 2) two = 0; /* every picture a refresh late: a frame with one catches up */
+    else if (sLeadT2) {
+        const u32 room = (u32)(2.0 * sLeadP / 1000.0) - 1200, /* 1.2 ms for what isn't counted */
+                  rest = frame_us() + gPortProfLast[PROF_AUDIO], need = rest + 2 * sDrawUs;
+        sTwoMiss *= 0.97f;
+        if (sTwoOn) {
+            two = need <= room;
+            if (sTwoLasted < 1000) sTwoLasted++;
+            if (!two && (sTwoMiss += 1.0f) > 2.5f) {
+                sTwoOn = 0; sTwoRoom = 0;
+                sTwoNeed = sTwoLasted >= 300 ? 20 : sTwoNeed < 160 ? sTwoNeed * 2 : 160;
+            }
+        } else {
+            sTwoRoom += rest + 2 * sDrawAvg + 2500 <= room ? 1 : sTwoRoom > 4 ? -4 : -sTwoRoom;
+            if (sTwoRoom >= sTwoNeed) { sTwoOn = 1; sTwoMiss = 0.0f; sTwoLasted = 0; }
+        }
+    }
+#endif
+    gPortTwo[two ? 0 : sTwoOn ? 2 : 3]++;
+    sIsFirst = sTwoWas = two;
+    return two;
+}
+void port_gfx_first_picture_done(void) {
+#if defined(MIYOO)
+    lead_again();
+#endif
+    sFirstUs = port_time_us() - sDrawT0;
+    sIsFirst = 0;
+    sDrawT0 = port_time_us();
+}
+/* a picture is drawn (before it waits for the screen) */
+static void draw_timed(void) {
+    const u32 us = port_time_us() - sDrawT0 + 600; /* and the copy */
+    if (us >= 60000) return; /* (a load) */
+    /* (one slow picture counts for a millisecond) */
+    sDrawUs = us <= sDrawUs ? sDrawUs - (sDrawUs - us) / 8 : sDrawUs && us > sDrawUs + 1000 ? sDrawUs + 1000 : us;
+    sDrawAvg = sDrawAvg ? (u32)((int32_t)sDrawAvg + ((int32_t)us - (int32_t)sDrawAvg) / 8) : us;
+}
+
 #if defined(MIYOO)
 /* sf64_main.c, before a frame reads the pad: with SF64_PANEL (hh_lead.h) the frame waits for its time here, and takes the
  * buttons as they are then; gfx_run's start_frame, which used to wait with the frame's logic done and the buttons read one
@@ -602,7 +695,9 @@ void port_gfx_lead_frame(int vis) {
     else if (sDoRender) sLateRun++;
     sDoRender = sLateRun < LATE_RUN;
     if (!sDoRender) sLateRun = 0;
-    lead_begin(sDoRender ? vis < 1 ? 1 : vis > 4 ? 4 : vis : 0);
+    /* two pictures a frame, one a refresh: the first can't be started more than 1.85 refreshes ahead */
+    if (sDoRender && sTwoWas && vis == 2) lead_begin_step(2, 1.85, (int64_t)sLeadP);
+    else lead_begin(sDoRender ? vis < 1 ? 1 : vis > 4 ? 4 : vis : 0);
     sSkipsInARow = 0; sDeadlineMs = 0;
     sLed = 1;
     gfx_sdl12_handle_events();
@@ -1128,6 +1223,7 @@ int gfx_wm_shutdown(void) {
 }
 
 static void gfx_sdl12_swap_buffers_begin(void) {
+    draw_timed();
 #if defined(MIYOO)
     {   /* SF64_LOADPIC (DKR's, the handheld ports' round of 2026-10-10): a start that resumes the auto save loads it a
          * few frames in (savestate.c HH_BOOT_LOAD_FRAME), and those frames -- the game's boot -- flashed up before
@@ -1157,10 +1253,11 @@ static void gfx_sdl12_swap_buffers_begin(void) {
         }
         if (sDumpDir && sFrame >= sFrom && (sFrame % sEvery) == 0) {
             char path[512];
-            snprintf(path, sizeof(path), "%s/frame_%06ld.ppm", sDumpDir, sFrame);
+            /* (between_N: the picture before frame N, halfway from frame N-1) */
+            snprintf(path, sizeof(path), "%s/%s_%06ld.ppm", sDumpDir, sIsFirst ? "between" : "frame", sFrame);
             gfx_soft_dump_ppm(path);
             /* and the panel image itself: after the screen fit and gamma */
-            snprintf(path, sizeof(path), "%s/panel_%06ld.ppm", sDumpDir, sFrame);
+            snprintf(path, sizeof(path), "%s/%s_%06ld.ppm", sDumpDir, sIsFirst ? "panelbtw" : "panel", sFrame);
             FILE *f = fopen(path, "wb");
 #if defined(MIYOO)
             if (f) { /* the 320x240 the panel doubles (sStage32 is the present thread's until it is read: wait) */
@@ -1192,9 +1289,9 @@ static void gfx_sdl12_swap_buffers_begin(void) {
             static long sTraceAt SAVESTATE_EXCLUDE = -2;
             if (sTraceAt == -2) { const char *e = getenv("SF64_TRACE_AT"); sTraceAt = e ? atol(e) : -1; }
             extern int gfx_trace_frames;
-            if (sTraceAt >= 0 && sFrame + 1 == sTraceAt) gfx_trace_frames = 1;
+            if (sTraceAt >= 0 && sFrame + 1 == sTraceAt && !sIsFirst) gfx_trace_frames = 1;
         }
-        sFrame++;
+        if (!sIsFirst) sFrame++;
     }
 }
 

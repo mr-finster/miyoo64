@@ -24,6 +24,9 @@
 #include "save_file.h"
 #include "skybox.h"
 #include "sound_init.h"
+#ifdef TARGET_HANDHELD
+#include "between.h"
+#endif
 
 #define TOAD_STAR_1_REQUIREMENT 12
 #define TOAD_STAR_2_REQUIREMENT 25
@@ -94,6 +97,9 @@ Gfx *geo_draw_mario_head_goddard(s32 callContext, struct GraphNode *node, Mat4 *
         }
         gfx = (Gfx *) PHYSICAL_TO_VIRTUAL(gdm_gettestdl(asGenerated->parameter));
         gGoddardVblankCallback = gd_vblank;
+#ifdef TARGET_HANDHELD
+        between_head();
+#endif
         sfx = gd_sfx_to_play();
         play_menu_sounds(sfx);
     }

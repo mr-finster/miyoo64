@@ -738,7 +738,7 @@ int gfx_hud_anchor;                 /* 0 stretch (legacy), 1 race HUD (anchor by
 /* Menu screens (hh_game.h hh_ui_frame): the game flags the frame while it
  * builds it; gfx_run latches the flag for that frame's display list. */
 int gfx_ui_frame;
-static bool gfx_ui_active;
+int gfx_ui_active;
 #define HUD_CLASS_LEFT 0
 #define HUD_CLASS_CENTRE 1
 #define HUD_CLASS_RIGHT 2
@@ -1723,10 +1723,12 @@ static void gfx_matrix_mul(float res[4][4], const float a[4][4], const float b[4
 }
 #endif
 
+#include "between.h"
 static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
     float matrix[4][4] __attribute__((aligned(16)));
     if (gfx_debug_frame) port_log("  mtx params %02X addr %p stack %d\n", parameters, addr, (int) rsp.modelview_matrix_stack_size);
 #ifndef GBI_FLOATS
+    if (!gBetweenOn || !between_matrix(addr, matrix)) /* (the picture between two frames: this matrix halfway) */
     // Original GBI where fixed point matrices are used
     for (int i = 0; i < 4; i++) {
         for (int j = 0; j < 4; j += 2) {
@@ -1836,6 +1838,7 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
      * the RSP would write past its buffer into DMEM, this wrote past loaded_vertices over the rest of rsp. */
     if (dest_index >= MAX_VERTICES) return;
     if (n_vertices > MAX_VERTICES - dest_index) n_vertices = MAX_VERTICES - dest_index;
+    if (gBetweenOn) vertices = between_vertices(vertices, (int) n_vertices);
 #ifdef PORT_EXP_NOVTX
     return;
 #endif
@@ -4668,7 +4671,7 @@ static void gfx_run_dl(Gfx* cmd) {
                     // Push return address
                     if (gfx_dl_call_ok(cmd->words.w1)) {
                         gfx_dl_depth++;
-                        gfx_run_dl((Gfx *)seg_addr(cmd->words.w1));
+                        gfx_run_dl((Gfx *)between_list(seg_addr(cmd->words.w1)));
                         gfx_dl_depth--;
                     }
                 } else {
@@ -4995,6 +4998,7 @@ void gfx_overlay_state_dirty(void) {
  * the next frame (same coordinated flush the arena-full path uses each frame).
  * Then forget cached GE state so the whole pipeline is re-sent. */
 void gfx_savestate_fixup(void) {
+    between_reset(); /* the frame before the load is no partner for the ones after it */
     gfx_texture_cache_reset(false);
     gfx_overlay_state_dirty();
 }
@@ -5026,25 +5030,12 @@ void gfx_start_frame(void) {
     gfx_wapi->handle_events();
 }
 
-void gfx_run(Gfx *commands) {
-    gfx_sp_reset();
-    gfx_cmd_budget = 0;
-    
-    //INFO_MSG("New frame");
-    
-    if (!gfx_wapi->start_frame()) {
-        dropped_frame = true;
-        return;
-    }
-    dropped_frame = false;
-    //double t0 = gfx_wapi->get_time();
-    unsigned int t0 = sceKernelLibcClock();
+/* the whole display list drawn, and handed to the screen */
+static void gfx_draw_picture(Gfx *commands) {
     gfx_rapi->start_frame();
 #if defined(TARGET_HANDHELD)
     gfx_phase3d = true; /* the backend opens every frame on the internal target */
     gfx_seen_persp = false;
-    gfx_ui_active = gfx_ui_frame != 0; /* a menu screen: its 3D maps like its text */
-    gfx_ui_frame = 0;
     memset(&rendering_state.viewport, 0, sizeof(rendering_state.viewport));
     memset(&rendering_state.scissor, 0, sizeof(rendering_state.scissor));
     rdp.viewport_or_scissor_changed = true;
@@ -5065,6 +5056,49 @@ void gfx_run(Gfx *commands) {
     }
     gfx_rapi->end_frame();
     gfx_wapi->swap_buffers_begin();
+}
+
+void gfx_run(Gfx *commands) {
+    gfx_sp_reset();
+    gfx_cmd_budget = 0;
+    
+    //INFO_MSG("New frame");
+    
+    if (!gfx_wapi->start_frame()) {
+        dropped_frame = true;
+        return;
+    }
+    dropped_frame = false;
+    //double t0 = gfx_wapi->get_time();
+    unsigned int t0 = sceKernelLibcClock();
+#if defined(TARGET_HANDHELD)
+    gfx_ui_active = gfx_ui_frame != 0; /* a menu screen: its 3D maps like its text */
+    gfx_ui_frame = 0;
+#endif
+    { /* two pictures for this frame: the one halfway from the frame before first (between.h) */
+        extern int port_gfx_two_pictures(const Gfx *list);
+        extern void port_gfx_first_picture_done(void), gfx_soft_first_picture(int on);
+        if (port_gfx_two_pictures(commands)) {
+            const int trace = gfx_trace_frames, debug = gfx_debug_frame;
+            gfx_trace_frames = gfx_debug_frame = 0; /* (SM64_TRACE_AT: the game's own picture) */
+            between_begin();
+            gfx_soft_first_picture(1);
+            gfx_draw_picture(commands);
+            gfx_soft_first_picture(0);
+            between_end();
+            gfx_sp_reset();
+            gfx_cmd_budget = 0;
+            gfx_hud_anchor = 0; hud_prev_class = -1; gfx_flush_index = 0; /* as gfx_start_frame */
+#if !defined(PORT_GE_TL)
+            hud_fit_reset();
+#endif
+            gfx_trace_frames = trace; gfx_debug_frame = debug;
+            port_gfx_first_picture_done();
+        }
+    }
+    between_own();
+    gfx_draw_picture(commands);
+    between_end();
     //double t1 = gfx_wapi->get_time();
     unsigned int t1 = sceKernelLibcClock();
     //printf("Process %f %f\n", t1, t1 - t0);

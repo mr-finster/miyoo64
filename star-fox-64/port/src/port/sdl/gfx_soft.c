@@ -1817,6 +1817,7 @@ static inline int hud_tx(int x) { /* 320-frame x -> panel x, by the current anch
         default: return x;
     }
 }
+static void blur_under(void);
 static inline int hud_ty(int y) {
     return sHudAnchor == 5 ? (int)port_ifloorf(HUD_RADAR_SY - (HUD_RADAR_SY - (float)y) * HUD_RADAR_S + 0.5f) : y;
 }
@@ -1894,6 +1895,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                 port_log("gfx_soft: motion-blur frames %u (alpha %d)\n", (unsigned) sBlurFrames, ca);
             }
             sNatStale = false;
+            blur_under();
             /* Fade the whole scissored screen: the column the rect leaves out
              * sat in a CRT's overscan, but here it would keep every picture ever
              * drawn into it -- a bright line down the panel's right edge. */
@@ -2046,8 +2048,13 @@ static uint32_t *sIntFB SAVESTATE_EXCLUDE; static uint16_t *sIntZB SAVESTATE_EXC
  * Cost: two more native buffers, no copies. */
 static uint32_t *sNatRing[3] SAVESTATE_EXCLUDE;
 static int sNatRingIdx SAVESTATE_EXCLUDE;
+/* The picture between two frames (../gfx/between.h) is drawn into a buffer of its own, so the ring holds the frames' own
+ * pictures as before; under a motion blur it has the same picture (frame - 3) as the frame's own that follows it. */
+static uint32_t *sFirstFB SAVESTATE_EXCLUDE;
+static int sFirstPic SAVESTATE_EXCLUDE, sFirstN SAVESTATE_EXCLUDE;
 static int sNatW SAVESTATE_EXCLUDE, sNatH SAVESTATE_EXCLUDE, sIntW SAVESTATE_EXCLUDE, sIntH SAVESTATE_EXCLUDE;
 static int sWantNatW SAVESTATE_EXCLUDE, sWantNatH SAVESTATE_EXCLUDE, sWantIntW SAVESTATE_EXCLUDE, sWantIntH SAVESTATE_EXCLUDE; /* requested by the WM */
+static void blur_under(void) { if (sFirstPic) memcpy(sNatFB, sNatRing[(sNatRingIdx + 1) % 3], (size_t)sNatW * sNatH * 4); }
 /* Internal size == native (ladder at 100%): the two-target split is pure
  * overhead there, so 3D draws STRAIGHT to native and every seed/composite is
  * skipped. This makes the top rung the CHEAPEST one (no ~2 ms composite), and
@@ -2479,6 +2486,14 @@ static void gfx_soft_start_frame(void) {
     sDfSpanPx = sDfLive = 0;
     sDeferGate = sNozDefer == 2 || sDeferPays || (gfx_soft_frames_rendered & 15) == 0;
     ensure_targets();
+    if (sFirstPic) {
+        if (sFirstN != sNatW * sNatH) {
+            free(sFirstFB);
+            sFirstFB = (uint32_t *)calloc((size_t)sNatW * sNatH, 4);
+            sFirstN = sFirstFB ? sNatW * sNatH : 0;
+        }
+        if (sFirstFB) sNatFB = sFirstFB;
+    } else
     if (sNatRing[1] && sNatRing[2]) { /* this frame draws into the buffer that holds frame - 3 */
         sNatRingIdx = (sNatRingIdx + 1) % 3;
         sNatFB = sNatRing[sNatRingIdx];
@@ -2511,6 +2526,11 @@ static void gfx_soft_end_frame(void) {
     select_target(false); /* leave native current for present/menu/dumps */
 }
 static void gfx_soft_finish_render(void) { }
+/* the picture that follows is the one between two frames (1), and it is drawn and shown (0) */
+void gfx_soft_first_picture(int on) {
+    sFirstPic = on;
+    if (!on && sNatRing[sNatRingIdx]) sNatFB = sNatRing[sNatRingIdx];
+}
 
 /* -------------------------------------------------------------- shims --- */
 /* gfx_pc.c calls these sceGu/texman helpers directly; software equivalents. */

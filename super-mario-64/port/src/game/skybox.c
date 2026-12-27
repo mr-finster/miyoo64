@@ -9,6 +9,9 @@
 #include "save_file.h"
 #include "segment2.h"
 #include "sm64.h"
+#ifdef TARGET_HANDHELD
+#include "between.h"
+#endif
 
 #ifdef TARGET_HANDHELD
 #include "hh/gfx/gfx_pc.h"
@@ -371,5 +374,31 @@ Gfx *create_skybox_facing_camera(s8 player, s8 background, f32 fov,
     sSkyBoxInfo[player].scaledY = calculate_skybox_scaled_y(player, fov);
     sSkyBoxInfo[player].upperLeftTile = get_top_left_tile_idx(player);
 
+#ifdef TARGET_HANDHELD
+    {
+        Gfx *list = init_skybox_display_list(player, background, colorIndex);
+
+        between_sky(list, sSkyBoxInfo[player].scaledX, sSkyBoxInfo[player].scaledY, player, background, colorIndex);
+        return list;
+    }
+#else
     return init_skybox_display_list(player, background, colorIndex);
+#endif
 }
+
+#ifdef TARGET_HANDHELD
+/**
+ * The sky's display list as it is for scaledX and scaledY (between.c: halfway between two frames). Leaves nothing behind.
+ */
+Gfx *skybox_list_at(s8 player, s8 background, s8 colorIndex, f32 scaledX, f32 scaledY) {
+    const struct Skybox was = sSkyBoxInfo[player];
+    Gfx *list;
+
+    sSkyBoxInfo[player].scaledX = scaledX;
+    sSkyBoxInfo[player].scaledY = scaledY;
+    sSkyBoxInfo[player].upperLeftTile = get_top_left_tile_idx(player);
+    list = init_skybox_display_list(player, background, colorIndex);
+    sSkyBoxInfo[player] = was;
+    return list;
+}
+#endif

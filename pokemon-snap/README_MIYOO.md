@@ -10,8 +10,12 @@ states. **There is no game data in it.** It reads everything from your own USA R
 
 - **Screen:** the game draws its N64 picture (320x240) and the Mini doubles it to the panel. On a Mini v4 or Mini Flip
   it fills the panel's full height. It is turned 180 degrees, as the panel is mounted.
-- **Speed:** the game runs at the N64's pace (30 frames a second, from the same 60 Hz retrace count). The CPU clock is
-  raised while it runs (1500 MHz on a Mini and a Mini Flip, 1800 MHz on a Mini Plus) and put back at exit.
+- **Speed:** the game runs at the N64's pace (30 frames a second in the courses, from the same 60 Hz retrace count), and the
+  Mini shows 60 pictures where it can: each frame is drawn twice, first with the camera and everything in it halfway from the
+  frame before, then as the game made it. Nothing is blended, so nothing ghosts. Moving textures, such as water, still change
+  30 times a second. When there isn't time for both pictures, the game goes back to an even 30 until there is. The photos are
+  always the game's own pictures. `fps=30` turns it off (below). The CPU clock is raised while the game runs (1500 MHz on a
+  Mini and a Mini Flip, 1800 MHz on a Mini Plus) and put back at exit.
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
   quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or a while with no button, writes the auto save first (sealed once whole on the
@@ -49,13 +53,14 @@ START selects; B or MENU backs out.
 
 ## Settings
 
-In `App/PokemonSnap/data/debug.cfg`, one `SNAP_NAME=value` per line (or in `launch.sh`):
+In `App/PokemonSnap/data/debug.cfg`, one `name=value` per line (the `SNAP_` ones also in `launch.sh`):
 
 | Setting | Default | What |
 |---|---|---|
 | `SNAP_OUTFREQ` | 48000 | the sound's output rate in Hz (the OS mixer's own) |
 | `SNAP_AUDIO` | 1 | `0`: no sound at all (the game's audio thread only reports ready) |
 | `SNAP_FLIPFILL` | 1 | `0`: on a Mini v4 / Flip, the 640x480 picture as on a Mini |
+| `fps=30` | | 30 pictures a second in the courses, as on the N64; without it 60, when there is time for them |
 | `SNAP_STEADY` | 1 | `0`: the intro, title and main menu draw whenever they can, 20 to 60 pictures a second. With `1` a scene that can't hold 60 stays at an even 30 |
 | `SNAP_PQ` | 1 | `0`: the cores split each batch of triangles and wait for each other at its end |
 | `SNAP_CPUCLOCK` | | the CPU clock in MHz; `0` leaves it alone |

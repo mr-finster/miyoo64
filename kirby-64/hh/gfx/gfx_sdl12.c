@@ -34,6 +34,9 @@
 #include "handheld_menu.h"
 #include "savestate.h"
 #include "port.h"
+#if defined(HH_BETWEEN)
+#include "hh_between.h"
+#endif
 
 /* Mirror of gfx_pc.h's GfxDimensions (that header drags in Gfx/ultra types).
  * gfx_pc reads it only at init; the res ladder pokes it directly. */
@@ -1342,6 +1345,10 @@ static void present(void) {
         if (show < 0) { const char *e = getenv(HH_ENV("LOADPIC")); show = e && e[0] == '1'; }
         if (!show && savestate_load_pending()) return;
     }
+#if defined(HH_BETWEEN)
+    /* the picture halfway, too late for its own refresh: left out, or the frame's own would be late too */
+    if (hh_between_drawing) { extern uint64_t k64_present_slot(void); if (!panel_in_time(k64_present_slot(), 4000000)) { hh_between_late(); return; } }
+#endif
 #endif
     { /* the game thread only copies the frame out (~0.3 ms); the scale and the flip run on the
        * present thread, on the Mini's second core */
@@ -1369,7 +1376,7 @@ static void present(void) {
         }
         sStageW = rw; sStageH = rh;
 #if defined(K64)
-        { extern uint64_t k64_present_slot(void); sPresSlot = k64_present_slot(); panel_follow(sPresSlot); }
+        { extern uint64_t k64_present_slot(void); sPresSlot = k64_present_slot(); if (!hh_between_drawing) panel_follow(sPresSlot); }
 #endif
 #if defined(MP3)
         { extern int gfx_present_box[5]; memcpy(sPresBox, gfx_present_box, sizeof(sPresBox)); }
@@ -1479,6 +1486,9 @@ static void gfx_sdl12_swap_buffers_begin(void) {
        * Counts rendered frames -- dropped frames never reach the swap. */
         extern void gfx_soft_dump_ppm(const char *path);
         static const char *sDumpDir SAVESTATE_EXCLUDE; static long sEvery SAVESTATE_EXCLUDE = -1; static long sFrame SAVESTATE_EXCLUDE;
+#if defined(HH_BETWEEN)
+        if (hh_between_drawing) return; /* (the pictures halfway: the PC build's POPDUMP, gfx_null.c) */
+#endif
         if (sEvery < 0) {
             sDumpDir = getenv(HH_ENV("DUMP"));
             const char *e = getenv(HH_ENV("DUMP_EVERY"));

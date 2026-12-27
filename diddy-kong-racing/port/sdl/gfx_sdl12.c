@@ -57,6 +57,7 @@ unsigned long long hh_host_ns(void) {
 /* port_vi_fields (ultra_port.c): with DKR_PANEL (hh_lead.h) the fields are the panel's refreshes (the European game's 20 ms:
  * two or three refreshes for its two), so what the game moves on by is what its picture stays up. Waits until `min` have
  * passed since the last call; how many did, or 0: the caller's own clock. */
+static int sTwoWas SAVESTATE_EXCLUDE; /* the last frame drawn had two pictures */
 int gfx_wm_wait_fields(int min, int field_us) {
     static uint64_t sPrev SAVESTATE_EXCLUDE;  /* the last call's refresh */
     static double sPart SAVESTATE_EXCLUDE;    /* the European fields' remainder, in refreshes */
@@ -69,7 +70,10 @@ int gfx_wm_wait_fields(int min, int field_us) {
     const int64_t late = lead_late();
     if (late == LEAD_OLD) { sPrev = 0; sPart = 0; return 0; }
     if (late < 0) lead_wait();
-    lead_begin_step(0, port_fps60() ? 1.85 : 2.85, (int64_t)sLeadP);
+    k = sLeadTwo; /* (two of these calls a frame) */
+    /* two pictures a frame, one a refresh: the first can't be started more than 1.85 refreshes ahead */
+    lead_begin_step(0, port_fps60() || sTwoWas ? 1.85 : 2.85, (int64_t)sLeadP);
+    sLeadTwo = k;
     k = sPrev ? (int)((double)(int64_t)(sLeadUp - sPrev) / sLeadP + 0.5) : vis;
     sPart = want - vis;
     if (k > vis) { n = min + (int)((k - vis) / f + sPart); if (f > 1.0) sPart += k - vis - (n - min) * f; } /* a late frame: what passed */
@@ -473,14 +477,17 @@ static float predict_work(int from, int to) {
     return sEmaWork - sEmaR3d + sEmaR3d * scale;
 }
 
+static u32 sFirstUs SAVESTATE_EXCLUDE; /* what the last frame's first picture of two took (below) */
 static void ladder_step(void) {
     extern int gfx_soft_last_frame_had_3d;
     /* Only rendered frames with 3D carry information: a skipped iteration is
      * cheap by construction, and a menu frame costs the same at every rung. */
     if (!sDoRender || !gfx_soft_last_frame_had_3d) { sOverCount = 0; return; }
-    const u32 work_us = gPortProfLast[PROF_ITER] > gPortProfLast[PROF_SLEEP] ? gPortProfLast[PROF_ITER] - gPortProfLast[PROF_SLEEP] : 0;
+    u32 work_us = gPortProfLast[PROF_ITER] > gPortProfLast[PROF_SLEEP] ? gPortProfLast[PROF_ITER] - gPortProfLast[PROF_SLEEP] : 0;
+    const int two = sFirstUs > 0; /* the picture between is left out before the resolution goes down */
+    work_us = work_us > sFirstUs ? work_us - sFirstUs : 0;
     const float work = work_us / 1000.0f; /* iteration WORK: pacing sleep/menu/save excluded */
-    const float r3d  = gPortProfLast[PROF_R3D] / 1000.0f;
+    const float r3d  = gPortProfLast[PROF_R3D] / (two ? 2000.0f : 1000.0f);
     sEmaWork = sEmaWork * (1.0f - EMA_ALPHA) + work * EMA_ALPHA;
     sEmaR3d  = sEmaR3d  * (1.0f - EMA_ALPHA) + r3d  * EMA_ALPHA;
     sOverCount = (work > BUDGET_MS) ? sOverCount + 1 : 0;
@@ -558,6 +565,89 @@ static bool gfx_sdl12_start_frame(void) {
     }
     sLastFrameMs = now;
     return sDoRender;
+}
+
+/* Two pictures for a frame of two fields (../gfx/between.h): the one halfway from the frame before, then the frame's own, a
+ * refresh apart: 60 a second, with the game at its 30. Only while both fit: a frame that would take more than the two refreshes
+ * it has is drawn once, for both; the third such frame within a second, and they are all drawn once until there has been room
+ * for a while: 20 frames, and twice as long each time it didn't last 10 seconds, up to 160 (an even 30 a second looks better
+ * than one that jumps between the two). The European game's frames are 40 ms, two refreshes or three: its own picture has what
+ * the picture between leaves of them. fps=30 in dkr_display.cfg or DKR_BETWEEN=0: one picture a frame, as before; fps=60 (the
+ * game itself without its hold): the same. DKR_FAST=1 (tests): always two. */
+static int sTwo SAVESTATE_EXCLUDE = -1, sTwoOn SAVESTATE_EXCLUDE = 1, sTwoRoom SAVESTATE_EXCLUDE,
+           sTwoNeed SAVESTATE_EXCLUDE = 20, sTwoLasted SAVESTATE_EXCLUDE = 1000;
+static float sTwoMiss SAVESTATE_EXCLUDE;
+static u32 sDrawT0 SAVESTATE_EXCLUDE, sDrawUs SAVESTATE_EXCLUDE, sDrawAvg SAVESTATE_EXCLUDE; /* what one picture takes to draw: the most lately, and about */
+static int sIsFirst SAVESTATE_EXCLUDE;
+unsigned gPortTwo[4] SAVESTATE_EXCLUDE; /* the log: frames of two fields with two pictures, with one: a cut or a start, no room, held at 30 */
+#if defined(MIYOO)
+static u32 frame_us(void) { return sLeadT2 ? (u32)((hh_host_ns() - sLeadT2) / 1000u) : 0; } /* since the frame's time */
+#endif
+
+int port_gfx_two_pictures(void) {
+    extern int between_ready(int task), port_fps60(void);
+    extern s32 gSPTaskNum, gPortRate;
+    static int nopace SAVESTATE_EXCLUDE = -1;
+    int two = 0;
+    sFirstUs = 0; sIsFirst = 0; sTwoWas = 0;
+#if defined(MIYOO)
+    sLeadTwo = 0;
+#endif
+    if (sTwo < 0) {
+        const char *e = getenv("DKR_BETWEEN"), *n = getenv("DKR_FAST"), *f = getenv("DKR_FPS");
+        sTwo = e ? e[0] != '0' : (f && f[0] ? atoi(f) : handheld_cfg_fps()) != 30;
+        nopace = n && n[0] == '1';
+        fprintf(stderr, "between: %s\n", sTwo ? "two pictures a frame while there is time (fps=30: one)" : "one picture a frame");
+    }
+    sDrawT0 = port_time_us();
+    if (!sTwo || port_fps60() || gPortRate < 2) return 0;
+#if defined(MIYOO)
+    { extern int port_bench_on(void); if (port_bench_on()) return 0; } /* (the Bench measures one picture a frame) */
+    if (savestate_boot_load_pending()) return 0; /* (not shown) */
+#endif
+    if (!between_ready((int)gSPTaskNum)) { gPortTwo[1]++; return 0; }
+    if (nopace) two = 1;
+#if defined(MIYOO)
+    else if (__atomic_load_n(&sLeadBehind, __ATOMIC_RELAXED) >= 2) two = 0; /* every picture a refresh late: a frame with one catches up */
+    else if (sLeadT2) {
+        /* the drawing comes first in the loop: what the rest took in the last frame is still to come */
+        const u32 busy = gPortProfLast[PROF_SLEEP] + gPortProfLast[PROF_GFX],
+                  other = gPortProfLast[PROF_ITER] > busy ? gPortProfLast[PROF_ITER] - busy : 0,
+                  room = (u32)(2.0 * sLeadP / 1000.0) - 1200, /* 1.2 ms for what isn't counted */
+                  rest = frame_us() + other, need = rest + 2 * sDrawUs;
+        sTwoMiss *= 0.97f;
+        if (sTwoOn) {
+            two = need <= room;
+            if (sTwoLasted < 1000) sTwoLasted++;
+            if (!two && (sTwoMiss += 1.0f) > 2.5f) {
+                sTwoOn = 0; sTwoRoom = 0;
+                sTwoNeed = sTwoLasted >= 300 ? 20 : sTwoNeed < 160 ? sTwoNeed * 2 : 160;
+            }
+        } else {
+            sTwoRoom += rest + 2 * sDrawAvg + 2500 <= room ? 1 : sTwoRoom > 4 ? -4 : -sTwoRoom;
+            if (sTwoRoom >= sTwoNeed) { sTwoOn = 1; sTwoMiss = 0.0f; sTwoLasted = 0; }
+        }
+    }
+#endif
+    gPortTwo[two ? 0 : sTwoOn ? 2 : 3]++;
+    sIsFirst = sTwoWas = two;
+    return two;
+}
+void port_gfx_first_picture_done(void) {
+#if defined(MIYOO)
+    lead_again();
+#endif
+    sFirstUs = port_time_us() - sDrawT0;
+    sIsFirst = 0;
+    sDrawT0 = port_time_us();
+}
+/* a picture is drawn (before it waits for the screen) */
+static void draw_timed(void) {
+    const u32 us = port_time_us() - sDrawT0 + 600; /* and the copy */
+    if (us >= 60000) return; /* (a load) */
+    /* (one slow picture counts for a millisecond) */
+    sDrawUs = us <= sDrawUs ? sDrawUs - (sDrawUs - us) / 8 : sDrawUs && us > sDrawUs + 1000 ? sDrawUs + 1000 : us;
+    sDrawAvg = sDrawAvg ? (u32)((int32_t)sDrawAvg + ((int32_t)us - (int32_t)sDrawAvg) / 8) : us;
 }
 
 /* ARGB8888 -> RGB565 for one contiguous row of n pixels. NEON on the device
@@ -787,6 +877,7 @@ int gfx_wm_shutdown(void) {
 }
 
 static void gfx_sdl12_swap_buffers_begin(void) {
+    draw_timed();
 #if defined(MIYOO)
     {   /* DKR_LOADPIC (the handheld ports' round of 2026-10-10): a start that resumes the auto save loads it a few
          * frames in (savestate.c BOOT_LOAD_FRAME), and those frames -- the game's boot and title -- flashed up
@@ -804,23 +895,26 @@ static void gfx_sdl12_swap_buffers_begin(void) {
        * (same contract as the desktop backend; drives the qemu smoke test).
        * Counts rendered frames -- dropped frames never reach the swap. */
         extern void gfx_soft_dump_ppm(const char *path);
-        static const char *sDumpDir SAVESTATE_EXCLUDE; static long sEvery SAVESTATE_EXCLUDE = -1; static long sFrame SAVESTATE_EXCLUDE;
+        static const char *sDumpDir SAVESTATE_EXCLUDE; static long sEvery SAVESTATE_EXCLUDE = -1; static long sFrame SAVESTATE_EXCLUDE, sFrom SAVESTATE_EXCLUDE;
         if (sEvery < 0) {
             sDumpDir = getenv("DKR_DUMP");
             const char *e = getenv("DKR_DUMP_EVERY");
             sEvery = e ? atol(e) : 60;
             if (sEvery <= 0) sEvery = 60;
+            e = getenv("DKR_DUMP_FROM");
+            sFrom = e ? atol(e) : 0;
         }
-        if (sDumpDir && (sFrame % sEvery) == 0) {
+        if (sDumpDir && sFrame >= sFrom && (sFrame % sEvery) == 0) {
             char path[512];
-            snprintf(path, sizeof(path), "%s/frame_%06ld.ppm", sDumpDir, sFrame);
+            /* (between_N: the picture before frame N, halfway from frame N-1) */
+            snprintf(path, sizeof(path), "%s/%s_%06ld.ppm", sDumpDir, sIsFirst ? "between" : "frame", sFrame);
             gfx_soft_dump_ppm(path);
             /* DKR_SCREEN_DUMP=1 (with DKR_PRES=0, so the frame goes through the staging buffer; the
              * direct present writes the same pixels): also what went to the screen, at its size */
             static int sScreenDump SAVESTATE_EXCLUDE = -1;
             if (sScreenDump < 0) { const char *e = getenv("DKR_SCREEN_DUMP"); sScreenDump = e && e[0] == '1'; }
             if (sScreenDump) {
-                snprintf(path, sizeof(path), "%s/screen_%06ld.ppm", sDumpDir, sFrame);
+                snprintf(path, sizeof(path), "%s/%s_%06ld.ppm", sDumpDir, sIsFirst ? "screenbtw" : "screen", sFrame);
                 FILE *f = fopen(path, "wb");
                 if (f) {
                     present_acquire();
@@ -836,7 +930,7 @@ static void gfx_sdl12_swap_buffers_begin(void) {
                 }
             }
         }
-        sFrame++;
+        if (!sIsFirst) sFrame++;
     }
 }
 

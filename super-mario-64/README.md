@@ -40,6 +40,7 @@ Optional: a text file `App/SuperMario64/data/sm64_display.cfg`, one `key=value` 
 | Setting | Effect |
 |---|---|
 | `threads=1` | draw on one core only (default `2`) |
+| `fps=30` | 30 pictures a second, as on the N64 (default: 60 when there is time for it, with the game at its own 30) |
 | `cpuclock=<MHz>` | the CPU clock while the game runs (default 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus; `0` leaves it alone) |
 
 The `SM64_*` environment variables in `launch.sh` override these (`SM64_ROTATE=0` draws the picture unturned); README_MIYOO.md lists them.

@@ -5,7 +5,7 @@ software renderer, save states and an in-game menu. **There is no game data in i
 everything from your own US ROM the first time you run it.
 
 **Status:** version 1.1.11; what changed in each version is in the [changelog](../CHANGELOG.md). It
-plays well on a Mini Plus with Onion, at 30 fps.
+plays well on a Mini Plus with Onion. One-player races show 60 pictures a second, the rest 30.
 
 ## How it works on the Mini
 
@@ -91,6 +91,7 @@ An optional settings file, `App/MarioKart64/mk64_display.cfg`, takes one `key=va
 | Key | Default | Meaning |
 |---|---|---|
 | `rotate180=` | `1` | `0` draws the picture unturned, for an SDL that turns the panel itself |
+| `fps=` | `60` | `30` shows one picture for each frame of a race, as on the N64; `60` adds the one halfway between two frames when there is time to draw it |
 | `threads=` | `2` | `1` draws on one core only, as before (for an A/B on the device) |
 | `cpuclock=` | (the model's) | the CPU clock in MHz: 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus by default (the stock clock is 1200), `0` leaves it as the OS set it; put back when the game quits |
 | `unsquish3d=` | `1` | `1` draws the 3D at its true shape; `0` is the older squeezed view |
@@ -184,13 +185,16 @@ the game thread had to sleep waiting for the worker. `threads=1` (or `MK64_THREA
   back when it quits (also after a crash). `console.log` says `clock: 1200 -> 1500 MHz (model 283;
   ...)`. `cpuclock=` in the settings file picks another clock, `cpuclock=0` leaves it alone. A game
   killed outright (not quit) leaves the clock up until the OS sets it again.
-- **Frame rate: 30 fps, as on the console.** MK64 draws a frame for every two 60 Hz logic ticks
-  (`gTickSpeed = 2` in one-player races, 2 to 4 in split screen), and much of what moves between
-  frames (animations, the camera, the HUD, effects) steps once per drawn frame, not per tick. Drawing
-  at 60 would need either half-size ticks everywhere (those per-frame steps would run twice as fast)
-  or interpolated frames (as the PC port SpaghettiKart does). Interpolation was tried (2026-10-10) and
-  taken out again: the blended pictures ghost the image. An `fps=` line left in the settings file is
-  ignored (one log line says so).
+- **Frame rate: the game runs at the console's 30 frames a second, and a one-player race shows 60 pictures.**
+  MK64 makes a frame for every two 60 Hz logic ticks (`gTickSpeed = 2` in one-player races, 2 to 4 in
+  split screen), and much of what moves (animations, the camera, the HUD, effects) steps once per
+  frame, so the game itself stays as it is. Each frame of a race is drawn twice: first with the
+  camera and everything in the course halfway from the frame before (`src/port/gfx/between.c`), then
+  as the game made it, one refresh of the panel apart. Nothing is blended, so nothing ghosts. The
+  HUD's numbers and the characters' poses still step 30 times a second, and a race is shown one
+  refresh (17 ms) later than before. When there isn't time for both pictures the game goes back to
+  an even 30 until there is. Split screen, menus and the pause screen are as they were. `fps=30` in
+  the settings file turns it off; the TWO line in `console.log` counts the frames of each kind.
 - **Both cores** draw the 3D (see "The second core" above).
 - **The speed round** (`fastrows=`, `spanvec=`, `shadepx=`, `zskip=`, `wraprr=`, the
   same pixels either way, all on) runs on both cores' rows. On the Mini it is unmeasured. `speedbench=1` in the settings file cycles them per PERF

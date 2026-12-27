@@ -265,6 +265,13 @@ static void prof_iteration_end(u32 iter_us, int rendered) {
                         hh_shown[2] - sSh[2], hh_shown[3] - sSh[3]);
         memcpy(sSh, hh_shown, sizeof(sSh));
     }
+    { /* a race's frames shown as two pictures (gfx_sdl12.c), and what was found for the matrices halfway (between.c) */
+        extern unsigned gPortTwo[4], gBetweenCount[4];
+        if (gPortTwo[0] | gPortTwo[1] | gPortTwo[2] | gPortTwo[3])
+            port_log_always("TWO pictures: %u frames, one: %u (cut or start) %u (no room) %u (held at 30) | matrices halfway %u, new %u, too far %u, cuts %u\n",
+                            gPortTwo[0], gPortTwo[1], gPortTwo[2], gPortTwo[3], gBetweenCount[0], gBetweenCount[1], gBetweenCount[2], gBetweenCount[3]);
+        memset(gPortTwo, 0, sizeof(gPortTwo)); memset(gBetweenCount, 0, sizeof(gBetweenCount));
+    }
 #endif
 #undef PERF_MT
 #undef PERF_MT_ARG

@@ -11,6 +11,9 @@
 #include "game/game_init.h"
 #include "audio/external.h"
 #include "prevent_bss_reordering.h"
+#ifdef TARGET_HANDHELD
+#include "between.h"
+#endif
 
 #ifdef TARGET_HANDHELD
 #include "hh/hh_game.h"
@@ -88,6 +91,9 @@ Gfx *geo_intro_super_mario_64_logo(s32 state, struct GraphNode *node, UNUSED voi
             scaleZ = 0.0f;
         }
         guScale(scaleMat, scaleX, scaleY, scaleZ);
+#ifdef TARGET_HANDHELD
+        between_logo(scaleMat, node);
+#endif
 
         gSPMatrix(dlIter++, scaleMat, G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_PUSH);
         gSPDisplayList(dlIter++, &intro_seg7_dl_0700B3A0);  // draw model

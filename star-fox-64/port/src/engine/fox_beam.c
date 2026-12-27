@@ -1,4 +1,5 @@
 #include "global.h"
+#include "src/port/gfx/between.h"
 #include "assets/ast_landmaster.h"
 #include "assets/ast_aquas.h"
 #include "assets/ast_great_fox.h"
@@ -39,6 +40,7 @@ void PlayerShot_Initialize(PlayerShot* shot) {
     s32 i;
     u8* ptr = (u8*) shot;
 
+    between_born(shot);
     for (i = 0; i < sizeof(PlayerShot); i++, ptr++) {
         *ptr = 0;
     }
@@ -2454,7 +2456,9 @@ void PlayerShot_DrawAll(void) {
         if (gPlayerShots[i].obj.status != SHOT_FREE) {
             if (!((gReflectY < 0) && (gPlayerShots[i].obj.rot.x < -10.0f))) {
                 Matrix_Push(&gGfxMatrix);
+                BETWEEN(BTW_SHOT, &gPlayerShots[i]);
                 PlayerShot_Draw(&gPlayerShots[i]);
+                BETWEEN_END();
                 Matrix_Pop(&gGfxMatrix);
             }
             if (gReflectY > 0) {

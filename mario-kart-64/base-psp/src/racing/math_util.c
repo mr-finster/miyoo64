@@ -1,4 +1,5 @@
 #include <ultra64.h>
+#include "port/gfx/between.h"
 #include <mk64.h>
 #include <macros.h>
 #include <math_util.h>
@@ -1038,6 +1039,7 @@ void mtxf_multiplication(Mat4 dest, Mat4 mtxLeft, Mat4 mtxRight) {
  * and no crashes occur.
  */
 void mtxf_to_mtx(Mtx* dest, Mat4 src) {
+    between_note(dest);
 #ifdef AVOID_UB
     // Avoid type-casting which is technically UB by calling the equivalent
     // guMtxF2L function. This helps little-endian systems, as well.

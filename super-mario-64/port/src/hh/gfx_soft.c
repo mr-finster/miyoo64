@@ -2469,13 +2469,15 @@ static void gfx_soft_start_frame(void) {
     sIntDirty = false; sNatDirty = false; sHad3D = false;
     select_target(true); /* frames open in the 3D phase; gfx_pc flips as needed */
 }
+static int sFirstPic SAVESTATE_EXCLUDE;
+/* the picture that follows is the one between two frames (1; gfx/between.h), and it is drawn (0): not one of the game's */
+void gfx_soft_first_picture(int on) { sFirstPic = on; }
 static void gfx_soft_end_frame(void) {
     sky_flush();
     if (sPhase3D) crack_fill();
     if (!sUnified && sIntDirty) composite_internal();
     nat_ready(); /* nothing reached native this frame: present it cleared */
-    gfx_soft_last_frame_had_3d = sHad3D;
-    gfx_soft_frames_rendered++;
+    if (!sFirstPic) { gfx_soft_last_frame_had_3d = sHad3D; gfx_soft_frames_rendered++; }
     select_target(false); /* leave native current for present/menu/dumps */
 }
 static void gfx_soft_finish_render(void) { }

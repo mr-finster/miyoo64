@@ -30,6 +30,7 @@
 #define GU_PSM_T32  7
 #endif
 
+#include "between.h"
 #include "gfx_pc.h"
 #include "gfx_cc.h"
 #include "gfx_window_manager_api.h"
@@ -1639,6 +1640,13 @@ static void gfx_wmin_update(void) {
 static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
     float matrix[4][4] __attribute__((aligned(16)));
     if (gfx_debug_frame) port_log("  mtx params %02X addr %p stack %d\n", parameters, addr, (int) rsp.modelview_matrix_stack_size);
+#if defined(TARGET_HANDHELD) && !defined(TARGET_PSP)
+    if (parameters & G_MTX_PROJECTION) between_projection(addr, (parameters & G_MTX_LOAD) != 0);
+    if (between_matrix(addr, (parameters & G_MTX_LOAD) != 0, (parameters & G_MTX_PROJECTION) != 0, matrix)) {
+        /* the picture between two frames: this matrix halfway (between.c) */
+    } else
+#endif
+    {
 #ifndef GBI_FLOATS
     // Original GBI where fixed point matrices are used
     for (int i = 0; i < 4; i++) {
@@ -1653,6 +1661,7 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
     // For a modified GBI where fixed point values are replaced with floats
     memcpy(matrix, addr, sizeof(matrix));
 #endif
+    }
 
     if (parameters & G_MTX_PROJECTION) {
         if (parameters & G_MTX_LOAD) {
@@ -4634,6 +4643,9 @@ void gfx_overlay_state_dirty(void) {
  * the next frame (same coordinated flush the arena-full path uses each frame).
  * Then forget cached GE state so the whole pipeline is re-sent. */
 void gfx_savestate_fixup(void) {
+#if defined(TARGET_HANDHELD) && !defined(TARGET_PSP)
+    between_reset(); /* the frames before the load are no partners for the ones after it */
+#endif
     gfx_texture_cache_reset(false);
     gfx_overlay_state_dirty();
     /* The state carries gfx_current_dimensions from when it was saved, which is another size
@@ -4668,30 +4680,8 @@ void gfx_start_frame(void) {
     gfx_wapi->handle_events();
 }
 
-void gfx_run(Gfx *commands) {
-    gfx_sp_reset();
-    gfx_cmd_budget = 0;
-    
-    //INFO_MSG("New frame");
-    
-#if !defined(TARGET_PSP)
-    { /* MK64_LOADPIC (the F-Zero X port 8102b5d): a process with a state to load at boot (the resume at boot, RESUME
-       * GAME) drew and presented its own boot frames before the load, and that picture (the start of the boot logo)
-       * stayed on screen through the load until the first frame after it. Those frames are dropped now: nothing is
-       * shown until the resumed game's first picture. MK64_LOADPIC=0: as before. */
-        static int on SAVESTATE_EXCLUDE = -1;
-        extern int savestate_boot_load_pending(void);
-        if (on < 0) { const char *e = getenv("MK64_LOADPIC"); on = !(e && e[0] == '0'); }
-        if (on && savestate_boot_load_pending()) { dropped_frame = true; return; }
-    }
-#endif
-    if (!gfx_wapi->start_frame()) {
-        dropped_frame = true;
-        return;
-    }
-    dropped_frame = false;
-    //double t0 = gfx_wapi->get_time();
-    unsigned int t0 = sceKernelLibcClock();
+/* the whole display list drawn, and handed to the screen */
+static void gfx_draw_picture(Gfx *commands) {
     gfx_rapi->start_frame();
 #if defined(TARGET_HANDHELD)
     gfx_phase3d = true; /* the backend opens every frame on the internal target */
@@ -4716,6 +4706,47 @@ void gfx_run(Gfx *commands) {
     }
     gfx_rapi->end_frame();
     gfx_wapi->swap_buffers_begin();
+}
+
+void gfx_run(Gfx *commands) {
+    gfx_sp_reset();
+    gfx_cmd_budget = 0;
+    
+    //INFO_MSG("New frame");
+    
+#if !defined(TARGET_PSP)
+    { /* MK64_LOADPIC (the F-Zero X port 8102b5d): a process with a state to load at boot (the resume at boot, RESUME
+       * GAME) drew and presented its own boot frames before the load, and that picture (the start of the boot logo)
+       * stayed on screen through the load until the first frame after it. Those frames are dropped now: nothing is
+       * shown until the resumed game's first picture. MK64_LOADPIC=0: as before. */
+        static int on SAVESTATE_EXCLUDE = -1;
+        extern int savestate_boot_load_pending(void);
+        if (on < 0) { const char *e = getenv("MK64_LOADPIC"); on = !(e && e[0] == '0'); }
+        if (on && savestate_boot_load_pending()) { dropped_frame = true; return; }
+    }
+#endif
+    if (!gfx_wapi->start_frame()) {
+        dropped_frame = true;
+        return;
+    }
+    dropped_frame = false;
+    //double t0 = gfx_wapi->get_time();
+    unsigned int t0 = sceKernelLibcClock();
+#if defined(TARGET_HANDHELD) && !defined(TARGET_PSP)
+    { /* two pictures for this frame: the one halfway from the frame before first (between.h) */
+        extern int port_gfx_two_pictures(void);
+        extern void port_gfx_first_picture_done(void);
+        if (port_gfx_two_pictures()) {
+            between_begin();
+            gfx_draw_picture(commands);
+            between_end();
+            gfx_sp_reset();
+            gfx_cmd_budget = 0;
+            port_gfx_first_picture_done();
+        }
+    }
+#endif
+    gfx_draw_picture(commands);
     //double t1 = gfx_wapi->get_time();
     unsigned int t1 = sceKernelLibcClock();
     //printf("Process %f %f\n", t1, t1 - t0);

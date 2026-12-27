@@ -8,6 +8,10 @@
 #include "camera.h"
 #include "envfx_snow.h"
 #include "level_geo.h"
+#ifdef TARGET_HANDHELD
+#include "between.h"
+extern s16 gMatStackIndex; /* rendering_graph_node.c */
+#endif
 
 /**
  * Geo function that generates a displaylist for environment effects such as
@@ -38,6 +42,9 @@ Gfx *geo_envfx_main(s32 callContext, struct GraphNode *node, Mat4 mtxf) {
 
                 gfx = alloc_display_list(2 * sizeof(*gfx));
                 mtxf_to_mtx(mtx, mtxf);
+#ifdef TARGET_HANDHELD
+                between_same(mtx, gMatStackIndex);
+#endif
                 gSPMatrix(&gfx[0], VIRTUAL_TO_PHYSICAL(mtx), G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
                 gSPBranchList(&gfx[1], VIRTUAL_TO_PHYSICAL(particleList));
                 execNode->fnNode.node.flags = (execNode->fnNode.node.flags & 0xFF) | 0x400;

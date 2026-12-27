@@ -51,6 +51,9 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 - Not played by hand to the end: the later levels, most of the bosses, the endings.
 - The mini-games for several players need more controllers, which the Mini does not have.
 - The cutscenes' quickest parts run at 60 pictures a second, as on the N64. If the Mini can't keep up there, it holds an even 30.
+- The levels run at the N64's 30 frames a second and show 60 pictures, one of them halfway between two frames, when the Mini has
+  time for both (`fps=30` in [`debug.cfg`](README_MIYOO.md#settings): one a frame). Scrolling textures, water and faces still
+  change 30 times a second.
 - Only the USA ROM: the replaced libultra calls are a list of its addresses.
 
 ## More

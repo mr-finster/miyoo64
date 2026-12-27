@@ -106,6 +106,19 @@ static void ensure_texture(int w, int h) {
     sTexW = w; sTexH = h;
 }
 
+/* the desktop build draws both pictures of a frame (../gfx/between.h) whenever there is one: DKR_BETWEEN=0, never */
+static int sIsFirst;
+unsigned gPortTwo[4]; /* (the log: gfx_sdl12.c) */
+int port_gfx_two_pictures(void) {
+    extern int between_ready(int task), port_fps60(void), gSPTaskNum, gPortRate;
+    static int two = -1;
+    if (two < 0) { const char *e = getenv("DKR_BETWEEN"); two = !(e && e[0] == '0'); }
+    sIsFirst = two && !port_fps60() && gPortRate >= 2 && between_ready(gSPTaskNum);
+    gPortTwo[sIsFirst ? 0 : 1]++;
+    return sIsFirst;
+}
+void port_gfx_first_picture_done(void) { sIsFirst = 0; }
+
 static void gfx_sdl_swap_buffers_begin(void) {
     int w = 0, h = 0;
     uint32_t *fb = gfx_soft_get_framebuffer(&w, &h);
@@ -122,15 +135,15 @@ static void gfx_sdl_swap_buffers_begin(void) {
     }
     if (sDumpDir && sDumpEvery > 0 && sFrame >= sDumpFrom && (sFrame % sDumpEvery) == 0) {
         char path[512];
-        snprintf(path, sizeof(path), "%s/frame_%06ld.ppm", sDumpDir, sFrame);
+        snprintf(path, sizeof(path), "%s/%s_%06ld.ppm", sDumpDir, sIsFirst ? "between" : "frame", sFrame);
         gfx_soft_dump_ppm(path);
     }
     { /* DKR_TRACE_AT=<frame>: arm gfx_pc's per-draw trace for 2 frames there */
         static long sTraceAt = -2;
         if (sTraceAt == -2) { const char *e = getenv("DKR_TRACE_AT"); sTraceAt = e ? atol(e) : -1; }
-        if (sTraceAt >= 0 && sFrame == sTraceAt) { extern int gfx_trace_frames; gfx_trace_frames = 2; }
+        if (sTraceAt >= 0 && sFrame == sTraceAt && !sIsFirst) { extern int gfx_trace_frames; gfx_trace_frames = 2; }
     }
-    sFrame++;
+    if (!sIsFirst) sFrame++;
 }
 
 static void gfx_sdl_swap_buffers_end(void) { }

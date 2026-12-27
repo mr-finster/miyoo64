@@ -15,6 +15,9 @@
 #include "tracks.h"
 #include "types.h"
 #include "video.h"
+#if defined(PORT)
+#include "../../port/gfx/between.h" /* the pictures between two frames */
+#endif
 
 #define WEATHER_OVERRIDE_COUNT 16
 
@@ -540,6 +543,9 @@ void snow_render(void) {
             mtx = get_projection_matrix_s16();
             gSPMatrixDKR(gCurrWeatherDisplayList++, OS_K0_TO_PHYSICAL(mtx), G_MTX_DKR_INDEX_0);
             gSPSelectMatrixDKR(gCurrWeatherDisplayList++, G_MTX_DKR_INDEX_0);
+#if defined(PORT)
+            between_snow(gSnowVerts, gSnowVertCount >> 2, gSnowTriIndices);
+#endif
             material_set_no_tex_offset(&gCurrWeatherDisplayList, gSnowGfx.texture, RENDER_Z_COMPARE);
             while (i + gSnowVertOffset < gSnowVertCount) {
                 vtx = &gSnowVerts[i];
@@ -673,6 +679,9 @@ void lensflare_render(Gfx **dList, Mtx **mats, Vertex **verts, Camera *camera) {
             if (magnitude > 0.0f) {
                 viewport_main(dList, mats);
                 mtx_world_origin(dList, mats);
+#if defined(PORT)
+                BETWEEN(gLensFlare);
+#endif
                 pos[0].x = (gLensFlarePos.x * 256.0f) + camera->trans.x_position;
                 pos[0].y = (gLensFlarePos.y * 256.0f) + camera->trans.y_position;
                 pos[0].z = (gLensFlarePos.z * 256.0f) + camera->trans.z_position;
@@ -738,6 +747,9 @@ void lensflare_render(Gfx **dList, Mtx **mats, Vertex **verts, Camera *camera) {
                         pos[1].z = (mag2 * gLensFlarePos.z) - pos[1].z;
                     }
                 }
+#if defined(PORT)
+                BETWEEN_END();
+#endif
                 width = fb_size();
                 height = GET_VIDEO_HEIGHT(width);
                 width = GET_VIDEO_WIDTH(width);
@@ -1042,10 +1054,19 @@ void rain_render_splashes(s32 updateRate) {
                 }
 
                 gDPSetPrimColor(gCurrWeatherDisplayList++, 0, 0, 192, 192, 255, gRainSplashSegments[i].opacity);
+#if defined(PORT)
+                if (gRainSplashSegments[i].animFrame == updateRate * 16) {
+                    between_born(&gRainSplashSegments[i]);
+                }
+                BETWEEN(&gRainSplashSegments[i]);
+#endif
                 render_sprite_billboard(&gCurrWeatherDisplayList, &gCurrWeatherMatrix, &gCurrWeatherVertexList,
                                         (Object *) &gRainSplashSegments[i], gRainSplashGfx,
                                         RENDER_Z_COMPARE | RENDER_SEMI_TRANSPARENT | RENDER_FOG_ACTIVE |
                                             RENDER_Z_UPDATE);
+#if defined(PORT)
+                BETWEEN_END();
+#endif
             }
         }
     }

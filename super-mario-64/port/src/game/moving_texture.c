@@ -14,6 +14,9 @@
 #include "rendering_graph_node.h"
 #include "object_list_processor.h"
 #ifdef TARGET_HANDHELD
+#include "between.h"
+#endif
+#ifdef TARGET_HANDHELD
 #include "savestate.h" /* SAVESTATE_EXCLUDE */
 extern char *getenv(const char *);
 #endif
@@ -446,6 +449,9 @@ Gfx *movtex_gen_from_quad(s16 y, struct MovtexQuad *quad) {
         movtex_make_quad_vertex(verts, 3, x4, y, z4, rot, 16384, scale, alpha);
     }
 
+#ifdef TARGET_HANDHELD
+    between_mesh(verts, 4, quad, BTW_PLACES | BTW_TEXTURE);
+#endif
     // Only add commands to change the texture when necessary
     if (textureId != gMovetexLastTextureId) {
         switch (textureId) {
@@ -831,6 +837,9 @@ Gfx *movtex_gen_list(s16 *movtexVerts, struct MovtexObject *movtexList, s8 attrL
         movtex_write_vertex_index(verts, i, movtexVerts, movtexList, attrLayout);
     }
 
+#ifdef TARGET_HANDHELD
+    between_mesh(verts, movtexList->vtx_count, movtexList, BTW_PLACES | BTW_TILE);
+#endif
     gSPDisplayList(gfx++, movtexList->beginDl);
     gLoadBlockTexture(gfx++, 32, 32, G_IM_FMT_RGBA, gMovtexIdToTexture[movtexList->textureId]);
     gSPVertex(gfx++, VIRTUAL_TO_PHYSICAL2(verts), movtexList->vtx_count, 0);

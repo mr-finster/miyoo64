@@ -33,6 +33,9 @@
 #include "handheld_menu.h"
 #include "savestate.h"
 #include "port.h"
+#if defined(HH_BETWEEN)
+#include "hh_between.h"
+#endif
 
 /* Mirror of gfx_pc.h's GfxDimensions (that header drags in Gfx/ultra types).
  * gfx_pc reads it only at init; the res ladder pokes it directly. */
@@ -557,11 +560,33 @@ static int sPresCopy SAVESTATE_EXCLUDE = -1;
 extern void miyoo_menu_overlay_turned(SDL_Surface *screen, int rot);
 void gfx_miyoo_present_fence(void) {
     if (!sPresentLock) return;
+#if defined(HH_BETWEEN)
+    extern uint32_t hh_fence_us;
+    const uint32_t t0 = port_time_us();
+#endif
     SDL_mutexP(sPresentLock);
     while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
     if (sPresSrc) { sPresSrc = NULL; sStageW = sStageH = 0; } /* the renderer's frame is about to change */
+#if defined(HH_BETWEEN)
+    hh_fence_us += port_time_us() - t0;
+#endif
     SDL_mutexV(sPresentLock);
 }
+#if defined(HH_BETWEEN)
+/* the same, only if it is this buffer the present thread has yet to take: with a picture halfway there are two (gfx_soft.c) */
+void gfx_miyoo_present_fence_src(const uint32_t *px) {
+    if (!sPresentLock) return;
+    extern uint32_t hh_fence_us;
+    const uint32_t t0 = port_time_us();
+    SDL_mutexP(sPresentLock);
+    if (sPresSrc == px) {
+        while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
+        sPresSrc = NULL; sStageW = sStageH = 0;
+    }
+    hh_fence_us += port_time_us() - t0;
+    SDL_mutexV(sPresentLock);
+}
+#endif
 /* BK_PANELDUMP=<dir> (tests): every BK_PANELDUMP_EVERY'th presented frame (default 50), the screen as the panel gets
  * it (640x480, turned), as PPM, written by the present thread after the doubling */
 static void panel_dump(void) {
@@ -807,6 +832,10 @@ static void present(void) {
     }
     uint32_t *fb = gfx_soft_get_framebuffer(&rw, &rh);
     if (!fb || rw <= 0 || rh <= 0) return;
+#if defined(HH_BETWEEN)
+    /* the picture halfway, too late for its own refresh: left out, or the frame's own would be late too */
+    if (hh_between_drawing && !panel_in_time(even_halfway(), 4000000)) { hh_between_late(); return; }
+#endif
     { /* the game thread only copies the frame out (~0.3 ms); the scale and the flip run on the
        * present thread, on the Mini's second core */
         const uint32_t t0 = port_time_us();
@@ -820,7 +849,13 @@ static void present(void) {
                         sScreen->w != SCREEN_W || sScreen->h != SCREEN_H; /* a larger panel scales the copy */
         }
         SDL_mutexP(sPresentLock);
+#if defined(HH_BETWEEN)
+        const uint32_t t1 = port_time_us();
         while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
+        { extern uint32_t hh_fence_us; hh_fence_us += port_time_us() - t1; } /* this wait is not drawing */
+#else
+        while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
+#endif
         if (!sPresCopy && fw == BASE_W && rw == BASE_W && rh == BASE_H) {
             sPresSrc = fb; /* doubled from where the renderer drew it (see sPresSrc) */
         } else {
@@ -829,6 +864,10 @@ static void present(void) {
         }
         sStageW = rw; sStageH = rh;
         sPresentDirect = 0;
+#if defined(HH_BETWEEN)
+        if (hh_between_drawing) sPresSlot = even_halfway(); /* (the game's clock follows the panel by the frames' own pictures) */
+        else
+#endif
         even_due();
         sPresentPending = 1;
         SDL_CondBroadcast(sPresentCond);
@@ -891,6 +930,9 @@ static void gfx_sdl12_swap_buffers_begin(void) {
        * Counts rendered frames -- dropped frames never reach the swap. */
         extern void gfx_soft_dump_ppm(const char *path);
         static const char *sDumpDir SAVESTATE_EXCLUDE; static long sEvery SAVESTATE_EXCLUDE = -1; static long sFrame SAVESTATE_EXCLUDE;
+#if defined(HH_BETWEEN)
+        if (hh_between_drawing) return; /* (the pictures halfway: the PC build's POPDUMP, gfx_null.c) */
+#endif
         if (sEvery < 0) {
             sDumpDir = getenv("PW64_DUMP");
             const char *e = getenv("PW64_DUMP_EVERY");

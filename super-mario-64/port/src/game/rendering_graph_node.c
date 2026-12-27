@@ -2,6 +2,7 @@
 #ifdef TARGET_HANDHELD
 #include <stdio.h>
 #include <stdlib.h>
+#include "between.h" /* the picture between two frames: what each matrix is made of */
 #endif
 
 #include "area.h"
@@ -254,6 +255,9 @@ static void geo_process_perspective(struct GraphNodePerspective *node) {
 #endif
 
         guPerspective(mtx, &perspNorm, node->fov, aspect, node->near, node->far, 1.0f);
+#ifdef TARGET_HANDHELD
+        between_plain(mtx, node);
+#endif
         gSPPerspNormalize(gDisplayListHead++, perspNorm);
 
         gSPMatrix(gDisplayListHead++, VIRTUAL_TO_PHYSICAL(mtx), G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
@@ -351,6 +355,10 @@ static void geo_process_camera(struct GraphNodeCamera *node) {
     gMatStackIndex++;
     mtxf_to_mtx(mtx, gMatStack[gMatStackIndex]);
     gMatStackFixed[gMatStackIndex] = mtx;
+#ifdef TARGET_HANDHELD
+    between_plain(rollMtx, node);
+    between_camera(mtx, gMatStackIndex, node, gMatStack[gMatStackIndex], node->pos);
+#endif
     if (node->fnNode.node.children != 0) {
         gCurGraphNodeCamera = node;
         node->matrixPtr = &gMatStack[gMatStackIndex];
@@ -377,6 +385,9 @@ static void geo_process_translation_rotation(struct GraphNodeTranslationRotation
     gMatStackIndex++;
     mtxf_to_mtx(mtx, gMatStack[gMatStackIndex]);
     gMatStackFixed[gMatStackIndex] = mtx;
+#ifdef TARGET_HANDHELD
+    between_local(mtx, gMatStackIndex, node, mtxf, NULL);
+#endif
     if (node->displayList != NULL) {
         geo_append_display_list(node->displayList, node->node.flags >> 8);
     }
@@ -402,6 +413,9 @@ static void geo_process_translation(struct GraphNodeTranslation *node) {
     gMatStackIndex++;
     mtxf_to_mtx(mtx, gMatStack[gMatStackIndex]);
     gMatStackFixed[gMatStackIndex] = mtx;
+#ifdef TARGET_HANDHELD
+    between_local(mtx, gMatStackIndex, node, mtxf, NULL);
+#endif
     if (node->displayList != NULL) {
         geo_append_display_list(node->displayList, node->node.flags >> 8);
     }
@@ -425,6 +439,9 @@ static void geo_process_rotation(struct GraphNodeRotation *node) {
     gMatStackIndex++;
     mtxf_to_mtx(mtx, gMatStack[gMatStackIndex]);
     gMatStackFixed[gMatStackIndex] = mtx;
+#ifdef TARGET_HANDHELD
+    between_local(mtx, gMatStackIndex, node, mtxf, NULL);
+#endif
     if (node->displayList != NULL) {
         geo_append_display_list(node->displayList, node->node.flags >> 8);
     }
@@ -449,6 +466,9 @@ static void geo_process_scale(struct GraphNodeScale *node) {
     gMatStackIndex++;
     mtxf_to_mtx(mtx, gMatStack[gMatStackIndex]);
     gMatStackFixed[gMatStackIndex] = mtx;
+#ifdef TARGET_HANDHELD
+    between_scale(mtx, gMatStackIndex, node, node->scale);
+#endif
     if (node->displayList != NULL) {
         geo_append_display_list(node->displayList, node->node.flags >> 8);
     }
@@ -482,6 +502,12 @@ static void geo_process_billboard(struct GraphNodeBillboard *node) {
 
     mtxf_to_mtx(mtx, gMatStack[gMatStackIndex]);
     gMatStackFixed[gMatStackIndex] = mtx;
+#ifdef TARGET_HANDHELD
+    between_billboard(mtx, gMatStackIndex, node, translation, gCurGraphNodeCamera->roll,
+                      gCurGraphNodeHeldObject != NULL ? gCurGraphNodeHeldObject->objNode->header.gfx.scale
+                      : gCurGraphNodeObject != NULL   ? gCurGraphNodeObject->scale
+                                                      : NULL);
+#endif
     if (node->displayList != NULL) {
         geo_append_display_list(node->displayList, node->node.flags >> 8);
     }
@@ -616,6 +642,9 @@ static void geo_process_animated_part(struct GraphNodeAnimatedPart *node) {
     gMatStackIndex++;
     mtxf_to_mtx(matrixPtr, gMatStack[gMatStackIndex]);
     gMatStackFixed[gMatStackIndex] = matrixPtr;
+#ifdef TARGET_HANDHELD
+    between_local(matrixPtr, gMatStackIndex, node, matrix, NULL);
+#endif
     if (node->displayList != NULL) {
         geo_append_display_list(node->displayList, node->node.flags >> 8);
     }
@@ -721,6 +750,9 @@ static void geo_process_shadow(struct GraphNodeShadow *node) {
             mtxf_mul(gMatStack[gMatStackIndex], mtxf, *gCurGraphNodeCamera->matrixPtr);
             mtxf_to_mtx(mtx, gMatStack[gMatStackIndex]);
             gMatStackFixed[gMatStackIndex] = mtx;
+#ifdef TARGET_HANDHELD
+            between_shadow(mtx, gMatStackIndex, node, shadowPos, shadowList);
+#endif
             if (gShadowAboveWaterOrLava == TRUE) {
                 geo_append_display_list((void *) VIRTUAL_TO_PHYSICAL(shadowList), 4);
             } else if (gMarioOnIceOrCarpet == 1) {
@@ -831,6 +863,10 @@ static s32 obj_is_in_view(struct GraphNodeObject *node, Mat4 matrix) {
 static void geo_process_object(struct Object *node) {
     Mat4 mtxf;
     s32 hasAnimation = (node->header.gfx.node.flags & GRAPH_RENDER_HAS_ANIMATION) != 0;
+#ifdef TARGET_HANDHELD
+    s32 btwBoard;
+    Mtx *btwMtx = NULL;
+#endif
 
     if (node->header.gfx.areaIndex == gCurGraphNodeRoot->areaIndex) {
         if (node->header.gfx.throwMatrix != NULL) {
@@ -846,6 +882,13 @@ static void geo_process_object(struct Object *node) {
 
         mtxf_scale_vec3f(gMatStack[gMatStackIndex + 1], gMatStack[gMatStackIndex + 1],
                          node->header.gfx.scale);
+#ifdef TARGET_HANDHELD
+        /* (its Mtx is taken here only when it will be drawn, as below) */
+        btwBoard = node->header.gfx.throwMatrix == NULL && (node->header.gfx.node.flags & GRAPH_RENDER_BILLBOARD);
+        if (!btwBoard && node->header.gfx.throwMatrix != NULL) {
+            mtxf_copy(mtxf, *node->header.gfx.throwMatrix);
+        }
+#endif
         node->header.gfx.throwMatrix = &gMatStack[++gMatStackIndex];
         node->header.gfx.cameraToObject[0] = gMatStack[gMatStackIndex][3][0];
         node->header.gfx.cameraToObject[1] = gMatStack[gMatStackIndex][3][1];
@@ -860,6 +903,17 @@ static void geo_process_object(struct Object *node) {
 
             mtxf_to_mtx(mtx, gMatStack[gMatStackIndex]);
             gMatStackFixed[gMatStackIndex] = mtx;
+#ifdef TARGET_HANDHELD
+            btwMtx = mtx;
+        }
+        if (btwBoard) {
+            between_billboard(btwMtx, gMatStackIndex, node, node->header.gfx.pos,
+                              gCurGraphNodeCamera->roll, node->header.gfx.scale);
+        } else {
+            between_local(btwMtx, gMatStackIndex, node, mtxf, node->header.gfx.scale);
+        }
+        if (btwMtx != NULL) {
+#endif
             if (node->header.gfx.sharedChild != NULL) {
                 gCurGraphNodeObject = (struct GraphNodeObject *) node;
                 node->header.gfx.sharedChild->parent = &node->header.gfx.node;
@@ -931,6 +985,9 @@ void geo_process_held_object(struct GraphNodeHeldObject *node) {
         gMatStackIndex++;
         mtxf_to_mtx(mtx, gMatStack[gMatStackIndex]);
         gMatStackFixed[gMatStackIndex] = mtx;
+#ifdef TARGET_HANDHELD
+        between_held(mtx, gMatStackIndex, node, translation, node->objNode->header.gfx.scale);
+#endif
         gGeoTempState.type = gCurAnimType;
         gGeoTempState.enabled = gCurAnimEnabled;
         gGeoTempState.frame = gCurrAnimFrame;

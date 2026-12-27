@@ -41,6 +41,7 @@ Optional: a text file `App/StarFox64/sf64_display.cfg`, one `key=value` per line
 |---|---|
 | `fill=0` | keep the N64's 8-pixel black border |
 | `threads=1` | draw on one core only (default `2`) |
+| `fps=30` | 30 pictures a second, as on the N64 (default 60 when there is time for it) |
 | `cpuclock=<MHz>` | the CPU clock while the game runs (default 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus; `0` leaves it alone) |
 | `bomb=0` | the N64's full smart-bomb blast (slower) |
 | `reticle=0` | smoothed crosshairs, as on the N64 |

@@ -9002,6 +9002,9 @@ void gfx_soft_set_pause_background_active(bool on) { PEND_FLUSH();
     if (!on) sPauseValid = false;
 }
 
+#if defined(HH_BETWEEN)
+extern int hh_between_drawing; /* hh_between.h */
+#endif
 #if defined(PW64)
 static int gfx_soft_keepfb(void) {
     static int k = -1;
@@ -9042,6 +9045,9 @@ static bool keep_two_start(void) { /* the native target <- the frame before the 
     return true;
 }
 static void keep_two_end(void) {
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) return; /* the N64 never had that picture */
+#endif
     if (gfx_soft_keepfb() && gfx_soft_keeptwo() && sNatFB && sKeepTwoW == sNatW && sKeepTwoH == sNatH && sKeepTwo[0] && sKeepTwo[1])
         memcpy(sKeepTwo[sKeepTwoN++ & 1], sNatFB, (size_t)sNatW * sNatH * 4);
 }
@@ -9080,6 +9086,9 @@ void gfx_soft_keep_loaded(void) { /* a save state was loaded: the pictures kept 
 }
 static void keep_snapshot(void) {
     if (gfx_soft_keeptwo()) return;
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) return;
+#endif
     if (sKeepTaken || !gfx_soft_keepfb() || !sNatFB) return;
     if (!sKeep || sKeepW != sNatW || sKeepH != sNatH) {
         free(sKeep);
@@ -9144,14 +9153,31 @@ void gfx_soft_depth_fill(int ulx, int uly, int lrx, int lry, int w, int h) {
     for (int y = y0; y < y1; y++) memset(sZB + (size_t)y * sW + x0, 0xFF, (size_t)(x1 - x0) * 2);
 }
 #endif
+#if defined(HH_BETWEEN)
+/* The picture halfway (hh_between.h) has a buffer of its own: the frame's own picture is drawn while the present thread still
+ * reads that one. */
+static uint32_t *sTwoFB SAVESTATE_EXCLUDE; /* the one not drawn into now */
+static int sTwoUse SAVESTATE_EXCLUDE;
+void gfx_soft_between(int step) { /* 1: the picture halfway, 2: then the frame's own, 0: both are done */
+    uint32_t *t;
+    PEND_FLUSH();
+    sTwoUse = step != 0;
+    if (step == 0) return;
+    if (step == 1) {
+        if (sNatFB == NULL || sNatW != 320 || sNatH != 240 || (!sTwoFB && (sTwoFB = (uint32_t *)malloc(320 * 240 * 4)) == NULL)) { sTwoUse = 0; return; }
+    } else if (sTwoFB == NULL) return;
+    t = sNatFB; if (sFB == t) sFB = sTwoFB;
+    sNatFB = sTwoFB; sTwoFB = t;
+}
+#endif
 static void gfx_soft_start_frame(void) {
     if (gfx_soft_zoutint < 0) { const char *e = getenv(HH_ENV("ZOUTINT")); gfx_soft_zoutint = !(e && e[0] == '0'); } PEND_FLUSH();
 #if defined(MIYOO)
-#if defined(MP3)
-    { extern void gfx_miyoo_present_fence_src(const uint32_t *px); gfx_miyoo_present_fence_src(sNatFB); }
-#else
-    { extern void gfx_miyoo_present_fence(void); gfx_miyoo_present_fence(); } /* the last frame taken (gfx_sdl12.c sPresSrc) */
+#if defined(HH_BETWEEN)
+    if (sTwoUse) { extern void gfx_miyoo_present_fence_src(const uint32_t *px); gfx_miyoo_present_fence_src(sNatFB); } /* only while it is this buffer that is being read */
+    else
 #endif
+    { extern void gfx_miyoo_present_fence(void); gfx_miyoo_present_fence(); } /* the last frame taken (gfx_sdl12.c sPresSrc) */
 #endif
     ensure_targets();
     PROF_BEGIN();

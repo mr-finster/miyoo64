@@ -2,6 +2,7 @@
 #define gRaceState_AS_U16
 #endif
 #include <ultra64.h>
+#include "port/gfx/between.h"
 #include <PR/os.h>
 #include <PR/ucode.h>
 #include <macros.h>
@@ -465,6 +466,7 @@ void config_gfx_pool(void) {
     set_segment_base_addr(1, gGfxPool);
     gDisplayListHead = gGfxPool->gfxPool;
     gGfxSPTask = &gGfxPool->spTask;
+    between_frame();
 }
 
 /**

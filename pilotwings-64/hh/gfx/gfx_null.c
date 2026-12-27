@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <time.h>
 #include "gfx_window_manager_api.h"
+#include "savestate.h" /* SAVESTATE_EXCLUDE */
 
 static void n_init(const char *game_name, bool fs) { (void)game_name; (void)fs; }
 static void n_set_keyboard_callbacks(bool (*d)(int), bool (*u)(int), void (*a)(void)) { (void)d; (void)u; (void)a; }
@@ -19,9 +20,21 @@ extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
 extern unsigned int hh_vicount;
 /* BK_DUMP=<dir>: every BK_DUMP_EVERY'th frame (default 60) from BK_DUMP_FROM, as <dir>/f<frame>_v<vi>.ppm;
  * BK_DUMP_AT=<frame>,<frame>,...: just those */
+void hh_even_two(void) {}
 static void n_swap_begin(void)
 {
     { extern void hh_gfx_vi_black_apply(void); hh_gfx_vi_black_apply(); }
+#if defined(HH_BETWEEN)
+    { /* PW64_POPDUMP=<dir> (tests): every picture from PW64_DUMP_FROM on, frame_<n>.ppm, and those halfway, between_<n>.ppm */
+        extern int hh_between_drawing; extern void gfx_soft_dump_ppm(const char *path);
+        static const char *pd SAVESTATE_EXCLUDE = (const char *)1; static long pn SAVESTATE_EXCLUDE, pf SAVESTATE_EXCLUDE;
+        if (pd == (const char *)1) { pd = getenv("PW64_POPDUMP"); pf = getenv("PW64_DUMP_FROM") ? atol(getenv("PW64_DUMP_FROM")) : 0; }
+        if (pd && pn >= pf) { char p[512]; snprintf(p, sizeof p, "%s/%s_%06ld.ppm", pd, hh_between_drawing ? "between" : "frame", pn); gfx_soft_dump_ppm(p); }
+        if (hh_between_drawing) return;
+        pn++;
+        if (pd) return;
+    }
+#endif
     static long n, every = -1, from;
     static const char *dir, *at;
     char path[512];

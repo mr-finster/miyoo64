@@ -1,4 +1,7 @@
 #include "thread3_main.h"
+#if defined(PORT)
+#include "../../port/gfx/between.h" /* the pictures between two frames */
+#endif
 
 #include "asset_enums.h"
 #include "asset_loading.h"
@@ -287,6 +290,9 @@ void main_game_loop(void) {
     gGameCurrMatrix = gMatrixHeap[gSPTaskNum];
     gGameCurrVertexList = gVertexHeap[gSPTaskNum];
     gGameCurrTriList = gTriangleHeap[gSPTaskNum];
+#if defined(PORT)
+    between_frame(gSPTaskNum, gGameCurrMatrix, gGameCurrVertexList);
+#endif
 
     rsp_segment(&gCurrDisplayList, SEGMENT_MAIN, 0x00000000);
     rsp_segment(&gCurrDisplayList, SEGMENT_FRAMEBUFFER, (s32) gVideoLastFramebuffer);

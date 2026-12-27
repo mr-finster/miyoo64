@@ -5,6 +5,7 @@
  */
 
 #include "global.h"
+#include "src/port/gfx/between.h"
 #include "assets/ast_blue_marine.h"
 #include "assets/ast_aquas.h"
 #include "actordebris.h"
@@ -2094,6 +2095,8 @@ void Aquas_AqBacoonMuscle_Draw(AqBacoonMuscle* this) {
     gDPLoadTLUT_pal256(gMasterDisp++, aAqRedGradientTLUT);
     gDPLoadTextureBlock(gMasterDisp++, aAqRedGradientTex, G_IM_FMT_CI, G_IM_SIZ_8b, 16, 16, 0,
                         G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 4, 4, G_TX_NOLOD, G_TX_NOLOD);
+    between_vertices(D_i3_801C3A88[this->iwork[0]][gSysFrameCount % 2], D_i3_801C3A88[this->iwork[0]][(gSysFrameCount + 1) % 2],
+                     28);
     gSPVertex(gMasterDisp++, D_i3_801C3A88[this->iwork[0]][gSysFrameCount % 2], 14, 0);
     gSP1Triangle(gMasterDisp++, 0, 1, 2, 0);
     gSP1Triangle(gMasterDisp++, 3, 1, 0, 0);

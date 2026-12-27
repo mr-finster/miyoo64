@@ -611,6 +611,13 @@ static void prof_iteration_end(u32 iter_us, int rendered) {
         memcpy(sSh, hh_shown, sizeof(sSh));
     }
 #endif
+    { /* frames shown as two pictures (gfx_sdl12.c), and what was found for the matrices halfway (gfx/between.c) */
+        extern unsigned gPortTwo[4], gBetweenCount[4];
+        if (gPortTwo[0] | gPortTwo[1] | gPortTwo[2] | gPortTwo[3])
+            port_log_always("TWO pictures: %u frames, one: %u (cut, menu or start) %u (no room) %u (held at 30) | matrices halfway %u, new %u, too far %u, cuts %u\n",
+                            gPortTwo[0], gPortTwo[1], gPortTwo[2], gPortTwo[3], gBetweenCount[0], gBetweenCount[1], gBetweenCount[2], gBetweenCount[3]);
+        memset(gPortTwo, 0, sizeof(gPortTwo)); memset(gBetweenCount, 0, sizeof(gBetweenCount));
+    }
 #undef PERF_MT
 #undef PERF_MT_ARG
 #undef AVG
@@ -725,6 +732,7 @@ static int bench_on(void) {
     }
     return sBench;
 }
+int port_bench_any(void) { extern int port_bench2_on(void); return bench_on() || port_bench2_on(); } /* one of the two benches runs */
 /* The switches' own values (their defaults or env), read once; the level bench (hh_bench.c) uses them too. */
 static int sBenchInit SAVESTATE_EXCLUDE;
 void port_bench_switches_init(void) {

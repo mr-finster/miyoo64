@@ -1,4 +1,5 @@
 #include "sys.h"
+#include "src/port/gfx/between.h"
 #include "sf64audio_external.h"
 #include "mods.h"
 
@@ -176,6 +177,7 @@ void Graphics_InitializeTask(u32 frameCount) {
     gCalcMatrix = &sCalcMatrixStack[0];
 
     D_80178710 = &D_80178580[0];
+    between_frame();
 }
 
 void Main_SetVIMode(void) {

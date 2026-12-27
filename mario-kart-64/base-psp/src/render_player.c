@@ -1,4 +1,5 @@
 #include <ultra64.h>
+#include "port/gfx/between.h"
 #include <macros.h>
 #include <common_structs.h>
 #include <defines.h>
@@ -781,6 +782,7 @@ UNUSED void failed_fixed_point_matrix_conversion(Mtx* dest, Mat4 src) {
  * Mat4 to Mtx explanation: https://blarg.ca/2020/10/11/fixed-point-math.
  */
 void convert_to_fixed_point_matrix(Mtx* dest, Mat4 src) {
+    between_note(dest);
 #ifdef AVOID_UB
     // Use os function guMtxF2L instead. This helps little-endian systems.
     guMtxF2L(src, dest);
@@ -1649,6 +1651,7 @@ void func_80025DE8(Player* player, s8 playerId, s8 screenId, s8 flipOffset) {
 
     mtxf_translate_rotate(spA8, sp9C, sp94);
     mtxf_scale2(spA8, gCharacterSize[player->characterId] * player->size);
+    BETWEEN(BTW_KART_GHOST, playerId, screenId);
     convert_to_fixed_point_matrix(&gGfxPool->mtxEffect[gMatrixEffectCount], spA8);
 
     gSPMatrix(gDisplayListHead++, VIRTUAL_TO_PHYSICAL(&gGfxPool->mtxEffect[gMatrixEffectCount]),
@@ -1677,6 +1680,7 @@ void func_80025DE8(Player* player, s8 playerId, s8 screenId, s8 flipOffset) {
     gSPDisplayList(gDisplayListHead++, common_square_plain_render);
     gSPTexture(gDisplayListHead++, 1, 1, 0, G_TX_RENDERTILE, G_OFF);
     gMatrixEffectCount += 1;
+    BETWEEN_END();
 }
 
 void render_player_ice_reflection(Player* player, s8 playerId, s8 screenId, s8 flipOffset) {
@@ -1698,6 +1702,7 @@ void render_player_ice_reflection(Player* player, s8 playerId, s8 screenId, s8 f
 
     mtxf_translate_rotate(spA8, sp9C, sp94);
     mtxf_scale2(spA8, gCharacterSize[player->characterId] * player->size);
+    BETWEEN(BTW_KART_ICE, playerId, screenId);
     convert_to_fixed_point_matrix(&gGfxPool->mtxEffect[gMatrixEffectCount], spA8);
 
     gSPMatrix(gDisplayListHead++, VIRTUAL_TO_PHYSICAL(&gGfxPool->mtxEffect[gMatrixEffectCount]),
@@ -1720,6 +1725,7 @@ void render_player_ice_reflection(Player* player, s8 playerId, s8 screenId, s8 f
     gSPDisplayList(gDisplayListHead++, common_square_plain_render);
     gSPTexture(gDisplayListHead++, 1, 1, 0, G_TX_RENDERTILE, G_OFF);
     gMatrixEffectCount += 1;
+    BETWEEN_END();
 }
 
 void render_player(Player* player, s8 playerId, s8 screenId) {

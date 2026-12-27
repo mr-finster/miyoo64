@@ -707,10 +707,24 @@ index b06d91c..cba0a85 100644
  
  void func_80003530(u16* data, u8* outBuffer) {
 diff --git a/src/sys/gtl.c b/src/sys/gtl.c
-index 5b7ed17..276fd90 100644
+index 5b7ed17..1e900c2 100644
 --- a/src/sys/gtl.c
 +++ b/src/sys/gtl.c
-@@ -428,7 +428,11 @@ void gtlLoadUcode(Gfx** dlist, u32 ucodeIdx) {
+@@ -134,7 +134,13 @@ void* gtlMalloc(s32 size, s32 alignment) {
+     return mlHeapAlloc(&sGeneralHeap, size, alignment);
+ }
+ 
++#ifdef SNAP_PORT /* PORT: hh/hh_snap.c, the names of the matrices written into this heap */
++void snap_names_new(void);
++#endif
+ void gtlResetHeap(void) {
++#ifdef SNAP_PORT
++    snap_names_new();
++#endif
+     gtlCurrentGfxHeap.id = gtlGfxHeaps[gtlContextId].id;
+     gtlCurrentGfxHeap.start = gtlGfxHeaps[gtlContextId].start;
+     gtlCurrentGfxHeap.end = gtlGfxHeaps[gtlContextId].end;
+@@ -428,7 +434,11 @@ void gtlLoadUcode(Gfx** dlist, u32 ucodeIdx) {
          case 0:
          case 1:
          case 2:
@@ -722,7 +736,7 @@ index 5b7ed17..276fd90 100644
              break;
          case 3:
          case 4:
-@@ -436,7 +440,11 @@ void gtlLoadUcode(Gfx** dlist, u32 ucodeIdx) {
+@@ -436,7 +446,11 @@ void gtlLoadUcode(Gfx** dlist, u32 ucodeIdx) {
          case 6:
          case 7:
          case 8:
@@ -734,7 +748,7 @@ index 5b7ed17..276fd90 100644
              break;
          case 9:
              break;
-@@ -696,6 +704,12 @@ void func_80006878(void) {
+@@ -696,6 +710,12 @@ void func_80006878(void) {
      }
  }
  
@@ -747,7 +761,7 @@ index 5b7ed17..276fd90 100644
  void gtlMain(FnBundle* arg0) {
      s32 i;
  
-@@ -717,6 +731,9 @@ void gtlMain(FnBundle* arg0) {
+@@ -717,6 +737,9 @@ void gtlMain(FnBundle* arg0) {
          gtlD_8004A918[i] = 0;
      }
  
@@ -757,7 +771,7 @@ index 5b7ed17..276fd90 100644
      if (arg0->unk00 & 1) {
          while (true) {
              func_80006878();
-@@ -756,6 +773,9 @@ void gtlMain(FnBundle* arg0) {
+@@ -756,6 +779,9 @@ void gtlMain(FnBundle* arg0) {
              }
              while (osRecvMesg(&gtlGameTickQueue, NULL, OS_MESG_NOBLOCK) != -1) {
              }
@@ -767,7 +781,7 @@ index 5b7ed17..276fd90 100644
  
              gtlTimestamp = osGetCount();
              arg0->fnUpdate(arg0);
-@@ -765,7 +785,12 @@ void gtlMain(FnBundle* arg0) {
+@@ -765,7 +791,12 @@ void gtlMain(FnBundle* arg0) {
                  break;
              }
  
@@ -798,10 +812,40 @@ index b7bc030..b58b370 100644
  
  void game_main(void) {
 diff --git a/src/sys/render.c b/src/sys/render.c
-index 38e4e80..a47f69a 100644
+index 38e4e80..4eeaf42 100644
 --- a/src/sys/render.c
 +++ b/src/sys/render.c
-@@ -978,10 +978,18 @@ void renLoadTextures(DObj* dobj, Gfx** gfxPtr) {
+@@ -233,6 +233,9 @@ void func_8001174C(Mtx* arg0, DObj* arg1, s32 arg2) {
+     hal_mtx_f2l_fixed_w(sp48, arg0);
+ }
+ 
++#ifdef SNAP_PORT /* PORT: hh/hh_snap.c */
++void snap_name(void* mtx, void* ommtx);
++#endif
+ s32 renPrepareModelMatrix(Gfx** gfxPtr, DObj* dobj) {
+     Gfx* sp2DC;
+     uintptr_t csr;
+@@ -838,6 +841,9 @@ s32 renPrepareModelMatrix(Gfx** gfxPtr, DObj* dobj) {
+                     ommtx->unk_05 = 2;
+                 }
+             }
++#ifdef SNAP_PORT /* PORT: whose matrix it is (hh/gfx/hh_between.h) */
++            snap_name(mtx, ommtx);
++#endif
+             if (ommtx->kind != MTX_TYPE_2) {
+                 if (sp2B8 == 2 || sp2D4 == 0 && ((uintptr_t) dobj->parent == 1 || dobj->next != NULL)) {
+                     gSPMatrix(sp2DC++, mtx, G_MTX_PUSH | G_MTX_MUL | G_MTX_MODELVIEW);
+@@ -901,6 +907,9 @@ s32 ren_func_80013C5C(Gfx** gfxPtr, DObj* dobj) {
+                 }
+             }
+ 
++#ifdef SNAP_PORT /* PORT: as above */
++            snap_name(mtx, ommtx);
++#endif
+             gSPMatrix(gfxPos++, mtx, G_MTX_PUSH | G_MTX_MUL | G_MTX_MODELVIEW);
+             mtxCount++;
+         }
+@@ -978,10 +987,18 @@ void renLoadTextures(DObj* dobj, Gfx** gfxPtr) {
          // baseDl++;
  
          if (flags & 0x1000) {

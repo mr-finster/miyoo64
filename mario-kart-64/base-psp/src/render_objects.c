@@ -4,6 +4,7 @@
  **/
 
 #include <ultra64.h>
+#include "port/gfx/between.h"
 #include <mk64.h>
 #include <PR/gbi.h>
 #include <macros.h>
@@ -1318,7 +1319,9 @@ void func_8004A6EC(s32 objectIndex, f32 scale) {
         D_80183E50[0] = object->pos[0];
         D_80183E50[1] = object->surfaceHeight + 0.8;
         D_80183E50[2] = object->pos[2];
+        BETWEEN(BTW_SHADOW, objectIndex, 0);
         rsp_set_matrix_transformation(D_80183E50, object->unk_0B8, scale);
+        BETWEEN_END();
         gSPDisplayList(gDisplayListHead++, D_0D007B20);
     }
 }
@@ -1334,7 +1337,9 @@ void func_8004A7AC(s32 objectIndex, f32 arg1) {
         D_80183E98[0] = 0x4000;
         D_80183E98[1] = 0;
         D_80183E98[2] = 0;
+        BETWEEN(BTW_SHADOW, objectIndex, 0);
         rsp_set_matrix_transformation(D_80183E50, D_80183E98, arg1);
+        BETWEEN_END();
         gSPDisplayList(gDisplayListHead++, D_0D007B20);
     }
 }
@@ -1350,9 +1355,11 @@ void func_8004A870(s32 objectIndex, f32 arg1) {
         D_80183E50[1] = object->surfaceHeight + 0.8;
         D_80183E50[2] = object->pos[2];
         set_transform_matrix(sp30, object->unk_01C, D_80183E50, 0U, arg1);
+        BETWEEN(BTW_SHADOW, objectIndex, 0);
         convert_to_fixed_point_matrix(&gGfxPool->mtxHud[gMatrixHudCount], sp30);
         gSPMatrix(gDisplayListHead++, VIRTUAL_TO_PHYSICAL(&gGfxPool->mtxHud[gMatrixHudCount++]),
                   G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+        BETWEEN_END();
         gSPDisplayList(gDisplayListHead++, D_0D007B98);
     }
 }
@@ -3106,7 +3113,9 @@ void func_800518F8(s32 objectIndex, s16 arg1, s16 arg2) {
             func_80044DA0(gObjectList[objectIndex].activeTexture, gObjectList[objectIndex].textureWidth,
                           gObjectList[objectIndex].textureHeight);
         }
+        BETWEEN(BTW_CLOUD, objectIndex, 0);
         func_80042330(arg1, arg2, 0U, gObjectList[objectIndex].sizeScaling);
+        BETWEEN_END();
         gSPVertex(gDisplayListHead++, gObjectList[objectIndex].vertex, 4, 0);
         gSPDisplayList(gDisplayListHead++, common_rectangle_display);
     }
@@ -3120,7 +3129,9 @@ void func_800519D4(s32 objectIndex, s16 arg1, s16 arg2) {
                           gObjectList[objectIndex].textureHeight);
         }
         func_8004B138(0x000000FF, 0x000000FF, 0x000000FF, gObjectList[objectIndex].primAlpha);
+        BETWEEN(BTW_CLOUD, objectIndex, 0);
         func_80042330(arg1, arg2, 0U, gObjectList[objectIndex].sizeScaling);
+        BETWEEN_END();
         gSPVertex(gDisplayListHead++, gObjectList[objectIndex].vertex, 4, 0);
         gSPDisplayList(gDisplayListHead++, common_rectangle_display);
     }
@@ -3992,7 +4003,9 @@ void func_80054E10(s32 objectIndex) {
             D_80183E70[0] = gObjectList[objectIndex].velocity[0];
             D_80183E70[1] = gObjectList[objectIndex].velocity[1];
             D_80183E70[2] = gObjectList[objectIndex].velocity[2];
+            BETWEEN(BTW_SHADOW, objectIndex, 0);
             func_8004A9B8(gObjectList[objectIndex].sizeScaling);
+            BETWEEN_END();
         }
     }
 }
@@ -4186,6 +4199,7 @@ void func_800557B4(s32 objectIndex, u32 arg1, u32 arg2) {
         if (is_obj_flag_status_active(objectIndex, 0x00000020) != 0) {
             if (func_80072320(objectIndex, 4) != 0) {
                 if (arg2 >= arg1) {
+                    BETWEEN(BTW_SHADOW, objectIndex, 1);
                     sp34[0] = object->pos[0];
                     sp34[1] = object->pos[1] - 1.0;
                     sp34[2] = object->pos[2];
@@ -4194,6 +4208,7 @@ void func_800557B4(s32 objectIndex, u32 arg1, u32 arg2) {
                     gSPDisplayList(gDisplayListHead++, D_0D0077D0);
                     render_animated_model((Armature*) object->model, (Animation**) object->vertex,
                                           (s16) object->unk_0D8, (s16) object->textureListIndex);
+                    BETWEEN_END();
                 }
             } else if (arg1 < 0x15F91U) {
                 func_8004A7AC(objectIndex, 1.5f);
@@ -4263,8 +4278,10 @@ void func_80055AB8(s32 objectIndex, s32 cameraId) {
             D_80183E80[1] =
                 func_800418AC(gObjectList[objectIndex].pos[0], gObjectList[objectIndex].pos[2], camera->pos);
             D_80183E80[2] = 0x8000;
+            BETWEEN(BTW_SHADOW, objectIndex, 0);
             func_800468E0(D_80183E40, D_80183E80, 0.54f, d_course_rainbow_road_sphere, D_0D0062B0, 0x00000020,
                           0x00000040, 0x00000020, 0x00000040, 5);
+            BETWEEN_END();
         } else {
             rsp_set_matrix_transformation(gObjectList[objectIndex].pos, gObjectList[objectIndex].direction_angle,
                                           gObjectList[objectIndex].sizeScaling);
@@ -4362,6 +4379,7 @@ void func_80055FA0(s32 objectIndex, UNUSED s32 arg1) {
         gSPMatrix(gDisplayListHead++, VIRTUAL_TO_PHYSICAL(&gGfxPool->mtxLookAt[0]),
                   G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
         mtxf_set_matrix_transformation(someMatrix1, object->pos, object->direction_angle, object->sizeScaling);
+        between_pos(object->pos);
         convert_to_fixed_point_matrix(&gGfxPool->mtxHud[gMatrixHudCount], someMatrix1);
         gSPMatrix(gDisplayListHead++, VIRTUAL_TO_PHYSICAL(&gGfxPool->mtxHud[gMatrixHudCount++]),
                   G_MTX_NOPUSH | G_MTX_MUL | G_MTX_MODELVIEW);
@@ -4519,9 +4537,11 @@ void render_object_bomb_kart(s32 cameraId) {
             object->pos[1] = temp_v0->pos[1] - 2.0;
             object->pos[2] = temp_v0->pos[2];
             object->surfaceHeight = temp_v0->unk_074;
+            BETWEEN(BTW_BOMB, payerId, 1);
             func_800563DC(temp_s0, cameraId, temp_s1);
             func_8005669C(temp_s0, cameraId, temp_s1);
             func_800568A0(temp_s0, cameraId);
+            BETWEEN_END();
         }
     }
 }
@@ -4629,11 +4649,13 @@ void func_80057114(s32 cameraId) {
                 D_80183E80[0] = 0;
                 D_80183E80[1] = func_800418AC(var_s1_2->bombPos[0], var_s1_2->bombPos[2], camera->pos);
                 D_80183E80[2] = 0x8000;
+                BETWEEN(BTW_BOMB, i, 0);
                 func_800563DC(objectIndex, cameraId, 0x000000FF);
                 func_80056E24(i, camera->pos);
                 if (((u32) temp_s4 < 0x4E21U) && (state != BOMB_STATE_EXPLODED)) {
                     func_80056FCC(i);
                 }
+                BETWEEN_END();
             }
         }
     }

@@ -1,4 +1,7 @@
 #include "tracks.h"
+#if defined(PORT)
+#include "../../port/gfx/between.h" /* the pictures between two frames */
+#endif
 
 #include "asset_loading.h"
 #include "camera.h"
@@ -1502,6 +1505,11 @@ void trackbg_render_flashy(void) {
     gfx_init_basic_xlu(&gTrackDL, 1, var_a2, var_a3);
     texHeader = set_animated_texture_header(texHeader, gTrackTexAnimOffset << 8);
     gDkrDmaDisplayList(gTrackDL++, OS_K0_TO_PHYSICAL(texHeader->cmd), texHeader->numberOfCommands);
+#if defined(PORT)
+    /* (the sky: a plane above the camera) */
+    between_around(gTrackVtxPtr, 9, NULL, 0, (void *) (0x200 + get_current_viewport()), camera->trans.x_position,
+                   camera->trans.y_position, camera->trans.z_position);
+#endif
     gSPVertexDKR(gTrackDL++, OS_K0_TO_PHYSICAL(gTrackVtxPtr), 9, 0);
     gSPPolygon(gTrackDL++, OS_K0_TO_PHYSICAL(gTrackTriPtr), 8, 1);
     gDPPipeSync(gTrackDL++);
@@ -3328,6 +3336,12 @@ void shadow_render(Object *obj, ShadowData *shadow) {
                 numVerts = gCurrShadowHeapData[i + 1].vtxCount - vtxCount;
                 tri = &gCurrShadowTris[triCount];
                 vtx = &gCurrShadowVerts[vtx2];
+#if defined(PORT)
+                BETWEEN(obj);
+                between_around(vtx, numVerts, tri, numTris, (void *) (i - shadow->meshStart), obj->trans.x_position,
+                               obj->trans.y_position, obj->trans.z_position);
+                BETWEEN_END();
+#endif
                 gSPVertexDKR(gTrackDL++, OS_K0_TO_PHYSICAL(vtx), numVerts, 0);
                 gSPPolygon(gTrackDL++, OS_K0_TO_PHYSICAL(tri), numTris, 1);
                 i++;
@@ -3377,6 +3391,12 @@ void watereffect_render(Object *obj, WaterEffect *effect) {
                 numVerts = gCurrShadowHeapData[i + 1].vtxCount - gCurrShadowHeapData[i].vtxCount;
                 tri = &gCurrShadowTris[gCurrShadowHeapData[i].triCount];
                 vtx = &gCurrShadowVerts[gCurrShadowHeapData[i].vtxCount];
+#if defined(PORT)
+                BETWEEN(obj);
+                between_around(vtx, numVerts, tri, numTris, (void *) (0x100 + i - effect->meshStart), obj->trans.x_position,
+                               obj->trans.y_position, obj->trans.z_position);
+                BETWEEN_END();
+#endif
                 gSPVertexDKR(gTrackDL++, OS_K0_TO_PHYSICAL(vtx), numVerts, 0);
                 gSPPolygon(gTrackDL++, OS_K0_TO_PHYSICAL(tri), numTris, 1);
                 i++;

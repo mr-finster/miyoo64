@@ -1200,9 +1200,9 @@ diff -ruN pw64/src/kernel/font.c port/src/kernel/font.c
          case 'IMAG':
              ret->imag[imagCount] = _uvMemAlloc(nbytes, 8);
 diff -ruN pw64/src/kernel/fx.c port/src/kernel/fx.c
---- a/src/kernel/fx.c	2026-10-31 01:47:47.796427878 +0000
-+++ b/src/kernel/fx.c	2026-10-31 07:48:31.334971600 +0000
-@@ -302,10 +302,10 @@
+--- a/src/kernel/fx.c
++++ b/src/kernel/fx.c
+@@ -302,10 +302,10 @@ void uvFxProps(s32 fxId, ...) {
              }
              break;
          case 5:
@@ -1217,7 +1217,7 @@ diff -ruN pw64/src/kernel/fx.c port/src/kernel/fx.c
              if (var_a2->type == 4) {
                  temp_v0 = var_a2->unkA8;
                  temp_v0->unk190.x = var_a2->colorR - var_a2->unk56;
-@@ -315,10 +315,10 @@
+@@ -315,10 +315,10 @@ void uvFxProps(s32 fxId, ...) {
              }
              break;
          case 6:
@@ -1232,7 +1232,27 @@ diff -ruN pw64/src/kernel/fx.c port/src/kernel/fx.c
              if (var_a2->type == 4) {
                  temp_v0 = var_a2->unkA8;
                  temp_v0->unk190.x = var_a2->colorR - var_a2->unk56;
-@@ -814,8 +814,8 @@
+@@ -606,6 +606,9 @@ s32 uvModelGet(s32 fxId, s32 modelId) {
+ 
+     var_v1->type = modelId;
+     var_v1->unk4 = 1;
++#ifdef HH_BETWEEN
++    { extern void hh_fx_new(int fx); hh_fx_new(var_v1 - D_8028B400); } /* hh_pw64.c */
++#endif
+     var_v1->unk5 = 0;
+     return 1;
+ }
+@@ -721,6 +724,9 @@ void uvFx_8021C4F8(u16 arg0) {
+     g = temp_s0->colorG;
+     b = temp_s0->colorB;
+     uvMat4Copy(&sp80, &temp_s0->unk68);
++#ifdef HH_BETWEEN
++    { extern void hh_mtx_fx(int fx); hh_mtx_fx(arg0); }
++#endif
+     uvGfx_802236CC(&sp80);
+     uvGfxSetFlags(GFX_STATE_TEXTURE_NONE);
+ 
+@@ -814,14 +820,17 @@ void uvFx_8021C87C(u16 arg0) {
      } else {
          sp94 = 9;
      }
@@ -1243,7 +1263,16 @@ diff -ruN pw64/src/kernel/fx.c port/src/kernel/fx.c
      if ((sp8A == sp6C) && (sp6C == 0)) {
          sp70->unk4 = 0;
          temp_s6->unk1EC = 0;
-@@ -857,15 +857,15 @@
+         return;
+     }
+ 
++#ifdef HH_BETWEEN
++    { extern void hh_mtx_fx(int fx); hh_mtx_fx(arg0); }
++#endif
+     uvGfx_802236CC(&sp70->unk68);
+ 
+     if ((sp70->textureId != GFX_STATE_TEXTURE_NONE) && (gGfxUnkPtrs->textures[sp70->textureId] != NULL)) {
+@@ -857,15 +866,15 @@ void uvFx_8021C87C(u16 arg0) {
      for (i = 0; i < sp94; i++) {
          temp_v1 = temp_s6->unk1E8 - i;
          j = (temp_v1 + 9) % 10;
@@ -1263,7 +1292,7 @@ diff -ruN pw64/src/kernel/fx.c port/src/kernel/fx.c
          uvVtx(temp_s6->unk0[j].unk6, temp_s6->unk0[j].unk8, temp_s6->unk0[j].unkA, 0, sp80 * var_fp, sp8D, sp8C, sp8B, sp8A);
          uvVtx(temp_s6->unk0[j].unk12, temp_s6->unk0[j].unk14, temp_s6->unk0[j].unk16, sp82, sp80 * var_fp, sp8D, sp8C, sp8B, sp8A);
  
-@@ -881,8 +881,8 @@
+@@ -881,8 +890,8 @@ void uvFx_8021C87C(u16 arg0) {
      } else {
          sp94 = 9;
      }
@@ -1274,7 +1303,7 @@ diff -ruN pw64/src/kernel/fx.c port/src/kernel/fx.c
      sp8D = sp70->colorR;
      sp8C = sp70->colorG;
      sp8B = sp70->colorB;
-@@ -900,15 +900,15 @@
+@@ -900,15 +909,15 @@ void uvFx_8021C87C(u16 arg0) {
      for (i = 0; i < sp94; i++) {
          temp_v1 = temp_s6->unk1E8 - i;
          j = (temp_v1 + 9) % 10;
@@ -1294,7 +1323,14 @@ diff -ruN pw64/src/kernel/fx.c port/src/kernel/fx.c
          uvVtx(temp_s6->unk0[j].unk0, temp_s6->unk0[j].unk2, temp_s6->unk0[j].unk4, 0, sp80 * var_fp, sp8D, sp8C, sp8B, sp8A);
          uvVtx(temp_s6->unk0[j].unkC, temp_s6->unk0[j].unkE, temp_s6->unk0[j].unk10, sp82, sp80 * var_fp, sp8D, sp8C, sp8B, sp8A);
          var_fp++;
-@@ -968,7 +968,7 @@
+@@ -964,11 +973,14 @@ void uvFx_8021D8E0(u16 fxId) {
+     sp9C = temp_s1->unk38 * temp_fv1 * 0.01f;
+     uvMat4Copy(&sp54, &temp_s1->unk68);
+     uvMat4Scale(&sp54, spA0, 1.0f, sp9C);
++#ifdef HH_BETWEEN
++    { extern void hh_mtx_fx(int fx); hh_mtx_fx(fxId); }
++#endif
+     uvGfx_802236CC(&sp54);
      uvBeginGrid();
      for (i = 0; i < ARRAY_COUNT(D_80248F34); i++) {
          temp_fv0 = D_80248F34[i].unk4 * var_fs0;
@@ -1303,7 +1339,17 @@ diff -ruN pw64/src/kernel/fx.c port/src/kernel/fx.c
      }
      uvEndGrid(8, 8, 0, 0);
      uvGfxMtxViewPop();
-@@ -1053,14 +1053,14 @@
+@@ -1004,6 +1016,9 @@ void uvFx_8021DAF8(u16 fxId) {
+     temp_s1->unk68.m[2][0] *= temp_s1->unk28;
+     temp_s1->unk68.m[2][1] *= temp_s1->unk28;
+     temp_s1->unk68.m[2][2] *= temp_s1->unk28;
++#ifdef HH_BETWEEN
++    { extern void hh_mtx_fx(int fx); hh_mtx_fx(fxId); }
++#endif
+     uvGfx_802236CC(&temp_s1->unk68);
+     uvVtxBeginPoly();
+ 
+@@ -1053,14 +1068,14 @@ void uvFx_8021DD30(u16 fxId) {
          sp8C = sp90;
          uvGfxBindTexture(var_a0);
          if (temp_s0->unk4C == 0.0f) {
@@ -1326,7 +1372,7 @@ diff -ruN pw64/src/kernel/fx.c port/src/kernel/fx.c
          } else {
              sp74 = temp_s0->unk4C * 0.0174533f;
              sp6C = uvSinF(sp74);
-@@ -1068,14 +1068,14 @@
+@@ -1068,14 +1083,14 @@ void uvFx_8021DD30(u16 fxId) {
              temp_v0 = sp90->width << 4;
              temp_a0 = sp90->height << 4;
  
@@ -1349,15 +1395,38 @@ diff -ruN pw64/src/kernel/fx.c port/src/kernel/fx.c
          }
      } else {
          uvGfxSetFlags(GFX_STATE_TEXTURE_NONE);
-@@ -1102,7 +1102,7 @@
+@@ -1102,7 +1117,10 @@ void uvFx_8021DD30(u16 fxId) {
      sp94.m[2][0] *= temp_s0->unk28;
      sp94.m[2][1] *= temp_s0->unk28;
      sp94.m[2][2] *= temp_s0->unk28;
 -    sp8B = temp_s0->unk48 * temp_s0->colorA;
 +    sp8B = (s32)(temp_s0->unk48 * temp_s0->colorA);
++#ifdef HH_BETWEEN
++    { extern void hh_mtx_fx(int fx); hh_mtx_fx(fxId); }
++#endif
      uvGfx_802236CC(&sp94);
      uvVtxBeginPoly();
      uvVtx(-100, 0, 0, sp78, sp7A, temp_s0->colorR, temp_s0->colorG, temp_s0->colorB, sp8B);
+@@ -1129,6 +1147,9 @@ void uvFx_8021E608(u16 fxId) {
+     sp4C.m[2][0] *= temp_s1->unk28;
+     sp4C.m[2][1] *= temp_s1->unk28;
+     sp4C.m[2][2] *= temp_s1->unk28;
++#ifdef HH_BETWEEN
++    { extern void hh_mtx_fx(int fx); hh_mtx_fx(fxId); }
++#endif
+     uvGfx_802236CC(&sp4C);
+     uvGfxSetFlags(GFX_STATE_TEXTURE_NONE);
+     if (temp_s1->unk60 != 0) {
+@@ -1161,6 +1182,9 @@ void uvFx_8021E7E0(u16 fxId) {
+     sp54.m[1][0] *= temp_s2->unk24;
+     sp54.m[1][1] *= temp_s2->unk24;
+     sp54.m[1][2] *= temp_s2->unk24;
++#ifdef HH_BETWEEN
++    { extern void hh_mtx_fx(int fx); hh_mtx_fx(fxId); }
++#endif
+     uvGfx_802236CC(&sp54);
+     uvGfxSetFlags(GFX_STATE_TEXTURE_NONE);
+     if (temp_s2->unk60 != 0) {
 diff -ruN pw64/src/kernel/matrix.c port/src/kernel/matrix.c
 --- a/src/kernel/matrix.c	2026-10-31 01:47:47.796427878 +0000
 +++ b/src/kernel/matrix.c	2026-10-31 02:08:56.882422167 +0000
@@ -1497,8 +1566,8 @@ diff -ruN pw64/src/kernel/sched.c port/src/kernel/sched.c
      while (var_s0 != NULL) {
          osSendMesg(var_s0->msgQ, &gSchedInst, 0);
 diff -ruN pw64/src/kernel/sobj.c port/src/kernel/sobj.c
---- a/src/kernel/sobj.c	2026-10-31 01:47:47.796427878 +0000
-+++ b/src/kernel/sobj.c	2026-10-31 07:31:21.606939246 +0000
+--- a/src/kernel/sobj.c
++++ b/src/kernel/sobj.c
 @@ -1,3 +1,8 @@
 +#if defined(PORT) && defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
 +#define HH_MTXC(c) ((c) ^ 1) /* the s16 halves of a Mtx word, little-endian host */
@@ -1508,7 +1577,7 @@ diff -ruN pw64/src/kernel/sobj.c port/src/kernel/sobj.c
  #include "common.h"
  #include <uv_chan.h>
  #include <uv_dobj.h>
-@@ -40,6 +45,9 @@
+@@ -40,6 +45,9 @@ void uvSobjsDraw(UnkStruct_80204D94* arg0, Mtx4F* arg1, u16 arg2, u16 arg3, UnkS
          }
  
          if (!(var_s2->unk14 & arg2)) {
@@ -1518,7 +1587,7 @@ diff -ruN pw64/src/kernel/sobj.c port/src/kernel/sobj.c
              continue;
          }
          uvmd = uvmdTable[var_s2->modelId];
-@@ -56,6 +64,9 @@
+@@ -56,6 +64,9 @@ void uvSobjsDraw(UnkStruct_80204D94* arg0, Mtx4F* arg1, u16 arg2, u16 arg3, UnkS
              spB4 = temp_fs2;
              func_80214840(arg6 * -1, &spB8, &spB4);
              if (func_80206F64(arg0->unk2E0, spB8, spB4, temp_fs0, uvmd->unk1C) == 0) {
@@ -1528,7 +1597,7 @@ diff -ruN pw64/src/kernel/sobj.c port/src/kernel/sobj.c
                  continue;
              }
          }
-@@ -65,6 +76,12 @@
+@@ -65,6 +76,12 @@ void uvSobjsDraw(UnkStruct_80204D94* arg0, Mtx4F* arg1, u16 arg2, u16 arg3, UnkS
          } else {
              var_s1 = lodId = uvSobjGetLODIndex(uvmd, arg0->unk200 * temp_fv0);
          }
@@ -1541,7 +1610,17 @@ diff -ruN pw64/src/kernel/sobj.c port/src/kernel/sobj.c
          if (lodId == 0xFF) {
              continue;
          }
-@@ -174,14 +191,14 @@
+@@ -112,6 +129,9 @@ void uvSobj_8022C8D0(UnkSobjDraw* arg0, ParsedUVMD* uvmd, u8 arg2, Mtx4F* arg3)
+ 
+     for (i = 0; i < currLod->partCount; i++) {
+         currPart = &currLod->partTable[i];
++#ifdef HH_BETWEEN
++        { extern void hh_mtx_from(const void* src); hh_mtx_from(&arg0->unk4[i]); } /* hh_pw64.c */
++#endif
+         uvGfx_802235A4(arg0->unk4[i], 1);
+         if (currPart->lighting != FALSE) {
+             uvMat4CopyL2F(&sp114, arg0->unk4[i]);
+@@ -174,18 +194,21 @@ void uvSobj_8022CC28(UnkSobjDraw* arg0, ParsedUVMD* uvmd, u8 arg2, f32 arg3, f32
          arg4 /= temp_fv0;
      }
  
@@ -1564,6 +1643,13 @@ diff -ruN pw64/src/kernel/sobj.c port/src/kernel/sobj.c
  
      for (i = 0; i < currLod->partCount; i++) {
          currPart = &currLod->partTable[i];
+ 
++#ifdef HH_BETWEEN
++        { extern void hh_mtx_from(const void* src); hh_mtx_from(&arg0->unk4[i]); } /* hh_pw64.c */
++#endif
+         uvGfx_802235A4(arg0->unk4[i], 1);
+ 
+         for (j = 0; j < currPart->stateCount; j++) {
 diff -ruN pw64/src/kernel/system.c port/src/kernel/system.c
 --- a/src/kernel/system.c	2026-10-31 01:47:47.796427878 +0000
 +++ b/src/kernel/system.c	2026-10-31 03:37:51.156093277 +0000
@@ -2117,3 +2203,80 @@ diff -ruN pw64/include/libc/stddef.h port/include/libc/stddef.h
  
  #ifdef __GNUC__
  #define offsetof(structure, member) __builtin_offsetof (structure, member)
+diff -ruN pw64/src/kernel/graphics.c port/src/kernel/graphics.c
+--- a/src/kernel/graphics.c
++++ b/src/kernel/graphics.c
+@@ -91,6 +91,13 @@ extern OSMesgQueue D_802C3B90;
+ extern u64 gGfxDramStack[];
+ extern u8 D_80269B80[300];
+ extern s16 gGeomVertexCount;
++#ifdef HH_BETWEEN
++void hh_mtx_note(int fb, int i, const void* src);
++void hh_mtx_viewed(const void* src);
++void hh_mtx_camera(int fb, const void* look, const void* key);
++void hh_mtx_frame(int fb);
++double hh_between_clock(double dt);
++#endif
+ 
+ #define ALIGNED_BUFFER(buffer) (((uintptr_t)(buffer) & 0xF) ? buffer + 8 : buffer)
+ 
+@@ -438,6 +445,9 @@ void uvGfxPushMtxUnk(Mtx4F* arg0) {
+     uvMat4SetIdentity(&sp88);
+     uvMat4RotateAxis(&sp88, -1.5707963f, 'x');
+     uvMat4Mul(&gGfxLookTransform, &sp48, &sp88);
++#ifdef HH_BETWEEN
++    hh_mtx_camera(gGfxFbIndex, &gGfxLookTransform, arg0);
++#endif
+     uvMat4SetIdentityL(&spC8);
+     uvGfxMtxView(spC8);
+ }
+@@ -622,6 +632,9 @@ void uvGfxEnd(void) {
+         osWritebackDCache(fb, SCREEN_WIDTH * SCREEN_HEIGHT * sizeof(u16));
+     }
+     gGfxFrameTime[gGfxFbIndex] = (f32)uvClkGetSec(UV_CLKID_GFX);
++#ifdef HH_BETWEEN
++    gGfxFrameTime[gGfxFbIndex] = (f32)hh_between_clock(gGfxFrameTime[gGfxFbIndex]); /* hh_plat.c: without what the pictures halfway took */
++#endif
+     uvClkReset(UV_CLKID_GFX);
+     uvSc_8022C3C0(0, 0x2A);
+     var_a2 = 0;
+@@ -707,6 +720,9 @@ void uvGfxEnd(void) {
+ 
+     gGfxFbIndex ^= 1;
+     gGfxMstackIdx = -1;
++#ifdef HH_BETWEEN
++    hh_mtx_frame(gGfxFbIndex);
++#endif
+     gGfxTaskPtr = &gGfxTasks[gGfxFbIndex];
+     gGfxFbCurrPtr = gGfxFbPtrs[gGfxFbIndex];
+     gGfxDisplayListHead = gGfxDisplayListBase[gGfxFbIndex];
+@@ -880,6 +896,9 @@ void uvGfxMstackPushF(Mtx4F* src) {
+         return;
+     }
+     uvMat4CopyF2L(&gGfxMstack[gGfxFbIndex][gGfxMstackIdx], src);
++#ifdef HH_BETWEEN
++    hh_mtx_note(gGfxFbIndex, gGfxMstackIdx, src); /* hh_pw64.c: whose it is */
++#endif
+ }
+ 
+ void uvGfxMstackPushL(Mtx src) {
+@@ -890,6 +909,9 @@ void uvGfxMstackPushL(Mtx src) {
+         return;
+     }
+     uvMat4CopyL(&gGfxMstack[gGfxFbIndex][gGfxMstackIdx], src);
++#ifdef HH_BETWEEN
++    hh_mtx_note(gGfxFbIndex, gGfxMstackIdx, &src); /* (a copy: the caller says whose, hh_mtx_from) */
++#endif
+ }
+ 
+ Mtx* uvGfxMstackTop(void) {
+@@ -970,6 +992,9 @@ void uvGfx_802236CC(Mtx4F* arg0) {
+     } else if (sp20.m[3][2] > 2.1e9f) {
+         sp20.m[3][2] = 2.1e9f;
+     }
++#ifdef HH_BETWEEN
++    hh_mtx_viewed(arg0);
++#endif
+     uvGfxMstackPushF(&sp20);
+     gSPMatrix(gGfxDisplayListHead++, osVirtualToPhysical(uvGfxMstackTop()), G_MTX_PUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+     gGfxNumMtxLoads[gGfxFbIndex]++;

@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <time.h>
 #include "gfx_window_manager_api.h"
+#include "savestate.h" /* SAVESTATE_EXCLUDE */
 
 static void n_init(const char *game_name, bool fs) { (void)game_name; (void)fs; }
 static void n_set_keyboard_callbacks(bool (*d)(int), bool (*u)(int), void (*a)(void)) { (void)d; (void)u; (void)a; }
@@ -22,6 +23,16 @@ extern unsigned int hh_vicount;
 static void n_swap_begin(void)
 {
     { extern void hh_gfx_vi_black_apply(void); hh_gfx_vi_black_apply(); }
+#if defined(HH_BETWEEN)
+    { /* <GAME>_POPDUMP=<dir> (tests): every picture from <GAME>_DUMP_FROM on, frame_<n>.ppm, and those halfway, between_<n>.ppm */
+        extern int hh_between_drawing; extern void gfx_soft_dump_ppm(const char *path);
+        static const char *pd SAVESTATE_EXCLUDE = (const char *)1; static long pn SAVESTATE_EXCLUDE, pf SAVESTATE_EXCLUDE;
+        if (pd == (const char *)1) { pd = getenv(HH_ENV("POPDUMP")); pf = getenv(HH_ENV("DUMP_FROM")) ? atol(getenv(HH_ENV("DUMP_FROM"))) : 0; }
+        if (pd && pn >= pf) { char p[512]; snprintf(p, sizeof p, "%s/%s_%06ld.ppm", pd, hh_between_drawing ? "between" : "frame", pn); gfx_soft_dump_ppm(p); }
+        if (!hh_between_drawing) pn++;
+        if (hh_between_drawing || pd) return;
+    }
+#endif
     static long n, every = -1, from;
     static const char *dir, *at;
     char path[512];

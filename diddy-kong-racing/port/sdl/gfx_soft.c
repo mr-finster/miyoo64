@@ -3022,17 +3022,20 @@ static void gfx_soft_start_frame(void) {
     sSkyWin = sSkyDefer && sUnified; /* cleared to alpha 0: nothing drawn yet */
 #endif
 }
+static int sFirstPic SAVESTATE_EXCLUDE;
+/* the picture that follows is the one between two frames (1; ../gfx/between.h), and it is drawn (0): not one of the game's */
+void gfx_soft_first_picture(int on) { sFirstPic = on; }
 static void gfx_soft_end_frame(void) {
-    sPShadeFrame++;
+    if (!sFirstPic) sPShadeFrame++;
     sky_flush();
     nat_ready(); /* nothing reached native this frame: present it cleared */
     if (!sUnified && sIntDirty) composite_internal();
-    gfx_soft_last_frame_had_3d = sHad3D;
-    if (sHudCensus && sHudTris) /* the frame number matches DKR_DUMP's */
+    if (!sFirstPic) gfx_soft_last_frame_had_3d = sHad3D;
+    if (sHudCensus && sHudTris && !sFirstPic) /* the frame number matches DKR_DUMP's */
         port_log("hudtri: frame %u: %u textured HUD triangles, %u asked for G_TF_POINT, %u drawn bilinear, %u exact 1:1 (point)\n",
                  (unsigned) gfx_soft_frames_rendered, (unsigned) sHudTris, (unsigned) sHudPoint, (unsigned) sHudBilin, (unsigned) sHudExact);
     sHudTris = sHudPoint = sHudBilin = sHudExact = 0;
-    gfx_soft_frames_rendered++;
+    if (!sFirstPic) gfx_soft_frames_rendered++;
     select_target(false); /* leave native current for present/menu/dumps */
 }
 static void gfx_soft_finish_render(void) { }

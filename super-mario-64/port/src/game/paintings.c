@@ -16,6 +16,9 @@
 #include "paintings.h"
 #include "save_file.h"
 #include "segment2.h"
+#ifdef TARGET_HANDHELD
+#include "between.h"
+#endif
 
 /**
  * @file paintings.c
@@ -893,6 +896,9 @@ Gfx *render_painting(u8 *img, s16 tWidth, s16 tHeight, s16 *textureMap, s16 mapV
                     gPaintingMesh[meshVtx].norm[1], gPaintingMesh[meshVtx].norm[2], alpha);
     }
 
+#ifdef TARGET_HANDHELD
+    between_mesh(verts, numVtx, textureMap, BTW_PLACES | BTW_NORMALS);
+#endif
     // Draw the triangles individually
     gSPVertex(gfx++, VIRTUAL_TO_PHYSICAL(verts + triGroups * 15), remGroupTris * 3, 0);
     for (group = 0; group < remGroupTris; group++) {
@@ -919,6 +925,9 @@ Gfx *painting_model_view_transform(struct Painting *painting) {
     }
 
     guTranslate(translate, painting->posX, painting->posY, painting->posZ);
+#ifdef TARGET_HANDHELD
+    between_plain(translate, painting); /* (the one of Dire, Dire Docks slides back) */
+#endif
     guRotate(rotX, painting->pitch, 1.0f, 0.0f, 0.0f);
     guRotate(rotY, painting->yaw, 0.0f, 1.0f, 0.0f);
     guScale(scale, sizeRatio, sizeRatio, sizeRatio);

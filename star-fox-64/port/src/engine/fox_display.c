@@ -1,4 +1,5 @@
 #include "global.h"
+#include "src/port/gfx/between.h"
 #include "assets/ast_arwing.h"
 #include "assets/ast_allies.h"
 #include "assets/ast_landmaster.h"
@@ -1543,7 +1544,9 @@ void Display_ActorMarks(void) {
                 }
 
                 Matrix_Translate(gGfxMatrix, 0.0f, 150.0f, 0.0f, MTXF_APPLY);
+                BETWEEN(BTW_MARK, i);
                 Matrix_SetGfxMtx(&gMasterDisp);
+                BETWEEN_END();
                 gDPSetTextureFilter(gMasterDisp++, G_TF_POINT);
 
                 if ((i == 0) && (gCurrentLevel == LEVEL_SECTOR_Z)) {
@@ -1587,7 +1590,9 @@ void Display_LockOnIndicator(void) {
                 var_fs0 *= D_display_801615B8[i];
                 Matrix_Scale(gGfxMatrix, var_fs0 * 1.5f, var_fs0 * 1.5f, 1.0f, MTXF_APPLY);
                 Matrix_RotateZ(gGfxMatrix, D_display_801615A8[i] * M_DTOR, MTXF_APPLY);
+                BETWEEN(BTW_MARK, 16 + i);
                 Matrix_SetGfxMtx(&gMasterDisp);
+                BETWEEN_END();
                 RCP_SetupDL(&gMasterDisp, SETUPDL_67);
                 gDPSetPrimColor(gMasterDisp++, 0x00, 0x00, 255, 0, 0, 255);
                 gDPSetEnvColor(gMasterDisp++, 255, 0, 0, 255);
@@ -1771,7 +1776,9 @@ void Display_Update(void) {
         Background_DrawStarfield();
     }
 
+    BETWEEN(BTW_BACKDROP, 0);
     Background_DrawBackdrop();
+    BETWEEN_END();
     Background_DrawSun();
     Matrix_Push(&gGfxMatrix);
     Matrix_LookAt(gGfxMatrix, gPlayCamEye.x, gPlayCamEye.y, gPlayCamEye.z, gPlayCamAt.x, gPlayCamAt.y, gPlayCamAt.z,
@@ -1800,7 +1807,9 @@ void Display_Update(void) {
         playerPos.y = player->pos.y;
         playerPos.z = player->trueZpos;
         Display_SetSecondLight(&playerPos);
+        BETWEEN(BTW_PLAYER, player);
         Display_Player_Update(player, 0);
+        BETWEEN_END();
         Display_SetupPlayerSfxPos(player);
     }
 
@@ -1813,7 +1822,9 @@ void Display_Update(void) {
             playerPos.x = player->pos.x;
             playerPos.y = player->pos.y;
             playerPos.z = player->trueZpos;
+            BETWEEN(BTW_PLAYER, player);
             Display_Player_Update(player, 1);
+            BETWEEN_END();
         }
         Matrix_Pop(&gGfxMatrix);
     }
@@ -1840,8 +1851,11 @@ void Display_Update(void) {
         Matrix_Scale(gGfxMatrix, 1.0f, -1.0f, 1.0f, MTXF_APPLY);
         for (i = 0, player = &gPlayer[0]; i < gCamCount; i++, player++) {
             if (sPlayersVisible[i]) {
+                BETWEEN(BTW_FEATURES, player);
                 Display_PlayerFeatures(player);
+                BETWEEN(BTW_TRAIL, player);
                 Display_ArwingWingTrail_Update(player);
+                BETWEEN_END();
             }
             Matrix_Pop(&gGfxMatrix);
         }
@@ -1867,14 +1881,20 @@ void Display_Update(void) {
 
     for (i = 0, player = &gPlayer[0]; i < gCamCount; i++, player++) {
         if (sPlayersVisible[i]) {
+            BETWEEN(BTW_SHADOW, player);
             Display_PlayerShadow_Update(player);
+            BETWEEN(BTW_FEATURES, player);
             Display_PlayerFeatures(player);
+            BETWEEN(BTW_TRAIL, player);
             Display_ArwingWingTrail_Update(player);
+            BETWEEN_END();
         }
     }
 
     if ((gCurrentLevel == LEVEL_AQUAS) && (gPlayer[0].state == PLAYERSTATE_ACTIVE)) {
+        BETWEEN(BTW_RETICLE, 0);
         Aquas_BlueMarineReticle_Draw();
+        BETWEEN_END();
     }
 
     if (((gCurrentLevel == LEVEL_CORNERIA) || (gCurrentLevel == LEVEL_VENOM_ANDROSS)) &&
@@ -1894,12 +1914,18 @@ void Display_Update(void) {
     for (i = 0, player = &gPlayer[0]; i < gCamCount; i++, player++) {
         if (sPlayersVisible[i]) {
             if (gShowReticles[i]) {
+                BETWEEN(BTW_RETICLE, player->num);
                 Display_Reticle(player);
+                BETWEEN_END();
             }
             if (player->form == FORM_LANDMASTER) {
+                BETWEEN(BTW_FEATURES, player);
                 Display_LandmasterMuzzleFlash(player);
+                BETWEEN_END();
             } else if (player->form == FORM_ON_FOOT) {
+                BETWEEN(BTW_FEATURES, player);
                 Display_OnFootMuzzleFlash(player);
+                BETWEEN_END();
             }
         }
     }

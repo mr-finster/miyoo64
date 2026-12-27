@@ -19,11 +19,14 @@
  * at -- or one, where all of them are ready by then. Before it went up as soon as it was ready, at the next refresh or the one
  * after it, as its drawing took 14 ms or 18.
  *
+ * A picture halfway between two frames at 30 (gfx/hh_between.h) goes up one retrace after the start, the frame's own two after it.
+ *
  * Unpaced runs (SNAP_NOPACE, the tests' pictures) have no time to measure: the game's own interval. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include "hh_os.h"
+#include "gfx/hh_between.h"
 #include "savestate.h" /* SAVESTATE_EXCLUDE: all of it is about this machine's time, not the game's */
 
 extern unsigned int hh_vicount;
@@ -55,6 +58,10 @@ static unsigned sFrom[2] SAVESTATE_EXCLUDE;                /* the retraces the p
 static int sFromN SAVESTATE_EXCLUDE;
 static int sAfter SAVESTATE_EXCLUDE = 2, sEarly SAVESTATE_EXCLUDE, sLate SAVESTATE_EXCLUDE; /* it goes up that many retraces after */
 
+static unsigned sGotVi SAVESTATE_EXCLUDE;                  /* the retrace the last picture was started at, and how many after the one before */
+static uint32_t sOwn SAVESTATE_EXCLUDE;                    /* a frame's own picture, us to draw, smoothed */
+static int sGap SAVESTATE_EXCLUDE, sTwo SAVESTATE_EXCLUDE; /* this frame has a picture halfway */
+
 static int rate_on(void)
 {
     if (sOn < 0) {
@@ -66,10 +73,12 @@ static int rate_on(void)
 }
 int hh_minstep(void) { return sHold ? 2 : 1; } /* the PERF line: 2 = an even 30 in a scene that asks for 60 */
 
+unsigned snap_scenes SAVESTATE_EXCLUDE; /* scenes begun: hh_between_game.scene (hh_snap.c) */
 /* gtl.c gtlMain: a scene begins */
 void hh_rate_scene(void)
 {
     if (sHold && rate_on()) printf("STEADY 60: a new scene, vi %u\n", hh_vicount);
+    snap_scenes++;
     sHold = 0; sMissed = 0; sSeen = 0; sRoom = 0; sWait = RATE_WAIT; sBackVi = 0; sLastNs = 0; sAcc = sWork = 0; sFromN = 0;
 }
 
@@ -96,6 +105,7 @@ int hh_rate_start(int interval, int got)
 {
     const unsigned vi = hh_vicount;
     uint32_t work = sAcc;
+    if (got) { sGap = (int)(vi - sGotVi); sGotVi = vi; }
     if (!rate_on()) return got;
     if (got) {
         if (sFromN == 2) { sFrom[0] = sFrom[1]; sFromN = 1; }
@@ -128,18 +138,57 @@ int hh_rate_start(int interval, int got)
     return got;
 }
 
+/* the picture in work (hh_gfx.c): the host time of the retrace it was started at, 0: not known */
+static uint64_t rate_from(unsigned *vi)
+{
+    const uint64_t now = hh_host_ns();
+    int i;
+    for (i = 0; i < sFromN; i++) { /* (one of before a state load: not it) */
+        const uint64_t from = hh_vi_host_ns(*vi = sFrom[i]);
+        if (from && now >= from && now - from <= 200000000u) return from;
+    }
+    return 0;
+}
+
+/* gfx/hh_between.h, before a frame is drawn: is it one of an even 30 a second, two retraces after the one before? */
+int hh_between_due(long *since_us, long *period_us)
+{
+    extern int hh_vi_black_game;
+    unsigned vi;
+    uint64_t from;
+    sTwo = 0;
+    if (sStep != 2 || sGap != 2 || hh_vi_black_game) return 0;
+    *since_us = -1; *period_us = 33333;
+    if (hh_os_real_retraces() < 0.0) return 1;
+    if (!rate_on() || !(from = rate_from(&vi))) return 0;
+    if (sWork == 0 || sOwn == 0) return 0; /* a scene's first pictures */
+    *since_us = (long)((hh_host_ns() - from) / 1000u);
+    /* the game's other turn, at the retrace between, waits for the pictures and has to fit as well: what a picture's work is
+     * more than what is done by now and its drawing. It comes after the frame's own picture, whose time to spare (hh_between.c)
+     * is its own too, but for a millisecond. */
+    { const long other = (long)sWork - (long)sOwn - *since_us - 1500; if (other > 0) *period_us -= other; }
+    return 1;
+}
+/* a frame's own picture took so long to draw, in us */
+void hh_rate_own(uint32_t us) { if (us < 60000u) sOwn = sOwn ? (sOwn * 7 + us) / 8 : us; }
+/* the picture halfway is drawn, in us: it is not the scene's work */
+void hh_rate_two(uint32_t us) { sTwo = 1; sLastIdle -= us; }
+
 /* gfx_sdl12.c, a picture ready: the host time (ns) it is due on the panel; 0 = at once */
 uint64_t hh_rate_slot(void)
 {
     const uint64_t now = hh_host_ns();
     uint64_t from = 0;
     unsigned vi = 0;
+    if (hh_between_drawing) return rate_from(&vi) ? hh_vi_host_ns(vi + 1u) : 0;
     while (sFromN > 0 && !from) { /* (one of before a state load: not it) */
         vi = sFrom[0]; sFrom[0] = sFrom[1]; sFromN--;
         from = hh_vi_host_ns(vi);
         if (now < from || now - from > 200000000u) from = 0;
     }
     if (!from || sStep != 2) { sEarly = sLate = 0; return 0; }
+    if (sTwo) { sEarly = sLate = 0; sAfter = 2; }
+    else
     if (now - from > 15000000u) { sEarly = 0; if (sAfter == 1 && ++sLate >= 2) sAfter = 2; }
     else if (now - from < 13000000u) { if (++sEarly >= 120) { sLate = 0; sAfter = 1; } }
     return hh_vi_host_ns(vi + (unsigned)sAfter);

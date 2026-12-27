@@ -14,6 +14,7 @@
 
 /* per-game defaults of shared renderer rules (each still has its <PFX>_ env switch) */
 #define HH_NEARCLIP_DEFAULT 1        /* clip at the near plane (F3DEX 2.04H does; GoldenEye's F3D does not) */
+#define HH_BETWEEN 1               /* 60 pictures a second where the game makes 30: gfx/hh_between.h (K64_BETWEEN=0: off) */
 #define HH_DPGRACE_DEFAULT 0       /* ms a retrace waits for a graphics task in flight (K64_DPGRACE; hh_os.c hh_vi_hold) */
 
 #if !defined(__ASSEMBLER__)

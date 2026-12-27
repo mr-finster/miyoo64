@@ -336,6 +336,13 @@ static void prof_iteration_end(u32 iter_us) {
 #endif
 #undef PERF_MT
 #undef PERF_MT_ARG
+    { /* frames shown as two pictures (gfx_sdl12.c), and what was found for the matrices halfway (between.c) */
+        extern unsigned gPortTwo[4], gBetweenCount[4];
+        if (gPortTwo[0] | gPortTwo[1] | gPortTwo[2] | gPortTwo[3])
+            port_log_always("TWO pictures: %u frames, one: %u (cut or start) %u (no room) %u (held at 30) | matrices halfway %u, new %u, too far %u, cuts %u\n",
+                            gPortTwo[0], gPortTwo[1], gPortTwo[2], gPortTwo[3], gBetweenCount[0], gBetweenCount[1], gBetweenCount[2], gBetweenCount[3]);
+        memset(gPortTwo, 0, sizeof(gPortTwo)); memset(gBetweenCount, 0, sizeof(gBetweenCount));
+    }
     gfx_soft_phase_switches = 0;
 #undef AVG
     sUnderrunsPrev = ur;
@@ -576,7 +583,7 @@ int port_fps60(void) {
         sFps60Cfg = e && atoi(e) == 60;
 #endif
         sFps60 = sFps60Cfg;
-        port_log_always("fps: %s\n", sFps60Cfg ? "up to 60, no 30 fps hold (fps=60)" : "the game's pace, held to 30 fps between 16.7 and 33 ms (fps=60: no hold)");
+        port_log_always("fps: %s\n", sFps60Cfg ? "up to 60, no 30 fps hold (fps=60)" : "the game's pace, held to 30 fps between 16.7 and 33 ms, shown at 60 (fps=30: shown at 30, fps=60: no hold)");
     }
     return sFps60;
 }
@@ -593,7 +600,9 @@ int port_hold30(void) {
     return sOn;
 }
 /* DKR_RATELOG=1: every 300 frames, how many advanced by 1, 2, 3, 4+ fields and how often the step changed. */
+s32 gPortRate; /* the fields the last frame was given (gfx_sdl12.c port_gfx_two_pictures) */
 void port_rate_log(s32 rate) {
+    gPortRate = rate;
     static int sOn = -1;
     static unsigned n, h[5], flips;
     static unsigned long long fields;
@@ -709,6 +718,7 @@ static void dev_levels_list(void) {
     exit(0);
 }
 int port_bench_active(void) { return sBench >= 0 || sDevLevel >= 0; }
+int port_bench_on(void) { return sBench >= 0; }
 s32 port_bench_vehicle(void) {
     if (sDevLevel >= 0) {
         extern s32 leveltable_vehicle_default(s32);

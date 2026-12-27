@@ -1,3 +1,4 @@
+#include <sched.h>
 #include <time.h>
 /* hh_gfx.c: GoldenEye's glue for the handheld kit renderer (hh/gfx/, copied from
  * the OoT port 0921936: gfx_pc.c display-list interpreter + gfx_soft.c rasterizer +
@@ -20,6 +21,9 @@
 #include "hh_hw.h"
 #include "hh_plat.h"
 #include "savestate.h" /* SAVESTATE_EXCLUDE: host state a state load must not overwrite (port/kit) */
+#if defined(HH_BETWEEN)
+#include "gfx/hh_between.h"
+#endif
 
 extern struct GfxRenderingAPI gfx_soft_api;
 extern struct GfxWindowManagerAPI gfx_sdl; /* gfx_sdl.c (desktop) or gfx_sdl12.c (handheld) */
@@ -513,6 +517,70 @@ void k64_drawms_wait(void)
     while (port_time_us() - sDrawT0 < want) { struct timespec ts = { 0, 500000L }; nanosleep(&ts, NULL); }
 }
 #endif
+#if defined(K64)
+static void draw_picture(Gfx *dl, uint32_t t0)
+{ /* K64_NODRAW=<ms>[:<ms>...] (tests): nothing is drawn, each picture takes so long, the times in turn, and goes to the
+   * screen: under qemu, too slow to draw in time, the Mini's own frame timing */
+    extern uint32_t hh_rsp_poll(void);
+    static const char *no SAVESTATE_EXCLUDE = (const char *)1; static unsigned nn SAVESTATE_EXCLUDE;
+    if (no == (const char *)1) no = getenv(HH_ENV("NODRAW"));
+    gfx_start_frame();
+    extern double hh_os_real_retraces(void);
+    if (no) {
+        unsigned cnt = 1, k; const char *q; uint32_t want, s0 = t0;
+        for (q = no; *q; q++) cnt += *q == ':';
+        for (q = no, k = nn++ % cnt; k; k--) q = strchr(q, ':') + 1;
+        want = (uint32_t)(atof(q) * 1000.0);
+        while (hh_os_real_retraces() >= 0 && port_time_us() - s0 < want) { sched_yield(); s0 += hh_rsp_poll(); } /* (a sleep ends on the Mini's 10 ms) */
+        gfx_sdl.swap_buffers_begin();
+    } else gfx_run(dl);
+    gfx_end_frame();
+}
+#else
+static void draw_picture(Gfx *dl, uint32_t t0) { (void)t0; gfx_start_frame(); gfx_run(dl); gfx_end_frame(); }
+#endif
+
+#if defined(HH_BETWEEN)
+/* The picture halfway between the last frame and this one, if there is to be one (hh_between.h). The game's hooks say when the
+ * frame is due and how long it has (hh_between_due: 0, no such picture: a scene at 60 a second, a black screen). */
+extern void gfx_soft_between(int step);
+static uint32_t sFirstFence SAVESTATE_EXCLUDE; /* waits for the panel during that picture */
+static int hh_between_first(Gfx *dl)
+{
+    extern int hh_between_due(long *since_us, long *period_us);
+#if defined(K64)
+    extern int gfx_ucode_s2d;
+    const int s2d = gfx_ucode_s2d;
+#else
+    const int s2d = 0;
+#endif
+    long since, period;
+    uint32_t t0, fence;
+    sFirstFence = 0;
+    if (!hh_between_wanted()) return 0;
+    if (!hh_between_due(&since, &period)) { hh_between_reset(); return 0; }
+    if (since >= 0 && hh_between_held()) { hh_between_reset(); hh_between_go(since, period); return 0; }
+    t0 = port_time_us();
+    if (!hh_between_frame(dl, s2d)) { hh_between_none(); return 0; }
+    t0 = port_time_us() - t0; hh_between_read(t0);
+    if (!hh_between_go(since < 0 ? since : since + (long)t0, period)) return 0;
+    t0 = port_time_us(); fence = hh_fence_us;
+#if defined(K64)
+    sDrawT0 = t0;
+#endif
+    gfx_between_keep(0);
+    gfx_soft_between(1);
+    hh_between_begin();
+    draw_picture(dl, t0);
+    hh_between_end();
+    gfx_soft_between(2);
+    gfx_between_keep(1);
+    sFirstFence = hh_fence_us - fence;
+    hh_between_drawn(port_time_us() - t0 - sFirstFence, 1);
+    return 1;
+}
+#endif
+
 /* One gfx task = one frame's display list (rspGfxTaskStart: data_ptr = the first Gfx,
  * a KSEG0 pointer). */
 void hh_gfx_run_task(OSTask *task)
@@ -575,32 +643,16 @@ void hh_gfx_run_task(OSTask *task)
         gfx_ucode_rej = kind == 3;
     }
 #endif
+#if defined(HH_BETWEEN)
+    const int two = hh_between_first(dl);
+#endif
     t0 = port_time_us();
 #if defined(K64)
     sDrawT0 = t0;
 #endif
-#if defined(K64)
-    { /* K64_NODRAW=<ms>[:<ms>...] (tests): nothing is drawn, each picture takes so long, the times in turn, and goes to the
-       * screen: under qemu, too slow to draw in time, the Mini's own frame timing */
-        extern uint32_t hh_rsp_poll(void);
-        static const char *no SAVESTATE_EXCLUDE = (const char *)1; static unsigned nn SAVESTATE_EXCLUDE;
-        if (no == (const char *)1) no = getenv(HH_ENV("NODRAW"));
-        gfx_start_frame();
-        extern double hh_os_real_retraces(void);
-        if (no) {
-            unsigned cnt = 1, k; const char *q; uint32_t want, s0 = t0;
-            for (q = no; *q; q++) cnt += *q == ':';
-            for (q = no, k = nn++ % cnt; k; k--) q = strchr(q, ':') + 1;
-            want = (uint32_t)(atof(q) * 1000.0);
-            while (hh_os_real_retraces() >= 0 && port_time_us() - s0 < want) { struct timespec ts = { 0, 500000L }; nanosleep(&ts, NULL); s0 += hh_rsp_poll(); }
-            gfx_sdl.swap_buffers_begin();
-        } else gfx_run(dl);
-        gfx_end_frame();
-    }
-#else
-    gfx_start_frame();
-    gfx_run(dl);
-    gfx_end_frame();
+    draw_picture(dl, t0);
+#if defined(HH_BETWEEN)
+    if (two) gfx_soft_between(0);
 #endif
     {   /* Q64_GFXDELAY=<ms> (tests only, off): every frame's draw takes at least this long, as on the Mini's
          * slower scenes (25-40 ms), so a fast host reproduces the device's retrace/audio interleave */
@@ -622,11 +674,17 @@ void hh_gfx_run_task(OSTask *task)
     {   /* BK_RSPYIELD (hh_os.c): the time the kernel ran the audio and the scheduler during this task is not render */
         extern uint32_t hh_rsp_away_us;
         static uint32_t fence0 SAVESTATE_EXCLUDE;
+#if defined(HH_BETWEEN)
+        fence0 += sFirstFence; /* (that one's time is not this one's) */
+#endif
         const uint32_t held = hh_fence_us - fence0, full = port_time_us() - t0, all = full > held ? full - held : 0;
         fence0 = hh_fence_us;
         PORT_PROF_ADD(PROF_PRES, held);
 #if defined(K64)
         { extern void k64_picture_drawn(uint32_t us); k64_picture_drawn(all); }
+#endif
+#if defined(HH_BETWEEN)
+        if (hh_between_wanted()) hh_between_drawn(all, 0);
 #endif
         hh_perf_frame(all > hh_rsp_away_us ? all - hh_rsp_away_us : 0);
 #if defined(MP3)

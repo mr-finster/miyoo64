@@ -20,7 +20,10 @@ Allium), from Onion's Ports list or from MinUI's home screen.
 The EU build selects its own ROM region and SHA-1 and `recipes_miyoo_eu.json`;
 the US build keeps its existing ROM and recipe. The software renderer handles
 `G_TEXRECTFLIP` for EU glyphs. PAL pacing targets 25 game iterations per second,
-with two 50 Hz audio buffers per iteration.
+with two 50 Hz audio buffers per iteration. Each iteration is shown as two
+pictures when there is time for both, the first one halfway from the one before,
+so 50 pictures a second; `fps=30` in `App/SuperMario64PAL/data/sm64_display.cfg`
+shows one.
 
 On a real Miyoo Mini Plus, the game launched, music played, language selection
 and controls worked, and a regular save worked. Under ARM QEMU, English,

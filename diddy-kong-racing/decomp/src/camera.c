@@ -11,6 +11,9 @@
 #include "tracks.h"
 #include "video.h"
 #include "weather.h"
+#if defined(PORT)
+#include "../../port/gfx/between.h" /* the pictures between two frames */
+#endif
 
 #define CAMERA_MODEL_STACK_SIZE 5
 
@@ -909,6 +912,10 @@ void func_80067D3C(Gfx **dList, UNUSED Mtx **mtx) {
 
     mtxf_from_inverse_transform(&gViewMatrixF, &gCameraTransform);
     mtxf_mul(&gViewMatrixF, &gPerspectiveMatrixF, &gViewProjMatrixF);
+#if defined(PORT)
+    between_view(gActiveCameraID, &gViewMatrixF, &gPerspectiveMatrixF, -gCameraTransform.x_position,
+                 -gCameraTransform.y_position, -gCameraTransform.z_position);
+#endif
 
     gCameraTransform.rotation.y_rotation = -0x8000 - gCameras[gActiveCameraID].trans.rotation.y_rotation;
     gCameraTransform.rotation.x_rotation =
@@ -960,6 +967,9 @@ void mtx_ortho(Gfx **dList, Mtx **mtx) {
     gSPMatrixDKR((*dList)++, OS_K0_TO_PHYSICAL((*mtx)++), G_MTX_DKR_INDEX_0);
     gModelMatrixStackPos = 0;
     gMtxOriginID = G_MTX_DKR_INDEX_0;
+#if defined(PORT)
+    between_view(0, NULL, NULL, 0.0f, 0.0f, 0.0f);
+#endif
 
     for (i = 0; i < 4; i++) {
         // clang-format off
@@ -985,6 +995,9 @@ void mtx_perspective(Gfx **dList, Mtx **mtx) {
     gSPMatrixDKR((*dList)++, OS_K0_TO_PHYSICAL((*mtx)++), G_MTX_DKR_INDEX_0);
     gModelMatrixStackPos = 0;
     gMtxOriginID = G_MTX_DKR_INDEX_0;
+#if defined(PORT)
+    between_view(0, NULL, NULL, 0.0f, 0.0f, 0.0f);
+#endif
 }
 
 /**
@@ -1045,6 +1058,9 @@ void mtx_world_origin(Gfx **dList, Mtx **mtx) {
     mtxf_mul(gModelMatrixF[gModelMatrixStackPos], &gViewProjMatrixF, &gCurrentModelMatrixF);
     mtxf_to_mtx(&gCurrentModelMatrixF, *mtx);
     gModelMatrix[gModelMatrixStackPos] = *mtx;
+#if defined(PORT)
+    between_note(BTW_ORIGIN, *mtx, NULL, NULL, 0);
+#endif
     gSPMatrixDKR((*dList)++, OS_K0_TO_PHYSICAL((*mtx)++), gMtxOriginID);
 }
 
@@ -1147,6 +1163,9 @@ s32 render_sprite_billboard(Gfx **dList, Mtx **mtx, Vertex **vtx, Object *obj, S
         gCameraTransform.z_position = obj->trans.z_position;
         mtxf_from_transform(&gCurrentModelMatrixF, &gCameraTransform);
         gModelMatrixStackPos++;
+#if defined(PORT)
+        between_note(BTW_PART, *mtx, obj, &gCurrentModelMatrixF, gModelMatrixStackPos);
+#endif
         mtxf_mul(&gCurrentModelMatrixF, gModelMatrixF[gModelMatrixStackPos - 1], gModelMatrixF[gModelMatrixStackPos]);
         mtxf_mul(gModelMatrixF[gModelMatrixStackPos], &gViewProjMatrixF, &gCurrentModelMatrixF);
         mtxf_to_mtx(&gCurrentModelMatrixF, *mtx);
@@ -1183,6 +1202,10 @@ s32 render_sprite_billboard(Gfx **dList, Mtx **mtx, Vertex **vtx, Object *obj, S
         mtxf_billboard(gModelMatrixF[gModelMatrixStackPos], tiltAngle, obj->trans.scale, gVideoAspectRatio);
         mtxf_to_mtx(gModelMatrixF[gModelMatrixStackPos], *mtx);
         gModelMatrix[gModelMatrixStackPos] = *mtx;
+#if defined(PORT)
+        between_sprite(*mtx, v, obj, gModelMatrixF[gModelMatrixStackPos], gModelMatrixStackPos, obj->trans.x_position,
+                       obj->trans.y_position, obj->trans.z_position);
+#endif
         gSPMatrixDKR((*dList)++, OS_K0_TO_PHYSICAL((*mtx)++), G_MTX_DKR_INDEX_2);
         // Enable billboard mode; subsequent vertices will be rendered relative to the anchor point
         gDkrEnableBillboard((*dList)++);
@@ -1394,6 +1417,9 @@ void mtx_shear_push(Gfx **dList, Mtx **mtx, Object *obj, Object *objBase, f32 sh
     matrix_mult[3][3] = 1.0f;
 
     mtxf_mul(&matrix_mult, &gViewProjMatrixF, &gCurrentMVPMatrixF);
+#if defined(PORT)
+    between_note(BTW_SHEAR, *mtx, obj, &matrix_mult, 0);
+#endif
     mtxf_to_mtx(&gCurrentMVPMatrixF, *mtx);
     gSPMatrixDKR((*dList)++, OS_K0_TO_PHYSICAL((*mtx)++), G_MTX_DKR_INDEX_1);
 }
@@ -1424,6 +1450,9 @@ s32 mtx_cam_push(Gfx **dList, Mtx **mtx, ObjectTransform *trans, f32 scaleY, f32
         mtxf_scale_y(&gCurrentModelMatrixF, scaleY);
     }
 
+#if defined(PORT)
+    between_note(BTW_MODEL, *mtx, NULL, &gCurrentModelMatrixF, gModelMatrixStackPos + 1);
+#endif
     // Multiply model matrix with parent matrix (top of the model stack)
     mtxf_mul(&gCurrentModelMatrixF, gModelMatrixF[gModelMatrixStackPos], gModelMatrixF[gModelMatrixStackPos + 1]);
 
@@ -1529,6 +1558,9 @@ void mtx_head_push(Gfx **dList, Mtx **mtx, ModelInstance *modInst, s16 headAngle
     headMtxF[3][2] = (-offsetX * -sins_headAngle) + (-offsetZ * coss_headAngle) + offsetZ;
     headMtxF[3][3] = 1.0f;
     mtxf_mul(&headMtxF, &gCurrentMVPMatrixF, &rotationMtxF);
+#if defined(PORT)
+    between_note(BTW_HEAD, *mtx, NULL, &headMtxF, 0);
+#endif
     mtxf_to_mtx(&rotationMtxF, *mtx);
     gSPMatrixDKR((*dList)++, OS_K0_TO_PHYSICAL((*mtx)++), G_MTX_DKR_INDEX_2);
     gSPSelectMatrixDKR((*dList)++, G_MTX_DKR_INDEX_1);

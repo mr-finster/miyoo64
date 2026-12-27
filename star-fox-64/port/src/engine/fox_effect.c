@@ -5,6 +5,7 @@
  */
 
 #include "global.h"
+#include "src/port/gfx/between.h"
 #include "assets/ast_blue_marine.h"
 #include "assets/ast_arwing.h"
 #include "assets/ast_bg_space.h"
@@ -145,7 +146,9 @@ void BonusText_DrawAll(void) {
     for (i = 0, bonus = gBonusText; i < ARRAY_COUNT(gBonusText); i++, bonus++) {
         if (bonus->hits != 0) {
             Matrix_Push(&gGfxMatrix);
+            BETWEEN(BTW_BONUS, i);
             BonusText_Draw(bonus);
+            BETWEEN_END();
             Matrix_Pop(&gGfxMatrix);
         }
     }

@@ -7,6 +7,7 @@
 #include "prevent_bss_reordering.h"
 #include "prevent_bss_reordering2.h"
 #include "global.h"
+#include "src/port/gfx/between.h"
 #include "fox_title.h"
 #include "assets/ast_title.h"
 #include "assets/ast_text.h"
@@ -2869,25 +2870,30 @@ void Title_Passage_Draw(void) {
 
     RCP_SetupDL_29(gFogRed, gFogGreen, gFogBlue, 255, 995, 1000);
 
+    BETWEEN(BTW_GROUND, 0); /* a corridor that comes round, by halves of a piece */
     Matrix_Push(&gGfxMatrix);
 
     Matrix_Translate(gGfxMatrix, 0.0f, 0.0f, (3079.2002f * sZoffsetScale) - sPassageWayZoffset, MTXF_APPLY);
     Matrix_Scale(gGfxMatrix, 0.6f, 0.6f, 0.6f, MTXF_APPLY);
+    between_period(2, 3418.0f);
     Matrix_SetGfxMtx(&gMasterDisp);
 
     gSPDisplayList(gMasterDisp++, aTitleCsPassageWayDL);
 
     Matrix_Translate(gGfxMatrix, 0.0f, 0.0f, -6836.0f, MTXF_APPLY);
+    between_period(2, 3418.0f);
     Matrix_SetGfxMtx(&gMasterDisp);
 
     gSPDisplayList(gMasterDisp++, aTitleCsPassageWayDL);
 
     Matrix_Translate(gGfxMatrix, 0.0f, 0.0f, -6836.0f, MTXF_APPLY);
+    between_period(2, 3418.0f);
     Matrix_SetGfxMtx(&gMasterDisp);
 
     gSPDisplayList(gMasterDisp++, aTitleCsPassageWayDL);
 
     Matrix_Pop(&gGfxMatrix);
+    BETWEEN_END();
 }
 
 void Title_StarfoxLogo_Draw(void) {

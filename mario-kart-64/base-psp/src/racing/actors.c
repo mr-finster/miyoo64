@@ -1,4 +1,5 @@
 #include <ultra64.h>
+#include "port/gfx/between.h"
 #include <macros.h>
 #include <PR/os.h>
 #include <mk64.h>
@@ -2420,6 +2421,7 @@ void render_item_boxes(struct UnkStruct_800DC5EC* arg0) {
             continue;
         }
 
+        BETWEEN(BTW_ITEMBOX, i, actor->type);
         switch (actor->type) {
             case ACTOR_FAKE_ITEM_BOX:
                 render_actor_fake_item_box(camera, (struct FakeItemBox*) actor);
@@ -2432,6 +2434,7 @@ void render_item_boxes(struct UnkStruct_800DC5EC* arg0) {
                 break;
         }
     }
+    BETWEEN_END();
 }
 
 void render_course_actors(struct UnkStruct_800DC5EC* arg0) {
@@ -2474,6 +2477,7 @@ void render_course_actors(struct UnkStruct_800DC5EC* arg0) {
         if (actor->flags == 0) {
             continue;
         }
+        BETWEEN(BTW_ACTOR, i, actor->type);
         switch (actor->type) {
             case ACTOR_TREE_MARIO_RACEWAY:
                 render_actor_tree_mario_raceway(camera, D_801502C0, actor);
@@ -2576,6 +2580,7 @@ void render_course_actors(struct UnkStruct_800DC5EC* arg0) {
                 break;
         }
     }
+    BETWEEN_END();
     switch (gCurrentCourseId) {
         case COURSE_MOO_MOO_FARM:
             render_cows(camera, D_801502C0, actor);

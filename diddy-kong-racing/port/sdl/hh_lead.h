@@ -33,10 +33,12 @@ static double sLeadP SAVESTATE_EXCLUDE;       /* ns, the refresh (0: the loop's 
 static int64_t sLead SAVESTATE_EXCLUDE = 24000000;
 static uint64_t sLeadUp SAVESTATE_EXCLUDE;    /* the coming frame's refresh */
 static uint64_t sLeadT SAVESTATE_EXCLUDE, sLeadSlot SAVESTATE_EXCLUDE; /* the running frame's time, and its picture's (half a refresh before its own) */
+static uint64_t sLeadT2 SAVESTATE_EXCLUDE, sLeadSlot2 SAVESTATE_EXCLUDE; /* the same, kept for a second picture */
 static int64_t sLeadPeak SAVESTATE_EXCLUDE, sLeadTook SAVESTATE_EXCLUDE, sLeadMost SAVESTATE_EXCLUDE;
 static uint64_t sLeadAt SAVESTATE_EXCLUDE;
 static int64_t sLeadBlit SAVESTATE_EXCLUDE = 4000000; /* the present thread: a picture taken to the flip, the most lately */
 static int sLeadBehind SAVESTATE_EXCLUDE;     /* pictures in a row that went up one refresh after their own */
+static int sLeadTwo SAVESTATE_EXCLUDE;        /* the last frame had two pictures: one frame with a single picture catches up, before the times are moved */
 /* the picture handed over */
 static uint64_t sPresSlot SAVESTATE_EXCLUDE;  /* 0: at once */
 static uint64_t sUpSlot SAVESTATE_EXCLUDE, sUpTaken SAVESTATE_EXCLUDE;
@@ -48,7 +50,7 @@ static int64_t lead_late(void)
     const uint64_t up = __atomic_load_n(&sPanUpPub, __ATOMIC_ACQUIRE), now = hh_host_ns();
     const double p = (double)__atomic_load_n(&sPanPPub, __ATOMIC_RELAXED);
     if (sLeadOn < 0) { const char *e = getenv(HH_ENV("PANEL")); sLeadOn = !(e && e[0] == '0'); }
-    if (!sLeadOn || !up || fabs(p - 16666667.0) > 300000.0) { sLeadP = 0; sLeadUp = 0; return LEAD_OLD; }
+    if (!sLeadOn || !up || fabs(p - 16666667.0) > 300000.0) { sLeadP = 0; sLeadUp = 0; sLeadT2 = sLeadSlot2 = 0; sLeadTwo = 0; return LEAD_OLD; }
     sLeadP = p;
     if (sLeadTook) { /* the last picture's; one slow one (a load, a screenshot) counts for a millisecond */
         const int64_t t = sLeadTook + __atomic_load_n(&sLeadBlit, __ATOMIC_RELAXED);
@@ -58,7 +60,7 @@ static int64_t lead_late(void)
         const int64_t to = sLeadPeak + 1500000, d = (to < sLeadMost ? to : sLeadMost) - sLead;
         sLead += d > 500000 ? 500000 : d > 0 ? d : d / 64;
     }
-    if (sLeadUp && __atomic_load_n(&sLeadBehind, __ATOMIC_RELAXED) >= 3 && sLead < sLeadMost - (int64_t)(p / 2)) {
+    if (sLeadUp && __atomic_load_n(&sLeadBehind, __ATOMIC_RELAXED) >= (sLeadTwo ? 6 : 3) && sLead < sLeadMost - (int64_t)(p / 2)) {
         __atomic_store_n(&sLeadBehind, -3, __ATOMIC_RELAXED); /* (those on their way have their old one) */
         sLeadUp += (uint64_t)p; sLead += (int64_t)p;
     }
@@ -72,12 +74,13 @@ static void lead_wait(void) { panel_yield_until(sLeadUp - (uint64_t)sLead); }
 static void lead_begin_step(int step, double most, int64_t slip)
 {
     int64_t late;
-    sLeadT = 0; sLeadSlot = 0;
+    sLeadT = sLeadT2 = 0; sLeadSlot = sLeadSlot2 = 0; sLeadTwo = 0;
     if (!sLeadUp) return;
     late = (int64_t)(hh_host_ns() - (sLeadUp - (uint64_t)sLead));
     if (late >= slip) sLeadUp += (uint64_t)(floor((double)late / sLeadP) * sLeadP);
     sLeadT = sLeadUp - (uint64_t)sLead;
     sLeadSlot = sLeadUp - (uint64_t)(sLeadP / 2);
+    sLeadT2 = sLeadT; sLeadSlot2 = sLeadSlot;
     sLeadMost = (int64_t)(most * sLeadP);
     sLeadUp += (uint64_t)((double)step * sLeadP);
 }
@@ -91,8 +94,16 @@ static void lead_taken(void) { if (sLeadT) sLeadAt = sLeadT + (hh_host_ns() - sL
 static void lead_due(void)
 {
     sPresSlot = sLeadSlot; /* (a second picture in one frame: at once) */
-    if (sLeadT) sLeadTook = (int64_t)(hh_host_ns() - sLeadAt);
+    if (sLeadT) { const int64_t took = (int64_t)(hh_host_ns() - sLeadAt); if (took > sLeadTook) sLeadTook = took; }
     sLeadT = sLeadSlot = 0;
+}
+/* a second picture in the same frame, for the refresh after the first's (the first is handed over) */
+static __attribute__((unused)) void lead_again(void)
+{
+    if (!sLeadT2) return;
+    sLeadTwo = 1;
+    sLeadT = sLeadT2 + (uint64_t)sLeadP; sLeadSlot = sLeadSlot2 + (uint64_t)sLeadP;
+    sLeadT2 = sLeadSlot2 = 0;
 }
 /* the present thread: the picture taken (under the lock), before the flip and after it */
 static void lead_take(void) { sUpSlot = sPresSlot; sUpTaken = hh_host_ns(); }

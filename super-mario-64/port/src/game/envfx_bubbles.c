@@ -10,6 +10,9 @@
 #include "engine/behavior_script.h"
 #include "audio/external.h"
 #include "textures.h"
+#ifdef TARGET_HANDHELD
+#include "between.h"
+#endif
 
 /**
  * This file implements environment effects that are not snow:
@@ -82,6 +85,9 @@ void envfx_update_flower(Vec3s centerPos) {
     for (i = 0; i < sBubbleParticleMaxCount; i++) {
         (gEnvFxBuffer + i)->isAlive = particle_is_laterally_close(i, centerX, centerZ, 3000);
         if ((gEnvFxBuffer + i)->isAlive == 0) {
+#ifdef TARGET_HANDHELD
+            between_flake_new(i);
+#endif
             (gEnvFxBuffer + i)->xPos = random_flower_offset() + centerX;
             (gEnvFxBuffer + i)->zPos = random_flower_offset() + centerZ;
             (gEnvFxBuffer + i)->yPos = find_floor_height_and_data((gEnvFxBuffer + i)->xPos, 10000.0f,
@@ -162,6 +168,9 @@ void envfx_update_lava(Vec3s centerPos) {
 
     for (i = 0; i < sBubbleParticleMaxCount; i++) {
         if ((gEnvFxBuffer + i)->isAlive == 0) {
+#ifdef TARGET_HANDHELD
+            between_flake_new(i);
+#endif
             envfx_set_lava_bubble_position(i, centerPos);
             (gEnvFxBuffer + i)->isAlive = 1;
         } else if ((timer & 0x01) == 0) {
@@ -228,6 +237,9 @@ void envfx_update_whirlpool(void) {
     for (i = 0; i < sBubbleParticleMaxCount; i++) {
         (gEnvFxBuffer + i)->isAlive = envfx_is_whirlpool_bubble_alive(i);
         if ((gEnvFxBuffer + i)->isAlive == 0) {
+#ifdef TARGET_HANDHELD
+            between_flake_new(i);
+#endif
             (gEnvFxBuffer + i)->angleAndDist[1] = random_float() * 1000.0f;
             (gEnvFxBuffer + i)->angleAndDist[0] = random_float() * 65536.0f;
             (gEnvFxBuffer + i)->xPos =
@@ -289,6 +301,9 @@ void envfx_update_jetstream(void) {
     for (i = 0; i < sBubbleParticleMaxCount; i++) {
         (gEnvFxBuffer + i)->isAlive = envfx_is_jestream_bubble_alive(i);
         if ((gEnvFxBuffer + i)->isAlive == 0) {
+#ifdef TARGET_HANDHELD
+            between_flake_new(i);
+#endif
             (gEnvFxBuffer + i)->angleAndDist[1] = random_float() * 300.0f;
             (gEnvFxBuffer + i)->angleAndDist[0] = random_u16();
             (gEnvFxBuffer + i)->xPos =
@@ -427,6 +442,9 @@ void append_bubble_vertex_buffer(Gfx *gfx, s32 index, Vec3s vertex1, Vec3s verte
         (vertBuf + i + 2)->v.ob[2] = (gEnvFxBuffer + (index + i / 3))->zPos + vertex3[2];
     }
 
+#ifdef TARGET_HANDHELD
+    between_flakes(vertBuf, index);
+#endif
     gSPVertex(gfx, VIRTUAL_TO_PHYSICAL(vertBuf), 15, 0);
 }
 

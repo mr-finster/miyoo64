@@ -31,6 +31,7 @@
 #define GU_PSM_T32  7
 #endif
 
+#include "between.h"
 #include "gfx_pc.h"
 #include "gfx_cc.h"
 #include "gfx_window_manager_api.h"
@@ -1884,6 +1885,12 @@ static void gfx_matrix_mul(float res[4][4], const float a[4][4], const float b[4
 static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
     float matrix[4][4] __attribute__((aligned(16)));
     if (gfx_debug_frame) port_log("  mtx params %02X addr %p stack %d\n", parameters, addr, (int) rsp.modelview_matrix_stack_size);
+#if defined(TARGET_HANDHELD)
+    if (between_matrix(addr, matrix)) {
+        /* the picture between two frames: this matrix halfway (between.c) */
+    } else
+#endif
+    {
 #ifndef GBI_FLOATS
     // Original GBI where fixed point matrices are used
     for (int i = 0; i < 4; i++) {
@@ -1898,6 +1905,7 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
     // For a modified GBI where fixed point values are replaced with floats
     memcpy(matrix, addr, sizeof(matrix));
 #endif
+    }
 
     if (parameters & G_MTX_PROJECTION) {
         if (parameters & G_MTX_LOAD) {
@@ -5718,6 +5726,9 @@ void gfx_overlay_state_dirty(void) {
  * the next frame (same coordinated flush the arena-full path uses each frame).
  * Then forget cached GE state so the whole pipeline is re-sent. */
 void gfx_savestate_fixup(void) {
+#if defined(TARGET_HANDHELD)
+    between_reset(); /* the frames before the load are no partners for the ones after it */
+#endif
     gfx_texture_cache_reset(false);
     gfx_overlay_state_dirty();
 }
@@ -5747,20 +5758,8 @@ void gfx_start_frame(void) {
     gfx_wapi->handle_events();
 }
 
-void gfx_run(Gfx *commands) {
-    gfx_sp_reset();
-    gfx_cmd_budget = 0;
-    gfx_debug_frame = gfx_trace_frames > 0; /* SF64_TRACE_AT: per-draw state too */
-    
-    //INFO_MSG("New frame");
-    
-    if (!gfx_wapi->start_frame()) {
-        dropped_frame = true;
-        return;
-    }
-    dropped_frame = false;
-    //double t0 = gfx_wapi->get_time();
-    unsigned int t0 = sceKernelLibcClock();
+/* the whole display list drawn, and handed to the screen */
+static void gfx_draw_picture(Gfx *commands) {
     gfx_rapi->start_frame();
     gfx_in_frame = true;
 #if defined(TARGET_HANDHELD)
@@ -5787,6 +5786,39 @@ void gfx_run(Gfx *commands) {
     gfx_rapi->end_frame();
     gfx_in_frame = false;
     gfx_wapi->swap_buffers_begin();
+}
+
+void gfx_run(Gfx *commands) {
+    gfx_sp_reset();
+    gfx_cmd_budget = 0;
+    gfx_debug_frame = gfx_trace_frames > 0; /* SF64_TRACE_AT: per-draw state too */
+    
+    //INFO_MSG("New frame");
+    
+    if (!gfx_wapi->start_frame()) {
+        dropped_frame = true;
+        return;
+    }
+    dropped_frame = false;
+    //double t0 = gfx_wapi->get_time();
+    unsigned int t0 = sceKernelLibcClock();
+#if defined(TARGET_HANDHELD)
+    { /* two pictures for this frame: the one halfway from the frame before first (between.h) */
+        extern int port_gfx_two_pictures(void);
+        extern void port_gfx_first_picture_done(void), gfx_soft_first_picture(int on);
+        if (port_gfx_two_pictures()) {
+            between_begin();
+            gfx_soft_first_picture(1);
+            gfx_draw_picture(commands);
+            gfx_soft_first_picture(0);
+            between_end();
+            gfx_sp_reset();
+            gfx_cmd_budget = 0;
+            port_gfx_first_picture_done();
+        }
+    }
+#endif
+    gfx_draw_picture(commands);
     //double t1 = gfx_wapi->get_time();
     unsigned int t1 = sceKernelLibcClock();
     //printf("Process %f %f\n", t1, t1 - t0);

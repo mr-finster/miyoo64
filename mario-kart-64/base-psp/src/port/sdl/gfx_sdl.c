@@ -106,6 +106,19 @@ static void ensure_texture(int w, int h) {
     sTexW = w; sTexH = h;
 }
 
+/* the desktop build draws both pictures of a race's frame (../gfx/between.h) whenever there is one: MK64_BETWEEN=0, never */
+static int sIsFirst SAVESTATE_EXCLUDE;
+unsigned gPortTwo[4] SAVESTATE_EXCLUDE; /* (the log: gfx_sdl12.c) */
+int port_gfx_two_pictures(void) {
+    extern int between_ready(void);
+    static int two SAVESTATE_EXCLUDE = -1;
+    if (two < 0) { const char *e = getenv("MK64_BETWEEN"); two = !(e && e[0] == '0'); }
+    sIsFirst = two && between_ready();
+    gPortTwo[sIsFirst ? 0 : 1]++;
+    return sIsFirst;
+}
+void port_gfx_first_picture_done(void) { sIsFirst = 0; }
+
 static void gfx_sdl_swap_buffers_begin(void) {
     int w = 0, h = 0;
     uint32_t *fb = gfx_soft_get_framebuffer(&w, &h);
@@ -122,7 +135,7 @@ static void gfx_sdl_swap_buffers_begin(void) {
     }
     if (sDumpDir && sDumpEvery > 0 && sFrame >= sDumpFrom && (sFrame % sDumpEvery) == 0) {
         char path[512];
-        snprintf(path, sizeof(path), "%s/frame_%06ld.ppm", sDumpDir, sFrame);
+        snprintf(path, sizeof(path), "%s/%s_%06ld.ppm", sDumpDir, sIsFirst ? "between" : "frame", sFrame);
         gfx_soft_dump_ppm(path);
         { /* MK64_POSLOG=1: player 1's position with each dump (desktop testing: a kart on the road
            * or fallen through it) */
@@ -163,7 +176,7 @@ static void gfx_sdl_swap_buffers_begin(void) {
             if (sTracePoll >= 0) sTracePoll = -1;
         }
     }
-    sFrame++;
+    if (!sIsFirst) sFrame++;
 }
 
 static void gfx_sdl_swap_buffers_end(void) { }

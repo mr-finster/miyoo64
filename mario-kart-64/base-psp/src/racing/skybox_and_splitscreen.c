@@ -1,4 +1,5 @@
 #include <ultra64.h>
+#include "port/gfx/between.h"
 #include <macros.h>
 #include <PR/gbi.h>
 #include <mk64.h>
@@ -517,6 +518,7 @@ void render_skybox(Vtx* skybox, struct UnkStruct_800DC5EC* arg1, UNUSED s32 arg2
     skybox[2].v.ob[1] = horizonRow;
     skybox[4].v.ob[1] = horizonRow;
     skybox[7].v.ob[1] = horizonRow;
+    between_sky(skybox, horizonRow);
 
     // this section reders the skybox. Unclear if it does anything else
     init_rdp();

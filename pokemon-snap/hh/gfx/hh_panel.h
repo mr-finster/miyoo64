@@ -152,6 +152,16 @@ static void panel_up(void)
     __atomic_store_n(&sPanUpPub, t, __ATOMIC_RELEASE);
 }
 
+/* the game thread: 1: a picture finished now is on the panel's side (ns: the enlarging) before slot's refresh */
+static int __attribute__((unused)) panel_in_time(uint64_t slot, long ns)
+{
+    const uint64_t up = __atomic_load_n(&sPanUpPub, __ATOMIC_ACQUIRE), at = hh_host_ns() + (uint64_t)ns;
+    const double p = (double)__atomic_load_n(&sPanPPub, __ATOMIC_RELAXED);
+    if (!slot) return 1;
+    if (p <= 0.0 || !up || slot < up || slot - up > 1000000000u) return at < slot + 8000000u;
+    return at < up + (uint64_t)(ceil((double)(slot - up) / p) * p);
+}
+
 /* the game thread, handing a picture over: the game's clock an eighth of the way (half a millisecond at most) to where the
  * picture's time falls midway between two refreshes */
 static void panel_follow(uint64_t slot)

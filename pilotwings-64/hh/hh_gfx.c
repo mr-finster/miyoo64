@@ -20,6 +20,11 @@
 #include "hh_hw.h"
 #include "hh_plat.h"
 #include "savestate.h" /* SAVESTATE_EXCLUDE: host state a state load must not overwrite (port/kit) */
+#if defined(HH_BETWEEN)
+#include "gfx/hh_between.h"
+uint32_t hh_fence_us SAVESTATE_EXCLUDE;   /* waits for the screen, a running total (gfx_sdl12.c) */
+uint32_t hh_between_us SAVESTATE_EXCLUDE; /* what the last task took longer for its picture halfway (hh_plat.c) */
+#endif
 
 extern struct GfxRenderingAPI gfx_soft_api;
 extern struct GfxWindowManagerAPI gfx_sdl; /* gfx_sdl.c (desktop) or gfx_sdl12.c (handheld) */
@@ -399,6 +404,9 @@ static void hh_perf_frame(uint32_t render_us)
             gfx_soft_pq_n = gfx_soft_pq_wait = gfx_soft_pq_starve = gfx_soft_pq_strip = gfx_soft_pq_gave = gfx_soft_pq_row = gfx_soft_pq_cmds = 0;
         }
 #endif
+#if defined(HH_BETWEEN)
+        hh_between_perf();
+#endif
         sPerfYields = hh_rsp_yields;
 #if defined(MIYOO)
         sPerfSteps = 0;
@@ -491,6 +499,61 @@ void hh_gfx_before_swap(void)
     }
 }
 
+/* <GAME>_NODRAW=<ms>[:<ms>...] (tests): nothing is drawn, each picture takes so long, the times in turn, and goes to the screen:
+ * under qemu, too slow to draw in time, the Mini's own frame timing */
+static void draw_picture(Gfx *dl, uint32_t t0)
+{
+    extern double hh_os_real_retraces(void);
+    extern uint32_t hh_rsp_poll(void);
+    extern int sched_yield(void);
+    static const char *no SAVESTATE_EXCLUDE = (const char *)1; static unsigned nn SAVESTATE_EXCLUDE;
+    if (no == (const char *)1) no = getenv(HH_ENV("NODRAW"));
+    gfx_start_frame();
+    if (no) {
+        unsigned cnt = 1, k; const char *q; uint32_t want, s0 = t0;
+        for (q = no; *q; q++) cnt += *q == ':';
+        for (q = no, k = nn++ % cnt; k; k--) q = strchr(q, ':') + 1;
+        want = (uint32_t)(atof(q) * 1000.0);
+        while (hh_os_real_retraces() >= 0 && port_time_us() - s0 < want) { sched_yield(); s0 += hh_rsp_poll(); }
+        gfx_sdl.swap_buffers_begin();
+    } else gfx_run(dl);
+    gfx_end_frame();
+}
+
+#if defined(HH_BETWEEN)
+/* The picture halfway between the last frame and this one, if there is to be one (hh_between.h). The game's hooks say when the
+ * frame is due and how long it has (hh_between_due: 0, no such picture: a scene at 60 a second, a black screen). */
+extern void gfx_soft_between(int step);
+static uint32_t sFirstFence SAVESTATE_EXCLUDE; /* waits for the panel during that picture */
+static int hh_between_first(Gfx *dl)
+{
+    extern int hh_between_due(long *since_us, long *period_us);
+    const int s2d = 0;
+    long since, period;
+    uint32_t t0, fence;
+    sFirstFence = 0;
+    if (!hh_between_wanted()) return 0;
+    if (!hh_between_due(&since, &period)) { hh_between_reset(); return 0; }
+    if (since >= 0 && hh_between_held()) { hh_between_reset(); hh_between_go(since, period); return 0; }
+    t0 = port_time_us();
+    if (!hh_between_frame(dl, s2d)) { hh_between_none(); return 0; }
+    t0 = port_time_us() - t0; hh_between_read(t0);
+    if (!hh_between_go(since < 0 ? since : since + (long)t0, period)) return 0;
+    t0 = port_time_us(); fence = hh_fence_us;
+    { extern void hh_even_two(void); hh_even_two(); }
+    gfx_between_keep(0);
+    gfx_soft_between(1);
+    hh_between_begin();
+    draw_picture(dl, t0);
+    hh_between_end();
+    gfx_soft_between(2);
+    gfx_between_keep(1);
+    sFirstFence = hh_fence_us - fence;
+    hh_between_drawn(port_time_us() - t0 - sFirstFence, 1);
+    return 1;
+}
+#endif
+
 /* One gfx task = one frame's display list (rspGfxTaskStart: data_ptr = the first Gfx,
  * a KSEG0 pointer). */
 void hh_gfx_run_task(OSTask *task)
@@ -500,17 +563,25 @@ void hh_gfx_run_task(OSTask *task)
     if (dl == NULL)
         return;
     { extern int hh_vi_black_game; hh_frame_black = hh_vi_black_game; }
+#if defined(HH_BETWEEN)
+    const uint32_t t1 = port_time_us();
+    extern uint32_t hh_rsp_away_us;
+    const int two = hh_between_first(dl);
+    const uint32_t away0 = two ? hh_rsp_away_us : 0; /* (the kernel sets it to 0 as the task starts) */
+    hh_between_us = two ? port_time_us() - t1 : 0;
+#else
+    const uint32_t away0 = 0;
+#endif
     t0 = port_time_us();
     {   /* PW64_NORENDER=1 (tests only, off): the display list is not drawn -- long game-logic soaks under qemu, where
          * drawing is nine tenths of the time */
         static int skip SAVESTATE_EXCLUDE = -1;
         if (skip < 0) { const char *e = getenv("PW64_NORENDER"); skip = e && e[0] == '1'; }
-        if (!skip) {
-            gfx_start_frame();
-            gfx_run(dl);
-            gfx_end_frame();
-        }
+        if (!skip) draw_picture(dl, t0);
     }
+#if defined(HH_BETWEEN)
+    if (two) gfx_soft_between(0);
+#endif
     {   /* PW64_GFXDELAY=<ms> (tests only, off): every frame's draw takes at least this long, as on the Mini's
          * slower scenes (25-40 ms), so a fast host reproduces the device's retrace/audio interleave */
         static int ms SAVESTATE_EXCLUDE = -1;
@@ -529,7 +600,13 @@ void hh_gfx_run_task(OSTask *task)
     {   /* BK_RSPYIELD (hh_os.c): the time the kernel ran the audio and the scheduler during this task is not render */
         extern uint32_t hh_rsp_away_us;
         const uint32_t all = port_time_us() - t0;
-        hh_perf_frame(all > hh_rsp_away_us ? all - hh_rsp_away_us : 0);
+#if defined(HH_BETWEEN)
+        static uint32_t fence0 SAVESTATE_EXCLUDE;
+        const uint32_t held = hh_fence_us - fence0 - sFirstFence;
+        fence0 = hh_fence_us;
+        if (hh_between_wanted()) hh_between_drawn(all > held ? all - held : 0, 0);
+#endif
+        hh_perf_frame(all > hh_rsp_away_us - away0 ? all - (hh_rsp_away_us - away0) : 0);
     }
     { /* BK_REPLAY=<vi>:<n>[:<frames>] (a microbenchmark, tests): from the first frame at or after VI <vi>, <frames>
        * frames (default 1) each drawn again <n> times right away -- the game waits, its display list and memory

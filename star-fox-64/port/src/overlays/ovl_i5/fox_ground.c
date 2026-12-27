@@ -1,4 +1,5 @@
 #include "global.h"
+#include "src/port/gfx/between.h"
 #include "assets/ast_titania.h"
 #include "prevent_bss_reordering.h"
 
@@ -377,6 +378,8 @@ void Ground_801B58AC(Gfx** dList, f32 arg1) {
         gSPMatrix((*dList)++, &gIdentityMtx, G_MTX_PUSH | G_MTX_MUL | G_MTX_MODELVIEW);
         Matrix_Translate(gGfxMatrix, D_i5_801C62D8.x, D_i5_801C62D8.y, D_i5_801C62D8.z + D_i5_801C5C10, MTXF_NEW);
         Matrix_ToMtx(gGfxMtx);
+        between_period(2, 220.0f); /* the rows of the ground come round */
+        between_note(*dList);
         gSPMatrix((*dList)++, gGfxMtx++, G_MTX_NOPUSH | G_MTX_MUL | G_MTX_MODELVIEW);
         gSPDisplayList((*dList)++, D_i5_801BA950);
         gSPPopMatrix((*dList)++, G_MTX_MODELVIEW);
@@ -567,6 +570,8 @@ void Ground_801B68A8(Gfx** dlist, s32 arg1, s32 arg2) {
     gDPLoadTileTexture((*dlist)++, aTiGroundTex1, G_IM_FMT_RGBA, G_IM_SIZ_16b, 32, 32);
     Matrix_Translate(gGfxMatrix, D_i5_801C62D8.x, D_i5_801C62D8.y, D_i5_801C62D8.z + D_i5_801C5C10, MTXF_NEW);
     Matrix_ToMtx(gGfxMtx);
+    between_period(2, 220.0f); /* the rows of the ground come round */
+    between_note(*dlist);
     gSPMatrix((*dlist)++, gGfxMtx++, G_MTX_NOPUSH | G_MTX_MUL | G_MTX_MODELVIEW);
 
     var = 1;

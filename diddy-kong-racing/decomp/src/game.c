@@ -1,4 +1,7 @@
 #include "game.h"
+#if defined(PORT)
+#include "../../port/gfx/between.h" /* the pictures between two frames */
+#endif
 
 #include "asset_enums.h"
 #include "asset_loading.h"
@@ -372,6 +375,9 @@ void level_load(s32 levelId, s32 numberOfPlayers, s32 entranceId, Vehicle vehicl
     Settings *settings;
     s32 offset;
 
+#if defined(PORT)
+    between_reset(); /* the frames before it are of another place, and their memory goes */
+#endif
     rumble_kill();
     if (cutsceneId == -1) {
         cutsceneId = CUTSCENE_NONE;

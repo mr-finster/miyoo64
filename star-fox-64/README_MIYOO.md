@@ -16,9 +16,14 @@ GoldenEye Miyoo ports).
   4:3 shape (nothing is stretched: the game's view already covers the full frame). `fill=0` in the settings file
   (or `SF64_FILL=0`) brings the border back. On a bigger panel (752x560 on the Mini v4 and the Flip) the picture
   is scaled up to fill the screen; `SF64_FLIPFILL=0` in `launch.sh` shows it at 640x480 with black borders.
-- **Frame rate:** the game's own, as on the N64: about 30 fps in play, lower in heavy moments if the Mini can't
-  keep up. Each picture that is ready in time stays up for two refreshes of the screen, an even 30 a second;
-  nothing is blended or interpolated.
+- **Frame rate:** the game runs at the N64's 30 frames a second and is shown at 60 pictures a second. Each frame is
+  drawn twice: first with the camera, the ships, the shots and the scenery halfway from the frame before
+  (`port/src/port/gfx/between.c`), then as the game made it, one refresh of the screen apart. Nothing is blended, so
+  nothing ghosts. The main menu, the score, the messages and their portraits, colors, fades and moving textures
+  still step 30 times a second, and Aquas in the Blue-Marine keeps the N64's 20 frames. A camera cut gets one
+  picture, and where there isn't time for both pictures the game goes back to an even 30 until there is, or lower in
+  heavy moments if the Mini can't keep up. `fps=30` in the settings file turns the second picture off; the TWO line
+  in `console.log` counts the frames of each kind.
 - **Power:** when the OS shuts the game down (the power button, or any kill), the
   game saves the auto save and quits, and the next start asks RESUME GAME or NEW GAME, the same as EXIT GAME
   in the menu.
@@ -108,6 +113,7 @@ The settings file is `App/StarFox64/sf64_display.cfg`, one `key=value` per line:
 | Key | Default | Meaning |
 |---|---|---|
 | `fill=` | `1` | `0` keeps the N64's 8-pixel black border |
+| `fps=` | `60` | `30` shows one picture for each frame, as on the N64; `60` adds the one halfway between two frames when there is time to draw it |
 | `threads=` | `2` | `1` draws on one core only (for an A/B on the device) |
 | `cpuclock=` | (the model's) | the CPU clock in MHz: 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus by default (the stock clock is 1200), `0` leaves it as the OS set it |
 | `reticle=` | `1` | `1`: crisp crosshairs; `0`: smoothed, as on the N64 |

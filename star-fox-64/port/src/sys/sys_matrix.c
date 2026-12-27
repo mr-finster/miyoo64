@@ -1,4 +1,5 @@
 #include "sys.h"
+#include "src/port/gfx/between.h"
 
 /* Mtx halves: an N64 Mtx word holds two 16-bit halves, high half first. The
  * renderer and guMtxF2L work in 32-bit words, so on a little-endian port the
@@ -64,6 +65,7 @@ void Matrix_Push(Matrix** mtxStack) {
 // Removes the top matrix of the stack
 void Matrix_Pop(Matrix** mtxStack) {
     (*mtxStack)--;
+    between_popped(mtxStack);
 }
 
 // Copies tf into mtx (MTXF_NEW) or applies it to mtx (MTXF_APPLY)
@@ -520,10 +522,12 @@ void Matrix_LookAt(Matrix* mtx, f32 xEye, f32 yEye, f32 zEye, f32 xAt, f32 yAt, 
 
     guLookAtF(lookAt.m, xEye, yEye, zEye, xAt, yAt, zAt, xUp, yUp, zUp);
     Matrix_Mult(mtx, &lookAt, mode);
+    between_view(mtx, xEye, yEye, zEye);
 }
 
 // Converts the current Gfx matrix to a Mtx and sets it to the display list
 void Matrix_SetGfxMtx(Gfx** gfx) {
     Matrix_ToMtx(gGfxMtx);
+    between_note(*gfx);
     gSPMatrix((*gfx)++, gGfxMtx++, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
 }

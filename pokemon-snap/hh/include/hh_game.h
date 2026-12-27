@@ -9,6 +9,7 @@
 #define HH_SS_SPARSE 1                /* states skip all-zero 4 KB pages */
 #define HH_SS_LEAN 1                  /* states leave out the ROM's data where it is unchanged (hh_snap.c) */
 #define HH_DEFAULT_3D_PCT 100
+#define HH_BETWEEN 1                  /* 60 pictures a second where the game makes 30: gfx/hh_between.h (SNAP_BETWEEN=0: off) */
 
 /* hh_os.c: HAL's object manager runs every GObj process as a thread of its own (om.c: priority 51, ids from
  * 10000000, created and destroyed as Pokemon come and go), so Snap needs far more threads than the Rare games. */
