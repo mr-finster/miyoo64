@@ -167,6 +167,34 @@ struct XYWidthHeight {
     int16_t x, y, width, height;
 } __attribute__((packed, aligned(4)));
 
+#if defined(WR64)
+static uint32_t gfx_raw_sc[4]; /* below */
+/* The picture up to the panel's edges. Wave Race draws a whole 320x240 view (its viewports are 640x480 / 4, a half's of two
+ * players too) and the scissor cuts it to x 8..310, y 20..218 (two players: y 12..228), a black frame a TV's overscan hid.
+ * That box is wider than 4:3: over the whole panel it was 15% too tall (issue 76). So the box is opened to y 6..233, which
+ * is 4:3, and the game's own scene is seen there. What it draws over the box's whole width to hide or tint it (the depth
+ * clear, fades, the pause's shade, the sun's glare, the lines on the box's edges) goes to the new edges, and the wipe, a
+ * sheet in 3D from y 15 to 222, grows by the same. The texts and gauges keep their places.
+ * WR64_FILL: 1 this; 2 the N64's picture, black above and below; 0 the N64's whole frame with its border. */
+int wr64_fill_mode(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("FILL")); on = e && (e[0] == '0' || e[0] == '2') ? e[0] - '0' : 1; }
+    return on;
+}
+static inline int32_t wr64_open_y(int32_t y) { /* 10.2: the box's edges, and the lines and tints a pixel inside them */
+    switch (y) {
+    case 20 << 2: case 21 << 2: return y - (14 << 2);
+    case 12 << 2: case 13 << 2: return y - (6 << 2);
+    case 218 << 2: case 219 << 2: case 220 << 2: return y + (15 << 2);
+    case 228 << 2: case 229 << 2: case 230 << 2: return y + (5 << 2);
+    }
+    return y;
+}
+static inline void wr64_open_box(int32_t x0, int32_t *y0, int32_t x1, int32_t *y1) {
+    if (x0 < 8 << 2 || x0 > 9 << 2 || x1 < 310 << 2 || x1 > 312 << 2 || wr64_fill_mode() != 1) return;
+    *y0 = wr64_open_y(*y0); *y1 = wr64_open_y(*y1);
+}
+#endif
 struct LoadedVertex {
     float x, y, z, w;
     float _x, _y, _z, _w;
@@ -2981,6 +3009,12 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
 #endif
 }
 static void gfx_sp_vertex_raw(size_t n_vertices, size_t dest_index, const Vtx *vertices) {
+#if defined(WR64)
+    /* the wipe: its own projection (33 degrees) under the whole frame's scissor, which nothing else is drawn with */
+    const float (*const wp)[4] = rsp.P_matrix;
+    const bool wipe = rsp.is_persp && gfx_raw_sc[0] == 0 && gfx_raw_sc[1] == 0 && gfx_raw_sc[3] >= 239 << 2 && wr64_fill_mode() == 1 &&
+        fabsf(sqrtf(wp[0][1] * wp[0][1] + wp[1][1] * wp[1][1] + wp[2][1] * wp[2][1]) - 3.3709f) < 0.01f;
+#endif
     /* A load that runs past the vertex buffer keeps the vertices that fit (F3DEX2's v0 - n can also wrap below 0):
      * the RSP would write past its buffer into DMEM, this wrote past loaded_vertices over the rest of rsp. */
     if (dest_index >= MAX_VERTICES) return;
@@ -3069,7 +3103,11 @@ static void gfx_sp_vertex_raw(size_t n_vertices, size_t dest_index, const Vtx *v
 #else
         const float x = (rsp.is_persp && !gfx_ui_mode) ? gfx_adjust_x_for_aspect_ratio(proj_vec[0]) : proj_vec[0];
 #endif
+#if defined(WR64)
+        const float y = wipe ? proj_vec[1] * (228.0f / 199.0f) : proj_vec[1];
+#else
         const float y = proj_vec[1];
+#endif
         const float z = proj_vec[2];
         float w = proj_vec[3];
         if (rsp.geometry_mode & G_FOG) {
@@ -6327,12 +6365,13 @@ static void gfx_sp_texture(uint16_t sc, uint16_t tc, uint8_t level, uint8_t tile
 
 
 #if defined(WR64)
-int gfx_wr64_tall; /* the picture's box, by its scissor: y 20..218 (0) or two players' y 12..228 (1): gfx_sdl12.c wr64_fill */
+int gfx_wr64_tall; /* the picture's box, by its scissor: y 20..218 (0) or two players' y 12..228 (1), before wr64_open_box: gfx_sdl12.c wr64_fill */
 #endif
 static void gfx_dp_set_scissor(uint32_t mode, uint32_t ulx, uint32_t uly, uint32_t lrx, uint32_t lry) {
     _UNUSED(mode);
 #if defined(WR64)
     if (ulx == 8 << 2 && lrx == 311 << 2) { if (uly == 12 << 2 && lry == 229 << 2) gfx_wr64_tall = 1; else if (uly == 20 << 2 && lry == 219 << 2) gfx_wr64_tall = 0; }
+    { int32_t y0 = (int32_t) uly, y1 = (int32_t) lry; wr64_open_box((int32_t) ulx, &y0, (int32_t) lrx, &y1); uly = (uint32_t) y0; lry = (uint32_t) y1; }
 #endif
 #if defined(Q64)
 #if defined(Q64)
@@ -6958,6 +6997,9 @@ static int gfx_board_piece(int32_t *ulx, int32_t *uly, int32_t *lrx, int32_t *lr
 }
 #endif
 static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, uint8_t tile, int16_t uls, int16_t ult, int16_t dsdx, int16_t dtdy, bool flip) {
+#if defined(WR64)
+    wr64_open_box(ulx, &uly, lrx, &lry);
+#endif
 #if defined(Q64) || defined(MP3) || defined(MM64)
 #if defined(WR64)
     int32_t rect_ulx = ulx;
@@ -7267,6 +7309,9 @@ static void gfx_s2dex_bg(bool copy, const void *ptr) {
 }
 
 static void gfx_dp_fill_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry) {
+#if defined(WR64)
+    wr64_open_box(ulx, &uly, lrx, &lry);
+#endif
 #if defined(PW64)
     static int sFillDbg = -1;
     if (sFillDbg < 0) sFillDbg = getenv(HH_ENV("BIGTRI")) != NULL;
