@@ -101,7 +101,8 @@ The older games:
   wall in Peach's Castle is no longer grey at the top.
 - Super Mario 64 1.1.10, Diddy Kong Racing 1.1.10 and Mario Kart 64 1.1.11: even pictures too. In Super Mario 64 and
   Mario Kart 64 the buttons are read just before the frame they steer.
-- Ocarina of Time 1.1.15 and Majora's Mask 1.0.20: a long load no longer holds the game at 20 fps after a room change.
+- Ocarina of Time 1.1.15, and Majora's Mask 1.0.20 with its 30 FPS option on: a long load no longer holds the game at
+  20 fps after a room change.
 - Harvest Moon 64 1.0.7: walking, the camera and the title's scroll move at up to 60 pictures a second. The game's own
   speed is the N64's 20 steps a second, as before. Even pictures too, and letters and window edges keep every row of
   pixels.
