@@ -415,6 +415,17 @@ void setupRarewareLogoData(s32 address, s32 size) {
         };
         hh_swap_dl_blob((void *)virtualaddress, (u32)&_rarewarelogoSegmentEnd - (u32)&_rarewarelogoSegmentStart,
                         2, starts, 3);
+        /* The four RAREWARE letter textures are stored with their odd rows' 32-bit words swapped, for the RDP's
+         * dxt 0 load (the rest of the game's are swapped by texSwapAltRowBytes, off under PORT): put them straight. */
+        {
+            static const u16 tex[4] = { 0x0020, 0x0AE0, 0x15A0, 0x2060 };
+            static const u16 lev[4][3] = { { 0, 64, 32 }, { 0x800, 32, 16 }, { 0xA00, 16, 8 }, { 0xA80, 8, 4 } }; /* offset, stride, rows */
+            s32 t, l, y, x;
+            for (t = 0; t < 4; t++) for (l = 0; l < 4; l++) for (y = 1; y < lev[l][2]; y += 2) {
+                u32 *r = (u32 *)(virtualaddress + tex[t] + lev[l][0] + y * lev[l][1]);
+                for (x = 0; x < lev[l][1] / 4; x += 2) { const u32 w = r[x]; r[x] = r[x + 1]; r[x + 1] = w; }
+            }
+        }
     }
 #endif
 }
