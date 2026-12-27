@@ -6,8 +6,8 @@ recompilation** of your own ROM, as [Dr. Mario 64](../dr-mario-64/) is: the game
 repository's handheld layer (libultra's OS on coroutine threads, the software renderer, the audio microcode in C, the
 Miyoo kit). No decompilation and no symbols of the game are used: the functions are found in the ROM itself.
 
-**Version 0.0.3, a beta.** 0.0.2 was played on a Mini v4 (Onion 4.3.1): menus mostly at 30 pictures a second, races at 25 to
-29, no gap in the sound. On a PC build the whole Cruise the USA was driven, the
+**Version 0.0.3, a beta.** It was played on a Mini v4 (Onion 4.3.1): menus and races at 30 pictures a second, the game's
+own rate, with a single slower picture now and then, and no gap in the sound. On a PC build the whole Cruise the USA was driven, the
 14 races from Golden Gate Park to Washington DC, with the ending and the credits (the car's speed and the clock were
 held by a test switch, so that every race was won). The pictures were checked by eye, not against an accurate N64
 renderer. Please report what you find.
@@ -49,7 +49,7 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 
 ## Known issues
 
-- Races run at 25 to 29 pictures a second on a Mini v4, below the game's 30.
+- In races a single picture can take longer than its thirtieth of a second (up to about 46 ms on a Mini v4).
 - Only the USA V1.2 ROM: the replaced libultra calls are a list of its addresses.
 - The two player race needs a second controller, which the Miyoo does not have.
 - No Controller Pak: the game saves to its cartridge (six games), and the pak's list stays empty.
