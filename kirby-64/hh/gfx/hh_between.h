@@ -38,6 +38,17 @@ struct hh_between_game {
      * other in the list, no further than this from the first and with their pictures close together in memory, are one figure. It turns
      * about with its first part and does not come apart. 0: there are none */
     float body;
+    /* a game that loads its camera (a modelview matrix, kept this many bytes behind the projection's) right after the projection:
+     * the matrices loaded after it were multiplied with it: as if view had said so. 0: not so */
+    uint32_t behind;
+    /* 1: the picture halfway is drawn after the frame's own, when all of it is known (a frame of several tasks): "since" of
+     * hh_between_go is then what the frame took so far, and there is only the one picture still to come */
+    int after;
+    float deep;      /* scenes of very different sizes: far is at most this share of a thing's way from the camera, and near less in
+                      * the same measure (no less than a quarter of them). 0: they are as they are */
+    uint32_t twins;  /* a model may have several lists, one for when some of it is out of the picture: lists no further apart than this
+                      * can be the same model, if it stands much the same way, near where it was going. 0: none */
+    /* (new ones at the end: some games fill this in by position) */
 };
 extern struct hh_between_game hh_between_game; /* (hh_between_due may set its limits for the scene) */
 
