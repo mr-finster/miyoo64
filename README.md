@@ -59,7 +59,7 @@ European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong R
 | Wave Race 64 | 🧪 Beta (1.0.0) | New: all eight courses, the championship, time trials and stunt mode; races at 30 fps where the N64 draws 20, at the game's own speed; static recompilation, no decompilation; known issues in its [README](wave-race-64/README.md#known-issues) |
 | Kirby 64 | 🧪 Beta (1.0.0) | New: the levels, every ability and mix, the map, the mini-games and the theatre; static recompilation, no decompilation; known issues in its [README](kirby-64/README.md#known-issues) |
 | Yoshi's Story | 🧪 Beta (1.0.0) | New: the whole story, trial mode and practice; levels at 60 fps, as on the N64; static recompilation, no decompilation; known issues in its [README](yoshis-story/README.md#known-issues) |
-| Cruis'n USA | 🧪 Beta (0.0.3) | New: the whole tour of 14 races with its ending; races at 25 to 29 fps on a Mini v4, where the game's own rate is 30; static recompilation, no decompilation; known issues in its [README](cruisn-usa/README.md#known-issues) |
+| Cruis'n USA | 🧪 Beta (0.0.3) | New: the whole tour of 14 races with its ending; races at 30 fps on a Mini v4, the game's own rate; static recompilation, no decompilation; known issues in its [README](cruisn-usa/README.md#known-issues) |
 
 Every game has 9 save-state slots plus an auto save, and picks up where you left off after a power-off, also when the Mini sleeps and then powers itself off ([Sleep and wake](docs/SLEEP-AND-WAKE.md)). Super Smash Bros. can take a save from an emulator or a flash cart ([how](super-smash-bros/README_MIYOO.md#bringing-a-save-from-an-emulator-or-a-flash-cart)).
 
