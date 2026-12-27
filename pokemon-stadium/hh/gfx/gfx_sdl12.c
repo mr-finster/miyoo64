@@ -1019,15 +1019,7 @@ static void present(void) {
             for (int y = 0; y < rh; y++) memcpy(sStage32 + y * rw, fb + y * fw, (size_t)rw * 4);
         }
         sStageW = rw; sStageH = rh;
-        {   /* The title and the intro (stage 0, areas 0 and 1: the word at 0x801ACA5A): a Servbot waits at the right edge of
-             * the frame, up to 12 pixels of it in view, where the N64's TV hid it (its overscan, about 5% a side). Those
-             * two are cut to the middle 296x222 and fill the panel; the game itself is shown whole. PKS_TVBOX=0: off */
-            static int on SAVESTATE_EXCLUDE = -1;
-            if (on < 0) { const char *e = getenv("PKS_TVBOX"); on = !(e && e[0] == '0'); }
-            const volatile uint8_t *const st = (const volatile uint8_t *)(uintptr_t)0x801ACA5Au;
-            sPresBox[0] = on && st[0] == 0 && st[1] <= 1 ? 3 : 0;
-            sPresBox[1] = 12; sPresBox[2] = 9; sPresBox[3] = 308; sPresBox[4] = 231;
-        }
+        sPresBox[0] = 0; /* the whole frame */
         sPresentDirect = 0;
 #if defined(HH_EVEN)
         even_due();
