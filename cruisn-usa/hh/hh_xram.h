@@ -8,7 +8,6 @@
 
 #define HH_RDRAM 0x80000000u
 #define HH_RDRAM_SIZE 0x00800000u
-#define K64_S2DEX2_TEXT 0x0003C3B0u /* gspS2DEX2_fifo in N64 RAM (physical); F3DEX2 is at 0x39E90 */
 
 static inline uintptr_t hh_xa(uint32_t a) { return (uintptr_t)(a < 0x20000000u ? (a | 0x80000000u) : a); }
 static inline uint32_t hh_rd32(uint32_t a) { return *(volatile uint32_t *)hh_xa(a); }

@@ -156,7 +156,7 @@ static void compose_menu(int cur, int confirm) {
     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
     const int pw = 420, ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2; /* centred (640x480 or the panel) */
     panel(sDraw, px, py, pw, ph);
-    text_centered(sDraw, py + 34, 3, "KIRBY 64", C_TEXT);
+    text_centered(sDraw, py + 34, 3, "CRUIS'N USA", C_TEXT);
     fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
     for (int i = 0; i < I_COUNT; i++) {
         const int cy = py + 100 + i * 44;
@@ -289,7 +289,7 @@ void handheld_menu_init(struct SDL_Surface *screen) {
     sBackup = SDL_CreateRGBSurface(SDL_SWSURFACE, SCREEN_W, SCREEN_H, 32, 0x00FF0000, 0x0000FF00, 0x000000FF, 0);
     sDraw = SDL_CreateRGBSurface(SDL_SWSURFACE, SCREEN_W, SCREEN_H, 32, 0x00FF0000, 0x0000FF00, 0x000000FF, 0);
     sInited = sBackup != NULL && sDraw != NULL;
-    /* the settings handheld_menu.c's settings_load makes: the 3D at 100% (or <GAME>_INTRES) with SMOOTH */
+    /* the settings handheld_menu.c's settings_load makes: the 3D at 100% (or <GAME>_INTRES) */
     { const char *b = getenv(HH_ENV("MAGBILIN")); gfx_soft_magbilin = (b && b[0] == '1'); }
     gfx_sdl12_set_display_mode(HH_DISPLAY_CONVERT);
     gfx_sdl12_set_res_dynamic(0);
@@ -300,7 +300,7 @@ void handheld_menu_init(struct SDL_Surface *screen) {
 #endif
         gfx_sdl12_set_res_pct(r && atoi(r) > 0 ? atoi(r) : HH_DEFAULT_3D_PCT);
     }
-    gfx_soft_bilinear = 1;
+    { const char *b = getenv(HH_ENV("BILINEAR")); gfx_soft_bilinear = (b && b[0] == '1'); } /* SHARP is the default (gfx_soft.c) */
 }
 
 /* MENU > CONTROLS (miyoo_remap.c): the screen draws on the menu's surfaces */
@@ -398,7 +398,7 @@ int handheld_menu_resume_prompt(void) {
         if (dirty) {
             const int oy = (sDraw->h - SCREEN_H) / 2; /* 0; the panel's size after a menu on a Mini v4 / Flip */
             SDL_FillRect(sDraw, NULL, SDL_MapRGB(sDraw->format, 0, 0, 0));
-            text_centered(sDraw, oy + 120, 4, "KIRBY 64", C_TEXT);
+            text_centered(sDraw, oy + 120, 4, "CRUIS'N USA", C_TEXT);
             for (int i = 0; i < 2; i++) text_centered(sDraw, oy + 240 + i * 60, 3, OPT[i], i == opt ? C_SEL : C_DIM);
             if (confirm) text_centered(sDraw, oy + 400, 2, "ARE YOU SURE? (A)", C_SEL);
             show(screen);

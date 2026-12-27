@@ -31,7 +31,7 @@ const char *hh_miyoo_home(void)
     static char home[512] SAVESTATE_EXCLUDE;
     if (home[0] == 0) {
         char exe[480];
-        const char *e = getenv("K64_DATA");
+        const char *e = getenv("CUSA_DATA");
         if (e != NULL && e[0] == '/') {
             snprintf(home, sizeof(home), "%s", e);
             return home;
@@ -41,7 +41,7 @@ const char *hh_miyoo_home(void)
         exe[n > 0 ? n : 0] = 0;
         slash = strrchr(exe, '/');
         if (n <= 0 || slash == NULL)
-            snprintf(home, sizeof(home), "/mnt/SDCARD/App/Kirby64/data");
+            snprintf(home, sizeof(home), "/mnt/SDCARD/App/CruisnUSA/data");
         else {
             *slash = 0;
             snprintf(home, sizeof(home), "%s/data", exe);
@@ -58,7 +58,7 @@ const char *hh_plat_save_dir(void)
 {
     static char dir[512] SAVESTATE_EXCLUDE;
     if (dir[0] == 0) {
-        const char *e = getenv("K64_SAVE_DIR");
+        const char *e = getenv("CUSA_SAVE_DIR");
         snprintf(dir, sizeof(dir), "%s", e ? e : HH_DEFAULT_SAVE_DIR);
         mkdir(dir, 0755);
     }
@@ -70,7 +70,7 @@ void hh_gfx_run_task(OSTask *task);
 
 void hh_plat_init(void)
 {
-    const char *e = getenv("K64_EXIT_AT");
+    const char *e = getenv("CUSA_EXIT_AT");
     g_exit_at = e ? (unsigned)strtoul(e, NULL, 0) : 0;
     hh_gfx_init();
 }
@@ -81,8 +81,8 @@ void hh_plat_rsp_task(OSTask *task)
         g_gfx_tasks++;
         hh_gfx_run_task(task);
     } else if (task->t.type == M_AUDTASK) {
-        /* the n_audio microcode's list (n_aspMain), run on the CPU (hh/audio/hh_aspmain.c) */
-        extern void hh_aspmain_run(const uint32_t *cmd, int count);
+        /* the classic audio microcode's list (aspMain), run on the CPU (hh/audio/hh_aspclassic.c) */
+        extern void hh_aspclassic_run(const uint32_t *cmd, int count);
         uintptr_t p = (uintptr_t)task->t.data_ptr;
         if (p != 0 && p < 0x20000000u)
             p |= 0x80000000u;
@@ -92,12 +92,12 @@ void hh_plat_rsp_task(OSTask *task)
             extern uint32_t port_time_us(void);
             const uint32_t t0 = port_time_us();
             if (p != 0)
-                hh_aspmain_run((const uint32_t *)p, (int)(task->t.data_size / 8));
+                hh_aspclassic_run((const uint32_t *)p, (int)(task->t.data_size / 8));
             PORT_PROF_ADD(PROF_AUDIO, port_time_us() - t0);
         }
 #else
         if (p != 0)
-            hh_aspmain_run((const uint32_t *)p, (int)(task->t.data_size / 8));
+            hh_aspclassic_run((const uint32_t *)p, (int)(task->t.data_size / 8));
 #endif
     }
 }
@@ -136,7 +136,7 @@ void hh_plat_vi(u32 vicount, int new_frame)
         hh_os_dump("stall");
         fflush(stderr);
     }
-    if (vicount % 60 == 0 && (getenv("K64_LOGVERBOSE") != NULL || getenv("K64_BENCH_CHILD") != NULL)) /* per-second chatter: Bench, or BK_LOGVERBOSE=1 (debug.cfg logverbose=1) */
+    if (vicount % 60 == 0 && (getenv("CUSA_LOGVERBOSE") != NULL || getenv("CUSA_BENCH_CHILD") != NULL)) /* per-second chatter: Bench, or BK_LOGVERBOSE=1 (debug.cfg logverbose=1) */
     {
         extern u64 hh_ai_samples;
         extern uint32_t hh_rsp_yields;
@@ -148,7 +148,7 @@ void hh_plat_vi(u32 vicount, int new_frame)
         extern void hh_bench_report(void);
         extern int gfx_wm_shutdown(void) __attribute__((weak)); /* gfx_sdl12.c (the device) */
         hh_bench_report();
-        if (getenv("K64_BENCH_CHILD") != NULL && gfx_wm_shutdown != NULL) {
+        if (getenv("CUSA_BENCH_CHILD") != NULL && gfx_wm_shutdown != NULL) {
             fflush(stdout);
             gfx_wm_shutdown(); /* the next bench run gets a clean screen */
         }
@@ -224,7 +224,7 @@ static void *qmenu_thread(void *arg)
         default: k = (SDLKey)*c; break;
         }
         qmenu_key(k, 1);
-        { const char *h = getenv("K64_QMENU_HOLD"); /* ms a key is held (default 50) */
+        { const char *h = getenv("CUSA_QMENU_HOLD"); /* ms a key is held (default 50) */
           usleep(h && atoi(h) > 0 ? atoi(h) * 1000 : 50000); }
         qmenu_key(k, 0);
         usleep(*c == 'd' || *c == 'u' ? 1500000 : 400000);
@@ -239,10 +239,10 @@ void hh_frame_hook(void)
 #if defined(TARGET_MIYOO)
     {
         static int sQm SAVESTATE_EXCLUDE = -1;
-        if (sQm < 0) sQm = getenv("K64_QMENU_AT") ? atoi(getenv("K64_QMENU_AT")) : 0;
+        if (sQm < 0) sQm = getenv("CUSA_QMENU_AT") ? atoi(getenv("CUSA_QMENU_AT")) : 0;
         if (sQm > 0 && hh_vicount >= (unsigned)sQm) {
             pthread_t t;
-            const char *k = getenv("K64_QMENU_KEYS");
+            const char *k = getenv("CUSA_QMENU_KEYS");
             printf("[plat] test menu keys at vi %u\n", hh_vicount);
             sQm = 0;
             pthread_create(&t, NULL, qmenu_thread, (void *)(k ? k : "qda"));
@@ -258,7 +258,7 @@ void hh_frame_hook(void)
     static char sQsList[128] SAVESTATE_EXCLUDE, sQlList[128] SAVESTATE_EXCLUDE;
     static int sQInit SAVESTATE_EXCLUDE;
     if (!sQInit) {
-        const char *e = getenv("K64_QSAVE_AT"), *l = getenv("K64_QLOAD_AT");
+        const char *e = getenv("CUSA_QSAVE_AT"), *l = getenv("CUSA_QLOAD_AT");
         sQInit = 1;
         snprintf(sQsList, sizeof(sQsList), "%s", e ? e : "");
         snprintf(sQlList, sizeof(sQlList), "%s", l ? l : "");
@@ -288,7 +288,7 @@ void hh_frame_hook(void)
          * a load or the power-off resume waits for the next frame after it, a few retraces. BK_SAVEWAIT=0: as before. */
         extern s32 hh_game_save_busy;
         static int sWait SAVESTATE_EXCLUDE = -1, sWaiting SAVESTATE_EXCLUDE;
-        if (sWait < 0) sWait = !(getenv("K64_SAVEWAIT") && getenv("K64_SAVEWAIT")[0] == '0');
+        if (sWait < 0) sWait = !(getenv("CUSA_SAVEWAIT") && getenv("CUSA_SAVEWAIT")[0] == '0');
         if (sWait && hh_game_save_busy) {
             if (!sWaiting) fprintf(stderr, "[plat] vi %u: save states wait, the game is writing its save\n", hh_vicount);
             sWaiting = 1;
@@ -301,13 +301,13 @@ void hh_frame_hook(void)
     }
     { /* tests: BK_SLOWMS=<ms> adds this much host time to every frame (a slow device, paced) */
         static int sSlow SAVESTATE_EXCLUDE = -1;
-        if (sSlow < 0) sSlow = getenv("K64_SLOWMS") ? atoi(getenv("K64_SLOWMS")) : 0;
+        if (sSlow < 0) sSlow = getenv("CUSA_SLOWMS") ? atoi(getenv("CUSA_SLOWMS")) : 0;
         if (sSlow > 0) usleep((useconds_t)sSlow * 1000u);
     }
     { /* tests: BK_QSTALL_MS=<ms> stalls after each test request, as a slow SD card's save does */
         static int sStall SAVESTATE_EXCLUDE = -1;
         static unsigned sDone SAVESTATE_EXCLUDE;
-        if (sStall < 0) sStall = getenv("K64_QSTALL_MS") ? atoi(getenv("K64_QSTALL_MS")) : 0;
+        if (sStall < 0) sStall = getenv("CUSA_QSTALL_MS") ? atoi(getenv("CUSA_QSTALL_MS")) : 0;
         if (sStall > 0 && strlen(sQsList) + strlen(sQlList) != sDone) {
             sDone = (unsigned)(strlen(sQsList) + strlen(sQlList));
             printf("[plat] test stall %d ms\n", sStall);
@@ -317,12 +317,12 @@ void hh_frame_hook(void)
 }
 
 /* sched.c (ALPHA10): run a due audio task beside a graphics task still drawing, as the N64's yield would (1), or
- * wait for the frame to finish (0, K64_AUDBESIDE=0: ALPHA9). */
+ * wait for the frame to finish (0, CUSA_AUDBESIDE=0: ALPHA9). */
 int hh_audio_beside(void)
 {
     static int on SAVESTATE_EXCLUDE = -1;
     if (on < 0) {
-        const char *e = getenv("K64_AUDBESIDE");
+        const char *e = getenv("CUSA_AUDBESIDE");
         on = !(e && e[0] == '0');
     }
     return on;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tools/build_miyoo.sh <build tree> [zip]: the Miyoo zip from the tree tools/setup.sh made.
-#   ZIP default: Kirby64-miyoo.zip here. HH_RELEASE=<name> (default the Makefile's), JOBS=<n>.
+#   ZIP default: CruisnUSA-miyoo.zip here. HH_RELEASE=<name> (default the Makefile's), JOBS=<n>.
 # Gates (all fatal) on the files that ship:
 #   V. the executable carries this commit and the release name;
 #   2. leak scan (tools/leak_scan.py): every 32-byte block of the ROM and of every raw-deflate stream in it inflated, in
@@ -12,7 +12,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TREE=$(cd "${1:?build tree}" && pwd)
-OUT=$(readlink -f "${2:-$HERE/Kirby64-miyoo.zip}")
+OUT=$(readlink -f "${2:-$HERE/CruisnUSA-miyoo.zip}")
 rm -f "$OUT"
 TC="${MIYOO_TOOLCHAIN:-/opt/miyoomini-toolchain}/usr/bin/arm-linux-gnueabihf-"
 GAME="$HERE/miyoo/game.json"
@@ -24,12 +24,12 @@ make -C "$TREE" -f "$HERE/hh/Makefile.handheld" GEN=gen PLAT=miyoo BUILD_DIR=bui
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 mkdir "$STAGE/build"
-"${TC}strip" -o "$STAGE/build/kirby64" "$TREE/build/miyoo/kirby64"
-EXE="$STAGE/build/kirby64"
+"${TC}strip" -o "$STAGE/build/cruisnusa" "$TREE/build/miyoo/cruisnusa"
+EXE="$STAGE/build/cruisnusa"
 echo "gate V: the version line"
-grep -a -q "Kirby 64 $REL" "$EXE" && grep -a -q -x -F "$VER" <(strings -n 7 "$EXE") ||
-    { echo "FAIL: the executable does not carry Kirby 64 $REL / $VER"; exit 1; }
-echo "  Kirby 64 $REL, version $VER"
+grep -a -q "Cruis'n USA $REL" "$EXE" && grep -a -q -x -F "$VER" <(strings -n 7 "$EXE") ||
+    { echo "FAIL: the executable does not carry Cruis'n USA $REL / $VER"; exit 1; }
+echo "  Cruis'n USA $REL, version $VER"
 ICON="$HERE/miyoo/icon.png"
 SHIPPED=("$EXE" "$ICON" "$HERE"/miyoo/templates/* "$GAME")
 echo "gate 2: leak scan against the ROM and its inflated streams"
@@ -63,8 +63,8 @@ python3 "$HERE/miyoo/tools/miyoo_pack.py" "$GAME" --build "$STAGE/build" -o "$OU
 python3 - "$OUT" <<'PY'
 import sys, zipfile
 names = zipfile.ZipFile(sys.argv[1]).namelist()
-app = 'App/Kirby64/'
-want = set(app + f for f in ['kirby64', 'launch.sh', 'config.json', 'icon.png', 'full_resolution'])
+app = 'App/CruisnUSA/'
+want = set(app + f for f in ['cruisnusa', 'launch.sh', 'config.json', 'icon.png', 'full_resolution'])
 have = set(n for n in names if n.startswith(app))
 bad = sorted(have ^ want)
 bad += [n for n in names if n.lower().endswith(('.md', '.txt', '.z64', '.v64', '.n64', '.bin', '.rom', '.u64'))]

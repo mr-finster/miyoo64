@@ -29,7 +29,7 @@
 extern char etext[]; /* end of .text */
 #define __executable_end_guess etext[0]
 #include "hh_xram.h"
-#include "k64_layout.h"
+#include "cusa_layout.h"
 #define HH_DRAM_BASE HH_RDRAM
 #define HH_DRAM_SIZE HH_RDRAM_SIZE
 
@@ -76,15 +76,14 @@ static void hh_map_dram(void)
 static void hh_ipl3(void)
 {
     u32 n = hh_rom_size - 0x1000u < 0x100000u ? hh_rom_size - 0x1000u : 0x100000u;
-    hh_xram_put(K64_ENTRY, hh_rom + 0x1000, n);
+    hh_xram_put(CUSA_ENTRY, hh_rom + 0x1000, n);
     hh_wr32(0x80000300u, 1);           /* osTvType: NTSC */
     hh_wr32(0x80000304u, 0);           /* osRomType */
     hh_wr32(0x80000308u, 0xB0000000u); /* osRomBase */
     hh_wr32(0x8000030Cu, 0);           /* osResetType: cold */
-    hh_wr32(0x80000310u, 6103);        /* osCicId */
+    hh_wr32(0x80000310u, 6102);        /* osCicId */
     hh_wr32(0x80000314u, 0);           /* osVersion */
     hh_wr32(0x80000318u, 0x400000u);   /* osMemSize */
-    hh_wr32(0x80000200u, 0xAC290000u); /* IPL3's second stage stays in low RAM: func_800F88A0 (ovl2) checks this word */
 }
 
 /* The cartridge in big-endian (z64) order. A z64 dump is mapped as is; v64 (byte-swapped)
@@ -129,8 +128,8 @@ static void hh_load_rom(const char *path)
     }
     close(fd);
     hh_rom_size = n;
-    if (memcmp(hh_rom + 0x20, "Kirby64", 7) != 0 || hh_rom[0x3E] != 'E') {
-        fprintf(stderr, "FATAL: %s is not Kirby 64 (USA)\n", path);
+    if (memcmp(hh_rom + 0x20, "Cruis'n USA", 11) != 0 || hh_rom[0x3E] != 'E' || hh_rom[0x3F] != 2) {
+        fprintf(stderr, "FATAL: %s is not Cruis'n USA (USA) 1.2\n", path);
         exit(1);
     }
 }
@@ -212,15 +211,15 @@ static void hh_install_crash_handler(void)
     for (i = 0; i < sizeof(sigs) / sizeof(sigs[0]); i++)
         sigaction(sigs[i], &sa, NULL);
     /* BK_WATCHDOG=<seconds>: report where the process is after that long (hangs) */
-    if (getenv("K64_WATCHDOG") != NULL) {
+    if (getenv("CUSA_WATCHDOG") != NULL) {
         sigaction(SIGALRM, &sa, NULL);
-        alarm((unsigned)atoi(getenv("K64_WATCHDOG")));
+        alarm((unsigned)atoi(getenv("CUSA_WATCHDOG")));
     }
 }
 
 int main(int argc, char **argv)
 {
-    const char *rom = getenv("K64_ROM");
+    const char *rom = getenv("CUSA_ROM");
     char path[512];
     (void)argc;
     setvbuf(stdout, NULL, _IOLBF, 0);
@@ -233,7 +232,7 @@ int main(int argc, char **argv)
     {
         extern const uint32_t port_build_stamp;
         extern const char port_build_version[], port_build_release[];
-        printf("SESSION k64 %s version %s build %08X\n", port_build_release, port_build_version, (unsigned)port_build_stamp);
+        printf("SESSION cusa %s version %s build %08X\n", port_build_release, port_build_version, (unsigned)port_build_stamp);
         fflush(stdout);
     }
     { /* kit k1.6: nice -10 before any thread or child exists, so all inherit it (an OS helper script
@@ -253,7 +252,6 @@ int main(int argc, char **argv)
     hh_install_crash_handler();
     hh_map_dram();
     hh_load_rom(rom ? rom : HH_DEFAULT_ROM);
-    { extern void hh_mixer_load_tables(const uint8_t *rom); hh_mixer_load_tables(hh_rom); }
     hh_romscreen_finish(); /* the first-start screen: "Done", then black; SDL stays up for hh_plat_init */
 #ifdef TARGET_HANDHELD
     hh_card_rebuild_done(); /* a rebuild request worked: its file is removed */
@@ -262,13 +260,13 @@ int main(int argc, char **argv)
     hh_eeprom_load(path);
     hh_plat_init();
     savestate_boot_prompt(); /* RESUME GAME / NEW GAME when an auto save is on the card (the screen is up) */
-    hh_os_init(getenv("K64_NOPACE") == NULL);
+    hh_os_init(getenv("CUSA_NOPACE") == NULL);
     hh_ipl3();
     { /* the N64's boot: the cartridge's entry point (recompiled) on a boot thread; it clears its bss, sets its own
        * stack and starts the game's threads. The OSThread for it sits in low RAM nothing else uses. */
         extern void hh_os_create_thread(OSThread *t, OSId id, u32 entry, u32 arg, u32 sp, OSPri pri);
         OSThread *bootThread = (OSThread *)(uintptr_t)0x80000100u;
-        hh_os_create_thread(bootThread, 99, K64_ENTRY, 0, 0x80000100u, 0x7F);
+        hh_os_create_thread(bootThread, 99, CUSA_ENTRY, 0, 0x80000100u, 0x7F);
         osStartThread(bootThread);
     }
     hh_os_run();
