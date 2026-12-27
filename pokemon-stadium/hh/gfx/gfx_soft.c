@@ -72,6 +72,7 @@ typedef struct { float u, v; uint8_t r, g, b, a; float x, y, z; float invw; uint
 static RTL uint32_t *sFB RTX;  /* ARGB8888 (malloc'd -- keep live over load) */
 static RTL uint16_t *sZB RTX;  /* 0..65535, larger = farther (malloc'd) */
 static RTL int sW RTX, sH RTX;
+extern int gfx_pc_frame_w(void); /* the N64 picture's width (gfx_pc.c) */
 static uint32_t *sNatFB SAVESTATE_EXCLUDE; /* native target (defined with the frame section) */
 
 
@@ -7728,7 +7729,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
         const int tw = tex ? tex->w : 0, th = tex ? tex->h : 0;
         const int mu = tex ? pow2mask(tw) : -1, mv = tex ? pow2mask(th) : -1;
         const int ws2 = tex ? tex->wrap_s : 0, wt2 = tex ? tex->wrap_t : 0; /* pinned: the row[] stores are an aliasing barrier */
-        const bool step2 = mag2 && gfx_soft_2d_step && !flipr && sW == 320 && sH == 240; /* bilerp's texel centres are at .5 */
+        const bool step2 = mag2 && gfx_soft_2d_step && !flipr && sW == gfx_pc_frame_w(); /* bilerp's texel centres are at .5 */
         const int32_t duf = tex ? to_fix16(step2 ? gfx_soft_2d_st[2] : dudx) : 0;
         const int32_t uf_row = step2 ? to_fix16(gfx_soft_2d_st[0] + 0.5f + (cx0 - x0) * gfx_soft_2d_st[2])
                                      : tex ? to_fix16(u0 + (cx0 - x0 + 0.5f) * dudx) : 0; /* every row starts here */
@@ -7949,7 +7950,7 @@ static int sWantNatW SAVESTATE_EXCLUDE, sWantNatH SAVESTATE_EXCLUDE, sWantIntW S
  * integer division, no 16.16 truncation): quadrant edges land on the same
  * pixel in both, so the results-screen scenes meet their black panels with
  * no seam (device round 5). Rebuilt whenever a size changes. */
-#define MAP_MAX 512
+#define MAP_MAX 640
 static uint16_t sN2I_x[MAP_MAX] SAVESTATE_EXCLUDE, sN2I_y[MAP_MAX] SAVESTATE_EXCLUDE; /* native px -> internal px */
 static uint16_t sI2N_x[MAP_MAX] SAVESTATE_EXCLUDE, sI2N_y[MAP_MAX] SAVESTATE_EXCLUDE; /* internal px -> native px */
 static void build_maps(void) {
@@ -7979,12 +7980,9 @@ static int sCimgNeon SAVESTATE_EXCLUDE = 1; /* <GAME>_CIMGNEON=0: the colour ima
 /* The N64's colour image as the frame's starting picture and its result (the recompiled game's RAM, RGBA16 halfwords
  * at addr ^ 2): the game draws over what the buffer held (it does not clear it), renders into buffers of its own
  * (an off-screen background) and reads frame buffers back. Native target only (320 x 240 unified). */
-void gfx_soft_cimg_load(uint32_t addr, int width) {
-    PEND_FLUSH();
-    def_resolve_all();
-    if (!sNatFB || width <= 0) return;
+static void cimg_load_rows(uint32_t addr, int width, int y0, int y1) {
     const int w = width < sNatW ? width : sNatW;
-    for (int y = 0; y < sNatH; y++) {
+    for (int y = y0; y < y1; y++) {
         uint32_t *d = sNatFB + (size_t)y * sNatW;
         const uint32_t row = addr + (uint32_t)(y * width) * 2;
         int x = 0;
@@ -8023,6 +8021,35 @@ void gfx_soft_cimg_load(uint32_t addr, int width) {
             d[x] |= (d[x] >> 5) & 0x00070707u;
         }
     }
+}
+static void cimg_store_rows(uint32_t addr, int width, int rows, int y0, int y1);
+/* A 640x480 picture is four times the work: the lower half on the second core */
+typedef struct { uint32_t addr; int width, rows, y0, y1; bool store; } CimgJob;
+static void cimg_job(void *p) {
+    const CimgJob *j = (const CimgJob *)p;
+    if (j->store) cimg_store_rows(j->addr, j->width, j->rows, j->y0, j->y1);
+    else cimg_load_rows(j->addr, j->width, j->y0, j->y1);
+}
+static void cimg_run(uint32_t addr, int width, int rows, bool store) {
+    CimgJob a = { addr, width, rows, 0, sNatH, store };
+#if defined(MIYOO)
+    if (sNatW > 320 && miyoo_worker_ready()) {
+        CimgJob b = a;
+        a.y1 = b.y0 = sNatH / 2;
+        split_stop(); /* the second core may still wait for triangles */
+        miyoo_worker_run(cimg_job, &b);
+        cimg_job(&a);
+        miyoo_worker_wait();
+        return;
+    }
+#endif
+    cimg_job(&a);
+}
+void gfx_soft_cimg_load(uint32_t addr, int width) {
+    PEND_FLUSH();
+    def_resolve_all();
+    if (!sNatFB || width <= 0) return;
+    cimg_run(addr, width, 0, false);
     sNatStale = false;
 }
 /* A colour image 322 to 640 wide, drawn at half size into the 320x240 target: every other pixel of every other row in,
@@ -8069,18 +8096,15 @@ void gfx_soft_cimg_store_half(uint32_t addr, int width, int rows) {
     }
 }
 /* rows: how many the frame drew on. Below them a pixel is written only if it is not what the memory holds: those rows may
- * not be the image's. */
-void gfx_soft_cimg_store(uint32_t addr, int width, int rows) {
-    PEND_FLUSH();
-    def_resolve_all();
-    if (!sNatFB || width <= 0) return;
-    nat_ready();
+ * not be the image's (an image narrower than a 640-wide target: left alone). */
+static void cimg_store_rows(uint32_t addr, int width, int rows, int y0, int y1) {
     const int w = width < sNatW ? width : sNatW;
-    for (int y = 0; y < sNatH; y++) {
+    for (int y = y0; y < y1; y++) {
         const uint32_t *sp = sNatFB + (size_t)y * sNatW;
         const uint32_t row = addr + (uint32_t)(y * width) * 2;
         int x = 0;
         if (y >= rows) {
+            if (sNatW > 320 && width < sNatW) break;
             if (row + (uint32_t)width * 2 > 0x80400000u && row >= 0x80000000u) break;
             for (; x < w; x++) {
                 const uint32_t c = sp[x];
@@ -8109,6 +8133,13 @@ void gfx_soft_cimg_store(uint32_t addr, int width, int rows) {
             hh_wr16(row + 2 * x, (uint16_t)(((c >> 19) & 31) << 11 | ((c >> 11) & 31) << 6 | ((c >> 3) & 31) << 1 | 1));
         }
     }
+}
+void gfx_soft_cimg_store(uint32_t addr, int width, int rows) {
+    PEND_FLUSH();
+    def_resolve_all();
+    if (!sNatFB || width <= 0) return;
+    nat_ready();
+    cimg_run(addr, width, rows, true);
 }
 #endif
 /* The 3D pass's size (the PERF line): native when unified, else the internal target. */
@@ -8239,6 +8270,40 @@ void gfx_scegu_set_phase(int is3d) { PEND_FLUSH();
  * polygons, not a texture: without the RDP's coverage AA its edges stair-stepped and strokes
  * under a pixel wide fell between pixel centres (round 17). */
 int gfx_soft_ss2x SAVESTATE_EXCLUDE;
+static void ensure_targets(void);
+#if defined(HH_XRAM)
+/* The native target at another size in the middle of a frame (gfx_pc.c cimg_target): Pokemon Stadium's menus are 640x480
+ * pictures, its battles 320x240. Each size keeps its buffers: the present thread may still show the other one. The
+ * caller loads the colour image into it next; its depth starts clear. */
+void gfx_soft_set_native(int w, int h) {
+    static struct { uint32_t *fb; uint16_t *zb; int w, h; } keep[2] SAVESTATE_EXCLUDE;
+    const bool uni = sUnified;
+    PEND_FLUSH();
+    def_resolve_all();
+    if (sNatFB == NULL || (sNatW == w && sNatH == h)) return;
+    const int pct = sNatW > 0 ? sIntW * 100 / sNatW : 100;
+    for (int i = 0; i < 2; i++)
+        if (keep[i].fb == NULL) { keep[i].fb = sNatFB; keep[i].zb = sNatZB; keep[i].w = sNatW; keep[i].h = sNatH; sNatFB = NULL; sNatZB = NULL; break; }
+    for (int i = 0; i < 2; i++)
+        if (keep[i].fb != NULL && keep[i].w == w && keep[i].h == h) {
+            sNatFB = keep[i].fb; sNatZB = keep[i].zb; sNatW = w; sNatH = h;
+            keep[i].fb = NULL; keep[i].zb = NULL;
+            break;
+        }
+    sWantNatW = w; sWantNatH = h;
+    sWantIntW = uni ? w : (w * pct / 100) & ~1;
+    sWantIntH = uni ? h : (h * pct / 100) & ~1;
+    ensure_targets();
+    build_maps();
+    sNatStale = true;
+    sNatFill = 0;
+    memset(sNatZB, 0xFF, (size_t)w * h * 2);
+    if (!sUnified) { memset(sIntFB, 0, (size_t)sIntW * sIntH * 4); memset(sIntZB, 0xFF, (size_t)sIntW * sIntH * 2); }
+    gfx_soft_depth_written = false;
+    sIntDirty = false; sNatDirty = false;
+    select_target(sPhase3D);
+}
+#endif
 static void ensure_targets(void) {
     def_resolve_all();
     extern struct GfxDimensions gfx_current_dimensions;

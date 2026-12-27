@@ -8,7 +8,7 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 ## How it plays
 
-- **Screen:** the game draws its 320x240 N64 picture and the Mini scales it to the panel, nearest-neighbour. On a Mini
+- **Screen:** battles are the N64's 320x240 picture, scaled to the panel nearest-neighbour; the menus are 640x480, as on the N64. On a Mini
   v4 or Mini Flip it fills the panel's full height.
 - **Speed:** not measured in a battle on a Miyoo yet.
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
@@ -56,6 +56,7 @@ In `App/PokemonStadium/data/debug.cfg`, one `PKS_NAME=value` per line (or in `la
 | Setting | Default | What |
 |---|---|---|
 | `PKS_FLIPFILL` | 1 | Mini v4 / Flip: `0` gives the 640x480 picture with a border |
+| `PKS_HIRES` | 2 | `1` draws the 640x480 menus at half size: quicker, the small text harder to read |
 | `PKS_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for as many as the game gives it (two is an even 30, one is 60); it goes up at most one refresh (17 ms) later |
 | `PKS_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's rate is resampled once, in the game |
 | `PKS_CPUCLOCK` | | the CPU clock in MHz, instead of the model's default; `0` leaves it alone |

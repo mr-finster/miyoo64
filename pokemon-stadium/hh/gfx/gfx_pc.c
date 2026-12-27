@@ -6214,7 +6214,7 @@ static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lr
     }
 }
 
-static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, uint8_t tile, int16_t uls, int16_t ult, int16_t dsdx, int16_t dtdy, bool flip) {
+static void gfx_dp_texture_rectangle_one(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, uint8_t tile, int16_t uls, int16_t ult, int16_t dsdx, int16_t dtdy, bool flip) {
     const int32_t rect_ulx = ulx; /* before any snapping */
 #if defined(PW64)
     { static int f = -1; if (f < 0) f = getenv(HH_ENV("RECTFLUSH")) != NULL; if (f) gfx_flush(); }
@@ -6362,6 +6362,82 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
     }
 }
 
+#if defined(HH_XRAM)
+static bool cimg_halved(int w);
+extern int hh_cimg_w;
+/* A constant of the first cycle's colour (PRIM or ENV), NULL: anything else */
+static const struct RGBA *gfx_ramp_const(uint8_t m) {
+    return m == G_CCMUX_PRIMITIVE ? &rdp.prim_color : m == G_CCMUX_ENVIRONMENT ? &rdp.env_color : NULL;
+}
+/* Letters with a colour ramp: cycle 1 is (A - B) * TEXEL1 + D between two constants, cycle 2 multiplies it by the other
+ * tile (its TEXEL1 is tile 0's texel: the RDP swaps the two in cycle 2), whose alpha is the shape. Pokemon Stadium writes
+ * the rival's line so when all three Pokemon are picked; with the ramp taken for the shape it was a row of black bars.
+ * Tile 1 is the ramp, the same along a row: the rectangle is drawn a row at a time as tile 0 times that row's colour.
+ * <GAME>_RAMPTEXT=0: off. */
+static bool gfx_ramp_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, uint8_t tile, int16_t uls, int16_t ult, int16_t dsdx, int16_t dtdy) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    const uint8_t *c1 = rdp.cc1, *c2 = rdp.cc2;
+    if (on < 0) { const char *e = getenv(HH_ENV("RAMPTEXT")); on = !(e && e[0] == '0'); }
+    if (!on || tile != 0 || (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) != G_CYC_2CYCLE || c1[2] != G_CCMUX_TEXEL1 ||
+        c2[0] != G_CCMUX_COMBINED || c2[1] < 8 || c2[2] != G_CCMUX_TEXEL1 || c2[3] != 7 ||
+        c2[4] != G_ACMUX_TEXEL1 || c2[5] != 7 || c2[7] != 7)
+        return false;
+    const struct RGBA *a = gfx_ramp_const(c1[0]), *b = gfx_ramp_const(c1[1]), *d = gfx_ramp_const(c1[3]);
+    const int s1 = gfx_lt_find(rdp.tiles[1].tmem, false), alpha = c2[6] == G_ACMUX_ENVIRONMENT ? rdp.env_color.a :
+                   c2[6] == G_ACMUX_PRIMITIVE ? rdp.prim_color.a : -1;
+    if (a == NULL || b == NULL || d == NULL || alpha < 0 || !rdp.loaded_texture[s1].valid || rdp.tiles[1].siz != G_IM_SIZ_8b ||
+        rdp.tiles[1].fmt != G_IM_FMT_I || gfx_tile1_shift(true) != 0)
+        return false;
+    const uint32_t base = (uint32_t) (uintptr_t) rdp.loaded_texture[s1].addr;
+    const uint32_t pitch = rdp.loaded_texture[s1].stride_bytes ? rdp.loaded_texture[s1].stride_bytes : rdp.tiles[1].line_size_bytes;
+    const int w = ((int) rdp.tiles[1].lrs - (int) rdp.tiles[1].uls + 4) / 4, h = ((int) rdp.tiles[1].lrt - (int) rdp.tiles[1].ult + 4) / 4;
+    if (base == 0 || pitch == 0 || w < 1 || h < 1 || (uint32_t) (h - 1) * pitch + (uint32_t) w > rdp.loaded_texture[s1].size_bytes) return false;
+    for (int y = 0; y < h; y++)
+        if (hh_rd8(base + y * pitch) != hh_rd8(base + y * pitch + w - 1)) return false; /* not a ramp down the letter */
+
+    const struct RGBA A = *a, B = *b, D = *d, prim = rdp.prim_color;
+    const uint32_t mode = rdp.combine_mode;
+    const bool pass = rdp.cc2_pass;
+    const int step = cimg_halved(hh_cimg_w) ? 8 : 4; /* a row of the target, in quarters of a pixel */
+    uint8_t s_c1[8], s_c2[8];
+    memcpy(s_c1, rdp.cc1, 8);
+    memcpy(s_c2, rdp.cc2, 8);
+    static const uint8_t mod1[8] = { G_CCMUX_TEXEL0, 15, G_CCMUX_PRIMITIVE, 7, G_ACMUX_TEXEL0, 7, G_ACMUX_PRIMITIVE, 7 };
+    memcpy(rdp.cc1, mod1, 8);
+    rdp.cc2_pass = true;
+    tri_state.valid = false;
+    gfx_dp_set_combine_mode(color_comb(G_CCMUX_TEXEL0, 15, G_CCMUX_PRIMITIVE, 7), color_comb(G_ACMUX_TEXEL0, 7, G_ACMUX_PRIMITIVE, 7), 0);
+    for (int32_t y = uly; y < lry;) {
+        int32_t y1 = (y / step + 1) * step;
+        if (y1 > lry) y1 = lry;
+        const int t = ult + dtdy * (y - uly) / 128;                                          /* S10.5 */
+        int r = (t + dtdy * (y1 - y) / 256 - rdp.tiles[1].ult * 8) >> 5;                      /* the row's middle */
+        r = r < 0 ? 0 : r >= h ? h - 1 : r;
+        const int k = hh_rd8(base + r * pitch);
+#define RAMP(f) ({ int v_ = D.f + ((int) A.f - (int) B.f) * k / 255; (uint8_t) (v_ < 0 ? 0 : v_ > 255 ? 255 : v_); })
+        gfx_dp_set_prim_color(RAMP(r), RAMP(g), RAMP(b), (uint8_t) alpha);
+#undef RAMP
+        gfx_dp_texture_rectangle_one(ulx, y, lrx, y1, tile, uls, (int16_t) t, dsdx, dtdy, false);
+        y = y1;
+    }
+    gfx_flush();
+    memcpy(rdp.cc1, s_c1, 8);
+    memcpy(rdp.cc2, s_c2, 8);
+    rdp.cc2_pass = pass;
+    rdp.prim_color = prim;
+    rdp.combine_mode = mode;
+    tri_state.valid = false;
+    return true;
+}
+#endif
+
+static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, uint8_t tile, int16_t uls, int16_t ult, int16_t dsdx, int16_t dtdy, bool flip) {
+#if defined(HH_XRAM)
+    if (!flip && gfx_ramp_rectangle(ulx, uly, lrx, lry, tile, uls, ult, dsdx, dtdy)) return;
+#endif
+    gfx_dp_texture_rectangle_one(ulx, uly, lrx, lry, tile, uls, ult, dsdx, dtdy, flip);
+}
+
 /* uObjBg_t / uObjScaleBg_t (include/ultra64/gs2dex.h), written natively by
  * z_room.c's Room_DrawBackground2D. */
 typedef struct {
@@ -6501,32 +6577,41 @@ void gfx_vi_cpu_draw(uint32_t fb) {
     gfx_wapi->swap_buffers_begin();
     gfx_wapi->swap_buffers_end();
 }
-/* A picture wider than the target (Pokemon Stadium's menus and title are 640x480, a menu's text box 538x100): drawn at
- * half size into the target, written back to and read from the game's memory doubled and halved. PKS_HIRES=0: not shown. */
+/* A picture wider than 320 (Pokemon Stadium's menus and title are 640x480, a menu's text box 538x100): the target becomes
+ * 640x480 for it, every pixel drawn (the panel's own size). PKS_HIRES=1: drawn at half size into the 320x240 target,
+ * written back to and read from the game's memory doubled and halved (quicker, the small letters hard to read);
+ * 0: not shown. */
 #if defined(HH_XRAM)
-static bool cimg_hires(int w) {
+static int cimg_mode(void) {
     static int on SAVESTATE_EXCLUDE = -1;
-    if (w <= 320 || w > 640 || (w & 1)) return false;
-    if (on < 0) { const char *e = getenv(HH_ENV("HIRES")); on = !(e && e[0] == '0'); }
+    if (on < 0) { const char *e = getenv(HH_ENV("HIRES")); on = e && e[0] ? atoi(e) : 2; }
     return on;
 }
+static bool cimg_hires(int w) { return w > 320 && w <= 640 && !(w & 1) && cimg_mode() != 0; }
+static bool cimg_halved(int w) { return cimg_hires(w) && cimg_mode() == 1; }
 extern void gfx_soft_cimg_load_half(uint32_t addr, int width), gfx_soft_cimg_store_half(uint32_t addr, int width, int rows);
+extern void gfx_soft_set_native(int w, int h);
 static void cimg_put(void) { /* the target into the colour image it stands for */
+    const int rows = hh_cimg_w == 640 && cimg_hires(640) ? 480 : (int) ((gfx_cimg_bottom + 3) >> 2);
     if (hh_cimg_addr == 0) return;
-    if (!cimg_hires(hh_cimg_w)) gfx_soft_cimg_store(hh_cimg_addr, hh_cimg_w, (int) ((gfx_cimg_bottom + 3) >> 2));
-    else gfx_soft_cimg_store_half(hh_cimg_addr, hh_cimg_w, hh_cimg_w == 640 ? 480 : (int) ((gfx_cimg_bottom + 3) >> 2));
+    if (cimg_halved(hh_cimg_w)) gfx_soft_cimg_store_half(hh_cimg_addr, hh_cimg_w, rows);
+    else gfx_soft_cimg_store(hh_cimg_addr, hh_cimg_w, rows);
 }
 static void cimg_get(uint32_t a, int w) {
-    if (!cimg_hires(w)) gfx_soft_cimg_load(a, w);
-    else gfx_soft_cimg_load_half(a, w);
+    if (cimg_halved(w)) gfx_soft_cimg_load_half(a, w);
+    else gfx_soft_cimg_load(a, w);
 }
 static void cimg_frame(int w) {
-    const int n = cimg_hires(w) ? 640 : 320;
-    if (n == gfx_n64_w) return;
+    const int n = cimg_hires(w) ? 640 : 320, t = cimg_halved(w) ? 320 : n;
+    const bool resize = gfx_current_dimensions.width != (uint32_t) t || gfx_current_dimensions.height != (uint32_t) (t * 3 / 4);
+    if (cimg_mode() == 2) gfx_soft_set_native(t, t * 3 / 4);
+    if (n == gfx_n64_w && !resize) return;
     gfx_n64_w = n;
     gfx_n64_h = n * 3 / 4;
     if (gfx_raw_vp_valid) gfx_calc_and_set_viewport(&gfx_raw_vp);
     if (gfx_raw_sc_valid) gfx_dp_set_scissor(0, gfx_raw_sc[0], gfx_raw_sc[1], gfx_raw_sc[2], gfx_raw_sc[3]);
+    memset(&rendering_state.viewport, 0, sizeof(rendering_state.viewport));
+    memset(&rendering_state.scissor, 0, sizeof(rendering_state.scissor));
     rdp.viewport_or_scissor_changed = true;
     tri_state.valid = false;
 }

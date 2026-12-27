@@ -52,7 +52,6 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 - Not tried: a cup to its end, the Gym Leader Castle, the mini-games with a player (their demos run), the Gallery, the
   game's own saves after a restart, the announcer's voice by ear.
 - Not there: the Transfer Pak (and with it the GB Tower and your own Pokemon from a cartridge) and more than one player.
-- The 640x480 menus are drawn at 320x240, so their small text is coarser than on the N64.
 - The pictures were not compared with an N64's.
 - Only the 1.0 USA ROM: the replaced libultra calls are a list of its addresses.
 

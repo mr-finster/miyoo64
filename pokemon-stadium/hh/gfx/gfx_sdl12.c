@@ -65,7 +65,7 @@ static SDL_Surface *sScreen SAVESTATE_EXCLUDE; /* live SDL video surface */
 static void present_acquire(void);
 static void present_release(void);
 static int present_thread(void *arg);
-static uint32_t sStage32[BASE_W * BASE_H] SAVESTATE_EXCLUDE; /* the frame at the render size */
+static uint32_t sStage32[SCREEN_W * SCREEN_H] SAVESTATE_EXCLUDE; /* the frame at the render size (a 640x480 menu: gfx_soft_set_native) */
 static int sStageW SAVESTATE_EXCLUDE, sStageH SAVESTATE_EXCLUDE;
 static SDL_mutex *sPresentLock SAVESTATE_EXCLUDE;
 static SDL_cond *sPresentCond SAVESTATE_EXCLUDE;
@@ -600,6 +600,19 @@ static void panel_dump(void) {
     fclose(f);
 }
 
+/* One 32-bit row onto one of the screen's as wide, opaque; rot: mirrored */
+static void row_x1_32(uint32_t *d, const uint32_t *src, int n, int rot) {
+    int x = 0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    const uint32x4_t a = vdupq_n_u32(0xFF000000u);
+    for (; x + 4 <= n; x += 4) {
+        uint32x4_t p = vorrq_u32(vld1q_u32(src + x), a);
+        if (rot) { p = vrev64q_u32(p); vst1q_u32(d + n - x - 4, vcombine_u32(vget_high_u32(p), vget_low_u32(p))); }
+        else vst1q_u32(d + x, p);
+    }
+#endif
+    for (; x < n; x++) d[rot ? n - 1 - x : x] = src[x] | 0xFF000000u;
+}
 /* One 32-bit row of the render size onto two screen rows, each pixel twice (the exact 2x of
  * 320x240 on 640x480); alpha forced opaque for MI_GFX. rot: the row mirrored (d0/d1 are the
  * turned picture's rows). */
@@ -849,9 +862,10 @@ static void blit_stage_to_screen(void) {
     const int sw = sStageW, sh = sStageH, rot = gfx_miyoo_rotate();
     const uint32_t *const stage = sPresSrc ? sPresSrc : sStage32;
     if (sw <= 0 || sh <= 0) return;
-    if (sw == BASE_W && sh == BASE_H && !sPresSrc) {
+    if (((sw == BASE_W && sh == BASE_H) || (sw == SCREEN_W && sh == SCREEN_H)) && !sPresSrc) {
+        if (sStageSurf && sStageSurf->w != sw) { SDL_FreeSurface(sStageSurf); sStageSurf = NULL; }
         if (!sStageSurf)
-            sStageSurf = SDL_CreateRGBSurfaceFrom(sStage32, BASE_W, BASE_H, 32, BASE_W * 4, 0x00FF0000, 0x0000FF00, 0x000000FF, 0);
+            sStageSurf = SDL_CreateRGBSurfaceFrom(sStage32, sw, sh, 32, sw * 4, 0x00FF0000, 0x0000FF00, 0x000000FF, 0);
         if (sStageSurf) miyoo_menu_overlay(sStageSurf); /* SAVED SLOT n, ...: on the picture, before the turn */
     }
     if (SDL_MUSTLOCK(sScreen)) SDL_LockSurface(sScreen);
@@ -871,6 +885,10 @@ static void blit_stage_to_screen(void) {
             row_x2_32((uint32_t *)(pix + oy * pitch), (uint32_t *)(pix + (oy + 1) * pitch), stage + y * sw, sw, rot);
         }
         if (sPresSrc) miyoo_menu_overlay_turned(sScreen, rot); /* the notice, on the screen (the frame is the renderer's) */
+    } else if (f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0 && sw == SCREEN_W && sh == SCREEN_H &&
+               sScreen->w == SCREEN_W && sScreen->h == SCREEN_H) { /* a menu: the panel's own size */
+        for (int y = 0; y < sh; y++) row_x1_32((uint32_t *)(pix + (rot ? SCREEN_H - 1 - y : y) * pitch), stage + y * sw, sw, rot);
+        if (sPresSrc) miyoo_menu_overlay_turned(sScreen, rot);
     } else if (f->BitsPerPixel == 32 && f->Rshift == 16 && f->Gshift == 8 && f->Bshift == 0 &&
                (sScreen->w != SCREEN_W || sScreen->h != SCREEN_H)) {
         /* A larger panel (Mini v4 / Flip, BK_FLIPFILL): the 4:3 frame at the panel's full height, centred (750x560:
@@ -998,8 +1016,8 @@ static void present(void) {
        * present thread, on the Mini's second core */
         const uint32_t t0 = port_time_us();
         const int fw = rw;
-        if (rw > BASE_W) rw = BASE_W; /* the native target is never bigger than the base */
-        if (rh > BASE_H) rh = BASE_H;
+        if (rw > SCREEN_W) rw = SCREEN_W; /* the native target is never bigger than that */
+        if (rh > SCREEN_H) rh = SCREEN_H;
         if (sPresCopy < 0) {
             const SDL_PixelFormat *f = sScreen->format;
             const char *e = getenv(HH_ENV("PRESCOPY"));
@@ -1012,7 +1030,7 @@ static void present(void) {
         while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
         const uint32_t held = port_time_us() - w0;
         hh_fence_us += held;
-        if (!sPresCopy && fw == BASE_W && rw == BASE_W && rh == BASE_H) {
+        if (!sPresCopy && fw == rw && ((rw == BASE_W && rh == BASE_H) || (rw == SCREEN_W && rh == SCREEN_H))) {
             sPresSrc = fb; /* doubled from where the renderer drew it (see sPresSrc) */
         } else {
             sPresSrc = NULL;
