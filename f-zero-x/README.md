@@ -23,11 +23,13 @@ Download `FZeroX-miyoo.zip` from https://miyoo-n64.pages.dev, and install it as 
 | X | Air brake |
 | Y | Look back |
 | L1 / R1 | Lean (double tap: side attack) |
-| L2 | C-left |
+| L2 | C-left (machine select: the Novice cups) |
 | R2 or SELECT | Change camera |
 | START | Pause |
 | START + D-pad | C buttons |
-| MENU | Game menu: save, load, exit |
+| START + L1 | Time gap to the rival or ghost on / off (N64 L) |
+| START + L1 + R1 + left + down | On the machine select: mini cars, the N64 code (L + R + C-left + C-down) |
+| MENU | Game menu: resume, save state, load state, controls, exit |
 
 In the menu, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out; the next start offers RESUME GAME or NEW GAME.
 
@@ -39,7 +41,7 @@ F-Zero X's switches are environment variables: set them in `App/FZeroX/launch.sh
 |---|---|
 | `FZX_FILL=0` | the N64's picture with its black border |
 | `FZX_THREADS=1` | one core only (the same frames) |
-| `FZX_CPUCLOCK=<MHz>` | the CPU clock while the game runs (`0` leaves it alone) |
+| `FZX_CPUCLOCK=<MHz>` | the CPU clock while the game runs (default 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus; `0` leaves it alone) |
 | `FZX_PACE=cadence` | cadence frame pacing (an even 60/30 or a 52.5/50/48/45/40 cadence) instead of showing each frame as soon as it is drawn |
 | `FZX_ROTATE=0` | the picture unturned, for an SDL that turns the panel itself |
 

@@ -1,13 +1,16 @@
 # Perfect Dark PAL for Miyoo
 
-This alpha adds European `pal-final` support to Mr-Finster's native Miyoo
-Perfect Dark port. The European ROM contains German and other European languages;
+This is the European (`pal-final`) version of the Perfect Dark port for the
+Miyoo Mini. The European ROM contains German and other European languages;
 individual language settings have not all been tested. Other Perfect Dark ROM
 versions are not automatically compatible with the PAL build.
 
-Supply your own big-endian PAL final ROM at `Roms/N64/PerfectDarkPAL.z64`
-on the SD card and extract the release ZIP at the card root. The app is installed
-separately in `App/PerfectDarkPAL/`. The required ROM hashes are:
+Put your own Perfect Dark (Europe) ROM anywhere on the SD card, down to two
+folders deep, as .z64, .v64 or .n64 under any name, and extract the release ZIP
+at the card root. A ROM at `App/PerfectDarkPAL/rom.z64` or
+`Roms/N64/PerfectDarkPAL.z64` is read where it is and must be in the .z64 byte
+order. The app is installed separately in `App/PerfectDarkPAL/`. The required
+ROM hashes, in the .z64 byte order, are:
 
 - MD5: `d9b5cd305d228424891ce38e71bc9213`
 - SHA-1: `a663d3f4eee0b198471132db92e9639a9edd1985`
@@ -47,5 +50,7 @@ ordinary saves, save/load states, all language settings, menus and scenes have n
 been fully tested. Earlier QEMU testing verified the PAL ROM and initialized PAL
 segments and rendered the Nintendo intro; QEMU ran without audio.
 
-The release ZIP is the hardware-tested M0.1 artifact. The source branch separates
-PAL and USA packaging; a build from that branch has not been retested on hardware.
+That test was made with the first PAL build (M0.1). The release's
+`PerfectDarkPAL-miyoo.zip` is newer: it is built from this folder, with the same
+renderer and game menu work as the US version, and has not had the same test on
+hardware.

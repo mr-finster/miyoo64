@@ -924,6 +924,65 @@ static inline int gfx_pw64_zonly(uint32_t l) {
     return (l & 0x03A0) == 0x03A0 && ((l >> 28) & 3) == 1 && ((l >> 20) & 3) == 1;
 }
 #endif
+#if defined(PW64)
+/* A mix of two textures by the vertices' alpha, (TEXEL0 - TEXEL1) * SHADE_ALPHA + TEXEL1: the islands' shores, where
+ * the sand goes over into the shallow water. It cannot be mixed ahead as the other two-texture combiners are
+ * (gfx_blend_tiles), so tile 0 was drawn alone: a grey rim around every island. Drawn as what it is: tile 1, and tile 0
+ * over it by the vertices' alpha; where the alpha is 255 or 0 at all three corners one of them is enough.
+ * PW64_SHADELERP=0: tile 0 alone, as before. */
+static struct {
+    bool on, linear;
+    uint32_t id0, id1;
+    uint8_t cms0, cmt0, cms1, cmt1; /* the wrap of each tile, and what tile 1's node believes (node1) */
+    struct TextureHashmapNode *node1;
+    float us, uo, vs, vo; /* tile 1's texture coordinates from S and T */
+    struct ShaderProgram *over;
+} gfx_slerp SAVESTATE_EXCLUDE;
+static float gfx_slerp_uv[MAX_BUFFERED * 3][2] SAVESTATE_EXCLUDE;
+static psp_fast_t gfx_slerp_buf[MAX_BUFFERED * 3] SAVESTATE_EXCLUDE __attribute__((aligned(32)));
+static void gfx_slerp_texture(int tile) {
+    gfx_rapi->select_texture(0, tile ? gfx_slerp.id1 : gfx_slerp.id0);
+    gfx_rapi->set_sampler_parameters(0, gfx_slerp.linear, tile ? gfx_slerp.cms1 : gfx_slerp.cms0, tile ? gfx_slerp.cmt1 : gfx_slerp.cmt0);
+}
+static void gfx_slerp_draw(void) {
+    const size_t n = buf_vbo_num_tris;
+    for (int pass = 0; pass < 3; pass++) { /* 0: tile 0 alone, 1: tile 1, 2: tile 0 over tile 1 */
+        size_t m = 0;
+        for (size_t t = 0; t < n; t++) {
+            const psp_fast_t *v = &buf_vbo[t * 3];
+            const int all = v[0].color.a & v[1].color.a & v[2].color.a, any = v[0].color.a | v[1].color.a | v[2].color.a;
+            if (pass == 0 ? all != 255 : pass == 1 ? all == 255 : all == 255 || any == 0) continue;
+            memcpy(&gfx_slerp_buf[m], v, 3 * sizeof(*v));
+            if (pass == 1) {
+                for (int i = 0; i < 3; i++) {
+                    gfx_slerp_buf[m + i].u = gfx_slerp_uv[t * 3 + i][0];
+                    gfx_slerp_buf[m + i].v = gfx_slerp_uv[t * 3 + i][1];
+                }
+            }
+            m += 3;
+        }
+        if (m == 0) continue;
+        if (pass == 1) gfx_slerp_texture(1);
+        if (pass == 2) {
+            gfx_rapi->load_shader(gfx_slerp.over);
+            gfx_rapi->set_use_alpha(true);
+            gfx_rapi->set_depth_mask(false);
+        }
+        gfx_rapi->draw_triangles((float *) gfx_slerp_buf, m * sizeof(psp_fast_t), m / 3);
+        if (pass == 1) {
+            if (gfx_slerp.node1->cms != gfx_slerp.cms1 || gfx_slerp.node1->cmt != gfx_slerp.cmt1)
+                gfx_rapi->set_sampler_parameters(0, gfx_slerp.linear, gfx_slerp.node1->cms, gfx_slerp.node1->cmt);
+            gfx_slerp_texture(0);
+        }
+        if (pass == 2) {
+            gfx_rapi->load_shader(rendering_state.shader_program);
+            gfx_rapi->set_use_alpha(rendering_state.alpha_blend);
+            gfx_rapi->set_depth_mask(rendering_state.depth_mask);
+        }
+    }
+}
+#endif
+
 static void gfx_flush(void) {
 #if defined(PW64)
     { /* the PW64 shadow passes, from the batch's render mode (gfx_sp_set_other_mode flushes on every change) */
@@ -991,6 +1050,9 @@ static void gfx_flush(void) {
 #endif
         gfx_flush_index++;
         if (gfx_vh_enabled()) gfx_vh[4] = gfx_vh_fnv(gfx_vh[4], buf_vbo, buf_vbo_len);
+#if defined(PW64)
+        if (gfx_slerp.on) gfx_slerp_draw(); else
+#endif
 #ifdef PORT_PROFILE_DL
         { uint32_t _f0 = port_time_us(); gfx_rapi->draw_triangles((float *)buf_vbo, buf_vbo_len, buf_vbo_num_tris); gfx_prof_flush += port_time_us() - _f0; }
 #else
@@ -2051,6 +2113,10 @@ static bool gfx_tile1_same_image(void) {
            !((t1->cms | t1->cmt | rdp.texture_tile.cms_raw | rdp.texture_tile.cmt_raw) & G_TX_MIRROR);
 }
 
+#if defined(PW64)
+static uint32_t gfx_tile1_w SAVESTATE_EXCLUDE, gfx_tile1_h SAVESTATE_EXCLUDE;
+static uint8_t gfx_tile1_cms SAVESTATE_EXCLUDE, gfx_tile1_cmt SAVESTATE_EXCLUDE;
+#endif
 static void import_texture_tile1(void) {
     __typeof__(rdp.texture_tile) save = rdp.texture_tile;
     rdp.texture_tile.fmt = rdp.tiles[1].fmt;
@@ -2067,6 +2133,11 @@ static void import_texture_tile1(void) {
     rdp.texture_tile.line_size_bytes = rdp.tiles[1].line_size_bytes;
     rdp.texture_tile.tmem = rdp.tiles[1].tmem;
     import_texture(1);
+#if defined(PW64)
+    gfx_tile_size(1, &gfx_tile1_w, &gfx_tile1_h); /* the size the image was imported at (gfx_slerp) */
+    gfx_tile1_cms = rdp.texture_tile.cms;
+    gfx_tile1_cmt = rdp.texture_tile.cmt;
+#endif
     rdp.texture_tile = save;
 }
 
@@ -3371,6 +3442,19 @@ int gfx_front_n64filter;
 /* gSPTexture's level (the mip levels the draw may read, minus 1): the RDP's last LOD tile (BK_MIPLOD) */
 static uint8_t gfx_tex_level;
 
+#if defined(PW64)
+/* A cut-out draw whose blender takes the pixel as it is (no 1 - A), or has nothing to blend without FORCE_BL: its alpha
+ * only decides what is written (CVG_X_ALPHA: from 32 up a whole pixel keeps some coverage). The title's copyright line is
+ * there at once on the N64, its prim alpha still counting up; it was faded in here. PW64_EDGEOPAQUE=0: blended, as before. */
+static bool gfx_edge_opaque SAVESTATE_EXCLUDE; /* the state the triangles are emitted with */
+static bool gfx_edge_opaque_now(void) {
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("PW64_EDGEOPAQUE"); on = !(e && e[0] == '0'); }
+    const uint32_t l = rdp.other_mode_l, cyc = rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE);
+    if (!on || (l & CVG_X_ALPHA) != CVG_X_ALPHA || (cyc != G_CYC_1CYCLE && cyc != G_CYC_2CYCLE)) return false;
+    return !(l & FORCE_BL) || ((l >> (cyc == G_CYC_2CYCLE ? 16 : 18)) & 3) != G_BL_1MA;
+}
+#endif
 static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     gfx_prof_rebuilds++;
     {
@@ -3565,6 +3649,39 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     {
         extern void gfx_scegu_set_cull_mode(uint32_t cull);
         gfx_scegu_set_cull_mode(rsp.geometry_mode & G_CULL_BOTH);
+    }
+#endif
+#if defined(PW64)
+    gfx_edge_opaque = gfx_edge_opaque_now();
+    {
+        static int sShadeLerp = -1;
+        if (sShadeLerp < 0) { const char *e = getenv("PW64_SHADELERP"); sShadeLerp = !(e && e[0] == '0'); }
+        struct TextureHashmapNode *n0 = rendering_state.textures[0], *n1 = rendering_state.textures[1];
+        const uint8_t *m = rdp.cc1;
+        const bool sl = sShadeLerp && uses_t1 && blend_id == 0 && !use_alpha && !use_fog && m[0] == G_CCMUX_TEXEL0 && m[1] == G_CCMUX_TEXEL1 &&
+                        m[2] == G_CCMUX_SHADE_ALPHA && m[3] == G_CCMUX_TEXEL1 && n0 != NULL && n1 != NULL && n0 != n1 &&
+                        n0->mirror == 0 && n1->mirror == 0 && gfx_tile1_importable() && gfx_tile1_w != 0 && gfx_tile1_h != 0;
+        if (sl || gfx_slerp.on) {
+            gfx_flush();
+            gfx_slerp.on = sl;
+        }
+        if (sl) {
+            const float filt1 = ((rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT) ? 0.5f : 0.0f;
+            const float iw = 1.0f / (float) gfx_tile1_w, ih = 1.0f / (float) gfx_tile1_h;
+            const uint32_t over_id = (cc_id & 0xfff) | ((uint32_t) (CC_SHADE << 9) << 12) | SHADER_OPT_ALPHA;
+            gfx_slerp.linear = filt1 != 0.0f;
+            gfx_slerp.id0 = n0->texture_id;
+            gfx_slerp.id1 = n1->texture_id;
+            gfx_slerp.node1 = n1;
+            gfx_slerp.cms0 = (uint8_t) rdp.texture_tile.cms; gfx_slerp.cmt0 = (uint8_t) rdp.texture_tile.cmt;
+            gfx_slerp.cms1 = gfx_tile1_cms; gfx_slerp.cmt1 = gfx_tile1_cmt;
+            gfx_slerp.us = iw / 32.0f * gfx_tile_shift_scale(rdp.tiles[1].shifts);
+            gfx_slerp.vs = ih / 32.0f * gfx_tile_shift_scale(rdp.tiles[1].shiftt);
+            gfx_slerp.uo = (filt1 - rdp.tiles[1].uls * 8 / 32.0f) * iw;
+            gfx_slerp.vo = (filt1 - rdp.tiles[1].ult * 8 / 32.0f) * ih;
+            gfx_slerp.over = gfx_lookup_or_create_color_combiner(over_id)->prg;
+            gfx_rapi->load_shader(prg); /* (making a new one selects it) */
+        }
     }
 #endif
     tri_state.cc_id = cc_id;
@@ -3777,6 +3894,14 @@ static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id
         out->color.g = (uint8_t) ((out->color.g * ia + rdp.fog_color.g * a) / 255);
         out->color.b = (uint8_t) ((out->color.b * ia + rdp.fog_color.b * a) / 255);
     }
+#if defined(PW64)
+    if (gfx_edge_opaque && out->k.a == 0) out->color.a = out->color.a >= 32 ? 255 : 0;
+    if (gfx_slerp.on) {
+        gfx_slerp_uv[buf_num_vert][0] = cv->u * gfx_slerp.us + gfx_slerp.uo;
+        gfx_slerp_uv[buf_num_vert][1] = cv->v * gfx_slerp.vs + gfx_slerp.vo;
+        out->color.a = cv->color.a;
+    }
+#endif
     buf_num_vert++;
     buf_vbo_len += sizeof(psp_fast_t);
 }
@@ -3982,8 +4107,8 @@ static void gfx_ge_tl_near_clip(const struct LoadedVertex *a, const struct Loade
 static uint32_t gfx_detail_census SAVESTATE_EXCLUDE; /* state rebuilds in detail mode (BK_TILECENSUS) */
 /* The detail grain (round 32; gfx_soft.c sGrain): with the TRILERP combiner in detail mode, tile 0 is
  * imported into unit 1 and the rasterizer lerps it into the base where the base is magnified.
- * Off by default (the user, 2026-09-30, after the 240 before/after: barely visible, ~3 ms on the Dam);
- * BK_DETAILGRAIN=1: on. */
+ * In Pilotwings 64 its colour is the ground's: without it the grass under the plane is a dry yellow and the snow
+ * grey. PW64_DETAILGRAIN=0: left out, as before. */
 extern void gfx_soft_set_grain(uint32_t id, float ks, float kt, float os, float ot, float minf);
 static int gfx_grain SAVESTATE_EXCLUDE = -1;
 static uint32_t gfx_grain_bound SAVESTATE_EXCLUDE;
@@ -3996,7 +4121,7 @@ static void gfx_grain_off(void) {
 }
 static void gfx_grain_bind(void) {
     const uint8_t *m = rdp.cc1;
-    if (gfx_grain < 0) { const char *e = getenv("PW64_DETAILGRAIN"); gfx_grain = (e && e[0] == '1'); }
+    if (gfx_grain < 0) { const char *e = getenv("PW64_DETAILGRAIN"); gfx_grain = !(e && e[0] == '0'); }
     /* TRILERP: (TEXEL1 - TEXEL0) * LOD_FRACTION + TEXEL0 */
     if (!gfx_grain || !(m[0] == G_CCMUX_TEXEL1 && m[1] == G_CCMUX_TEXEL0 && m[2] == G_CCMUX_LOD_FRACTION && m[3] == G_CCMUX_TEXEL0)) {
         gfx_grain_off();
@@ -4849,6 +4974,9 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
             gfx_eval_raw(&v_arr[i]->color, 0, 255, 255, &c);
             tri_buf[tri_num_vert].color.r = c.r; tri_buf[tri_num_vert].color.g = c.g; tri_buf[tri_num_vert].color.b = c.b;
         }
+#endif
+#if defined(PW64)
+        if (gfx_edge_opaque_now()) tri_buf[tri_num_vert].color.a = tri_buf[tri_num_vert].color.a >= 32 ? 255 : 0;
 #endif
         tri_num_vert++;
     }
@@ -5779,7 +5907,12 @@ static void gfx_dp_fill_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t
                  (unsigned) rdp.other_mode_h);
 #endif
     if (rdp.color_image_address == rdp.z_buf_address) {
-        // Don't clear Z buffer here since we already did it with glClear
+#if defined(PW64)
+        /* (cleared at the picture's start; the game's later clears count too) */
+        extern void gfx_soft_depth_fill(int, int, int, int, int, int);
+        gfx_flush();
+        gfx_soft_depth_fill(ulx >> 2, uly >> 2, lrx >> 2, lry >> 2, SCREEN_WIDTH, SCREEN_HEIGHT);
+#endif
         return;
     }
     uint32_t mode = (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE));
@@ -6494,6 +6627,11 @@ void gfx_overlay_state_dirty(void) {
  * Then forget cached GE state so the whole pipeline is re-sent. */
 void gfx_savestate_fixup(void) {
     extern void hh_os_state_loaded(void) __attribute__((weak));
+    extern void gfx_soft_state_loaded(void) __attribute__((weak));
+    if (gfx_soft_state_loaded != NULL) gfx_soft_state_loaded(); /* the renderer's state, from its copy in the save state */
+#if defined(PW64)
+    { extern void gfx_soft_keep_loaded(void); gfx_soft_keep_loaded(); }
+#endif
     gfx_texture_cache_reset(false);
     gfx_overlay_state_dirty();
     if (hh_os_state_loaded != NULL) hh_os_state_loaded(); /* GoldenEye: the game clock against the host's */

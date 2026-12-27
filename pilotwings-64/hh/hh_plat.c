@@ -184,8 +184,42 @@ void hh_plat_audio_out(const void *pcm, u32 len, u32 rate)
     hh_audio_push(pcm, len, rate);
 }
 
+/* An even 30 (PW64_STEADY, default on; =0: as before). The game draws as often as it can and moves by the time that passed, so
+ * a scene that takes a little over or under one retrace stayed up one refresh, then two, by turns: 34 to 45 pictures a second,
+ * felt as a judder (the owner's logs). Called where the scheduler is about to start a picture (sched.c _uvScRunGfx); 1: wait
+ * for the next retrace. When 10 of the last 32 pictures needed two retraces or more, none starts earlier than two after the one
+ * before; back to every retrace once the pictures have been ready in one for 5 seconds. Each time that proves wrong within 10
+ * seconds the next try waits twice as long, up to 40. Scenes that hold 60 are left alone, and unpaced runs (PW64_NOPACE). */
+static int sSteady SAVESTATE_EXCLUDE;
+int hh_steady_hold(void)
+{
+    extern double hh_os_real_retraces(void);
+    static int sOn SAVESTATE_EXCLUDE = -1, sRoom SAVESTATE_EXCLUDE, sWaitN SAVESTATE_EXCLUDE = 150;
+    static unsigned sLast SAVESTATE_EXCLUDE, sReady SAVESTATE_EXCLUDE, sBackVi SAVESTATE_EXCLUDE;
+    static uint32_t sTwo SAVESTATE_EXCLUDE;
+    const unsigned vi = hh_vicount;
+    if (sOn < 0) { const char *e = getenv("PW64_STEADY"); sOn = !(e && e[0] == '0') && hh_os_real_retraces() >= 0.0; }
+    if (!sOn) return 0;
+    if (vi < sLast || vi - sLast > 12) { sLast = sReady = vi; return 0; } /* the first, a load, a state */
+    if (sReady <= sLast) sReady = vi;                 /* this picture could start now */
+    if (sSteady && vi - sLast < 2) return 1;
+    if (!sSteady) {
+        sTwo = sTwo << 1 | (vi - sLast >= 2);
+        if (__builtin_popcount(sTwo) >= 10) {
+            if (sBackVi && vi - sBackVi < 600) { if ((sWaitN *= 2) > 1200) sWaitN = 1200; }
+            else if (sBackVi && vi - sBackVi > 3600) sWaitN = 150;
+            printf("STEADY 30: vi %u, 60 again after %d pictures ready in one retrace\n", vi, sWaitN);
+            sSteady = 1; sRoom = 0;
+        }
+    } else {
+        if (sReady - sLast < 2) sRoom++; else sRoom /= 2;
+        if (sRoom >= sWaitN) { printf("STEADY 60: vi %u\n", vi); sSteady = 0; sTwo = 0; sBackVi = vi ? vi : 1; }
+    }
+    sLast = vi;
+    return 0;
+}
 #if defined(TARGET_MIYOO)
-int hh_minstep(void) { return 1; }
+int hh_minstep(void) { return sSteady ? 2 : 1; } /* the PERF line */
 #endif
 
 /* hh_os_run, once a frame with the game threads parked: the kit's save/load/the power-off resume requests. */
@@ -291,6 +325,7 @@ void hh_frame_hook(void)
         } else {
             sWaiting = 0;
             hh_os_pause_begin();
+            { extern void gfx_soft_state_keep(void) __attribute__((weak)); if (gfx_soft_state_keep != NULL) gfx_soft_state_keep(); }
             savestate_check();
             hh_os_pause_end();
         }

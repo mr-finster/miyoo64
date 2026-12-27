@@ -90,7 +90,7 @@ const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_B, MB_B, 0, 0, "ROTATE BACK, CANCEL" },
     { MR_CUP, MB_X, 0, 0, "LANDING GUIDE" },
     { MR_CDOWN, MB_Y, 0, 0, "LANDING GUIDE" },
-    { MR_Z, MB_L2, 0, 0, "PASSWORD (Z+L+R+LEFT)" },
+    { MR_Z, MB_L2, 0, 0, "S-HARD, PASSWORD" },
     { MR_CRIGHT, MB_R2, 0, 0, "LANDING GUIDE" },
     { MR_L, MB_L1, 0, 0, "MARATHON: RAISE VIRUSES" },
     { MR_R, MB_R1, 0, 0, "MARATHON: RAISE VIRUSES" },

@@ -10,6 +10,9 @@
  * Correctness-first: bounding-box edge-function rasterizer, nearest sampling,
  * affine u/v (the pipeline is already post-perspective-divide, like the PSP GU).
  */
+#ifndef HH_ENV
+#define HH_ENV(name) "PW64_" name /* this game's name before a setting's */
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,12 +26,39 @@
 extern uint32_t port_time_us(void);
 static void pend_flush(void);
 static void pend_flush_at(const char *f);
+/* The picture queue (PW64_PQ, see "the picture queue" near the end; from the Wave Race 64 port). The state a triangle is
+ * drawn with is each thread's own, so the two cores can be at different batches: RTL marks it (RTX stands where
+ * SAVESTATE_EXCLUDE did: a thread's own variables are never in a state; gfx_soft_state_keep carries those that were).
+ * PEND_FLUSH: the held triangles into the queue and the queue drawn, before anything that reads or changes the picture;
+ * PEND_ONLY: a change of state alone, the queue goes on; pend_tex: a texture changes, drawn first if the queue uses it. */
+#if defined(PW64) && defined(MIYOO)
+#define HH_PQ 1
+#define RTL __thread
+#define RTX
+static void pq_drain(void);
+#define PEND_ONLY() pend_flush_at(__func__)
+#define PEND_FLUSH() do { pend_flush_at(__func__); pq_drain(); } while (0)
+#else
+#define RTL
+#define RTX SAVESTATE_EXCLUDE
+#define PEND_ONLY() pend_flush_at(__func__)
 #define PEND_FLUSH() pend_flush_at(__func__)
+#endif
 /* BK_SPLIT (gfx_soft_draw_triangles): the coalesced triangles drawn before any other call */
 extern void port_log(const char *fmt, ...);
 #define PROF_BEGIN() const u32 _pt0 = port_time_us()
 #define PROF_END(slot) PORT_PROF_ADD(slot, port_time_us() - _pt0)
 #include <math.h>
+#define GRAIN_ALONE 16 /* sGrain, of 256: under this much of the base the detail tile alone, from this much on the base alone */
+#define GRAIN_BASE 240
+#define AMIN_CUT 0x10000 /* or-ed to the blended spans' amin: the pixels that pass are written, not blended (EDGECUT) */
+#if defined(Q64) || defined(MP3) || defined(MM64)
+#define AMIN_OF(a) ((a) & (AMIN_CUT - 1))
+#define BLIM_OF(a) ((a) & AMIN_CUT ? 0 : 255) /* a pixel under this alpha is blended */
+#else
+#define AMIN_OF(a) (a)
+#define BLIM_OF(a) 255
+#endif
 
 #include <PR/gbi.h>
 #include "gfx_pc.h"
@@ -49,9 +79,9 @@ typedef struct { float u, v; uint8_t r, g, b, a; float x, y, z; float invw; uint
 /* -------------------------------------------------------------- framebuffer --- */
 /* Current target (aliases of the native or internal buffers, see the frame
  * section). All excluded from savestates: they describe live allocations. */
-static uint32_t *sFB SAVESTATE_EXCLUDE;  /* ARGB8888 (malloc'd -- keep live over load) */
-static uint16_t *sZB SAVESTATE_EXCLUDE;  /* 0..65535, larger = farther (malloc'd) */
-static int sW SAVESTATE_EXCLUDE, sH SAVESTATE_EXCLUDE;
+static RTL uint32_t *sFB RTX;  /* ARGB8888 (malloc'd -- keep live over load) */
+static RTL uint16_t *sZB RTX;  /* 0..65535, larger = farther (malloc'd) */
+static RTL int sW RTX, sH RTX;
 static uint32_t *sNatFB SAVESTATE_EXCLUDE; /* native target (defined with the frame section) */
 
 
@@ -66,6 +96,9 @@ typedef struct {
     int wrap_s, wrap_t;
     bool valid;
     bool is16;          /* device round 10: 5551 stored 16-bit, not expanded */
+#if defined(Q64)
+    bool q16;           /* Q64: a 5551 texture over TEX32_SMALL expanded at upload, its levels kept 5551 (mip_down) */
+#endif
     uint8_t nlev;       /* mip levels built at upload (GoldenEye): lev[0] = px, each half the last */
     uint16_t mw, mh;    /* lev[0]'s size: w x h, or the 2^n part of a 2^n + 1 LOD texture */
     const void *lev[7];
@@ -117,13 +150,22 @@ static void unpack_lut_init(void) {
  * arena bytes. 1 = every 16-bit texture, 2 = only small ones (<= TEX32_SMALL
  * texels: the room and actor textures most pixels sample; backdrops stay
  * 16-bit). OOT_TEX32=0/1/2 (or debug.cfg tex32=) overrides PORT_TEX32. */
+#if defined(Q64) && !defined(PORT_TEX32)
+/* Quest 64 (TEST7): every 5551 texture expanded at upload. The tree town's big ground and wall textures (over
+ * TEX32_SMALL) stayed 16-bit and took the 16-bit loops (LEAN_BIL16: four texels a pixel, each two table lookups, ~65
+ * instructions a pixel against the 32-bit TBQ loop's ~44; their blended and K spans fell to the span functions).
+ * Those keep their mip levels in 5551 (SoftTex.q16, mip_down_q: each level's texel packed to 5551 and unpacked again,
+ * the value the 16-bit level held and texel_at returned): the same texels at every level, so the same pixels.
+ * Q64_TEX32=2: the old split. */
+#define PORT_TEX32 1
+#endif
 #ifndef PORT_TEX32
 #define PORT_TEX32 2
 #endif
 #define TEX32_SMALL 4096
 int gfx_soft_tex32_mode(void) {
     static int mode SAVESTATE_EXCLUDE = -1;
-    if (mode < 0) { const char *e = getenv("PW64_TEX32"); mode = (e && e[0] >= '0' && e[0] <= '2') ? e[0] - '0' : PORT_TEX32; }
+    if (mode < 0) { const char *e = getenv(HH_ENV("TEX32")); mode = (e && e[0] >= '0' && e[0] <= '2') ? e[0] - '0' : PORT_TEX32; }
     return mode;
 }
 static bool tex32_expand(size_t texels) {
@@ -143,21 +185,21 @@ static inline uint32_t texel_at(const void *px, bool is16, int idx) {
  * hit it around the 4-minute mark; it looked like save states "slowly
  * corrupting textures" because those were the long sessions. */
 static uint32_t sNextTexId SAVESTATE_EXCLUDE = 1; /* 0 = none */
-static uint32_t sBoundTex[2] SAVESTATE_EXCLUDE;   /* per tile */
+static RTL uint32_t sBoundTex[2] RTX;   /* per tile */
 static int sTexUploadTile SAVESTATE_EXCLUDE;      /* tile targeted by the next upload (select_texture) */
 
 static inline uint32_t argb(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
     return ((uint32_t)a << 24) | ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
 }
 
-static uint32_t gfx_soft_new_texture(void) { PEND_FLUSH();
+static uint32_t gfx_soft_new_texture(void) { PEND_ONLY();
     if (sNextTexId >= MAX_TEXTURES) return 0;
     return sNextTexId++;
 }
 
 static void gfx_soft_select_texture(int tile, uint32_t texture_id) {
     if (tile < 0 || tile > 1) return;
-    if (sBoundTex[tile] != texture_id) PEND_FLUSH(); /* (the same binding: the held draws read it too) */
+    if (sBoundTex[tile] != texture_id) PEND_ONLY(); /* (the same binding: the held draws read it too) */
     sBoundTex[tile] = texture_id;
     sTexUploadTile = tile;
 }
@@ -188,6 +230,24 @@ static int sTrilin SAVESTATE_EXCLUDE;
  * between (as the texture). Not the RDP's rule: the shading stays put on the surface. Depth-tested
  * scenery only: the no-depth sky keeps the RDP's screen gradient (its clouds changed brightness). */
 static int sPShade SAVESTATE_EXCLUDE = -1;
+/* Quest 64, Mario Party 3 and Mega Man 64 keep the RDP's rule: with the fog in the shade's alpha, a large ground
+ * triangle's fog is the game's look (Quest 64's sea is fogged to one blue on the N64; perspective-correct it stayed
+ * dark to the horizon). */
+#if defined(Q64) || defined(MP3) || defined(MM64)
+#define PSHADE_DEFAULT 0
+#else
+#define PSHADE_DEFAULT 1
+#endif
+#if defined(Q64) || defined(MP3) || defined(MM64)
+/* A draw without G_TL_LOD reads its one texture at every distance on the N64. The port's own smaller levels blur
+ * small faces and mix unrelated parts of a texture sheet (Mario Party 3: stripes down Peach's skirt, eyes gone).
+ * <GAME>_OWNMIP=1: the own levels, as before. */
+static inline bool ownmip_on(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("OWNMIP")); on = e && e[0] == '1'; }
+    return on;
+}
+#endif
 static float sMipScale SAVESTATE_EXCLUDE = 1.0f; /* rho^2 scale: BK_MIPBIAS b multiplies it by 4^b */
 static float sMipLin SAVESTATE_EXCLUDE = 1.0f;   /* the same as a rho scale, 2^b (BK_MIPLOD's level choice) */
 /* The RDP's TRILERP, (TEXEL1 - TEXEL0) * LOD_FRACTION + TEXEL0, with the combiner's rounding (angrylion
@@ -204,7 +264,14 @@ static inline uint16_t pack5551(uint32_t c) {
     return (uint16_t)(((c >> 19) & 0x1f) | (((c >> 11) & 0x1f) << 5) | (((c >> 3) & 0x1f) << 10) | ((c >> 31) << 15));
 }
 /* One mip level: w x h (both even) box-filtered into w/2 x h/2 (build_mips). */
+#if defined(Q64)
+static void mip_down_q(const void *src, int w, int h, bool is16, bool q16, void *dst);
+static void mip_down(const void *src, int w, int h, bool is16, void *dst) { mip_down_q(src, w, h, is16, false, dst); }
+/* q16: a 32-bit level holding what the 16-bit one would (pack5551, then unpack5551 as texel_at reads it) */
+static void mip_down_q(const void *src, int w, int h, bool is16, bool q16, void *dst) {
+#else
 static void mip_down(const void *src, int w, int h, bool is16, void *dst) {
+#endif
     const int nw = w / 2, nh = h / 2;
     for (int y = 0; y < nh; y++) {
         for (int x = 0; x < nw; x++) {
@@ -221,16 +288,59 @@ static void mip_down(const void *src, int w, int h, bool is16, void *dst) {
             else    { r = (ur + 2) / 4; g = (ug + 2) / 4; b = (ub + 2) / 4; }
             const uint32_t c = argb((uint8_t)r, (uint8_t)g, (uint8_t)b, (uint8_t)((sa + 2) / 4));
             if (is16) ((uint16_t *)dst)[y * nw + x] = pack5551(c);
+#if defined(Q64)
+            else if (q16) ((uint32_t *)dst)[y * nw + x] = unpack5551(pack5551(c));
+#endif
             else      ((uint32_t *)dst)[y * nw + x] = c;
         }
     }
 }
+#if defined(PW64)
+/* The outermost line of a clamped texture is what is drawn everywhere past its edge: a smaller level that has the lines
+ * further in mixed into it draws those there too. The cloud band over the horizon ends in an empty line, and stood
+ * white columns of its clouds in the sky above it. So a level's outer lines are made of the outer lines alone.
+ * PW64_MIPEDGE=0: mixed, as before. */
+static uint32_t mip_mix2(uint32_t p, uint32_t q) {
+    const uint32_t a = p >> 24, b = q >> 24, sa = a + b;
+    uint32_t c = ((sa + 1) / 2) << 24;
+    for (int sh = 0; sh < 24; sh += 8) {
+        const uint32_t x = (p >> sh) & 0xff, y = (q >> sh) & 0xff;
+        c |= (sa ? (x * a + y * b + sa / 2) / sa : (x + y + 1) / 2) << sh;
+    }
+    return c;
+}
+static void mip_edges(SoftTex *t) {
+    static int on = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("MIPEDGE")); on = !(e && e[0] == '0'); }
+    if (!on || (t->wrap_s != WRAP_CLAMP && t->wrap_t != WRAP_CLAMP)) return;
+    int w = t->mw, h = t->mh;
+    for (int l = 1; l < t->nlev; l++) {
+        const void *src = t->lev[l - 1];
+        void *dst = (void *)t->lev[l];
+        const int nw = w / 2, nh = h / 2;
+        for (int dir = 0; dir < 2; dir++) { /* 0: the rows, 1: the columns */
+            const int n = dir ? nh : nw, last = dir ? nw - 1 : nh - 1;
+            if ((dir ? t->wrap_s : t->wrap_t) != WRAP_CLAMP || last < 1) continue;
+            for (int end = 0; end < 2; end++) {
+                const int from = end ? (dir ? w - 1 : h - 1) : 0, to = end ? last : 0;
+                for (int i = 0; i < n; i++) {
+                    const int a = dir ? 2 * i * w + from : from * w + 2 * i;
+                    const uint32_t c = mip_mix2(texel_at(src, t->is16, a), texel_at(src, t->is16, a + (dir ? w : 1)));
+                    const int d = dir ? i * nw + to : to * nw + i;
+                    if (t->is16) ((uint16_t *)dst)[d] = pack5551(c); else ((uint32_t *)dst)[d] = c;
+                }
+            }
+        }
+        w = nw; h = nh;
+    }
+}
+#endif
 static void build_mips(SoftTex *t) {
     if (gfx_soft_mips < 0) {
-        const char *e = getenv("PW64_MIPS");
+        const char *e = getenv(HH_ENV("MIPS"));
         gfx_soft_mips = !(e && e[0] == '0');
-        { const char *t = getenv("PW64_TRILIN"); sTrilin = !(t && t[0] == '0'); }
-        e = getenv("PW64_MIPBIAS");
+        { const char *t = getenv(HH_ENV("TRILIN")); sTrilin = !(t && t[0] == '0'); }
+        e = getenv(HH_ENV("MIPBIAS"));
         /* in quarter levels (round 22, the user: "could be faster" -- a positive bias takes the smaller
          * levels sooner in the distance, cheaper and blurrier; off by default): 4^b from whole steps and
          * the exact square roots (the handheld's powf/exp2f are off, and would differ from the desktop's) */
@@ -272,10 +382,17 @@ static void build_mips(SoftTex *t) {
         if (sArenaUsed + bytes > TEXARENA_SZ) break;
         void *dst = &sTexArena[sArenaUsed];
         sArenaUsed += bytes;
+#if defined(Q64)
+        mip_down_q(src, w, h, t->is16, t->q16, dst);
+#else
         mip_down(src, w, h, t->is16, dst);
+#endif
         t->lev[t->nlev++] = dst;
         src = dst; w = nw; h = nh;
     }
+#if defined(PW64)
+    mip_edges(t);
+#endif
 }
 /* build_mips again into the levels a texture already has (the same size): a water pre-blend
  * rewritten in place every frame (gfx_soft_blend_textures) keeps its arena space. */
@@ -289,12 +406,25 @@ static void rebuild_mips(SoftTex *t) {
         src = t->lev[0]; w = t->mw; h = t->mh;
     }
     for (int l = 1; l < t->nlev; l++) {
+#if defined(Q64)
+        mip_down_q(src, w, h, t->is16, t->q16, (void *)t->lev[l]);
+#else
         mip_down(src, w, h, t->is16, (void *)t->lev[l]);
+#endif
         src = t->lev[l]; w /= 2; h /= 2;
     }
+#if defined(PW64)
+    mip_edges(t);
+#endif
 }
 
-static void gfx_soft_upload_texture(const uint8_t *buf, int width, int height, unsigned int type) { PEND_FLUSH();
+#if defined(HH_PQ)
+static uint32_t sTexUse[MAX_TEXTURES] SAVESTATE_EXCLUDE, sPqEpoch SAVESTATE_EXCLUDE = 1; /* the queue a texture was last drawn from */
+static inline void pend_tex(uint32_t id) { PEND_ONLY(); if (id < MAX_TEXTURES && sTexUse[id] == sPqEpoch) pq_drain(); }
+#else
+static inline void pend_tex(uint32_t id) { (void)id; PEND_FLUSH(); }
+#endif
+static void gfx_soft_upload_texture(const uint8_t *buf, int width, int height, unsigned int type) { pend_tex(sBoundTex[sTexUploadTile]);
     PROF_BEGIN();
     uint32_t id = sBoundTex[sTexUploadTile];
     if (id == 0 || id >= MAX_TEXTURES || width <= 0 || height <= 0) return;
@@ -325,11 +455,14 @@ static void gfx_soft_upload_texture(const uint8_t *buf, int width, int height, u
     }
     sTex[id].px = dst; sTex[id].is16 = is16; sTex[id].w = width; sTex[id].h = height; sTex[id].valid = true;
     sTex[id].nlev = 1; sTex[id].lev[0] = dst;
+#if defined(Q64)
+    sTex[id].q16 = src16 && !is16 && n > TEX32_SMALL;
+#endif
     build_mips(&sTex[id]);
     sTexGen[id]++; /* box row cache key */
     { /* MK64_TEXDUMP=<dir>: every upload as RGB PPM + alpha PGM (debug). */
         static const char *sTd; static int sTdInit;
-        if (!sTdInit) { sTdInit = 1; sTd = getenv("PW64_TEXDUMP"); }
+        if (!sTdInit) { sTdInit = 1; sTd = getenv(HH_ENV("TEXDUMP")); }
         if (sTd) {
             static int sTdN; char path[512];
             snprintf(path, sizeof(path), "%s/tex_%04d_id%u_%dx%d.ppm", sTd, sTdN, id, width, height);
@@ -349,12 +482,16 @@ static void gfx_soft_set_sampler_parameters(int tile, bool linear, uint32_t cms,
     if (tile < 0 || tile > 1) return;
     uint32_t id = sBoundTex[tile];
     if (id && id < MAX_TEXTURES) {
-        if (sTex[id].wrap_s != ((cms & G_TX_CLAMP) ? WRAP_CLAMP : WRAP_REPEAT) ||
-            sTex[id].wrap_t != ((cmt & G_TX_CLAMP) ? WRAP_CLAMP : WRAP_REPEAT)) PEND_FLUSH(); /* (unchanged: no draw) */
         /* Same mapping as gfx_scegu's gfx_cm_to_opengl: CLAMP -> clamp, everything
          * else (incl. G_TX_MIRROR — the mirror copy is baked in doubled) -> repeat. */
-        sTex[id].wrap_s = (cms & G_TX_CLAMP) ? WRAP_CLAMP : WRAP_REPEAT;
-        sTex[id].wrap_t = (cmt & G_TX_CLAMP) ? WRAP_CLAMP : WRAP_REPEAT;
+        const uint8_t ws = (cms & G_TX_CLAMP) ? WRAP_CLAMP : WRAP_REPEAT, wt = (cmt & G_TX_CLAMP) ? WRAP_CLAMP : WRAP_REPEAT;
+        if (sTex[id].wrap_s == ws && sTex[id].wrap_t == wt) return; /* (unchanged: no draw) */
+        PEND_ONLY(); /* the queue's batches have their own (PqCmd.tex) */
+        sTex[id].wrap_s = ws;
+        sTex[id].wrap_t = wt;
+#if defined(PW64)
+        if (sTex[id].nlev > 1 && (ws == WRAP_CLAMP || wt == WRAP_CLAMP)) { pend_tex(id); mip_edges(&sTex[id]); }
+#endif
     }
 }
 
@@ -489,7 +626,7 @@ static void box_cache_compact(uint32_t now, uint32_t age) {
 static const uint32_t *box_row_cached(uint32_t *tmp, int n, uint32_t texid, const void *px, bool t16, int rowbase,
                                       int32_t uf, int32_t duf, int tw, int ws, int mu, bool premul) {
     if (sBoxState == 0) {
-        const char *e = getenv("PW64_BOXCACHE");
+        const char *e = getenv(HH_ENV("BOXCACHE"));
         sBoxState = -1;
         if (!(e && e[0] == '0')) {
             sBoxPx = malloc(BOXC_PX * sizeof(*sBoxPx)); sBoxEnt = malloc(BOXC_ENTS * sizeof(*sBoxEnt));
@@ -585,7 +722,7 @@ static inline int32_t sat_i32(float f) {
     memcpy(&r, &t, sizeof r);
     return r;
 #endif
-    if (sSatI32 < 0) { const char *e = getenv("PW64_SATI32"); sSatI32 = !(e && e[0] == '0'); }
+    if (sSatI32 < 0) { const char *e = getenv(HH_ENV("SATI32")); sSatI32 = !(e && e[0] == '0'); }
     if (!sSatI32) return (int32_t)f;
     return f != f ? 0 : f >= 2147483648.0f ? INT32_MAX : f <= -2147483648.0f ? INT32_MIN : (int32_t)f;
 }
@@ -607,11 +744,11 @@ static inline int32_t sat_i32(float f) {
 static int sNearW SAVESTATE_EXCLUDE = -1;
 /* BK_PSHADE as gfx_pc's fog split needs it (the colour its cut corners take; raster_tri's pshade rule). */
 int gfx_soft_pshade_on(void) {
-    if (sPShade < 0) { const char *e = getenv("PW64_PSHADE"); sPShade = !(e && e[0] == '0'); }
+    if (sPShade < 0) { const char *e = getenv(HH_ENV("PSHADE")); sPShade = e ? e[0] != '0' : PSHADE_DEFAULT; }
     return sPShade;
 }
 int gfx_soft_nearw_on(void) {
-    if (sNearW < 0) { const char *e = getenv("PW64_NEARW"); sNearW = !(e && e[0] == '0'); }
+    if (sNearW < 0) { const char *e = getenv(HH_ENV("NEARW")); sNearW = !(e && e[0] == '0'); }
     return sNearW;
 }
 #define ZQ_SCALE (65535.0f * 256.0f)
@@ -663,7 +800,7 @@ static inline int32_t to_fix16(float f) {
 static int sSpanWrap SAVESTATE_EXCLUDE = -1;
 static inline float wrap_far(float x, int period, int mode) {
     if (x <= 16000.0f && x >= -16000.0f) return x;
-    if (sSpanWrap < 0) { const char *e = getenv("PW64_SPANWRAP"); sSpanWrap = !(e && e[0] == '0'); }
+    if (sSpanWrap < 0) { const char *e = getenv(HH_ENV("SPANWRAP")); sSpanWrap = !(e && e[0] == '0'); }
     if (!sSpanWrap || mode != WRAP_REPEAT || period <= 0) return x;
     return x - (float)period * floorf(x / (float)period);
 }
@@ -721,6 +858,32 @@ bilerp(const void *px, bool i16, int w, int h, int ws, int wt, int32_t uf, int32
     const uint32_t ue = lerp2(c & 0x00FF00FFu, d & 0x00FF00FFu, fu), uo = lerp2((c >> 8) & 0x00FF00FFu, (d >> 8) & 0x00FF00FFu, fu);
     return lerp2(te, ue, fv) | (lerp2(to, uo, fv) << 8);
 }
+#if defined(Q64) || defined(MP3)
+/* bilerp's alpha alone: (bilerp(...) >> 24). The same taps; lerp2's upper odd lane is A, and each lane is
+ * (x (256 - f) + y f) >> 8 on its own (no carry between lanes), so this is that lane's arithmetic. */
+static inline __attribute__((always_inline)) int
+bilerp_a(const void *px, bool i16, int w, int h, int ws, int wt, int32_t uf, int32_t vf, int mu, int mv) {
+    const int32_t su = uf - 0x8000, sv = vf - 0x8000;
+    const int fu = (su >> 8) & 0xff, fv = (sv >> 8) & 0xff;
+    uint32_t a, b, c, d;
+    if (ws == WRAP_REPEAT && wt == WRAP_REPEAT && (mu | mv) >= 0 && !i16) {
+        const uint32_t *p = (const uint32_t *)px;
+        const int u0 = su >> 16, v0 = sv >> 16;
+        const int iu0 = u0 & mu, iu1 = (u0 + 1) & mu;
+        const int b0 = (v0 & mv) * w, b1 = ((v0 + 1) & mv) * w;
+        a = p[b0 + iu0]; b = p[b0 + iu1]; c = p[b1 + iu0]; d = p[b1 + iu1];
+    } else {
+        const int iu0 = wrapf(su >> 16, w, ws, mu), iu1 = wrapf((su >> 16) + 1, w, ws, mu);
+        const int iv0 = wrapf(sv >> 16, h, wt, mv), iv1 = wrapf((sv >> 16) + 1, h, wt, mv);
+        const int b0 = iv0 * w, b1 = iv1 * w;
+        a = texel_at(px, i16, b0 + iu0); b = texel_at(px, i16, b0 + iu1);
+        c = texel_at(px, i16, b1 + iu0); d = texel_at(px, i16, b1 + iu1);
+    }
+    const int t = (int)(((a >> 24) * (uint32_t)(256 - fu) + (b >> 24) * (uint32_t)fu) >> 8);
+    const int u = (int)(((c >> 24) * (uint32_t)(256 - fu) + (d >> 24) * (uint32_t)fu) >> 8);
+    return (t * (256 - fv) + u * fv) >> 8;
+}
+#endif
 /* BK_MIPLOD's texel between two levels: level L and L+1 each filtered as level 0 is (bilerp; the RDP filters
  * every tile it reads), then the RDP's TRILERP by the LOD fraction. uf, vf are level L's pixel centre (16.16);
  * level L+1's is half of it. Level L+1 is (w / 2) x (h / 2), its masks halved with it. */
@@ -741,7 +904,7 @@ struct ShaderProgram { uint32_t shader_id; struct CCFeatures cc; bool rgb_tex, r
 #define MAX_SHADERS 64
 static struct ShaderProgram sShaders[MAX_SHADERS];
 static int sNumShaders;
-static struct ShaderProgram *sCurShader SAVESTATE_EXCLUDE;
+static RTL struct ShaderProgram *sCurShader RTX;
 
 static bool gfx_soft_z_is_from_0_to_1(void) { return true; }
 /* With draws held (BK_SPLIT): an unload is applied at the next flush, and a load of the same program after it is no
@@ -755,10 +918,11 @@ static void gfx_soft_unload_shader(struct ShaderProgram *old) {
 }
 static void gfx_soft_load_shader(struct ShaderProgram *p) {
     if (sUnloadPend) { sUnloadPend = false; if (p == sCurShader) return; }
-    if (p != sCurShader) PEND_FLUSH();
+    if (p != sCurShader) PEND_ONLY();
     sCurShader = p;
 }
-static struct ShaderProgram *gfx_soft_create_and_load_new_shader(uint32_t shader_id) { PEND_FLUSH();
+static struct ShaderProgram *gfx_soft_create_and_load_new_shader(uint32_t shader_id) { PEND_ONLY();
+    if (sNumShaders >= MAX_SHADERS) PEND_FLUSH(); /* the last one is rewritten */
     struct ShaderProgram *p = &sShaders[sNumShaders < MAX_SHADERS ? sNumShaders++ : MAX_SHADERS - 1];
     p->shader_id = shader_id;
     gfx_cc_get_features(shader_id, &p->cc);
@@ -789,20 +953,20 @@ static void gfx_soft_shader_get_info(struct ShaderProgram *p, uint8_t *num_input
  * gfx_pc sends only changes, so a backend that started on kept testing and writing depth until
  * the first depth-on draw. The intro never draws with depth: the gun barrel's backdrop wrote
  * z 0.57 and Bond (z 0.995, no Z_CMP) failed against it -- missing from the barrel (round 17). */
-static bool sDepthTest = false, sDepthMask = false, sZDecal, sUseAlpha;
-static int sVpX, sVpY, sVpW, sVpH;
-static int sScX0, sScY0, sScX1, sScY1;
-static bool sTexAdd;       /* GE ADD: texel + shade */
-static bool sTexLerp;      /* out = K + (vertex - K) * texel: OoT's (A - K) * TEXEL0 + K tints */
-static int sLerpR, sLerpG, sLerpB;
-static bool sForceIn;      /* 2-cycle: the vertex colour carries cycle 2, always modulate */
-static bool sUiMode;       /* HUD/menu triangles (game UI tags): never bilinear; area-filtered when squeezed */
+static RTL bool sDepthTest = false, sDepthMask = false, sZDecal, sUseAlpha;
+static RTL int sVpX, sVpY, sVpW, sVpH;
+static RTL int sScX0, sScY0, sScX1, sScY1;
+static RTL bool sTexAdd;       /* GE ADD: texel + shade */
+static RTL bool sTexLerp;      /* out = K + (vertex - K) * texel: OoT's (A - K) * TEXEL0 + K tints */
+static RTL int sLerpR, sLerpG, sLerpB;
+static RTL bool sForceIn;      /* 2-cycle: the vertex colour carries cycle 2, always modulate */
+static RTL bool sUiMode;       /* HUD/menu triangles (game UI tags): never bilinear; area-filtered when squeezed */
 /* The N64's own filter (gfx_scegu_set_n64_filter): bilinear however far the texture is minified,
  * and mipmaps only where the game turns the RDP's LOD on (sTexLod) -- for screens of 2D-like
  * images on 3D models (GoldenEye's legal page and folder screens), where the world's mipmaps
  * thicken thin strokes and the magnified-only bilinear breaks them into dots. */
-static bool sN64Filter, sTexLod;
-static int sMaxLevel; /* gSPTexture's level (mip levels - 1) of a G_TL_LOD draw, 0 otherwise (gfx_scegu_set_lod_level) */
+static RTL bool sN64Filter, sTexLod;
+static RTL int sMaxLevel; /* gSPTexture's level (mip levels - 1) of a G_TL_LOD draw, 0 otherwise (gfx_scegu_set_lod_level) */
 
 /* BK_MIPLOD (2026-10-03, the reference sweep's Runway shutter and Depot containers): which mip level a span reads.
  * The old pick (0) took log2 of the longer texel-step vector a 16-pixel span and read the NEAREST texel of each level
@@ -826,7 +990,7 @@ static int sMipLod SAVESTATE_EXCLUDE = -1;
 static int sMipFar SAVESTATE_EXCLUDE = 99;
 static inline void mip_lod_init(void) {
     if (sMipLod < 0) {
-        const char *e = getenv("PW64_MIPLOD"), *f = getenv("PW64_MIPFAR");
+        const char *e = getenv(HH_ENV("MIPLOD")), *f = getenv(HH_ENV("MIPFAR"));
         sMipLod = e && e[0] >= '0' && e[0] <= '3' ? e[0] - '0' : 2;
         sMipFar = f && f[0] >= '1' && f[0] <= '9' ? f[0] - '0' : 99;
     }
@@ -959,15 +1123,15 @@ static inline __attribute__((always_inline)) void n64_lod_tiles_lean(int32_t lod
     else { *t1 = ltil; *t2 = ltil + 1; *lf = (uint32_t)((lod << 3) >> ltil) & 0xffu; }
 }
 
-static void gfx_soft_set_depth_test(bool d) { if (d != sDepthTest) PEND_FLUSH(); sDepthTest = d; }
-static void gfx_soft_set_depth_mask(bool m) { if (m != sDepthMask) PEND_FLUSH(); sDepthMask = m; }
-static void gfx_soft_set_zmode_decal(bool d) { PEND_FLUSH(); sZDecal = d; }
+static void gfx_soft_set_depth_test(bool d) { if (d != sDepthTest) PEND_ONLY(); sDepthTest = d; }
+static void gfx_soft_set_depth_mask(bool m) { if (m != sDepthMask) PEND_ONLY(); sDepthMask = m; }
+static void gfx_soft_set_zmode_decal(bool d) { PEND_ONLY(); sZDecal = d; }
 /* The decal depth window (16-bit depth units). 4 suits most ports; Pilotwings 64's runway markings are separate meshes
  * over far-away runways, where depth steps are coarse: PW64 widens it (PW64_DECALBIAS=<n>). */
 static int gfx_soft_decal_bias(void) {
     static int b = -1;
     if (b < 0) {
-        const char *e = getenv("PW64_DECALBIAS");
+        const char *e = getenv(HH_ENV("DECALBIAS"));
 #if defined(PW64)
         b = e ? atoi(e) : 48;
 #else
@@ -976,19 +1140,60 @@ static int gfx_soft_decal_bias(void) {
     }
     return b;
 }
-static void gfx_soft_set_use_alpha(bool a) { PEND_FLUSH(); sUseAlpha = a; }
-static bool sOwnTri SAVESTATE_EXCLUDE; /* gfx_soft_set_own_edges (BK_FILLRULE, see own_edge) */
+static void gfx_soft_set_use_alpha(bool a) { PEND_ONLY(); sUseAlpha = a; }
+#if defined(Q64) || defined(MP3) || defined(MM64)
+/* The RDP's own window: a ZMODE_DEC pixel passes within dz of the stored depth, dz the triangle's |dz/dx| + |dz/dy|
+ * rounded up to the next power of two (in 15-bit depth units, two of these). The fixed 4 is too narrow for a flat
+ * shadow seen near and low, laid over a floor mesh that is not quite level under it: Quest 64's Solvaring had no
+ * shadow in his close-ups. DECALDZ=0: the fixed window, as before. */
+static int decal_window(float zdx, float zdy) {
+    static int on = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("DECALDZ")); on = !(e && e[0] == '0'); }
+    const int bias = gfx_soft_decal_bias();
+    if (!on) return bias;
+    const float f = (fabsf(zdx) + fabsf(zdy)) * 32767.5f;
+    if (!(f < 32768.0f)) return 65536;
+    int w = 1;
+    while (w <= (int)f) w <<= 1;
+    return w * 2 > bias ? w * 2 : bias;
+}
+/* The window's other side: the RDP also refuses a decal pixel that lies more than dz in front of the stored depth, so
+ * a decal shows only on the surface it belongs to. Mario Party 3 masks with it: the quiz minigame's rolling face reels
+ * are decals on the thought bubbles, and spilled out over the stage. The spans test the far side only, so the row's
+ * stored depths that are too far behind read as 0 (no pixel passes) while it is drawn and are put back after it.
+ * DECALNEAR=0: the far side alone, as before. */
+typedef struct { uint16_t *zb; int n; uint16_t at[1024], z[1024]; } DecalMask;
+static void decal_unmask(DecalMask *m) {
+    for (int i = 0; i < m->n; i++) m->zb[m->at[i]] = m->z[i];
+    m->n = 0;
+}
+static void decal_mask(DecalMask *m, uint16_t *zb, int n, float zf, float zdx, int win) {
+    decal_unmask(m);
+    m->zb = zb;
+    if (n > 1024) return;
+    int64_t zq = (int64_t)(zf * (65535.0f * 256.0f));
+    const int64_t dzq = (int64_t)(zdx * (65535.0f * 256.0f));
+    for (int i = 0, k = 0; i < n; i++, zq += dzq)
+        if ((zq >> 8) + win < zb[i]) { m->at[k] = (uint16_t)i; m->z[k] = zb[i]; zb[i] = 0; m->n = ++k; }
+}
+static bool decal_near_on(void) {
+    static int on = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("DECALNEAR")); on = !(e && e[0] == '0'); }
+    return on != 0;
+}
+#endif
+static RTL bool sOwnTri RTX; /* gfx_soft_set_own_edges (BK_FILLRULE, see own_edge) */
 /* BK_FILLRULE: gfx_pc says when the draw is blended or alpha-tested without AA_EN (see own_edge) */
-void gfx_soft_set_own_edges(bool on) { PEND_FLUSH(); sOwnTri = on; }
+void gfx_soft_set_own_edges(bool on) { PEND_ONLY(); sOwnTri = on; }
 extern int gfx_trace_frames;
 static bool sSkyPass; /* half-resolution sky (gfx_scegu_set_sky_pass) */
 static int sSkyFull[8];  /* the full-resolution viewport/scissor the pass stands in for */
-static void gfx_soft_set_viewport(int x, int y, int w, int h) { PEND_FLUSH();
+static void gfx_soft_set_viewport(int x, int y, int w, int h) { PEND_ONLY();
     if (sSkyPass) { sSkyFull[0] = x; sSkyFull[1] = y; sSkyFull[2] = w; sSkyFull[3] = h; x /= 2; y /= 2; w = (w + 1) / 2; h = (h + 1) / 2; }
     sVpX=x; sVpY=y; sVpW=w; sVpH=h;
     if (gfx_trace_frames > 0) port_log("  soft: viewport %d,%d %dx%d (target %dx%d %s)\n", x, y, w, h, sW, sH, sFB == sNatFB ? "native" : "internal");
 }
-static void gfx_soft_set_scissor(int x, int y, int w, int h) { PEND_FLUSH();
+static void gfx_soft_set_scissor(int x, int y, int w, int h) { PEND_ONLY();
     if (sSkyPass) { sSkyFull[4] = x; sSkyFull[5] = y; sSkyFull[6] = w; sSkyFull[7] = h; x /= 2; y /= 2; w = (w + 1) / 2; h = (h + 1) / 2; }
     sScX0 = x < 0 ? 0 : x; sScY0 = y < 0 ? 0 : y;
     sScX1 = (x + w > sW) ? sW : x + w; sScY1 = (y + h > sH) ? sH : y + h;
@@ -1037,10 +1242,13 @@ static inline int div255(int x) { return (x + 1 + (x >> 8)) >> 8; }
  * (every texel write bumps sTexGen, and texman_clear never resets it). BK_SPANSKIP=0: off. */
 /* 64 textures (round 18, MK64's finding): at 16 the Dam's explosions rescanned a sprite on 4.8%
  * of lookups (6,494 of 134,882); at 64, 176. ~66 KB. */
-#define AROWS_N 64
+#define AROWS_N 256 /* 64 until 2026-12-24: Mario Party 3's Log Jam draws with more, and every picture scanned them all again */
 typedef struct AlphaRowsTag { uint32_t id, gen; int w, h, full; int16_t lo[256], hi[256]; } AlphaRows;
 static AlphaRows sARows[AROWS_N] SAVESTATE_EXCLUDE;
 static unsigned sARowsNext SAVESTATE_EXCLUDE;
+#if defined(HH_PQ)
+static uint32_t sARowsUse[AROWS_N] SAVESTATE_EXCLUDE; /* the queue an entry was last drawn from */
+#endif
 static int sSpanSkip SAVESTATE_EXCLUDE = -1;
 uint32_t gfx_soft_spanskip_spans SAVESTATE_EXCLUDE, gfx_soft_spanskip_px SAVESTATE_EXCLUDE; /* BK_TILECENSUS */
 #if defined(MIYOO)
@@ -1073,6 +1281,8 @@ static __thread int tlRowLo, tlRowHi = 0x7fffffff;
  * alpha off for an opaque triangle, the mixed cut. The game thread's globals sUseAlpha / sCvgMixed are left
  * alone while the body runs. */
 static __thread bool tlAlphaOff, tlCvgMixed;
+static __thread uint32_t tlPqPx; /* its span pixels */
+static __thread int tlPq;        /* drawing a band of the picture queue: 1 the game thread, 2 the worker */
 #define SPANSKIP_ADD(n)                                                                                 \
     do {                                                                                                \
         if (tlSplit) { tlSplit->skip_spans++; tlSplit->skip_px += (uint32_t)(n); }                      \
@@ -1080,16 +1290,46 @@ static __thread bool tlAlphaOff, tlCvgMixed;
     } while (0)
 #endif
 static const AlphaRows *alpha_rows(uint32_t id, const SoftTex *t) {
-    if (sSpanSkip < 0) { const char *e = getenv("PW64_SPANSKIP"); sSpanSkip = !(e && e[0] == '0'); }
+    if (sSpanSkip < 0) { const char *e = getenv(HH_ENV("SPANSKIP")); sSpanSkip = !(e && e[0] == '0'); }
+    /* The deferred cover's resolve draws with a copy of its batch's texture (sTexOverride) while another may be bound:
+     * its rows went in under the bound one's id, and a wall drawn next skipped every span of itself as clear (2026-12-22,
+     * Doom 64's MAP22, the sky through a solid pillar). A copy is not looked up: nothing skipped, the same pixels. */
+    if (id < MAX_TEXTURES && t != &sTex[id]) return NULL;
     if (!sSpanSkip || id == 0 || id >= MAX_TEXTURES || t->w > 4096 || t->h > 256) return NULL;
-    for (int i = 0; i < AROWS_N; i++)
-        if (sARows[i].id == id && sARows[i].gen == sTexGen[id] && sARows[i].w == t->w && sARows[i].h == t->h)
-            return sARows[i].full ? NULL : &sARows[i]; /* opaque in every texel: no span is ever clear */
-    AlphaRows *r = &sARows[sARowsNext++ % AROWS_N];
+    static uint8_t at[MAX_TEXTURES] SAVESTATE_EXCLUDE; /* the entry a texture had last */
+    AlphaRows *r = &sARows[at[id]];
+    if (r->id == id && r->gen == sTexGen[id] && r->w == t->w && r->h == t->h)
+        return r->full ? NULL : r; /* opaque in every texel: no span is ever clear */
+#if defined(HH_PQ)
+    if (r->id == id) { if (sARowsUse[at[id]] == sPqEpoch) pq_drain(); } /* not a table the queue draws with */
+    else { /* all of them: the queue first */
+        int k = 0;
+        while (k < AROWS_N && sARowsUse[sARowsNext % AROWS_N] == sPqEpoch) { sARowsNext++; k++; }
+        if (k == AROWS_N) pq_drain();
+    }
+#endif
+    if (r->id != id) { at[id] = (uint8_t)(sARowsNext % AROWS_N); r = &sARows[sARowsNext++ % AROWS_N]; } /* (a rewritten texture keeps its entry) */
     r->id = id; r->gen = sTexGen[id]; r->w = t->w; r->h = t->h;
     int full = 1;
     for (int y = 0; y < t->h; y++) {
         int lo = t->w, hi = -1;
+#if defined(HH_CM_NEON)
+        if (!t->is16 && t->w >= 16) { /* the same: the first and the last texel of alpha over 0, and one of alpha 0 or none */
+            const uint32_t *const p = (const uint32_t *)t->px + y * t->w, hb = 0x01000000u;
+            const int w = t->w, w16 = w & ~15;
+            uint8x16_t mn = vdupq_n_u8(255);
+            for (int x = 0; x < w16; x += 16) mn = vminq_u8(mn, vld4q_u8((const uint8_t *)(p + x)).val[3]);
+            uint8x8_t m8 = vpmin_u8(vget_low_u8(mn), vget_high_u8(mn));
+            m8 = vpmin_u8(m8, m8); m8 = vpmin_u8(m8, m8); m8 = vpmin_u8(m8, m8);
+            if (vget_lane_u8(m8, 0) != 0) { int x = w16; while (x < w && p[x] >= hb) x++; if (x == w) { r->lo[y] = 0; r->hi[y] = (int16_t)(w - 1); continue; } }
+            full = 0;
+            int x = 0;
+            while (x < w && p[x] < hb) x++;
+            if (x < w) { lo = x; for (x = w - 1; p[x] < hb; x--) { } hi = x; }
+            r->lo[y] = (int16_t)lo; r->hi[y] = (int16_t)hi;
+            continue;
+        }
+#endif
         for (int x = 0; x < t->w; x++)
             if (texel_at(t->px, t->is16, y * t->w + x) >> 24) { if (x < lo) lo = x; hi = x; }
             else full = 0;
@@ -1097,6 +1337,18 @@ static const AlphaRows *alpha_rows(uint32_t id, const SoftTex *t) {
     }
     r->full = full;
     return full ? NULL : r;
+}
+/* WHITESPAN: the least alpha of the bound 32-bit texture, or -1 (unknown). Kept per texture and upload; either raster
+ * thread may fill an entry (the same value, one store). A copy of a texture is not looked up, as in alpha_rows. */
+static int alpha_low(uint32_t id, const SoftTex *t) {
+    static uint32_t cache[MAX_TEXTURES] SAVESTATE_EXCLUDE; /* the upload's number << 9 | 256 | alpha */
+    if (id == 0 || id >= MAX_TEXTURES || t != &sTex[id] || t->is16 || !t->px || t->w * t->h > 65536) return -1;
+    const uint32_t key = (uint32_t)sTexGen[id] << 9 | 256u, c = cache[id];
+    if ((c & ~255u) == key) return (int)(c & 255u);
+    uint32_t lo = 255;
+    for (int i = 0, n = t->w * t->h; i < n && lo; i++) { const uint32_t a = ((const uint32_t *)t->px)[i] >> 24; if (a < lo) lo = a; }
+    cache[id] = key | lo;
+    return (int)lo;
 }
 /* The texel range [lo, hi] as the sampler wraps it: one or two ranges in out[], 0 = unknown. */
 static inline __attribute__((always_inline)) int wrap_range(int lo, int hi, int size, int mode, int out[4]) {
@@ -1373,6 +1625,9 @@ static inline uint16x4_t cm_div255(uint16x4_t m) {
         a = texel_at(t->px, true, b0 + iu0); b = texel_at(t->px, true, b0 + iu1);                       \
         c = texel_at(t->px, true, b1 + iu0); d = texel_at(t->px, true, b1 + iu1);
 static int sCmNeon SAVESTATE_EXCLUDE = 1; /* BK_CMNEON=0 (a BK_CMNEON=0 line in debug.cfg): the scalar loop, for A/B */
+#if defined(MM64)
+static int sCmClampFast SAVESTATE_EXCLUDE = 1; /* MM64_CMCLAMP=0: cm_bilin_span_neon's clamped spans by wrapf */
+#endif
 static void __attribute__((noinline))
 cm_bilin_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t vf, int32_t duf, int32_t dvf,
                    int32_t zq, int32_t zdq, int zbias, bool dmask, const CmTex *t, int32x4_t acc, int32x4_t dacc) {
@@ -1384,6 +1639,27 @@ cm_bilin_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t vf,
     if (rr) {
         if (t->t16) { CM_SPAN_BODY_ZT(1, CM_FETCH16(CM_WRAP_RRU, CM_WRAP_RRV)) }
         else        { CM_SPAN_BODY_ZT(1, CM_FETCH32(CM_WRAP_RRU, CM_WRAP_RRV)) }
+#if defined(MM64)
+    } else if (sCmClampFast && !t->t16 && (t->ws != WRAP_REPEAT || mu >= 0) && (t->wt != WRAP_REPEAT || mv >= 0)) {
+        /* MM64_CMCLAMP (Mega Man 64, TEST6): a clamped texture's span whose taps leave the image (Apple Market's
+         * walls and stalls: ~58k pixels a frame, ~110 instructions each) with each axis's wrap chosen once a span --
+         * wrapf's clamp (any mode but repeat) as two compares against a local bound, a repeating power-of-two axis
+         * as its mask -- not wrapf's mode and mask tests at each of a pixel's four taps. The same texel indices,
+         * the same pixels. MM64_CMCLAMP=0: wrapf, as before. */
+        const int wl = t->w - 1, hl = t->h - 1, tw_ = t->w;
+#define CM_WRAP_CLU(x) ((x) < 0 ? 0 : (x) > wl ? wl : (x))
+#define CM_WRAP_CLV(x) ((x) < 0 ? 0 : (x) > hl ? hl : (x))
+#define CM_FETCH32W(WU, WV)                                                                             \
+        const int iu0 = WU(su >> 16), iu1 = WU((su >> 16) + 1);                                         \
+        const int b0 = WV(sv >> 16) * tw_, b1 = WV((sv >> 16) + 1) * tw_;                               \
+        a = px32[b0 + iu0]; b = px32[b0 + iu1]; c = px32[b1 + iu0]; d = px32[b1 + iu1];
+        if (t->ws != WRAP_REPEAT && t->wt != WRAP_REPEAT) { CM_SPAN_BODY_ZT(1, CM_FETCH32W(CM_WRAP_CLU, CM_WRAP_CLV)) }
+        else if (t->ws != WRAP_REPEAT)                    { CM_SPAN_BODY_ZT(1, CM_FETCH32W(CM_WRAP_CLU, CM_WRAP_RRV)) }
+        else                                              { CM_SPAN_BODY_ZT(1, CM_FETCH32W(CM_WRAP_RRU, CM_WRAP_CLV)) }
+#undef CM_FETCH32W
+#undef CM_WRAP_CLU
+#undef CM_WRAP_CLV
+#endif
     } else {
         if (t->t16) { CM_SPAN_BODY_ZT(1, CM_FETCH16(CM_WRAP_GU, CM_WRAP_GV)) }
         else        { CM_SPAN_BODY_ZT(1, CM_FETCH32(CM_WRAP_GU, CM_WRAP_GV)) }
@@ -1471,7 +1747,7 @@ static inline int32x4_t vk_div255_trunc(int32x4_t x) {
         uint16x4_t F = vreinterpret_u16_s16(vmovn_s32(vaddq_s32(vmovl_s16(K), vk_div255_trunc(P))));   \
         const unsigned fa = a_tex ? vget_lane_u16(F, 3) : (unsigned)vget_lane_s16(S, 3);                \
         if ((int)fa < amin) continue;                                                                   \
-        if (fa < 255) {                                                                                 \
+        if ((int)fa < blim) {                                                                           \
             const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vdup_n_u32(*fb))));           \
             F = cm_div255(vmla_n_u16(vmul_n_u16(F, (uint16_t)fa), D, (uint16_t)(255 - fa)));            \
         }                                                                                               \
@@ -1502,7 +1778,7 @@ static inline int32x4_t vk_div255_trunc(int32x4_t x) {
         uint16x4_t M = cm_div255(vmul_u16(T, S));                                                       \
         const unsigned fa = !a_tex ? vget_lane_u16(S, 3) : (!a_in ? vget_lane_u16(T, 3) : vget_lane_u16(M, 3)); \
         if ((int)fa < amin) continue;                                                                   \
-        if (fa < 255) {                                                                                 \
+        if ((int)fa < blim) {                                                                           \
             const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vdup_n_u32(*fb))));           \
             M = cm_div255(vmla_n_u16(vmul_n_u16(M, (uint16_t)fa), D, (uint16_t)(255 - fa)));            \
         }                                                                                               \
@@ -1510,11 +1786,434 @@ static inline int32x4_t vk_div255_trunc(int32x4_t x) {
         vst1_lane_u32(fb, vreinterpret_u32_u8(vmovn_u16(vcombine_u16(M, M))), 0);                         \
         if (dmask) *zp = (uint16_t)uz;                                                                  \
     }
+/* every bilinear tap of a span inside the texture? (see BK_LEANNP2 below) */
+static inline __attribute__((always_inline)) bool lean_np2_inside(int32_t uf, int32_t vf, int32_t duf, int32_t dvf, int n,
+                                                                  int tw, int th) {
+    int32_t ua, ub, va, vb, du, dv;
+    if (__builtin_sub_overflow(uf, 0x8000, &ua) || __builtin_sub_overflow(vf, 0x8000, &va) ||
+        __builtin_mul_overflow(duf, n - 1, &du) || __builtin_mul_overflow(dvf, n - 1, &dv) ||
+        __builtin_add_overflow(ua, du, &ub) || __builtin_add_overflow(va, dv, &vb))
+        return false;
+    const int ulo = (ua < ub ? ua : ub) >> 16, uhi = ((ua < ub ? ub : ua) >> 16) + 1;
+    const int vlo = (va < vb ? va : vb) >> 16, vhi = ((va < vb ? vb : va) >> 16) + 1;
+    return ulo >= 0 && uhi < tw && vlo >= 0 && vhi < th;
+}
+/* <GAME>_QUADSPAN, _QROW, _ROW2D and _BOXNEON =0: the rows as before (the same pixels). */
+#define QUADSPAN_DEF 1
+/* QUADSPAN (2026-12-24, the Mario Party 3 lag round: the water of Cheep Cheep Chase, three quarters of a picture's
+ * blended pixels, was drawn one pixel at a time at ~70 instructions each, three of them NEON-to-core transfers that
+ * stall the A7). A bilinear span of a 32-bit power-of-two texture x shade, four pixels a step: the depth test on four
+ * lanes (four rejected: next), the eight tap addresses computed in lanes and moved to the core together, the taps
+ * re-ordered to a, b, c, d of four pixels, then TBQ_LOOP's arithmetic lane for lane (the same shifts, wraps and
+ * div255), the alpha reject and the depth write as bit selects. The span's last one to three pixels go through the
+ * one-pixel loop after it, so nothing outside the span is read or written (the neighbouring row may be the other
+ * thread's). KIND 0: opaque, 2: blended; FA the alpha source (1 texel, 2 product). <GAME>_QUADSPAN=0: off, the same pixels. */
+static int sQuadSpan SAVESTATE_EXCLUDE = -1;
+typedef struct {
+    int32_t uf, vf, zq, duf, dvf, zdq;
+    int mu, mv, zbias, amin, blim, n;
+    bool dmask;
+    const uint8_t *px;
+    uint32_t *fb;
+    uint16_t *zp;
+    int32_t acc[4], dacc[4];
+} QuadS;
+static inline __attribute__((always_inline)) uint16x8_t quad_div255(uint16x8_t m) {
+    return vshrq_n_u16(vaddq_u16(vsraq_n_u16(m, m, 8), vdupq_n_u16(1)), 8);
+}
+static inline __attribute__((always_inline)) uint16x8_t quad_alpha(uint16x8_t v) { /* lane 3 and lane 7 over their halves */
+    return vcombine_u16(vdup_lane_u16(vget_low_u16(v), 3), vdup_lane_u16(vget_high_u16(v), 3));
+}
+static inline __attribute__((always_inline)) void quad_ptrs(uint32x4_t v, const uint32_t **a, const uint32_t **b, const uint32_t **c, const uint32_t **d) {
+    uint32_t r0, r1, r2, r3;
+    __asm__("vmov %0, %1, %e4\n\tvmov %2, %3, %f4" : "=r"(r0), "=r"(r1), "=r"(r2), "=r"(r3) : "w"(v));
+    *a = (const uint32_t *)r0; *b = (const uint32_t *)r1; *c = (const uint32_t *)r2; *d = (const uint32_t *)r3;
+}
+static inline __attribute__((always_inline)) void quad_body(const QuadS *k, const int BL, const int ZT, const int FA, const int WH, const int NP) {
+    /* NP: any width (mu: the width), every tap inside the texture: no wrap */
+    const int sl = NP ? 0 : 31 - __builtin_clz((unsigned)k->mu + 1u);
+    const int32x4_t k0123 = { 0, 1, 2, 3 }, vmu4 = vdupq_n_s32(k->mu << 2), vmv = vdupq_n_s32(k->mv << (sl + 2));
+    const int32x4_t shv = vdupq_n_s32(-(14 - sl)), one = vdupq_n_s32(0x10000);
+    int32x4_t U = vmlaq_n_s32(vdupq_n_s32(k->uf), k0123, k->duf), V = vmlaq_n_s32(vdupq_n_s32(k->vf), k0123, k->dvf);
+    int32x4_t Z = vmlaq_n_s32(vdupq_n_s32(k->zq), k0123, k->zdq);
+    const int32x4_t dU = vdupq_n_s32((int32_t)((uint32_t)k->duf * 4u)), dV = vdupq_n_s32((int32_t)((uint32_t)k->dvf * 4u));
+    const int32x4_t dZ = vdupq_n_s32((int32_t)((uint32_t)k->zdq * 4u));
+    const uint32x4_t rowb = vdupq_n_u32((uint32_t)k->px);
+    int32x4_t A0 = vld1q_s32(k->acc);
+    const int32x4_t dA = vld1q_s32(k->dacc), dA4 = vshlq_n_s32(dA, 2);
+    int32x4_t A1 = vaddq_s32(A0, dA), A2 = vaddq_s32(A1, dA), A3 = vaddq_s32(A2, dA);
+    const uint16x8_t v255 = vdupq_n_u16(255);
+    const bool flat = WH || (k->dacc[0] | k->dacc[1] | k->dacc[2] | k->dacc[3]) == 0;
+    const int zbias = k->zbias;
+    const bool dmask = k->dmask;
+    const uint16x8_t vamin = vdupq_n_u16((uint16_t)k->amin), vblim = vdupq_n_u16((uint16_t)k->blim);
+    const bool cut = k->blim == 0;
+    uint32_t *fb = k->fb;
+    uint16_t *zp = k->zp;
+#define QUAD_S(a, b) vminq_u16(vcombine_u16(vqshrun_n_s32(a, 16), vqshrun_n_s32(b, 16)), v255)
+    uint16x8_t S01 = QUAD_S(A0, A1), S23 = QUAD_S(A2, A3);
+    for (int i = k->n >> 2; i > 0; i--) {
+        uint16x4_t zm = vdup_n_u16(0xFFFF), uz = zm;
+        const uint16x4_t zold = ZT ? vld1_u16(zp) : zm;
+        if (ZT) {
+            uz = vqshrun_n_s32(Z, 8);
+            if ((BL || WH) && zbias) zm = vmovn_u32(vcleq_s32(vreinterpretq_s32_u32(vmovl_u16(uz)), vaddq_s32(vreinterpretq_s32_u32(vmovl_u16(zold)), vdupq_n_s32(zbias))));
+            else zm = vcle_u16(uz, zold);
+            uint32_t m0, m1;
+            __asm__("vmov %0, %1, %P2" : "=r"(m0), "=r"(m1) : "w"(zm));
+            if ((m0 | m1) == 0) goto next;
+        }
+        {
+            const int32x4_t cb = NP ? vshlq_n_s32(vshrq_n_s32(U, 16), 2) : vandq_s32(vshrq_n_s32(U, 14), vmu4);
+            const uint32x4_t p0 = vaddq_u32(rowb, vreinterpretq_u32_s32(NP ? vmlaq_n_s32(cb, vshrq_n_s32(V, 16), k->mu << 2) : vaddq_s32(cb, vandq_s32(vshlq_s32(V, shv), vmv))));
+            const uint32x4_t p1 = NP ? vaddq_u32(p0, vdupq_n_u32((uint32_t)k->mu << 2)) : vaddq_u32(rowb, vreinterpretq_u32_s32(vaddq_s32(cb, vandq_s32(vshlq_s32(vaddq_s32(V, one), shv), vmv))));
+            const uint32x4_t last = vceqq_s32(cb, vmu4);
+            const uint32_t *a0, *a1, *a2, *a3, *c0, *c1, *c2, *c3;
+            uint32x4_t R0, R1, R2, R3; /* {a, b} of two pixels: the upper row's, the lower row's */
+            uint32_t l0, l1;
+            quad_ptrs(p0, &a0, &a1, &a2, &a3);
+            quad_ptrs(p1, &c0, &c1, &c2, &c3);
+            if (NP) l0 = l1 = 0;
+            else { const uint16x4_t l = vmovn_u32(last); __asm__("vmov %0, %1, %P2" : "=r"(l0), "=r"(l1) : "w"(l)); }
+            if (__builtin_expect((l0 | l1) == 0, 1)) {
+                R0 = vcombine_u32(vld1_u32(a0), vld1_u32(a1)); R1 = vcombine_u32(vld1_u32(a2), vld1_u32(a3));
+                R2 = vcombine_u32(vld1_u32(c0), vld1_u32(c1)); R3 = vcombine_u32(vld1_u32(c2), vld1_u32(c3));
+            } else { /* a pixel on the last column: its right taps are column 0's */
+                const uint32_t *const pp[8] = { a0, a1, a2, a3, c0, c1, c2, c3 };
+                const uint32_t l[4] = { l0 & 1, l0 >> 31, l1 & 1, l1 >> 31 };
+                uint32_t t[16];
+                for (int j = 0; j < 8; j++) { t[j * 2] = pp[j][0]; t[j * 2 + 1] = l[j & 3] ? pp[j][-k->mu] : pp[j][1]; }
+                R0 = vld1q_u32(t); R1 = vld1q_u32(t + 4); R2 = vld1q_u32(t + 8); R3 = vld1q_u32(t + 12);
+            }
+            const uint32x4x2_t ab = vuzpq_u32(R0, R1), cd = vuzpq_u32(R2, R3);
+            const uint8x16_t a = vreinterpretq_u8_u32(ab.val[0]), b = vreinterpretq_u8_u32(ab.val[1]);
+            const uint8x16_t c = vreinterpretq_u8_u32(cd.val[0]), d = vreinterpretq_u8_u32(cd.val[1]);
+            /* the weights, byte 1 of each lane: over the pixel's four channels */
+            const uint8x16_t fu8 = vreinterpretq_u8_u32(vmulq_n_u32(vandq_u32(vshrq_n_u32(vreinterpretq_u32_s32(U), 8), vdupq_n_u32(255)), 0x01010101u));
+            const uint8x16_t fv8 = vreinterpretq_u8_u32(vmulq_n_u32(vandq_u32(vshrq_n_u32(vreinterpretq_u32_s32(V), 8), vdupq_n_u32(255)), 0x01010101u));
+            const uint16x8_t fu01 = vmovl_u8(vget_low_u8(fu8)), fu23 = vmovl_u8(vget_high_u8(fu8));
+            const uint16x8_t fv01 = vmovl_u8(vget_low_u8(fv8)), fv23 = vmovl_u8(vget_high_u8(fv8));
+#define QUAD_H(x, y, half, f) vshrq_n_u16(vmlaq_u16(vshll_n_u8(half(x), 8), vsubl_u8(half(y), half(x)), f), 8)
+            const uint16x8_t h0 = QUAD_H(a, b, vget_low_u8, fu01), h1 = QUAD_H(a, b, vget_high_u8, fu23);
+            const uint16x8_t g0 = QUAD_H(c, d, vget_low_u8, fu01), g1 = QUAD_H(c, d, vget_high_u8, fu23);
+            const uint16x8_t T01 = vshrq_n_u16(vmlaq_u16(vshlq_n_u16(h0, 8), vsubq_u16(g0, h0), fv01), 8);
+            const uint16x8_t T23 = vshrq_n_u16(vmlaq_u16(vshlq_n_u16(h1, 8), vsubq_u16(g1, h1), fv23), 8);
+            uint16x8_t M01 = WH ? T01 : quad_div255(vmulq_u16(T01, S01)), M23 = WH ? T23 : quad_div255(vmulq_u16(T23, S23));
+            const uint8x16_t opq = vreinterpretq_u8_u32(vdupq_n_u32(0xFF000000u));
+            const uint32x4_t old = vld1q_u32(fb);
+            uint32x4_t keep = vreinterpretq_u32_s32(vmovl_s16(vreinterpret_s16_u16(zm)));
+            if (BL) {
+                const uint16x8_t f01 = quad_alpha(FA == 0 ? S01 : FA == 1 ? T01 : M01), f23 = quad_alpha(FA == 0 ? S23 : FA == 1 ? T23 : M23); /* 0: the shade's */
+                if (!WH) {
+                const uint16x8_t k01 = vcgeq_u16(f01, vamin), k23 = vcgeq_u16(f23, vamin);
+                keep = vandq_u32(keep, vuzpq_u32(vreinterpretq_u32_u16(k01), vreinterpretq_u32_u16(k23)).val[0]);
+                }
+                if (!cut) { /* under 255 blended; at 255 the blend gives M itself: div255(255 M) = M */
+                    const uint8x16_t o8 = vreinterpretq_u8_u32(old);
+                    M01 = quad_div255(vmlaq_u16(vmulq_u16(M01, f01), vmovl_u8(vget_low_u8(o8)), vsubq_u16(v255, f01)));
+                    M23 = quad_div255(vmlaq_u16(vmulq_u16(M23, f23), vmovl_u8(vget_high_u8(o8)), vsubq_u16(v255, f23)));
+                }
+                (void)vblim;
+            }
+            const uint32x4_t out = vreinterpretq_u32_u8(vorrq_u8(vcombine_u8(vmovn_u16(M01), vmovn_u16(M23)), opq));
+            if (!BL && !ZT) vst1q_u32(fb, out);
+            else vst1q_u32(fb, vbslq_u32(keep, out, old));
+            if (ZT && dmask) vst1_u16(zp, vbsl_u16(vmovn_u32(keep), uz, zold));
+        }
+next:
+        fb += 4; zp += 4;
+        U = vaddq_s32(U, dU); V = vaddq_s32(V, dV); Z = vaddq_s32(Z, dZ);
+        if (!flat) {
+            A0 = vaddq_s32(A0, dA4); A1 = vaddq_s32(A1, dA4); A2 = vaddq_s32(A2, dA4); A3 = vaddq_s32(A3, dA4);
+            S01 = QUAD_S(A0, A1); S23 = QUAD_S(A2, A3);
+        }
+    }
+#undef QUAD_S
+#undef QUAD_H
+}
+static void __attribute__((noinline)) quad_blend1(const QuadS *k) { quad_body(k, 1, 1, 1, 0, 0); }
+static void __attribute__((noinline)) quad_blend2(const QuadS *k) { quad_body(k, 1, 1, 2, 0, 0); }
+static void __attribute__((noinline)) quad_opaque(const QuadS *k) { quad_body(k, 0, 1, 0, 0, 0); }
+static void __attribute__((noinline)) quad_opaque_noz(const QuadS *k) { quad_body(k, 0, 0, 0, 0, 0); }
+static void __attribute__((noinline)) quad_white_tr(const QuadS *k) { quad_body(k, 1, 1, 1, 1, 0); } /* WHITESPAN's: no shade, the alpha test settled */
+static void __attribute__((noinline)) quad_white_op(const QuadS *k) { quad_body(k, 0, 1, 0, 1, 0); }
+/* ... without the depth test (cm_bilin_blend_span_neon_noz: 2D rows, 3D drawn without a depth buffer), by alpha source;
+ * the np ones for any width with every tap inside */
+#define QUAD_NOZ(N, FA, NP) static void __attribute__((noinline)) N(const QuadS *k) { quad_body(k, 1, 0, FA, 0, NP); }
+QUAD_NOZ(quad_noz0, 0, 0) QUAD_NOZ(quad_noz1, 1, 0) QUAD_NOZ(quad_noz2, 2, 0)
+QUAD_NOZ(quad_noz0np, 0, 1) QUAD_NOZ(quad_noz1np, 1, 1) QUAD_NOZ(quad_noz2np, 2, 1)
+#undef QUAD_NOZ
+static inline bool quad_on(void) {
+    if (__builtin_expect(sQuadSpan < 0, 0)) { const char *e = getenv(HH_ENV("QUADSPAN")); sQuadSpan = e ? e[0] != '0' : QUADSPAN_DEF; }
+    return sQuadSpan > 0;
+}
+/* ROW2D (2026-12-24, the Mario Party 3 lag round: Thwomp Pull's backdrop, 44 k pixels a picture at ~76 instructions):
+ * a row of a 2D sprite whose texels are the texture's own (no filter), the general loop's combiner eight pixels at a
+ * time. t: the row's texels, in order. The same numbers: div255 of a product up to 255 * 255 is exact, a pixel of alpha
+ * 255 blends to itself. <GAME>_ROW2D=0: the loops one pixel at a time. */
+typedef struct {
+    uint8_t c[4]; /* the colour, b g r a */
+    bool rgb_tex, rgb_in, a_tex, a_in, add, pm, texa, use_alpha;
+    uint8_t amin;
+} Row2D;
+static int sRow2D SAVESTATE_EXCLUDE = -1;
+static inline bool row2d_on(void) {
+    if (sRow2D < 0) { const char *e = getenv(HH_ENV("ROW2D")); sRow2D = e ? e[0] != '0' : QUADSPAN_DEF; }
+    return sRow2D > 0;
+}
+static inline __attribute__((always_inline)) uint8x8_t row2d_mul(uint8x8_t a, uint8x8_t b) {
+    const uint16x8_t m = vmull_u8(a, b);
+    return vshrn_n_u16(vaddq_u16(vsraq_n_u16(m, m, 8), vdupq_n_u16(1)), 8);
+}
+static void __attribute__((noinline)) row2d_neon(uint32_t *d, const uint32_t *t, int n, const Row2D *k) {
+    const uint8x8_t cb = vdup_n_u8(k->c[0]), cg = vdup_n_u8(k->c[1]), cr = vdup_n_u8(k->c[2]), ca = vdup_n_u8(k->c[3]);
+    const uint8x8_t vamin = vdup_n_u8(k->amin), v255 = vdup_n_u8(255);
+    const uint16x8_t one = vdupq_n_u16(1);
+    uint32_t ts[8], ds[8];
+    while (n > 0) {
+        uint32_t *o = d;
+        if (n < 8) { memcpy(ts, t, (size_t)n * 4); memset(ts + n, 0, (size_t)(8 - n) * 4); memcpy(ds, d, (size_t)n * 4); memset(ds + n, 0, (size_t)(8 - n) * 4); t = ts; o = ds; }
+        const uint8x8x4_t T = vld4_u8((const uint8_t *)t);
+        uint8x8_t fb = T.val[0], fg = T.val[1], fr = T.val[2], fa = T.val[3];
+        if (k->texa) fb = fg = fr = fa;
+        else if (k->pm) { fb = row2d_mul(fb, fa); fg = row2d_mul(fg, fa); fr = row2d_mul(fr, fa); }
+        if (!k->rgb_tex) { fb = cb; fg = cg; fr = cr; }
+        else if (k->rgb_in) {
+            if (k->add) { fb = vqadd_u8(fb, cb); fg = vqadd_u8(fg, cg); fr = vqadd_u8(fr, cr); }
+            else { fb = row2d_mul(fb, cb); fg = row2d_mul(fg, cg); fr = row2d_mul(fr, cr); }
+        }
+        fa = !k->a_tex ? ca : !k->a_in ? fa : row2d_mul(fa, ca);
+        uint8x8x4_t O;
+        if (k->use_alpha) {
+            const uint8x8x4_t D = vld4_u8((const uint8_t *)o);
+            const uint8x8_t keep = vcge_u8(fa, vamin), na = vsub_u8(v255, fa);
+#define R2B(f, x) ({ const uint16x8_t m = vmlal_u8(vmull_u8(f, fa), x, na); vshrn_n_u16(vaddq_u16(vsraq_n_u16(m, m, 8), one), 8); })
+            O.val[0] = vbsl_u8(keep, R2B(fb, D.val[0]), D.val[0]);
+            O.val[1] = vbsl_u8(keep, R2B(fg, D.val[1]), D.val[1]);
+            O.val[2] = vbsl_u8(keep, R2B(fr, D.val[2]), D.val[2]);
+            O.val[3] = vbsl_u8(keep, v255, D.val[3]);
+#undef R2B
+        } else { O.val[0] = fb; O.val[1] = fg; O.val[2] = fr; O.val[3] = v255; }
+        vst4_u8((uint8_t *)o, O);
+        if (n < 8) { memcpy(d, ds, (size_t)n * 4); return; }
+        d += 8; t += 8; n -= 8;
+    }
+}
+/* The texels under pixels uf, uf + duf ...: a pointer into the texture where they lie in order, else gathered in tmp */
+static const uint32_t *row2d_texels(uint32_t *tmp, int *run, int n, const void *px, bool t16, int base, int32_t uf, int32_t duf, int tw, int ws, int mu) {
+    if (duf == 65536 && !t16) {
+        const int iu = wrapf(uf >> 16, tw, ws, mu);
+        if (iu == uf >> 16 || ws == WRAP_REPEAT) { if (n > tw - iu) n = tw - iu; *run = n; return (const uint32_t *)px + base + iu; }
+    }
+    if (!t16 && duf > 0 && uf >= 0 && (uf >> 16) < tw) { /* inside the texture: one texel a pixel (a scale of 1.0001) or a plain walk */
+        const uint32_t *const p = (const uint32_t *)px + base;
+        const int64_t room = (((int64_t)tw << 16) - 1 - uf) / duf + 1; /* the pixels before the right edge */
+        int m = n < 320 ? n : 320;
+        if (m > room) m = (int)room;
+        const int32_t e = uf + (m - 1) * duf;
+        if ((e >> 16) - (uf >> 16) == m - 1) { *run = m; return p + (uf >> 16); }
+        if (m > 64) m = 64;
+        *run = m;
+        for (int x = 0; x < m; x++, uf += duf) tmp[x] = p[uf >> 16];
+        return tmp;
+    }
+    if (n > 64) n = 64;
+    *run = n;
+    if (!t16 && ws == WRAP_REPEAT && mu >= 0) {
+        const uint32_t *const p = (const uint32_t *)px + base;
+        for (int x = 0; x < n; x++, uf += duf) tmp[x] = p[(uf >> 16) & mu];
+    } else for (int x = 0; x < n; x++, uf += duf) tmp[x] = texel_at(px, t16, base + wrapf(uf >> 16, tw, ws, mu));
+    return tmp;
+}
+/* bilerp() along a 2D row (v the same all along), four texels at a time, for sides that repeat on a power of two or are
+ * clamped: the filtered texels in out, alpha and all, for row2d_neon. The same arithmetic: across first, then down. */
+static inline bool row2d_bil_ok(bool t16, int ws, int wt, int mu, int mv) {
+    return !t16 && (ws == WRAP_REPEAT ? mu >= 0 : ws == WRAP_CLAMP) && (wt == WRAP_REPEAT ? mv >= 0 : wt == WRAP_CLAMP);
+}
+static void __attribute__((noinline)) row2d_bilin(uint32_t *out, int n, const uint32_t *px, int tw, int th, int ws, int wt, int mu, int mv,
+                                                 int32_t uf, int32_t vf, int32_t duf) {
+    static const int32_t k0123_[4] = { 0, 1, 2, 3 };
+    const int32_t sv = vf - 0x8000;
+    const uint16x8_t fv = vdupq_n_u16((uint16_t)((sv >> 8) & 0xff));
+    const uint32_t *const r0 = px + wrapf(sv >> 16, th, wt, mv) * tw;
+    const intptr_t down = (px + wrapf((sv >> 16) + 1, th, wt, mv) * tw) - r0;
+    const int32x4_t one = vdupq_n_s32(1), umax = vdupq_n_s32(tw - 1), zero = vdupq_n_s32(0), dU = vdupq_n_s32((int32_t)((uint32_t)duf * 4u));
+    const bool rep = ws == WRAP_REPEAT;
+    int32x4_t U = vmlaq_n_s32(vdupq_n_s32(uf - 0x8000), vld1q_s32(k0123_), duf);
+    for (int x = 0; x < n; x += 4, U = vaddq_s32(U, dU)) { /* out holds a multiple of four */
+        int32x4_t u0 = vshrq_n_s32(U, 16), u1 = vaddq_s32(u0, one);
+        if (rep) { u0 = vandq_s32(u0, umax); u1 = vandq_s32(u1, umax); }
+        else { u0 = vminq_s32(vmaxq_s32(u0, zero), umax); u1 = vminq_s32(vmaxq_s32(u1, zero), umax); }
+        const uint32_t *a0, *a1, *a2, *a3, *b0, *b1, *b2, *b3;
+        const uint32x4_t base = vdupq_n_u32((uint32_t)r0);
+        uint32x4_t A, B, C, D;
+        quad_ptrs(vaddq_u32(base, vreinterpretq_u32_s32(vshlq_n_s32(u0, 2))), &a0, &a1, &a2, &a3);
+        const int32x4_t du = vsubq_s32(u1, u0);
+        uint32_t l0, l1;
+        { const uint16x4_t l = vmovn_u32(vceqq_s32(du, one)); __asm__("vmov %0, %1, %P2" : "=r"(l0), "=r"(l1) : "w"(l)); }
+        if (__builtin_expect((l0 & l1) == ~0u, 1)) {
+            const uint32x4x2_t ab = vuzpq_u32(vcombine_u32(vld1_u32(a0), vld1_u32(a1)), vcombine_u32(vld1_u32(a2), vld1_u32(a3)));
+            const uint32x4x2_t cd = vuzpq_u32(vcombine_u32(vld1_u32(a0 + down), vld1_u32(a1 + down)), vcombine_u32(vld1_u32(a2 + down), vld1_u32(a3 + down)));
+            A = ab.val[0]; B = ab.val[1]; C = cd.val[0]; D = cd.val[1];
+        } else {
+            uint32_t t[16];
+            quad_ptrs(vaddq_u32(base, vreinterpretq_u32_s32(vshlq_n_s32(u1, 2))), &b0, &b1, &b2, &b3);
+            const uint32_t *const pp[8] = { a0, a1, a2, a3, b0, b1, b2, b3 };
+            for (int j = 0; j < 8; j++) { t[j] = pp[j][0]; t[8 + j] = pp[j][down]; }
+            A = vld1q_u32(t); B = vld1q_u32(t + 4); C = vld1q_u32(t + 8); D = vld1q_u32(t + 12);
+        }
+        const uint8x16_t a = vreinterpretq_u8_u32(A), b = vreinterpretq_u8_u32(B), c = vreinterpretq_u8_u32(C), d = vreinterpretq_u8_u32(D);
+        const uint8x16_t fu8 = vreinterpretq_u8_u32(vmulq_n_u32(vandq_u32(vshrq_n_u32(vreinterpretq_u32_s32(U), 8), vdupq_n_u32(255)), 0x01010101u));
+        const uint16x8_t f0 = vmovl_u8(vget_low_u8(fu8)), f1 = vmovl_u8(vget_high_u8(fu8));
+#define R2B_H(x, y, half, f) vshrq_n_u16(vmlaq_u16(vshll_n_u8(half(x), 8), vsubl_u8(half(y), half(x)), f), 8)
+        const uint16x8_t h0 = R2B_H(a, b, vget_low_u8, f0), h1 = R2B_H(a, b, vget_high_u8, f1);
+        const uint16x8_t g0 = R2B_H(c, d, vget_low_u8, f0), g1 = R2B_H(c, d, vget_high_u8, f1);
+#undef R2B_H
+        const uint16x8_t T0 = vmlaq_u16(vshlq_n_u16(h0, 8), vsubq_u16(g0, h0), fv), T1 = vmlaq_u16(vshlq_n_u16(h1, 8), vsubq_u16(g1, h1), fv);
+        vst1q_u32(out + x, vreinterpretq_u32_u8(vcombine_u8(vshrn_n_u16(T0, 8), vshrn_n_u16(T1, 8))));
+    }
+}
+/* cm_bilin_blend_span_neon without the depth test (2026-12-22, found in Doom 64's intro; here the 2D rows and 3D drawn without a depth buffer, all
+ * drawn back to front with no depth buffer, took the scalar loop): SPAN_LOOP(1, 0, 1, BILINEAR) with texture x shade.
+ * nb: the cut alone (cvg_nb), never blended. Exact. CMBNOZ=0: the scalar loop. */
+#define CMBN_SPAN_BODY(FETCH)                                                                            \
+    for (; fb < end; fb++, uf += duf, vf += dvf, acc = vaddq_s32(acc, dacc)) {                          \
+        const int32_t su = uf - 0x8000, sv = vf - 0x8000;                                               \
+        uint32_t a, b, c, d; FETCH                                                                      \
+        if (a_tex && !((a | b | c | d) >> 24)) continue; /* four alpha-0 taps: fa 0 < amin */        \
+        const uint32_t fu = (uint32_t)(su >> 8) & 0xff, fv = (uint32_t)(sv >> 8) & 0xff;                \
+        const uint16x4_t wts = vreinterpret_u16_u32(vcreate_u32(                                         \
+            ((uint64_t)((fv << 16) | (256u - fv)) << 32) | ((fu << 16) | (256u - fu))));                  \
+        const uint16x8_t X = vmovl_u8(vreinterpret_u8_u32(vcreate_u32(((uint64_t)c << 32) | a)));       \
+        const uint16x8_t Y = vmovl_u8(vreinterpret_u8_u32(vcreate_u32(((uint64_t)d << 32) | b)));       \
+        const uint16x8_t H = vshrq_n_u16(vmlaq_lane_u16(vmulq_lane_u16(X, wts, 0), Y, wts, 1), 8);        \
+        const uint16x4_t T = vshr_n_u16(vmla_lane_u16(vmul_lane_u16(vget_low_u16(H), wts, 2),            \
+                                                      vget_high_u16(H), wts, 3), 8);                     \
+        const uint16x4_t S = vmin_u16(vqmovun_s32(vshrq_n_s32(acc, 16)), vdup_n_u16(255));              \
+        uint16x4_t M = cm_div255(vmul_u16(T, S));                                                       \
+        const unsigned fa = !a_tex ? vget_lane_u16(S, 3) : (!a_in ? vget_lane_u16(T, 3) : vget_lane_u16(M, 3)); \
+        if ((int)fa < amin) continue;                                                                   \
+        if (fa < 255 && !nb) {                                                                          \
+            const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vdup_n_u32(*fb))));           \
+            M = cm_div255(vmla_n_u16(vmul_n_u16(M, (uint16_t)fa), D, (uint16_t)(255 - fa)));            \
+        }                                                                                               \
+        M = vorr_u16(M, a255);                                                                          \
+        vst1_lane_u32(fb, vreinterpret_u32_u8(vmovn_u16(vcombine_u16(M, M))), 0);                         \
+    }
+static int sCmbNoz SAVESTATE_EXCLUDE = -1;
+static int s2dBilNeon SAVESTATE_EXCLUDE = -1;
+static void __attribute__((noinline))
+cm_bilin_blend_noz_part(uint32_t *fb, int span, int32_t uf, int32_t vf, int32_t duf, int32_t dvf, const CmTex *t,
+                             int32x4_t acc, int32x4_t dacc, bool a_tex, bool a_in, int amin, bool nb, bool in) {
+    const bool prr = t->ws == WRAP_REPEAT && t->wt == WRAP_REPEAT && t->mu >= 0 && t->mv >= 0;
+    if (span >= 4 && !t->t16 && (in || prr) && (!a_tex || amin > 0) && quad_on()) {
+        QuadS q;
+        const int n = span & ~3;
+        q.uf = uf - 0x8000; q.vf = vf - 0x8000; q.zq = q.zdq = 0; q.duf = duf; q.dvf = dvf;
+        q.mu = prr ? t->mu : t->w; q.mv = t->mv; q.zbias = 0; q.amin = amin > 0 ? amin : 0; q.blim = nb ? 0 : 255; q.n = n; q.dmask = false;
+        q.px = (const uint8_t *)t->px; q.fb = fb; q.zp = NULL;
+        vst1q_s32(q.acc, acc); vst1q_s32(q.dacc, dacc);
+        if (prr) (!a_tex ? quad_noz0 : !a_in ? quad_noz1 : quad_noz2)(&q);
+        else (!a_tex ? quad_noz0np : !a_in ? quad_noz1np : quad_noz2np)(&q);
+        if (n == span) return;
+        fb += n; span -= n; uf += duf * n; vf += dvf * n; acc = vmlaq_n_s32(acc, dacc, n);
+    }
+    uint32_t *const end = fb + span;
+    const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull);
+    const uint32_t *const px32 = (const uint32_t *)t->px;
+    const int mu = in ? -1 : t->mu, mv = in ? -1 : t->mv; /* in: every tap inside the texture, no wrap */
+    const bool rr = in || (t->ws == WRAP_REPEAT && t->wt == WRAP_REPEAT && mu >= 0 && mv >= 0);
+    if (rr) {
+        if (t->t16) { CMBN_SPAN_BODY(CM_FETCH16(CM_WRAP_RRU, CM_WRAP_RRV)) }
+        else        { CMBN_SPAN_BODY(CM_FETCH32(CM_WRAP_RRU, CM_WRAP_RRV)) }
+    } else {
+        if (t->t16) { CMBN_SPAN_BODY(CM_FETCH16(CM_WRAP_GU, CM_WRAP_GV)) }
+        else        { CMBN_SPAN_BODY(CM_FETCH32(CM_WRAP_GU, CM_WRAP_GV)) }
+    }
+}
+#undef CMBN_SPAN_BODY
+/* ... of a 2D row (v the same all along, every tap inside, one colour): the texel columns are fetched once each as u goes
+ * over them, not four texels a pixel. The same steps on the same values. */
+static void __attribute__((noinline))
+cm_bilin_row_neon(uint32_t *fb, int n, int32_t uf, int32_t vf, int32_t duf, const CmTex *t, int32x4_t acc,
+                  bool a_tex, bool a_in, int amin, bool nb) {
+    uint32_t *const end = fb + n;
+    int32_t su = uf - 0x8000;
+    const int32_t sv = vf - 0x8000;
+    const uint32_t fv = (uint32_t)(sv >> 8) & 0xff;
+    const int b0 = (sv >> 16) * t->w, b1 = b0 + t->w;
+    const uint16x4_t wv = { (uint16_t)(256 - fv), (uint16_t)fv, 0, 0 };
+    const uint16x4_t S = vmin_u16(vqmovun_s32(vshrq_n_s32(acc, 16)), vdup_n_u16(255));
+    const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull);
+    const void *const px = t->px;
+    const bool t16 = t->t16, solid = !a_tex && (nb ? 256 : (int)vget_lane_u16(S, 3)) >= 255 && (int)vget_lane_u16(S, 3) >= amin;
+#define COL_(i) vmovl_u8(vreinterpret_u8_u32(vset_lane_u32(texel_at(px, t16, b1 + (i)), vdup_n_u32(texel_at(px, t16, b0 + (i))), 1)))
+    int iu = su >> 16;
+    uint16x8_t X = COL_(iu), Y = COL_(iu + 1);
+    for (; fb < end; fb++, su += duf) {
+        const int i = su >> 16;
+        if (i != iu) {
+            X = i == iu + 1 ? Y : COL_(i);
+            Y = COL_(i + 1);
+            iu = i;
+        }
+        const uint16_t fu = (uint16_t)((su >> 8) & 0xff);
+        const uint16x8_t H = vshrq_n_u16(vmlaq_n_u16(vmulq_n_u16(X, (uint16_t)(256 - fu)), Y, fu), 8);
+        const uint16x4_t T = vshr_n_u16(vmla_lane_u16(vmul_lane_u16(vget_low_u16(H), wv, 0), vget_high_u16(H), wv, 1), 8);
+        uint16x4_t M = cm_div255(vmul_u16(T, S));
+        if (!solid) {
+            const unsigned fa = !a_tex ? vget_lane_u16(S, 3) : !a_in ? vget_lane_u16(T, 3) : vget_lane_u16(M, 3);
+            if ((int)fa < amin) continue;
+            if (fa < 255 && !nb) {
+                const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vdup_n_u32(*fb))));
+                M = cm_div255(vmla_n_u16(vmul_n_u16(M, (uint16_t)fa), D, (uint16_t)(255 - fa)));
+            }
+        }
+        M = vorr_u16(M, a255);
+        vst1_lane_u32(fb, vreinterpret_u32_u8(vmovn_u16(vcombine_u16(M, M))), 0);
+    }
+#undef COL_
+}
+/* A span whose taps lie inside the texture needs no wrap; a long 2D row's first and last pixels often reach over the
+ * edge: those few apart, then the rest without. */
+static void __attribute__((noinline))
+cm_bilin_blend_span_neon_noz(uint32_t *fb, int span, int32_t uf, int32_t vf, int32_t duf, int32_t dvf, const CmTex *t,
+                             int32x4_t acc, int32x4_t dacc, bool a_tex, bool a_in, int amin, bool nb) {
+    const bool rep = t->ws == WRAP_REPEAT && t->wt == WRAP_REPEAT && t->mu >= 0 && t->mv >= 0;
+    if (!rep && span < 24 && lean_np2_inside(uf, vf, duf, dvf, span, t->w, t->h)) {
+        cm_bilin_blend_noz_part(fb, span, uf, vf, duf, dvf, t, acc, dacc, a_tex, a_in, amin, nb, true);
+        return;
+    }
+    if (span >= 24) {
+        int h = 0, e = span;
+        while (h < 6 && !lean_np2_inside(uf + h * duf, vf + h * dvf, duf, dvf, 1, t->w, t->h)) h++;
+        while (e > span - 6 && !lean_np2_inside(uf + (e - 1) * duf, vf + (e - 1) * dvf, duf, dvf, 1, t->w, t->h)) e--;
+        if (dvf == 0 && vgetq_lane_s64(vreinterpretq_s64_s32(dacc), 0) == 0 && vgetq_lane_s64(vreinterpretq_s64_s32(dacc), 1) == 0 &&
+            lean_np2_inside(uf + h * duf, vf, duf, 0, e - h, t->w, t->h)) {
+            if (h) cm_bilin_blend_noz_part(fb, h, uf, vf, duf, 0, t, acc, dacc, a_tex, a_in, amin, nb, false);
+            if (!t->t16 && (!a_tex || amin > 0) && quad_on()) cm_bilin_blend_noz_part(fb + h, e - h, uf + h * duf, vf, duf, 0, t, acc, dacc, a_tex, a_in, amin, nb, true);
+            else cm_bilin_row_neon(fb + h, e - h, uf + h * duf, vf, duf, t, acc, a_tex, a_in, amin, nb);
+            if (e < span) cm_bilin_blend_noz_part(fb + e, span - e, uf + e * duf, vf, duf, 0, t, acc, dacc, a_tex, a_in, amin, nb, false);
+            return;
+        }
+        if (lean_np2_inside(uf + h * duf, vf + h * dvf, duf, dvf, e - h, t->w, t->h)) {
+            if (h) cm_bilin_blend_noz_part(fb, h, uf, vf, duf, dvf, t, acc, dacc, a_tex, a_in, amin, nb, false);
+            cm_bilin_blend_noz_part(fb + h, e - h, uf + h * duf, vf + h * dvf, duf, dvf, t,
+                                    vmlaq_n_s32(acc, dacc, h), dacc, a_tex, a_in, amin, nb, true);
+            if (e < span)
+                cm_bilin_blend_noz_part(fb + e, span - e, uf + e * duf, vf + e * dvf, duf, dvf, t,
+                                        vmlaq_n_s32(acc, dacc, e), dacc, a_tex, a_in, amin, nb, false);
+            return;
+        }
+    }
+    cm_bilin_blend_noz_part(fb, span, uf, vf, duf, dvf, t, acc, dacc, a_tex, a_in, amin, nb, false);
+}
 static int sCmbNeon SAVESTATE_EXCLUDE = -1; /* BK_CMBNEON=0: the scalar loop, for A/B */
 static void __attribute__((noinline))
 cm_bilin_blend_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t vf, int32_t duf, int32_t dvf,
                          int32_t zq, int32_t zdq, int zbias, bool dmask, const CmTex *t, int32x4_t acc, int32x4_t dacc,
                          bool a_tex, bool a_in, int amin) {
+    const int blim = amin & AMIN_CUT ? 0 : 255; amin &= AMIN_CUT - 1; /* AMIN_CUT: written, never blended */
     uint32_t *const end = fb + span;
     const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull);
     const uint32_t *const px32 = (const uint32_t *)t->px;
@@ -1550,11 +2249,68 @@ vk_bilin_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t vf,
         else { VK_SPAN_BODY(0, CM_FETCH32(CM_WRAP_GU, CM_WRAP_GV)) }
     }
 }
+#if defined(PW64)
+/* SPAN_LOOP_VK(.., 0, GRAIN) and SPAN_LOOP_CM(1, 1, 0, GRAIN, .., 1): vk_bilin_span_neon's and cm_bilin_span_neon's
+ * pixel with the detail tile's bilinear texel lerped in (lerp_argb). Exact. PW64_GRAINNEON=0: the scalar loops. */
+static int sGrainNeon SAVESTATE_EXCLUDE = -1;
+typedef struct { int32_t ks, kt, os, ot; uint32_t f; } GrainSt;
+static inline __attribute__((always_inline)) uint16x4_t grain_bil(const CmTex *t, int32_t uf, int32_t vf, const bool rr) {
+    const int32_t su = uf - 0x8000, sv = vf - 0x8000;
+    const int iu0 = rr ? (su >> 16) & t->mu : wrapf(su >> 16, t->w, t->ws, t->mu), iu1 = rr ? ((su >> 16) + 1) & t->mu : wrapf((su >> 16) + 1, t->w, t->ws, t->mu);
+    const int b0 = (rr ? (sv >> 16) & t->mv : wrapf(sv >> 16, t->h, t->wt, t->mv)) * t->w;
+    const int b1 = (rr ? ((sv >> 16) + 1) & t->mv : wrapf((sv >> 16) + 1, t->h, t->wt, t->mv)) * t->w;
+    const uint32_t a = texel_at(t->px, t->t16, b0 + iu0), b = texel_at(t->px, t->t16, b0 + iu1);
+    const uint32_t c = texel_at(t->px, t->t16, b1 + iu0), d = texel_at(t->px, t->t16, b1 + iu1);
+    const uint32_t fu = (uint32_t)(su >> 8) & 0xff, fv = (uint32_t)(sv >> 8) & 0xff;
+    const uint16x4_t wts = vreinterpret_u16_u32(vcreate_u32(((uint64_t)((fv << 16) | (256u - fv)) << 32) | ((fu << 16) | (256u - fu))));
+    const uint16x8_t X = vmovl_u8(vreinterpret_u8_u32(vcreate_u32(((uint64_t)c << 32) | a)));
+    const uint16x8_t Y = vmovl_u8(vreinterpret_u8_u32(vcreate_u32(((uint64_t)d << 32) | b)));
+    const uint16x8_t H = vshrq_n_u16(vmlaq_lane_u16(vmulq_lane_u16(X, wts, 0), Y, wts, 1), 8);
+    return vshr_n_u16(vmla_lane_u16(vmul_lane_u16(vget_low_u16(H), wts, 2), vget_high_u16(H), wts, 3), 8);
+}
+static inline __attribute__((always_inline)) void grain_body(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t vf,
+        int32_t duf, int32_t dvf, int32_t zq, int32_t zdq, int zbias, bool dmask, const bool ztest, const CmTex *tb, const CmTex *tg,
+        const GrainSt *g, const bool vk, const bool rr, int32x4_t acc, int32x4_t dacc, int32x4_t kacc, int32x4_t dkacc) {
+    uint32_t *const end = fb + span;
+    const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull), c255 = vdup_n_u16(255);
+    const uint16_t f = (uint16_t)g->f, nf = (uint16_t)(256u - g->f);
+    for (; fb < end; fb++, zp++, uf += duf, vf += dvf, zq += zdq, acc = vaddq_s32(acc, dacc)) {
+        const int uz = clamp16_sh8(zq);
+        const int32x4_t kq = kacc;
+        if (vk) kacc = vaddq_s32(kacc, dkacc);
+        if (ztest && uz > *zp + zbias) continue;
+        const uint16x4_t T0 = grain_bil(tb, uf, vf, rr);
+        const uint16x4_t G = grain_bil(tg, (int32_t)(((int64_t)uf * g->ks) >> 16) + g->os, (int32_t)(((int64_t)vf * g->kt) >> 16) + g->ot, rr);
+        const uint16x4_t T = vshr_n_u16(vmla_n_u16(vmul_n_u16(G, nf), T0, f), 8);
+        const uint16x4_t S = vmin_u16(vqmovun_s32(vshrq_n_s32(acc, 16)), c255);
+        uint16x4_t F;
+        if (vk) {
+            const int16x4_t K = vreinterpret_s16_u16(vmin_u16(vqmovun_s32(vshrq_n_s32(kq, 16)), c255));
+            const int32x4_t P = vmull_s16(vsub_s16(vreinterpret_s16_u16(S), K), vreinterpret_s16_u16(T));
+            F = vreinterpret_u16_s16(vmovn_s32(vaddq_s32(vmovl_s16(K), vk_div255_trunc(P))));
+        } else F = cm_div255(vmul_u16(T, S));
+        F = vorr_u16(F, a255);
+        vst1_lane_u32(fb, vreinterpret_u32_u8(vmovn_u16(vcombine_u16(F, F))), 0);
+        if (ztest && dmask) *zp = (uint16_t)uz;
+    }
+}
+static void __attribute__((noinline)) grain_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t vf, int32_t duf,
+        int32_t dvf, int32_t zq, int32_t zdq, int zbias, bool dmask, bool ztest, const CmTex *tb, const CmTex *tg, const GrainSt *g,
+        bool vk, int32x4_t acc, int32x4_t dacc, int32x4_t kacc, int32x4_t dkacc) {
+    const bool rr = tb->ws == WRAP_REPEAT && tb->wt == WRAP_REPEAT && tb->mu >= 0 && tb->mv >= 0 &&
+                    tg->ws == WRAP_REPEAT && tg->wt == WRAP_REPEAT && tg->mu >= 0 && tg->mv >= 0;
+#define GRAIN_GO(VK, RR) grain_body(fb, zp, span, uf, vf, duf, dvf, zq, zdq, zbias, dmask, ztest, tb, tg, g, VK, RR, acc, dacc, kacc, dkacc)
+    if (vk) { if (rr) GRAIN_GO(true, true); else GRAIN_GO(true, false); }
+    else    { if (rr) GRAIN_GO(false, true); else GRAIN_GO(false, false); }
+#undef GRAIN_GO
+}
+#endif
 static int sVkaNeon SAVESTATE_EXCLUDE = -1;
 static void __attribute__((noinline))
 vk_bilin_blend_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t vf, int32_t duf, int32_t dvf,
                          int32_t zq, int32_t zdq, int zbias, bool dmask, bool ztest, bool texa, const CmTex *t,
                          int32x4_t acc, int32x4_t dacc, int32x4_t kacc, int32x4_t dkacc, bool a_tex, int amin) {
+    const int blim = amin & AMIN_CUT ? 0 : 255; amin &= AMIN_CUT - 1; /* AMIN_CUT: written, never blended */
     uint32_t *const end = fb + span;
     const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull);
     const uint16x4_t c255 = vdup_n_u16(255);
@@ -1571,6 +2327,100 @@ vk_bilin_blend_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32
         else { VKA_SPAN_BODY(0, CM_FETCH32(CM_WRAP_GU, CM_WRAP_GV)) }
     }
 }
+#if defined(Q64) || defined(MP3)
+/* SPAN_LOOP_VKS on NEON, four pixels a step (Quest 64's spell effects: big blended quads whose colour is the shade's
+ * and whose alpha is K + (S - K) * T / 255 with T the bilinear texel's alpha; Avalanche's peak, ~460k such pixels a
+ * frame, three quarters of them blended). The lanes are pixels: the depth, shade and K accumulators at i..i+3 (the
+ * sequential adds, mod 2^32 as before), usat as vqshrun + min, the signed "/ 255" as vk_div255_trunc (|x| <= 65,025),
+ * the blend's div255 in u16 lanes (x <= 65,025), and the depth test, the alpha test and the store per lane by mask.
+ * The texel's alpha is bilerp_a per pixel. The same values as the scalar loop. Q64_VKSNEON=0: the scalar loop.
+ * Mario Party 3's translucent boxes are these pixels too (the board setup's ALL EQUAL / INDIVIDUAL box, which the owner
+ * saw lag: ~18k a picture at ~280 instructions each in the scalar loop); and its untextured spans go through here with
+ * a_tex false (SPAN_LOOP(0, ..); opaque: amin 0 and cvg_nb). */
+static int sVksNeon SAVESTATE_EXCLUDE = -1;
+static inline bool vks_on(void) { if (sVksNeon < 0) { const char *e = getenv(HH_ENV("VKSNEON")); sVksNeon = !(e && e[0] == '0'); } return sVksNeon > 0; }
+static void __attribute__((noinline))
+vks_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t vf, int32_t duf, int32_t dvf, int32_t zq,
+              int32_t zdq, int zbias, bool dmask, bool ztest, const CmTex *t, const int32_t *q, const int32_t *dq,
+              bool a_tex, int amin, bool cvg_nb) {
+    /* q, dq: r g b a ka and their steps */
+    const int32x4_t st = { 0, 1, 2, 3 };
+    int32x4_t Z = vmlaq_n_s32(vdupq_n_s32(zq), st, zdq);
+    int32x4_t R = vmlaq_n_s32(vdupq_n_s32(q[0]), st, dq[0]), G = vmlaq_n_s32(vdupq_n_s32(q[1]), st, dq[1]);
+    int32x4_t B = vmlaq_n_s32(vdupq_n_s32(q[2]), st, dq[2]), A = vmlaq_n_s32(vdupq_n_s32(q[3]), st, dq[3]);
+    int32x4_t KA = vmlaq_n_s32(vdupq_n_s32(q[4]), st, dq[4]);
+    const int32x4_t Z4 = vdupq_n_s32((int32_t)((uint32_t)zdq * 4u)), R4 = vdupq_n_s32((int32_t)((uint32_t)dq[0] * 4u));
+    const int32x4_t G4 = vdupq_n_s32((int32_t)((uint32_t)dq[1] * 4u)), B4 = vdupq_n_s32((int32_t)((uint32_t)dq[2] * 4u));
+    const int32x4_t A4 = vdupq_n_s32((int32_t)((uint32_t)dq[3] * 4u)), KA4 = vdupq_n_s32((int32_t)((uint32_t)dq[4] * 4u));
+    const uint16x4_t c255 = vdup_n_u16(255);
+    const int32x4_t zbv = vdupq_n_s32(zbias);
+    const uint16x4_t aminv = vdup_n_u16((uint16_t)(amin < 0 ? 0 : amin > 65535 ? 65535 : amin));
+    const uint32x4_t opaque = vdupq_n_u32(0xFF000000u);
+    const int w = t->w, h = t->h, ws = t->ws, wt = t->wt, mu = t->mu, mv = t->mv; const bool t16 = t->t16;
+    int i = 0;
+    for (; i + 4 <= span; i += 4, fb += 4, zp += 4, Z = vaddq_s32(Z, Z4), R = vaddq_s32(R, R4), G = vaddq_s32(G, G4),
+                          B = vaddq_s32(B, B4), A = vaddq_s32(A, A4), KA = vaddq_s32(KA, KA4)) {
+        const uint16x4_t uz = vqshrun_n_s32(Z, 8);
+        uint32x4_t pass = vdupq_n_u32(0xFFFFFFFFu);
+        uint16x4_t zold = vdup_n_u16(0);
+        if (ztest) {
+            zold = vld1_u16(zp);
+            pass = vcleq_s32(vreinterpretq_s32_u32(vmovl_u16(uz)), vaddq_s32(vreinterpretq_s32_u32(vmovl_u16(zold)), zbv));
+            if (!vget_lane_u64(vreinterpret_u64_u16(vmovn_u32(pass)), 0)) {
+                uf += (int32_t)((uint32_t)duf * 4u); vf += (int32_t)((uint32_t)dvf * 4u); continue;
+            }
+        }
+        const uint16x4_t sa = vmin_u16(vqshrun_n_s32(A, 16), c255);
+        uint16x4_t fa = sa;
+        if (a_tex) {
+            const uint16x4_t ka = vmin_u16(vqshrun_n_s32(KA, 16), c255);
+            uint16_t ta[4];
+            for (int k = 0; k < 4; k++, uf += duf, vf += dvf) ta[k] = (uint16_t)bilerp_a(t->px, t16, w, h, ws, wt, uf, vf, mu, mv);
+            const int32x4_t P = vmull_s16(vreinterpret_s16_u16(vsub_u16(sa, ka)), vreinterpret_s16_u16(vld1_u16(ta)));
+            fa = vreinterpret_u16_s16(vmovn_s32(vaddq_s32(vreinterpretq_s32_u32(vmovl_u16(ka)), vk_div255_trunc(P))));
+        } else { uf += (int32_t)((uint32_t)duf * 4u); vf += (int32_t)((uint32_t)dvf * 4u); }
+        pass = vandq_u32(pass, vreinterpretq_u32_s32(vmovl_s16(vreinterpret_s16_u16(vcge_u16(fa, aminv)))));
+        if (!vget_lane_u64(vreinterpret_u64_u16(vmovn_u32(pass)), 0)) continue;
+        uint16x4_t r = vmin_u16(vqshrun_n_s32(R, 16), c255), g = vmin_u16(vqshrun_n_s32(G, 16), c255);
+        uint16x4_t b = vmin_u16(vqshrun_n_s32(B, 16), c255);
+        const uint32x4_t D = vld1q_u32(fb);
+        if (!cvg_nb) {
+            const uint16x4_t bl = vclt_u16(fa, c255), ia = vsub_u16(c255, fa);
+            const uint16x4_t dr = vmovn_u32(vandq_u32(vshrq_n_u32(D, 16), vdupq_n_u32(0xff)));
+            const uint16x4_t dg = vmovn_u32(vandq_u32(vshrq_n_u32(D, 8), vdupq_n_u32(0xff)));
+            const uint16x4_t db = vmovn_u32(vandq_u32(D, vdupq_n_u32(0xff)));
+            r = vbsl_u16(bl, cm_div255(vmla_u16(vmul_u16(r, fa), dr, ia)), r);
+            g = vbsl_u16(bl, cm_div255(vmla_u16(vmul_u16(g, fa), dg, ia)), g);
+            b = vbsl_u16(bl, cm_div255(vmla_u16(vmul_u16(b, fa), db, ia)), b);
+        }
+        const uint32x4_t px = vorrq_u32(vorrq_u32(opaque, vshlq_n_u32(vmovl_u16(r), 16)),
+                                        vorrq_u32(vshlq_n_u32(vmovl_u16(g), 8), vmovl_u16(b)));
+        vst1q_u32(fb, vbslq_u32(pass, px, D));
+        if (ztest && dmask) vst1_u16(zp, vbsl_u16(vmovn_u32(pass), uz, zold));
+    }
+    /* the last 0-3 pixels: SPAN_LOOP_VKS's body */
+    int32_t zs = vgetq_lane_s32(Z, 0), rq = vgetq_lane_s32(R, 0), gq = vgetq_lane_s32(G, 0), bq = vgetq_lane_s32(B, 0);
+    int32_t aq = vgetq_lane_s32(A, 0), kq_a = vgetq_lane_s32(KA, 0);
+    for (; i < span; i++, fb++, zp++, uf += duf, vf += dvf, zs += zdq, rq += dq[0], gq += dq[1], bq += dq[2], aq += dq[3],
+                     kq_a += dq[4]) {
+        const int uz = clamp16_sh8(zs);
+        if (ztest && uz > *zp + zbias) continue;
+        const int sa = clamp8_sh16(aq);
+        int fa = sa;
+        if (a_tex) { const int ka = clamp8_sh16(kq_a); const int ta = bilerp_a(t->px, t16, w, h, ws, wt, uf, vf, mu, mv);
+                     fa = ka + ((sa - ka) * ta) / 255; }
+        if (fa < amin) continue;
+        int fr = clamp8_sh16(rq), fg = clamp8_sh16(gq), fbl = clamp8_sh16(bq);
+        if (fa < 255 && !cvg_nb) {
+            const uint32_t d = *fb;
+            const int dr = (d >> 16) & 0xff, dg = (d >> 8) & 0xff, db = d & 0xff;
+            fr = div255(fr * fa + dr * (255 - fa)); fg = div255(fg * fa + dg * (255 - fa)); fbl = div255(fbl * fa + db * (255 - fa));
+        }
+        *fb = argb((uint8_t)fr, (uint8_t)fg, (uint8_t)fbl, 255);
+        if (ztest && dmask) *zp = (uint16_t)uz;
+    }
+}
+#endif
 /* The mipmapped spans on NEON (round 19): away from level 0 raster_tri reads the nearest texel
  * of level L (FETCH_NEAREST) or lerps it with L+1's (FETCH_TRILIN: the index halved, lerp_argb),
  * and those opaque loops were scalar -- a third of raster_tri on the Dam and the Caverns, the
@@ -1661,7 +2511,7 @@ static inline __attribute__((always_inline)) uint32_t tribil_n32(const void *px,
         uint16x4_t F = vreinterpret_u16_s16(vmovn_s32(vaddq_s32(vmovl_s16(K), vk_div255_trunc(P))));   \
         const unsigned fa = a_tex ? vget_lane_u16(F, 3) : (unsigned)vget_lane_s16(S, 3);                \
         if ((int)fa < amin) continue;                                                                   \
-        if (fa < 255) {                                                                                 \
+        if ((int)fa < blim) {                                                                           \
             const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vdup_n_u32(*fb))));           \
             F = cm_div255(vmla_n_u16(vmul_n_u16(F, (uint16_t)fa), D, (uint16_t)(255 - fa)));            \
         }                                                                                               \
@@ -1683,7 +2533,7 @@ static inline __attribute__((always_inline)) uint32_t tribil_n32(const void *px,
         uint16x4_t M = cm_div255(vmul_u16(T, S));                                                       \
         const unsigned fa = !a_tex ? vget_lane_u16(S, 3) : (!a_in ? vget_lane_u16(T, 3) : vget_lane_u16(M, 3)); \
         if ((int)fa < amin) continue;                                                                   \
-        if (fa < 255) {                                                                                 \
+        if ((int)fa < blim) {                                                                           \
             const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vdup_n_u32(*fb))));           \
             M = cm_div255(vmla_n_u16(vmul_n_u16(M, (uint16_t)fa), D, (uint16_t)(255 - fa)));            \
         }                                                                                               \
@@ -1724,6 +2574,7 @@ static void __attribute__((noinline))
 cm_mip_blend_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t vf, int32_t duf, int32_t dvf,
                        int32_t zq, int32_t zdq, int zbias, bool dmask, const CmTex *t, bool tri, const void *px2, int tw2,
                        uint32_t mfrac, int32x4_t acc, int32x4_t dacc, bool a_tex, bool a_in, int amin, bool bil) {
+    const int blim = amin & AMIN_CUT ? 0 : 255; amin &= AMIN_CUT - 1; /* AMIN_CUT: written, never blended */
     uint32_t *const end = fb + span;
     const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull);
     const uint32_t *const px32 = (const uint32_t *)t->px, *const px32b = (const uint32_t *)px2;
@@ -1758,6 +2609,7 @@ vk_mip_blend_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t
                        int32_t zq, int32_t zdq, int zbias, bool dmask, bool ztest, bool texa, const CmTex *t, bool tri,
                        const void *px2, int tw2, uint32_t mfrac, int32x4_t acc, int32x4_t dacc, int32x4_t kacc,
                        int32x4_t dkacc, bool a_tex, int amin, bool bil) {
+    const int blim = amin & AMIN_CUT ? 0 : 255; amin &= AMIN_CUT - 1; /* AMIN_CUT: written, never blended */
     uint32_t *const end = fb + span;
     const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull);
     const uint16x4_t c255 = vdup_n_u16(255);
@@ -1801,22 +2653,31 @@ vk_mip_blend_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t
 #undef CM_FETCH32
 #undef CM_FETCH16
 #define HH_CM_NEON 1
+/* HH_ROWS (2026-12-24): the row speedups written for Pokemon Snap and Doom 64 (ROWZ, ROWQ, ROWE, ROWFAST, ROWNP2) and
+ * QROW8, QROW's rows again at half the instructions: see each below), in the games whose pictures and gains were compared.
+ * <GAME>_ROWZ, _ROWQ, _ROWE, _ROWFAST, _ROWNP2 and _QROW8 =0: the rows as before (the same pixels). */
+#define HH_ROWS 1
 #endif
 
 #define PERSP_SPAN 16
 /* Deferred backgrounds (round 24; see def_record below): raster_tri's per-row hook (declared here for the lean
  * triangle rows; see raster_tri_body). */
 enum { DEF_OP_NONE, DEF_OP_MARK, DEF_OP_COVER, DEF_OP_DIRECT, DEF_OP_RESOLVE };
-static int sDefOp SAVESTATE_EXCLUDE;
+static RTL int sDefOp RTX;
 static bool def_row(int y, int xs, int xe); /* true: draw nothing on this row */
 /* BK_TJFILL (see tj_fill): the pixels of the draws that may leave one unwritten or write it without depth, marked a
  * byte a pixel (sTjMask) by tj_mark_batch -- each triangle's rows by the pixel-centre rule, computed there, nothing in
  * the span loops; sTjRow: the rows to clear. */
 static bool sPhase3D SAVESTATE_EXCLUDE; /* (the frame section) */
-extern bool gfx_soft_depth_written;     /* (the deferred backgrounds) */
+extern RTL bool gfx_soft_depth_written;     /* (the deferred backgrounds) */
 static uint8_t *sTjMask SAVESTATE_EXCLUDE, *sTjRow SAVESTATE_EXCLUDE;
 static int sTjMaskW SAVESTATE_EXCLUDE, sTjMaskH SAVESTATE_EXCLUDE;
-#define TJ_MARKED(x, y) (sTjMask[(y) * sTjMaskW + (x)])
+#if defined(MM64)
+#define TJ_MARKED(x, y) (sTjMask[(y) * sTjMaskW + (x)] & 1)
+#else
+static bool sTjHit SAVESTATE_EXCLUDE; /* a mark decided */
+#define TJ_MARKED(x, y) (sTjMask[(y) * sTjMaskW + (x)] && (sTjHit = true))
+#endif
 static bool sDbgBilin SAVESTATE_EXCLUDE; static float sDbgScr SAVESTATE_EXCLUDE, sDbgUvc SAVESTATE_EXCLUDE; /* see OOT_PICK */
 
 #if defined(HH_CM_NEON)
@@ -1829,6 +2690,7 @@ static bool sDbgBilin SAVESTATE_EXCLUDE; static float sDbgScr SAVESTATE_EXCLUDE,
 typedef struct {
     uint32_t *fbuf; uint16_t *zb;
     int zbias; bool dmask, persp, mip, t16, bilin_l0, tbil, nlod;
+    int walo;                                     /* WHITESPAN: the texture's least alpha where the shade is plain white, else -1 */
     bool lodfast, tbilpair, bilpair, lodlean;     /* BK_LODFAST: mip_pick_fast; BK_TBILPAIR; BK_BILPAIR; BK_LODLEAN */
     float ftw_l0, fth_l0;                         /* (float)tw_l0, th_l0 (mip_pick_fast) */
     const SoftTex *tex;
@@ -1844,6 +2706,13 @@ typedef struct {
     bool pshade;                                  /* colours are c/w: perspective-correct per span */
     float32x4_t dp, dc, dk;                       /* BK_SPANVEC: { uwdx, vwdx, swdx, zdx }, { cbdx, cgdx, crdx, cadx }, K's */
     int zsk;                                      /* BK_ZSKIP: tests left this triangle (see hot_row_lean_body); 0: none */
+#if defined(HH_ROWS)
+    const uint8_t *hid;                           /* ROWZ: a byte for each span of the row, set: wholly hidden; NULL: not tested */
+    float32x4_t nwh, nswdy; float32x2_t nuvdy; int32x4_t nda, ndk; uint32x2_t nrep; bool nclamp; /* ROWFAST (nr_pick) */
+#if defined(PW64)
+    const SoftTex *gtex; int32x2_t gk, go; int gmin; /* the detail tile (sGrain): its image, its texels a base texel, its corner */
+#endif
+#endif
 } HotTri;
 static int sHotRow SAVESTATE_EXCLUDE = -1;
 static inline __attribute__((always_inline)) void hot_row_body(const HotTri *h, const bool vk, const bool nl, int idx, int x, int xe,
@@ -2209,7 +3078,7 @@ static inline uint8x8_t lean_pair(uint32_t lo, uint32_t hi) {
             uint16x4_t M = lean_div255(vmul_u16(T, S));                                                 \
             const unsigned fa = FA == 0 ? vget_lane_u16(S, 3) : FA == 1 ? vget_lane_u16(T, 3) : vget_lane_u16(M, 3); \
             if ((int)fa < amin) continue;                                                               \
-            if (fa < 255) {                                                                             \
+            if ((int)fa < blim) {                                                                       \
                 const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vld1_dup_u32(fe + i))));   \
                 M = lean_div255(vmla_u16(vmul_u16(M, vdup_n_u16((uint16_t)fa)), D, vdup_n_u16((uint16_t)(255 - fa)))); \
             }                                                                                           \
@@ -2232,7 +3101,7 @@ static inline uint8x8_t lean_pair(uint32_t lo, uint32_t hi) {
             uint16x4_t F = vbsl_u16(vcge_u16(S, K), vadd_u16(K, q), vsub_u16(K, q));                    \
             const unsigned fa = FA ? vget_lane_u16(F, 3) : vget_lane_u16(S, 3);                         \
             if ((int)fa < amin) continue;                                                               \
-            if (fa < 255) {                                                                             \
+            if ((int)fa < blim) {                                                                       \
                 const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vld1_dup_u32(fe + i))));   \
                 F = lean_div255(vmla_u16(vmul_u16(F, vdup_n_u16((uint16_t)fa)), D, vdup_n_u16((uint16_t)(255 - fa)))); \
             }                                                                                           \
@@ -2262,6 +3131,7 @@ static inline uint8x8_t lean_pair(uint32_t lo, uint32_t hi) {
  * opaque and K rows, TBQ_FETCH1): BK_BILSPAN=0: LEAN_BIL32P's loops. */
 static int sTbilSpan SAVESTATE_EXCLUDE = -1;
 static int sBilSpan SAVESTATE_EXCLUDE = -1;
+static int sBlendBil SAVESTATE_EXCLUDE = 1; /* BLENDBIL=0: LEAN_BIL32S for every blended bilinear span */
 static int sClampSpan SAVESTATE_EXCLUDE = -1; /* BK_CLAMPSPAN (see TBQ_LOOPC) */
 /* {a, b} at p0 and {c, d} at p1 (two adjacent texels of two rows) as {a, c} in the low half, {b, d} in the high half */
 static inline __attribute__((always_inline)) uint8x16_t tbq_ld2(const uint32_t *p0, const uint32_t *p1) {
@@ -2392,7 +3262,7 @@ static inline __attribute__((always_inline)) void tbq_uv2(int32x2_t uv, int32_t 
             const unsigned fa = (KIND) == 3 ? ((FA) ? vget_lane_u16(M, 3) : vget_lane_u16(S, 3))         \
                               : (FA) == 0 ? vget_lane_u16(S, 3) : (FA) == 1 ? vget_lane_u16(T, 3) : vget_lane_u16(M, 3); \
             if ((int)fa < amin) continue;                                                               \
-            if (fa < 255) {                                                                             \
+            if ((int)fa < blim) {                                                                       \
                 const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vld1_dup_u32(fe + i))));   \
                 M = lean_div255(vmla_u16(vmul_u16(M, vdup_n_u16((uint16_t)fa)), D, vdup_n_u16((uint16_t)(255 - fa)))); \
             }                                                                                           \
@@ -2419,8 +3289,8 @@ static void __attribute__((noinline)) NAME(const TbqC *c, uint32_t *fe, uint16_t
     (void)qkb; (void)qmu4b; (void)qmvb;                                                                 \
     const uint16x4_t vmf = vdup_n_u16((uint16_t)c->mf), v255 = vdup_n_u16(255); (void)vmf;            \
     const uint8x8_t lean_ix = vcreate_u8(0x0f0f0f0f0f040200ull);                                        \
-    const int zbias = (KIND) >= 2 ? c->zbias : 0, amin = (KIND) >= 2 ? c->amin : 0;                     \
-    const bool dmask = (KIND) >= 2 ? c->dmask : true; (void)amin; (void)dmask;                          \
+    const int zbias = (KIND) >= 2 ? c->zbias : 0, amin = (KIND) >= 2 ? AMIN_OF(c->amin) : 0, blim = (KIND) >= 2 ? BLIM_OF(c->amin) : 255; \
+    const bool dmask = (KIND) >= 2 ? c->dmask : true; (void)amin; (void)blim; (void)dmask;              \
     const int zt = c->zt, fa_ = c->fa; (void)fa_;                                                       \
     const int32x2_t clo0 = vld1_s32(c->clo0), chi0 = vld1_s32(c->chi0);                                 \
     const int32x2_t clo1 = vld1_s32(c->clo1), chi1 = vld1_s32(c->chi1); (void)clo1; (void)chi1;        \
@@ -2468,6 +3338,72 @@ static void __attribute__((noinline)) tbqc_span(const HotTri *h, const TbqS *sp)
     default: if (sp->bil) tbqc_cm_bil(&c, fe, ze, span, uvz, duvz, acc, dacc); else tbqc_cm_tri(&c, fe, ze, span, uvz, duvz, acc, dacc); break;
     }
 }
+/* WHITESPAN (Mario Party 3's star room, "slowdown in the board setup": two full-screen bilinear layers under a plain
+ * white shade; the N64's combine is texel x shade): texel x 255 / 255 is the texel (lean_div255(255 T) = T for every
+ * T), so these spans leave out the shade, its product and the alpha's way through the core, and run two pixels at a
+ * time. The texture's least alpha (alpha_low) settles the alpha test for the whole span: a lerp of alphas >= lo is
+ * >= lo. TRANS 0: lo = 255, every pixel is opaque; 1: blended by the texel's alpha, div255(T a + D (255 - a)), which
+ * for a = 255 is T again. The texel is LEAN_BIL32P's, the depth test and write those of the lean rows. The same pixels
+ * as those loops; WHITESPAN=0: them. */
+static int sWhiteSpan SAVESTATE_EXCLUDE = -1;
+#define WHITE_TX(H, UF, VF)                                                                             \
+        {   const int cb_ = ((UF) >> 14) & qmu4, rb0_ = ((VF) >> qk) & qmv, rb1_ = (((VF) + 0x10000) >> qk) & qmv; \
+            TBQ_PAIRB(q8, rb0_, rb1_, cb_, qmu4, X8, Y8)                                                \
+            H = vshrq_n_u16(vmlaq_u16(vshll_n_u8(X8, 8), vsubl_u8(Y8, X8), vdupq_n_u16((uint16_t)(((UF) >> 8) & 0xff))), 8); }
+#define WHITE_FN(NAME, TRANS)                                                                           \
+static void __attribute__((noinline)) NAME(uint32_t *fe, uint16_t *ze, int span, const int32_t *k, const uint8_t *q8, \
+                                           int mu, int mv, int zbias, bool zt, bool dmask) {            \
+    const int sl_ = 31 - __builtin_clz((unsigned)mu + 1u);                                              \
+    const int qk = 14 - sl_, qmu4 = mu << 2, qmv = mv << (sl_ + 2);                                     \
+    const int32_t duf = k[2], dvf = k[3], zdq = k[5];                                                   \
+    int32_t uf = k[0], vf = k[1], zq = k[4];                                                            \
+    const uint16x8_t one = vdupq_n_u16(1), v255 = vdupq_n_u16(255); (void)one; (void)v255;             \
+    const uint8x8_t ff = vdup_n_u8(0xFF);                                                               \
+    int i = -span;                                                                                      \
+    while (i < 0) {                                                                                     \
+        const int uz0 = clamp16_sh8(zq), uz1 = clamp16_sh8(zq + zdq);                                   \
+        const bool p0 = !zt || uz0 <= ze[i] + zbias;                                                    \
+        const bool two = i < -1;                                                                        \
+        const bool p1 = two && (!zt || uz1 <= ze[i + 1] + zbias);                                       \
+        uint16x8_t H0, H1, T;                                                                           \
+        if (__builtin_expect(p0 && p1, 1)) {                                                            \
+            const int32_t u1 = uf + duf, v1 = vf + dvf;                                                 \
+            WHITE_TX(H0, uf, vf) WHITE_TX(H1, u1, v1)                                                   \
+            const uint16x8_t top = vcombine_u16(vget_low_u16(H0), vget_low_u16(H1));                    \
+            const uint16x8_t bot = vcombine_u16(vget_high_u16(H0), vget_high_u16(H1));                  \
+            const uint16x8_t fv = vcombine_u16(vdup_n_u16((uint16_t)((vf >> 8) & 0xff)), vdup_n_u16((uint16_t)((v1 >> 8) & 0xff))); \
+            T = vshrq_n_u16(vmlaq_u16(vshlq_n_u16(top, 8), vsubq_u16(bot, top), fv), 8);                \
+            if (TRANS) {                                                                                \
+                const uint16x8_t D = vmovl_u8(vld1_u8((const uint8_t *)(fe + i)));                      \
+                const uint16x8_t a = vcombine_u16(vdup_lane_u16(vget_low_u16(T), 3), vdup_lane_u16(vget_high_u16(T), 3)); \
+                const uint16x8_t m = vmlaq_u16(vmulq_u16(T, a), D, vsubq_u16(v255, a));                 \
+                T = vshrq_n_u16(vaddq_u16(vsraq_n_u16(m, m, 8), one), 8);                               \
+            }                                                                                           \
+            vst1_u32(fe + i, vreinterpret_u32_u8(vset_a2(vmovn_u16(T), ff)));                          \
+            if (zt && dmask) { ze[i] = (uint16_t)uz0; ze[i + 1] = (uint16_t)uz1; }                      \
+        } else if (p0 || p1) {                                                                          \
+            const int j = p0 ? i : i + 1;                                                               \
+            const int32_t u = p0 ? uf : uf + duf, v = p0 ? vf : vf + dvf;                               \
+            WHITE_TX(H0, u, v)                                                                          \
+            const uint16x4_t t0 = vget_low_u16(H0), b0 = vget_high_u16(H0);                             \
+            uint16x4_t t = vshr_n_u16(vmla_u16(vshl_n_u16(t0, 8), vsub_u16(b0, t0), vdup_n_u16((uint16_t)((v >> 8) & 0xff))), 8); \
+            if (TRANS) {                                                                                \
+                const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vld1_dup_u32(fe + j)))); \
+                const uint16x4_t a = vdup_lane_u16(t, 3);                                               \
+                t = lean_div255(vmla_u16(vmul_u16(t, a), D, vsub_u16(vget_low_u16(v255), a)));         \
+            }                                                                                           \
+            vst1_lane_u32(fe + j, vreinterpret_u32_u8(vset_a2(vmovn_u16(vcombine_u16(t, t)), ff)), 0); \
+            if (zt && dmask) ze[j] = (uint16_t)(p0 ? uz0 : uz1);                                        \
+        }                                                                                               \
+        i += 2; uf += 2 * duf; vf += 2 * dvf; zq += 2 * zdq;                                            \
+    }                                                                                                   \
+}
+/* alpha 255 in both pixels */
+static inline __attribute__((always_inline)) uint8x8_t vset_a2(uint8x8_t c, uint8x8_t ff) {
+    return vbsl_u8(vreinterpret_u8_u32(vdup_n_u32(0xFF000000u)), ff, c);
+}
+WHITE_FN(white_span_op, 0)
+WHITE_FN(white_span_tr, 1)
 /* hot_row_body's span setup with the exact rewrites above, then the inline loops (or the old span functions) */
 /* Four VFP results as one NEON vector without the stack: the values are computed into s0..s3, which are q0 (GCC
  * otherwise stored them and reloaded the vector: a store-to-load stall a span). The empty asm only declares that
@@ -2533,17 +3469,7 @@ static inline __attribute__((always_inline)) float lean_rcp_w(float x) {
  * and u + 1, v likewise, i < n, as the span functions compute them -- inside [0, tw - 1] x [0, th - 1]? The end points
  * in 32 bits with overflow checks (a span whose steps would wrap is not taken); between them u and v are monotonic. */
 static int sLeanNp2 SAVESTATE_EXCLUDE = -1; /* BK_LEANNP2=0: cm_bilin_blend_span_neon for every non-power-of-two span */
-static inline __attribute__((always_inline)) bool lean_np2_inside(int32_t uf, int32_t vf, int32_t duf, int32_t dvf, int n,
-                                                                  int tw, int th) {
-    int32_t ua, ub, va, vb, du, dv;
-    if (__builtin_sub_overflow(uf, 0x8000, &ua) || __builtin_sub_overflow(vf, 0x8000, &va) ||
-        __builtin_mul_overflow(duf, n - 1, &du) || __builtin_mul_overflow(dvf, n - 1, &dv) ||
-        __builtin_add_overflow(ua, du, &ub) || __builtin_add_overflow(va, dv, &vb))
-        return false;
-    const int ulo = (ua < ub ? ua : ub) >> 16, uhi = ((ua < ub ? ub : ua) >> 16) + 1;
-    const int vlo = (va < vb ? va : vb) >> 16, vhi = ((va < vb ? vb : va) >> 16) + 1;
-    return ulo >= 0 && uhi < tw && vlo >= 0 && vhi < th;
-}
+/* lean_np2_inside: above cm_bilin_blend_span_neon_noz */
 /* BK_LEANCLAMP (2026-10-04, the final speed sweep): the lean rows' loops above were taken only for textures that repeat
  * on both axes; a clamped texture's spans went to the span functions (cm_*_span_neon, vk_*_span_neon: a call with 15-20
  * arguments a span, wrapf with its mode tests on every tap) -- the Aztec's walls (repeat across, clamped up and down),
@@ -2723,15 +3649,276 @@ __asm__(
 static int sLeanAsm SAVESTATE_EXCLUDE = -1; /* default (and BK_LEANASM=0): LEAN_CMB_LOOP(2, LEAN_BIL32N) as compiled */
 /* BK_TBILSPAN / BK_BILSPAN: the span's level constants (LEAN_PAIR_K) and TBQ_LOOP. UB: uf, vf's bias (0x8000 for the
  * two-level spans; 0 for the bilinear ones, biased already) */
+/* QROW (2026-12-24, the Mario Party 3 lag round): a triangle's row in one small function, for the draws its minigames are
+ * made of -- bilinear level-0 texels in 32 bits, each axis repeating on a power of two or clamped, times the shade
+ * (opaque or blended, with the depth test or without), or the shade under the texel's alpha with a constant K. A
+ * character's row is three or four pixels long there, and its set-up (the row's floats handed over one by one, the mip
+ * and wrap cases of the lean rows, then a loop of one pixel at a time) cost far more than its pixels. Here the row comes
+ * as vectors, the span's texture steps go to the pixels without leaving them, and the pixels go four at a time with the
+ * last one to three under a mask. The same operations on the same values in the same order: the picture is the same.
+ * <GAME>_QROW=0: the rows as before. */
+typedef struct {
+    float32x4_t p0, p1, p2, c0, c1, c2; /* the vertices' { u/w, v/w, 1/w, z } and { b, g, r, a } */
+    float32x4_t dp, dc;
+    int32x4_t dacc;
+    float32x2_t suv;
+    uint32_t *fbuf; uint16_t *zb; const uint8_t *px; const AlphaRows *arows;
+    float k0, k1, k2, kadx, zdx;
+    int32_t zdq, kdq;
+    int sw, tw, th, ws, wt, mu, mv, amin, zsk;
+    bool persp, dmask, cut, a_tex, a_in, flat;
+#if defined(HH_ROWS)
+    const uint8_t *hid; /* ROWZ, as the HotTri's */
+    int16x8_t wa, whi; uint32x4_t rowb; int16x8_t stp; /* QROW8 (qrow8_pick; read as one table): the two ANDs, the last texel,
+                                                         * the first texel's address, a texel's and a row's bytes */
+    float32x4_t dk; int32x4_t dkacc; int nclear; bool clamped;
+#endif
+} QRow;
+static int sQRow SAVESTATE_EXCLUDE = -1;
+static inline bool qrow_on(void) {
+    if (__builtin_expect(sQRow < 0, 0)) { const char *e = getenv(HH_ENV("QROW")); sQRow = e ? e[0] != '0' : QUADSPAN_DEF; }
+    return sQRow > 0;
+}
+enum { QM_BLEND, QM_OPAQUE, QM_VKS };
+static inline __attribute__((always_inline)) void qrow_body(QRow *h, int y, int xs, int count, float32x4_t P, float32x4_t C, float ka,
+                                                            const int M, const int ZT) {
+    static const uint16_t kTail[4][4] = { { 0, 0, 0, 0 }, { 0xFFFF, 0, 0, 0 }, { 0xFFFF, 0xFFFF, 0, 0 }, { 0xFFFF, 0xFFFF, 0xFFFF, 0 } };
+    static const int32_t k0123_[4] = { 0, 1, 2, 3 };
+    const int32x4_t k0123 = vld1q_s32(k0123_), one = vdupq_n_s32(1);
+    const uint16x8_t v255 = vdupq_n_u16(255), vamin = vdupq_n_u16((uint16_t)h->amin);
+    const uint8x16_t opq = vreinterpretq_u8_u32(vdupq_n_u32(0xFF000000u));
+    const uint32x4_t rowb = vdupq_n_u32((uint32_t)h->px);
+    const int32x4_t umax = vdupq_n_s32(h->tw - 1), vmaxv = vdupq_n_s32(h->th - 1), zero = vdupq_n_s32(0);
+    const int stride = h->tw * 4;
+    const bool urep = h->ws == WRAP_REPEAT, vrep = h->wt == WRAP_REPEAT, persp = h->persp, flat = h->flat, a_tex = h->a_tex, a_in = h->a_in;
+    int room = h->sw - xs; /* pixels to the right edge of the target */
+    uint32_t *fb = h->fbuf + y * h->sw + xs;
+    uint16_t *zp = h->zb + y * h->sw + xs;
+    float rw = persp ? lean_rcp_w(vgetq_lane_f32(P, 2)) : 0.0f;
+    float32x2_t uvn = persp ? vmul_n_f32(vget_low_f32(P), rw) : vget_low_f32(P);
+    uint16x8_t S01 = v255, S23 = v255;
+#define QROW_S(a, b) vminq_u16(vcombine_u16(vqshrun_n_s32(a, 16), vqshrun_n_s32(b, 16)), v255)
+    if (flat) { const int32x4_t a = vcvtq_n_s32_f32(C, 16); S01 = S23 = QROW_S(a, a); }
+    while (count > 0) {
+        const int n = count < PERSP_SPAN ? count : PERSP_SPAN;
+        const float fn = (float)n;
+        const float32x4_t Pn = vmlaq_n_f32(P, h->dp, fn);
+        const float zf = vgetq_lane_f32(P, 3);
+        int32_t zq = 0;
+        int32x4_t Z = zero;
+        if (ZT) {
+            const int32x2_t z2 = vcvt_s32_f32(vmul_n_f32(vmin_f32(vmax_f32(vdup_lane_f32(vget_high_f32(P), 1), vdup_n_f32(-1.0f)), vdup_n_f32(2.0f)), 65535.0f * 256.0f));
+            Z = vdupq_lane_s32(z2, 0);
+            if (span_z_out(zf)) { zq = span_zq_far(zf, h->zdx, n, h->zdq); Z = vdupq_n_s32(zq); }
+#if defined(HH_ROWS)
+            if (h->hid) {
+                if (*h->hid++) {
+                    P = Pn; C = vmlaq_n_f32(C, h->dc, fn); ka += h->kadx * fn;
+                    if (persp) { rw = lean_rcp_w(vgetq_lane_f32(P, 2)); uvn = vmul_n_f32(vget_low_f32(P), rw); } else uvn = vget_low_f32(P);
+                    fb += n; zp += n; room -= n; count -= n;
+                    continue;
+                }
+            } else
+#endif
+            if (h->zsk > 0 && n >= 8) { /* BK_ZSKIP: wholly behind */
+                zq = vgetq_lane_s32(Z, 0);
+                const int64_t zl = (int64_t)zq + (int64_t)(n - 1) * h->zdq;
+                const uint16x8_t m8 = vmaxq_u16(vld1q_u16(zp), vld1q_u16(zp + n - 8));
+                uint16x4_t m4 = vmax_u16(vget_low_u16(m8), vget_high_u16(m8));
+                m4 = vpmax_u16(m4, m4); m4 = vpmax_u16(m4, m4);
+                const int z0 = clamp16_sh8(zq), z1 = clamp16_sh8((int32_t)zl);
+                if (zl == (int32_t)zl && (z0 < z1 ? z0 : z1) > (int)vget_lane_u16(m4, 0)) {
+                    h->zsk = 4;
+                    P = Pn; C = vmlaq_n_f32(C, h->dc, fn); ka += h->kadx * fn;
+                    if (persp) { rw = lean_rcp_w(vgetq_lane_f32(P, 2)); uvn = vmul_n_f32(vget_low_f32(P), rw); } else uvn = vget_low_f32(P);
+                    fb += n; zp += n; room -= n; count -= n;
+                    continue;
+                }
+                h->zsk--;
+            }
+            Z = vmlaq_n_s32(Z, k0123, h->zdq);
+        }
+        /* the texture coordinate at the span's ends, the step between them */
+        const float32x2_t uva = uvn;
+        float32x2_t duv;
+        if (persp) {
+            rw = lean_rcp_w(vgetq_lane_f32(Pn, 2));
+            uvn = vmul_n_f32(vget_low_f32(Pn), rw);
+            const float32x2_t nuv = vsub_f32(uvn, uva);
+            if (n == PERSP_SPAN) duv = vmul_n_f32(nuv, 1.0f / PERSP_SPAN);
+            else { const float du = vget_lane_f32(nuv, 0) / fn, dv = vget_lane_f32(nuv, 1) / fn; duv = vset_lane_f32(dv, vdup_n_f32(du), 1); }
+        } else { uvn = vget_low_f32(Pn); duv = vget_low_f32(h->dp); }
+        float32x4_t fv = vcombine_f32(vmul_f32(uva, h->suv), vmul_f32(duv, h->suv));
+        {
+            const uint32x4_t inr = vcaleq_f32(fv, vdupq_n_f32(16000.0f));
+            const uint32x2_t in2 = vand_u32(vget_low_u32(inr), vget_high_u32(inr));
+            if (__builtin_expect(vget_lane_u32(vpmin_u32(in2, in2), 0) != ~0u, 0)) {
+                fv = vsetq_lane_f32(wrap_far(vgetq_lane_f32(fv, 0), h->tw, h->ws), fv, 0);
+                fv = vsetq_lane_f32(wrap_far(vgetq_lane_f32(fv, 1), h->th, h->wt), fv, 1);
+                fv = vminq_f32(vmaxq_f32(fv, vdupq_n_f32(-16000.0f)), vdupq_n_f32(16000.0f));
+            }
+        }
+        const int32x4_t fx = vcvtq_n_s32_f32(fv, 16);
+        int nq = (n + 3) >> 2, left = n;
+        if (M == QM_BLEND && h->arows && n > 4 &&
+            span_clear(h->arows, vgetq_lane_s32(fx, 0), vgetq_lane_s32(fx, 1), vgetq_lane_s32(fx, 2), vgetq_lane_s32(fx, 3), n, h->ws, h->wt)) {
+            SPANSKIP_ADD(n);
+            nq = 0;
+        }
+        const int32x2_t dfx = vget_high_s32(fx);
+        int32x4_t U = vsubq_s32(vmlaq_lane_s32(vdupq_lane_s32(vget_low_s32(fx), 0), k0123, dfx, 0), vdupq_n_s32(0x8000));
+        int32x4_t V = vsubq_s32(vmlaq_lane_s32(vdupq_lane_s32(vget_low_s32(fx), 1), k0123, dfx, 1), vdupq_n_s32(0x8000));
+        const int32x4_t dU = vshlq_n_s32(vdupq_lane_s32(dfx, 0), 2), dV = vshlq_n_s32(vdupq_lane_s32(dfx, 1), 2);
+        const int32x4_t dZ = vdupq_n_s32((int32_t)((uint32_t)h->zdq * 4u));
+        int32x4_t A0 = zero, A1 = zero, A2 = zero, A3 = zero, dA4 = zero, KA = zero;
+        if (!flat) {
+            A0 = vcvtq_n_s32_f32(C, 16); A1 = vaddq_s32(A0, h->dacc); A2 = vaddq_s32(A1, h->dacc); A3 = vaddq_s32(A2, h->dacc);
+            dA4 = vshlq_n_s32(h->dacc, 2);
+            S01 = QROW_S(A0, A1); S23 = QROW_S(A2, A3);
+        }
+        if (M == QM_VKS) KA = vmlaq_n_s32(vcvtq_n_s32_f32(vdupq_n_f32(ka), 16), k0123, h->kdq);
+        uint32_t *f = fb; uint16_t *z = zp;
+        for (; nq > 0; nq--, left -= 4, f += 4, z += 4) {
+            uint16x4_t zm = left >= 4 ? vdup_n_u16(0xFFFF) : vld1_u16(kTail[left]), uz = zm, zold = zm;
+            uint32_t *fo = f; uint16_t *zo = z;
+            uint32_t ftmp[4]; uint16_t ztmp[4];
+            if (__builtin_expect(left < 4 && room - (int)(f - fb) < 4, 0)) { /* the target's right edge */
+                for (int i = 0; i < left; i++) { ftmp[i] = f[i]; if (ZT) ztmp[i] = z[i]; }
+                for (int i = left; i < 4; i++) { ftmp[i] = 0; ztmp[i] = 0; }
+                fo = ftmp; zo = ztmp;
+            }
+            if (ZT) {
+                zold = vld1_u16(zo);
+                uz = vqshrun_n_s32(Z, 8);
+                zm = vand_u16(zm, vcle_u16(uz, zold));
+                uint32_t m0, m1;
+                __asm__("vmov %0, %1, %P2" : "=r"(m0), "=r"(m1) : "w"(zm));
+                if ((m0 | m1) == 0) goto next;
+            }
+            {
+                int32x4_t u0 = vshrq_n_s32(U, 16), v0 = vshrq_n_s32(V, 16), u1 = vaddq_s32(u0, one), v1 = vaddq_s32(v0, one);
+                if (urep) { u0 = vandq_s32(u0, umax); u1 = vandq_s32(u1, umax); }
+                else { u0 = vminq_s32(vmaxq_s32(u0, zero), umax); u1 = vminq_s32(vmaxq_s32(u1, zero), umax); }
+                if (vrep) { v0 = vandq_s32(v0, vmaxv); v1 = vandq_s32(v1, vmaxv); }
+                else { v0 = vminq_s32(vmaxq_s32(v0, zero), vmaxv); v1 = vminq_s32(vmaxq_s32(v1, zero), vmaxv); }
+                const int32x4_t du = vsubq_s32(u1, u0), cb = vshlq_n_s32(u0, 2);
+                const uint32x4_t p0 = vaddq_u32(rowb, vreinterpretq_u32_s32(vmlaq_n_s32(cb, v0, stride)));
+                const uint32x4_t p1 = vaddq_u32(rowb, vreinterpretq_u32_s32(vmlaq_n_s32(cb, v1, stride)));
+                const uint32_t *a0, *a1, *a2, *a3, *b0, *b1, *b2, *b3;
+                uint32x4_t R0, R1, R2, R3;
+                uint32_t l0, l1;
+                quad_ptrs(p0, &a0, &a1, &a2, &a3);
+                quad_ptrs(p1, &b0, &b1, &b2, &b3);
+                { const uint16x4_t l = vmovn_u32(vceqq_s32(du, one)); __asm__("vmov %0, %1, %P2" : "=r"(l0), "=r"(l1) : "w"(l)); }
+                if (__builtin_expect((l0 & l1) == ~0u, 1)) {
+                    R0 = vcombine_u32(vld1_u32(a0), vld1_u32(a1)); R1 = vcombine_u32(vld1_u32(a2), vld1_u32(a3));
+                    R2 = vcombine_u32(vld1_u32(b0), vld1_u32(b1)); R3 = vcombine_u32(vld1_u32(b2), vld1_u32(b3));
+                } else { /* a pixel across an edge: its right taps are column 0's, or its left ones again */
+                    int32_t d[4]; uint32_t t[16];
+                    vst1q_s32(d, du);
+                    const uint32_t *const pp[8] = { a0, a1, a2, a3, b0, b1, b2, b3 };
+                    for (int j = 0; j < 8; j++) { t[j * 2] = pp[j][0]; t[j * 2 + 1] = pp[j][d[j & 3]]; }
+                    R0 = vld1q_u32(t); R1 = vld1q_u32(t + 4); R2 = vld1q_u32(t + 8); R3 = vld1q_u32(t + 12);
+                }
+                const uint32x4x2_t ab = vuzpq_u32(R0, R1), cd = vuzpq_u32(R2, R3);
+                uint16x8_t M01, M23, f01 = v255, f23 = v255;
+                if (M == QM_VKS) { /* the texel's alpha alone */
+                    const uint16x4_t a = vshrn_n_u32(vshrq_n_u32(ab.val[0], 8), 16), b = vshrn_n_u32(vshrq_n_u32(ab.val[1], 8), 16);
+                    const uint16x4_t c = vshrn_n_u32(vshrq_n_u32(cd.val[0], 8), 16), d = vshrn_n_u32(vshrq_n_u32(cd.val[1], 8), 16);
+                    const uint16x4_t m255 = vdup_n_u16(255);
+                    const uint16x4_t fu = vand_u16(vshrn_n_u32(vreinterpretq_u32_s32(U), 8), m255), fv4 = vand_u16(vshrn_n_u32(vreinterpretq_u32_s32(V), 8), m255);
+                    const uint16x4_t t0 = vshr_n_u16(vmla_u16(vshl_n_u16(a, 8), vsub_u16(b, a), fu), 8);
+                    const uint16x4_t t1 = vshr_n_u16(vmla_u16(vshl_n_u16(c, 8), vsub_u16(d, c), fu), 8);
+                    const uint16x4_t ta = vshr_n_u16(vmla_u16(vshl_n_u16(t0, 8), vsub_u16(t1, t0), fv4), 8);
+                    const uint16x4_t sa = vshrn_n_u32(vuzpq_u32(vreinterpretq_u32_u16(S01), vreinterpretq_u32_u16(S23)).val[1], 16);
+                    const uint16x4_t kav = vmin_u16(vqshrun_n_s32(KA, 16), m255);
+                    /* K + (S - K) T / 255, the division toward 0: on the size, with the sign put back */
+                    const uint16x4_t m = cm_div255(vmul_u16(vabd_u16(sa, kav), ta)), neg = vclt_u16(sa, kav);
+                    const uint16x4_t fa = vbsl_u16(neg, vsub_u16(kav, m), vadd_u16(kav, m));
+                    const uint16x4x2_t f2 = vzip_u16(fa, fa); /* { 0 0 1 1 }, { 2 2 3 3 } */
+                    f01 = vcombine_u16(vdup_lane_u16(f2.val[0], 0), vdup_lane_u16(f2.val[0], 2));
+                    f23 = vcombine_u16(vdup_lane_u16(f2.val[1], 0), vdup_lane_u16(f2.val[1], 2));
+                    M01 = S01; M23 = S23;
+                } else {
+                    const uint8x16_t a = vreinterpretq_u8_u32(ab.val[0]), b = vreinterpretq_u8_u32(ab.val[1]);
+                    const uint8x16_t c = vreinterpretq_u8_u32(cd.val[0]), d = vreinterpretq_u8_u32(cd.val[1]);
+                    const uint8x16_t fu8 = vreinterpretq_u8_u32(vmulq_n_u32(vandq_u32(vshrq_n_u32(vreinterpretq_u32_s32(U), 8), vdupq_n_u32(255)), 0x01010101u));
+                    const uint8x16_t fv8 = vreinterpretq_u8_u32(vmulq_n_u32(vandq_u32(vshrq_n_u32(vreinterpretq_u32_s32(V), 8), vdupq_n_u32(255)), 0x01010101u));
+                    const uint16x8_t fu01 = vmovl_u8(vget_low_u8(fu8)), fu23 = vmovl_u8(vget_high_u8(fu8));
+                    const uint16x8_t fv01 = vmovl_u8(vget_low_u8(fv8)), fv23 = vmovl_u8(vget_high_u8(fv8));
+#define QROW_H(x, y, half, f) vshrq_n_u16(vmlaq_u16(vshll_n_u8(half(x), 8), vsubl_u8(half(y), half(x)), f), 8)
+                    const uint16x8_t h0 = QROW_H(a, b, vget_low_u8, fu01), h1 = QROW_H(a, b, vget_high_u8, fu23);
+                    const uint16x8_t g0 = QROW_H(c, d, vget_low_u8, fu01), g1 = QROW_H(c, d, vget_high_u8, fu23);
+#undef QROW_H
+                    const uint16x8_t T01 = vshrq_n_u16(vmlaq_u16(vshlq_n_u16(h0, 8), vsubq_u16(g0, h0), fv01), 8);
+                    const uint16x8_t T23 = vshrq_n_u16(vmlaq_u16(vshlq_n_u16(h1, 8), vsubq_u16(g1, h1), fv23), 8);
+                    M01 = quad_div255(vmulq_u16(T01, S01)); M23 = quad_div255(vmulq_u16(T23, S23));
+                    if (M == QM_BLEND) {
+                        f01 = quad_alpha(!a_tex ? S01 : !a_in ? T01 : M01); f23 = quad_alpha(!a_tex ? S23 : !a_in ? T23 : M23);
+                    }
+                }
+                const uint32x4_t old = vld1q_u32(fo);
+                uint32x4_t keep = vreinterpretq_u32_s32(vmovl_s16(vreinterpret_s16_u16(zm)));
+                if (M != QM_OPAQUE) {
+                    keep = vandq_u32(keep, vuzpq_u32(vreinterpretq_u32_u16(vcgeq_u16(f01, vamin)), vreinterpretq_u32_u16(vcgeq_u16(f23, vamin))).val[0]);
+                    if (!h->cut) {
+                        const uint8x16_t o8 = vreinterpretq_u8_u32(old);
+                        M01 = quad_div255(vmlaq_u16(vmulq_u16(M01, f01), vmovl_u8(vget_low_u8(o8)), vsubq_u16(v255, f01)));
+                        M23 = quad_div255(vmlaq_u16(vmulq_u16(M23, f23), vmovl_u8(vget_high_u8(o8)), vsubq_u16(v255, f23)));
+                    }
+                }
+                const uint32x4_t out = vreinterpretq_u32_u8(vorrq_u8(vcombine_u8(vmovn_u16(M01), vmovn_u16(M23)), opq));
+                vst1q_u32(fo, vbslq_u32(keep, out, old));
+                if (ZT && h->dmask) vst1_u16(zo, vbsl_u16(vmovn_u32(keep), uz, zold));
+                if (__builtin_expect(fo != f, 0)) for (int i = 0; i < left; i++) { f[i] = ftmp[i]; if (ZT) z[i] = ztmp[i]; }
+            }
+next:
+            U = vaddq_s32(U, dU); V = vaddq_s32(V, dV);
+            if (ZT) Z = vaddq_s32(Z, dZ);
+            if (M == QM_VKS) KA = vaddq_s32(KA, vdupq_n_s32((int32_t)((uint32_t)h->kdq * 4u)));
+            if (!flat) {
+                A0 = vaddq_s32(A0, dA4); A1 = vaddq_s32(A1, dA4); A2 = vaddq_s32(A2, dA4); A3 = vaddq_s32(A3, dA4);
+                S01 = QROW_S(A0, A1); S23 = QROW_S(A2, A3);
+            }
+        }
+        P = Pn;
+        if (!flat) C = vmlaq_n_f32(C, h->dc, fn);
+        if (M == QM_VKS) ka += h->kadx * fn;
+        fb += n; zp += n; room -= n; count -= n;
+    }
+#undef QROW_S
+}
+#define QROW_FN(N, M, ZT) static void __attribute__((noinline)) N(QRow *h, int y, int xs, int n, float32x4_t P, float32x4_t C, float ka) { qrow_body(h, y, xs, n, P, C, ka, M, ZT); }
+QROW_FN(qrow_blend_z, QM_BLEND, 1) QROW_FN(qrow_blend, QM_BLEND, 0)
+QROW_FN(qrow_opaque_z, QM_OPAQUE, 1) QROW_FN(qrow_opaque, QM_OPAQUE, 0)
+QROW_FN(qrow_vks_z, QM_VKS, 1) QROW_FN(qrow_vks, QM_VKS, 0)
+#undef QROW_FN
+/* The span's pixels in fours, then uf .. span moved past them (fe and ze point at the span's end) */
+#define QUAD_GO(FN, BIAS, AMIN, BLIM, DM)                                                               \
+        if (sQuadSpan != 0 && span >= 4 && mu > 0) {                                                    \
+            if (__builtin_expect(sQuadSpan < 0, 0)) { const char *e = getenv(HH_ENV("QUADSPAN")); sQuadSpan = e ? e[0] != '0' : QUADSPAN_DEF; } \
+            if (sQuadSpan > 0) {                                                                        \
+                QuadS q_;                                                                               \
+                const int n_ = span & ~3;                                                               \
+                q_.uf = uf; q_.vf = vf; q_.zq = zq; q_.duf = duf; q_.dvf = dvf; q_.zdq = zdq;           \
+                q_.mu = mu; q_.mv = mv; q_.zbias = (BIAS); q_.amin = (AMIN); q_.blim = (BLIM); q_.n = n_; q_.dmask = (DM); \
+                q_.px = (const uint8_t *)p32; q_.fb = fe - span; q_.zp = ze - span;                     \
+                vst1q_s32(q_.acc, acc); vst1q_s32(q_.dacc, dacc);                                       \
+                FN(&q_);                                                                                \
+                uf = (int32_t)((uint32_t)uf + (uint32_t)duf * (uint32_t)n_); vf = (int32_t)((uint32_t)vf + (uint32_t)dvf * (uint32_t)n_); \
+                zq = (int32_t)((uint32_t)zq + (uint32_t)zdq * (uint32_t)n_);                            \
+                acc = vmlaq_n_s32(acc, dacc, n_); nleft = span - n_;                                    \
+            }                                                                                           \
+        }
 #define TBQ_GO(KIND, ZT, FA, FETCH, UB)                                                                 \
         {   LEAN_PAIR_K                                                                                 \
             const int qk2 = qk + 2; (void)qk2;                                                          \
-            const int zbias_ = (KIND) >= 2 ? h->zbias : 0, amin_ = (KIND) >= 2 ? h->amin : 0;           \
+            const int zbias_ = (KIND) >= 2 ? h->zbias : 0, amin_ = (KIND) >= 2 ? AMIN_OF(h->amin) : 0, blim_ = (KIND) >= 2 ? BLIM_OF(h->amin) : 255; \
             const bool dmask_ = (KIND) >= 2 ? h->dmask : true;                                          \
             int32x4_t uvz = { uf - (UB), vf - (UB), zq, 0 };                                            \
             const int32x2_t clo0 = vdup_n_s32(0), chi0 = clo0, clo1 = clo0, chi1 = clo0; /* unused (CL 0) */ \
             const int32x4_t duvz = { duf, dvf, zdq, 0 };                                                \
-            { const int zbias = zbias_, amin = amin_; const bool dmask = dmask_; (void)amin; (void)dmask; \
+            { const int zbias = zbias_, amin = amin_, blim = blim_; const bool dmask = dmask_; (void)amin; (void)blim; (void)dmask; \
               TBQ_LOOP(KIND, ZT, FA, FETCH) } }
 /* BK_SPANVEC (2026-10-07, the cross-port speed round; SM64_SPANVEC, the SM64 port 03b1f32..e914b1a; default 1): the lean
  * rows' span set-up with the row's float state as NEON vectors -- P = { u/w, v/w, 1/w, z }, C = { b, g, r, a } (the
@@ -2761,11 +3948,74 @@ static int sLeanAsm SAVESTATE_EXCLUDE = -1; /* default (and BK_LEANASM=0): LEAN_
  * alone without a depth test, draws no span here: BUILDLOG 2026-10-07.) */
 static int sSpanVec SAVESTATE_EXCLUDE = -1; /* BK_SPANVEC */
 static int sZSkip SAVESTATE_EXCLUDE = -1;   /* BK_ZSKIP */
+#if defined(HH_ROWS)
+/* ROWZ (default 1): BK_ZSKIP's test for all of a row's spans before anything else of the row is set up. In the forest
+ * of Snap's intro 45% of the depth-tested rows are hidden from end to end (the leaves are drawn over a near tree), and
+ * each cost its interpolated start (nine to thirteen values), the call, the row function's own set-up and a test a span.
+ * The same test on the same values: the span's start depth stepped by zdx * 16 as the row function steps it, its 24.8
+ * ends clamped to 16 bits, against the farthest depth stored under the span plus the decal window. hid[k]: span k is
+ * hidden (the row function steps over it); returns the low half set when all are, the high half when any is. A triangle
+ * stops testing after ROWZ_MISS rows running with none (long rows in front cost more to test than they give; speed only). The caller keeps |zdx| < 1/4 and the triangle's
+ * depths inside [-1/2, 3/2], so nothing here needs the clamp to [-1, 2] and no span is span_zq_far's. ROWZ=0: off. Same pixels. */
+#define ROWZ_SPANS 64
+#define ROWZ_MISS 3
+static const uint8_t kNoneHid[ROWZ_SPANS]; /* a row not tested */
+static int sRowZ SAVESTATE_EXCLUDE = -1;
+static inline __attribute__((always_inline)) uint32_t row_hidden(const uint16_t *zp, int n, float zf, float zdx, int32_t zdq, int zbias, uint8_t *hid) {
+    float32x2_t z = vdup_n_f32(zf);
+    const float32x2_t step = vdup_n_f32(zdx * (float)PERSP_SPAN);
+    const uint16x4_t bias = vdup_n_u16((uint16_t)(zbias > 0xFFFF ? 0xFFFF : zbias)); /* DECALDZ's widest window: nothing is hidden */
+    int32x2_t off = vset_lane_s32((PERSP_SPAN - 1) * zdq, vdup_n_s32(0), 1);
+    uint16x4_t all = vdup_n_u16(0xFFFF), any = vdup_n_u16(0);
+    do {
+        const int s = n < PERSP_SPAN ? n : PERSP_SPAN;
+        uint16x4_t m4;
+        if (s >= 8) {
+            const uint16x8_t m8 = vmaxq_u16(vld1q_u16(zp), vld1q_u16(zp + s - 8));
+            m4 = vmax_u16(vget_low_u16(m8), vget_high_u16(m8));
+        } else if (s >= 4) m4 = vmax_u16(vld1_u16(zp), vld1_u16(zp + s - 4));
+        else {
+            m4 = vld1_dup_u16(zp);
+            if (s > 1) m4 = vmax_u16(vld1_dup_u16(zp + 1), vmax_u16(m4, vld1_dup_u16(zp + s - 1)));
+        }
+        if (s < PERSP_SPAN) off = vset_lane_s32((s - 1) * zdq, off, 1);
+        m4 = vpmax_u16(m4, m4); m4 = vpmax_u16(m4, m4);
+        const int32x2_t e = vadd_s32(vcvt_s32_f32(vmul_n_f32(z, 65535.0f * 256.0f)), off);
+        uint16x4_t zn = vqshrun_n_s32(vcombine_s32(e, e), 8); /* clamp16_sh8 */
+        zn = vpmin_u16(zn, zn);
+        const uint16x4_t h = vcgt_u16(zn, vqadd_u16(m4, bias));
+        vst1_lane_u8(hid, vreinterpret_u8_u16(h), 0); hid++;
+        all = vand_u16(all, h); any = vorr_u16(any, h);
+        zp += s; n -= s; z = vadd_f32(z, step);
+    } while (n > 0);
+    return vget_lane_u32(vreinterpret_u32_u16(vzip_u16(all, any).val[0]), 0);
+}
+/* ROWQ (default 1): a lean row's start values (u/w, v/w, 1/w, z; the shade; K) interpolated as NEON vectors and passed
+ * as they are, in place of up to thirteen floats built one by one, passed on the stack and gathered into the same vectors
+ * by the row function. The same products and sums in the same order, lane by lane (see BK_SPANVEC). ROWQ=0: off. */
+static int sRowQ SAVESTATE_EXCLUDE = -1;
+/* ROWE (default 1; needs ROWQ): the lean rows' ends and barycentrics with the three edges as the lanes of one
+ * vector. TRI_ROW_ENDS spends ~190 instructions a row on them (one to three divides, a dozen VFP compares each of which
+ * waits for its flags). Here: the same row bases b_i (the same operations), each edge's crossing -b_i / d_i as
+ * b_i * (-1 / d_i) in 16.16, the larger of the left edges' and the smaller of the right ones', and the snap's test of the
+ * first pixel (b_i + o * d_i >= 0 on all three) with one transfer. The product differs from the divide by a few 1e-5 of a
+ * pixel at most inside the box, so the two can only disagree when the crossing is that near a whole pixel: a row with
+ * a crossing within 1e-3 of one, or whose first pixel fails the test, takes TRI_ROW_ENDS itself. b_i + o * d_i are then the
+ * start's barycentrics, the values the scalar code builds again. The same ends, the same pixels. ROWE=0: off. */
+static int sRowE SAVESTATE_EXCLUDE = -1;
+#define ROWQ_0 , vdupq_n_f32(0.0f), vdupq_n_f32(0.0f), vdupq_n_f32(0.0f)
+#else
+#define ROWQ_0
+#endif
 static inline __attribute__((always_inline)) void hot_row_lean_body(const HotTri *h, const int kind, const bool nl, const int PV,
                                                                     int idx, int x, int xe,
                                                                     float zf, float cr, float cg, float cb, float ca,
                                                                     float uw, float vw, float sw, float rw, float ckr,
-                                                                    float ckg, float ckb, float cka) {
+                                                                    float ckg, float ckb, float cka
+#if defined(HH_ROWS)
+                                                                    , const float32x4_t P0, const float32x4_t C0, const float32x4_t K0
+#endif
+                                                                    ) {
     const bool vk = kind == 1, blend = kind == 2; /* 0: texture x shade, 1: K + (S - K) * T, 2: texture x shade blended */
     const int ws = h->ws, wt = h->wt;
     const uint16x4_t v255 = vdup_n_u16(255);
@@ -2793,10 +4043,21 @@ static inline __attribute__((always_inline)) void hot_row_lean_body(const HotTri
     float an_r = 0.0f, an_g = 0.0f, an_b = 0.0f, an_a = 0.0f;               /* and PSHADE colour/w */
     float kn_r = 0.0f, kn_g = 0.0f, kn_b = 0.0f, kn_a = 0.0f;               /* and K/w */
     /* BK_SPANVEC's state (PV): P = { u/w, v/w, 1/w, z }, C and K = { b, g, r, a }; the carried ends uvn, cn, kn */
+#if defined(HH_ROWS)
+    float32x4_t P, C, K;
+    if (PV == 2) { P = P0; C = C0; K = K0; }
+    else { P = (float32x4_t){ uw, vw, sw, zf }; C = (float32x4_t){ cb, cg, cr, ca }; K = (float32x4_t){ ckb, ckg, ckr, cka }; }
+#else
     float32x4_t P = { uw, vw, sw, zf }, C = { cb, cg, cr, ca }, K = { ckb, ckg, ckr, cka };
+#endif
     float32x2_t uvn = vdup_n_f32(0.0f);
     float32x4_t cn = vdupq_n_f32(0.0f), kn = cn;
+#if defined(HH_ROWS)
+    bool rw_stale = PV == 2 && h->persp; /* BK_ZSKIP: as below; ROWQ: the row's first */
+    const uint8_t *hid = h->hid;
+#else
     bool rw_stale = false; /* BK_ZSKIP: rw is the skipped spans' end 1/w, not computed yet */
+#endif
     while (x < xe) {
         int span = xe - x;
         if (span > PERSP_SPAN) span = PERSP_SPAN;
@@ -2808,10 +4069,22 @@ static inline __attribute__((always_inline)) void hot_row_lean_body(const HotTri
             if (vk) Kn = vmlaq_f32(K, h->dk, fs4);
             zf = vgetq_lane_f32(P, 3);
         }
+#if defined(HH_ROWS)
+        if (PV && hid && *hid++) { /* ROWZ */
+            idx += span; x += span;
+            P = Pn; C = Cn; K = Kn;
+            rw_stale = h->persp;
+            first = true;
+            continue;
+        }
+#endif
         /* (int32_t)(clamp(zf, -1, 2) * (65535 * 256)): the clamp as vmax/vmin, the same value but for NaN (then both 0) */
         int32_t zq = vget_lane_s32(vcvt_s32_f32(vmul_n_f32(vmin_f32(vmax_f32(vdup_n_f32(zf), vdup_n_f32(-1.0f)),
                                                                      vdup_n_f32(2.0f)), 65535.0f * 256.0f)), 0);
         if (span_z_out(zf)) zq = span_zq_far(zf, h->zdx, span, h->zdq); /* BK_NEARW (span_zq_far) */
+#if defined(HH_ROWS)
+        if (!(PV && hid))
+#endif
         if (h->zsk > 0) { /* BK_ZSKIP (above): h->zsk > 0 only for depth-tested rows */
             const int64_t zl = (int64_t)zq + (int64_t)(span - 1) * h->zdq;
             const uint16_t *const zp = h->zb + idx;
@@ -2929,13 +4202,17 @@ static inline __attribute__((always_inline)) void hot_row_lean_body(const HotTri
         /* wrap_far's range test on all four at once: |x| <= 16000 (x <= 16000 && x >= -16000 for every float; NaN
          * goes to wrap_far, as before; wrap_far returns an in-range x as it is) -- one NEON compare and one transfer
          * instead of four FPSCR transfers */
+        /* the clamp to +-16000 only when a value was outside: all four inside, it returns them as they are (a denormal
+         * flushes to 0 in vmax as in the conversion below: the same 0) */
+        float32x4_t fc4 = fv4;
         {
             const uint32x4_t inr = vcaleq_f32(fv4, vdupq_n_f32(16000.0f));
             const uint32x2_t in2 = vand_u32(vget_low_u32(inr), vget_high_u32(inr));
-            if (vget_lane_u32(vpmin_u32(in2, in2), 0) != ~0u)
+            if (vget_lane_u32(vpmin_u32(in2, in2), 0) != ~0u) {
                 fv4 = lean_f4(wrap_far(fu0, tw, ws), fdu, wrap_far(fv0, th, wt), fdv);
+                fc4 = vminq_f32(vmaxq_f32(fv4, vdupq_n_f32(-16000.0f)), vdupq_n_f32(16000.0f));
+            }
         }
-        const float32x4_t fc4 = vminq_f32(vmaxq_f32(fv4, vdupq_n_f32(-16000.0f)), vdupq_n_f32(16000.0f));
         const int32x4_t fx = PV ? vcvtq_n_s32_f32(fc4, 16) : vcvtq_s32_f32(vmulq_n_f32(fc4, 65536.0f));
         int32_t uf = vgetq_lane_s32(fx, 0), duf = vgetq_lane_s32(fx, 1), vf = vgetq_lane_s32(fx, 2), dvf = vgetq_lane_s32(fx, 3);
         int32x4_t acc;
@@ -3003,11 +4280,25 @@ static inline __attribute__((always_inline)) void hot_row_lean_body(const HotTri
             /* BK_TBILPAIR (a level L at least 2 wide), BK_BILPAIR: LEAN_TBIL32P, LEAN_BIL32P */
             const bool tpair = h->tbilpair && mu > 0, bpair = h->bilpair; (void)tpair; (void)bpair;
             if (blend) {
-                const int zbias = h->zbias, amin = h->amin; const bool dmask = h->dmask;
+                const int zbias = h->zbias, amin = AMIN_OF(h->amin), blim = BLIM_OF(h->amin); const bool dmask = h->dmask; (void)blim;
                 const int fsrc = !h->a_tex ? 0 : !h->a_in ? 1 : 2; /* fa: the shade's, the texel's or the product's alpha */
                 if (use_bilin) {
                     uf -= 0x8000; vf -= 0x8000;
-                    if (fsrc == 0) { LEAN_CMB_LOOP(0, LEAN_BIL32S) } else if (fsrc == 1) { LEAN_CMB_LOOP(1, LEAN_BIL32S) }
+                    /* BLENDBIL (Mario Party 3's star room, "slowdown in the board setup": two of its three full-screen
+                     * layers are these spans): BK_BILSPAN's paired texel loads for the blended rows too. LEAN_BIL32S
+                     * drops a quad of four alpha-0 texels before the depth write: the same as the alpha reject where the
+                     * texel's alpha counts and either 0 is rejected or no depth is written, so only there */
+                    if (h->walo >= amin && fsrc != 0 && bpair && mu > 0 && (h->walo == 255 || (h->walo > 0 && blim == 255))) { /* WHITESPAN */
+                        int nleft = span;
+                        if (h->walo == 255) { QUAD_GO(quad_white_op, zbias, 0, 255, dmask) } else { QUAD_GO(quad_white_tr, zbias, 0, 255, dmask) }
+                        const int32_t k[6] = { uf, vf, duf, dvf, zq, zdq };
+                        if (nleft) (h->walo == 255 ? white_span_op : white_span_tr)(fe, ze, nleft, k, (const uint8_t *)p32, mu, mv, zbias, true, dmask);
+                    } else if (bpair && mu > 0 && sBilSpan > 0 && sBlendBil > 0 && fsrc != 0 && (amin > 0 || !dmask)) {
+                        int nleft = span;
+                        if (fsrc == 1) { QUAD_GO(quad_blend1, zbias, amin, blim, dmask) } else { QUAD_GO(quad_blend2, zbias, amin, blim, dmask) }
+                        if (nleft) { const int span = nleft;
+                        if (fsrc == 1) TBQ_GO(2, 1, 1, TBQ_FETCH1, 0) else TBQ_GO(2, 1, 2, TBQ_FETCH1, 0) }
+                    } else if (fsrc == 0) { LEAN_CMB_LOOP(0, LEAN_BIL32S) } else if (fsrc == 1) { LEAN_CMB_LOOP(1, LEAN_BIL32S) }
                     else { LEAN_CMB_LOOP(2, LEAN_BIL32S) }
                 } else if (mtri && (nl && h->tbil)) {
                     const uint16x4_t vmf = vdup_n_u16((uint16_t)mfrac);
@@ -3029,7 +4320,7 @@ static inline __attribute__((always_inline)) void hot_row_lean_body(const HotTri
                     else { LEAN_CMB_LOOP(2, LEAN_NEAR32) }
                 }
             } else if (vk && h->alpha) { /* blended K rows: the Jungle's foliage (BK_LEANBLEND) */
-                const int zbias = h->zbias, amin = h->amin; const bool dmask = h->dmask;
+                const int zbias = h->zbias, amin = AMIN_OF(h->amin), blim = BLIM_OF(h->amin); const bool dmask = h->dmask; (void)blim;
 #define LEAN_VKA_Z(FA, ...) if (h->ztest) { LEAN_VKA_LOOP(1, FA, __VA_ARGS__) } else { LEAN_VKA_LOOP(0, FA, __VA_ARGS__) }
 #define LEAN_VKA_F(...) if (h->a_tex) { LEAN_VKA_Z(1, __VA_ARGS__) } else { LEAN_VKA_Z(0, __VA_ARGS__) }
                 if (use_bilin) {
@@ -3072,7 +4363,17 @@ static inline __attribute__((always_inline)) void hot_row_lean_body(const HotTri
             } else if (use_bilin) {
                 uf -= 0x8000; vf -= 0x8000;
                 if (h->t16) { LEAN_LOOP_Z(LEAN_BIL16) }
-                else if (bpair && sBilSpan > 0) { if (h->ztest) TBQ_GO(0, 1, 0, TBQ_FETCH1, 0) else TBQ_GO(0, 0, 0, TBQ_FETCH1, 0) } /* BK_BILSPAN */
+                else if (h->walo >= 0 && bpair && mu > 0) { /* WHITESPAN: opaque rows, whatever the texel's alpha */
+                    int nleft = span;
+                    if (h->ztest) { QUAD_GO(quad_white_op, 0, 0, 255, true) }
+                    const int32_t k[6] = { uf, vf, duf, dvf, zq, zdq };
+                    if (nleft) white_span_op(fe, ze, nleft, k, (const uint8_t *)p32, mu, mv, 0, h->ztest, true);
+                }
+                else if (bpair && sBilSpan > 0) {
+                    int nleft = span;
+                    if (h->ztest) { QUAD_GO(quad_opaque, 0, 0, 0, true) } else { QUAD_GO(quad_opaque_noz, 0, 0, 0, false) }
+                    if (nleft) { const int span = nleft;
+                    if (h->ztest) TBQ_GO(0, 1, 0, TBQ_FETCH1, 0) else TBQ_GO(0, 0, 0, TBQ_FETCH1, 0) } } /* BK_BILSPAN */
                 else if (bpair) { LEAN_PAIR_K LEAN_LOOP_Z(LEAN_BIL32P) }
                 else        { LEAN_LOOP_Z(LEAN_BIL32) }
             } else if (mtri && (nl && h->tbil)) {
@@ -3098,11 +4399,11 @@ static inline __attribute__((always_inline)) void hot_row_lean_body(const HotTri
             uint32_t *const fe = h->fbuf + idx + span;
             uint16_t *const ze = h->zb + idx + span;
             const uint32_t *const p32 = (const uint32_t *)texpx;
-            const int zbias = h->zbias, amin = h->amin; const bool dmask = h->dmask;
+            const int zbias = h->zbias, amin = AMIN_OF(h->amin), blim = BLIM_OF(h->amin); const bool dmask = h->dmask; (void)blim;
             const int fsrc = !h->a_tex ? 0 : !h->a_in ? 1 : 2;
             const int tws = tw;
             uf -= 0x8000; vf -= 0x8000;
-            if (fsrc == 2 && sLeanAsm > 0) { /* BK_LEANASM: the same loop, hand-scheduled (ge_lean_np2_cmb2) */
+            if (fsrc == 2 && sLeanAsm > 0 && blim == 255) { /* BK_LEANASM: the same loop, hand-scheduled (ge_lean_np2_cmb2) */
                 LeanAsmRow ar;
                 ar.fe = fe; ar.ze = ze; ar.i2 = -2 * span; ar.zq = zq; ar.zdq = zdq; ar.zbias = zbias; ar.p32 = p32;
                 ar.tws4 = tws * 4; ar.amin = amin; ar.dmask = dmask; ar.uf = uf; ar.vf = vf; ar.duf = duf; ar.dvf = dvf;
@@ -3170,23 +4471,778 @@ static inline __attribute__((always_inline)) void hot_row_lean_body(const HotTri
 #define HOT_ROW_LEAN_FNS(SUF, PV)                                                                       \
 static void __attribute__((noinline)) hot_row_lean##SUF(const HotTri *h, int idx, int x, int xe, float zf, float cr, float cg, \
                                                    float cb, float ca, float uw, float vw, float sw, float rw) {   \
-    if (h->nlod) hot_row_lean_body(h, 0, true, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f); \
-    else hot_row_lean_body(h, 0, false, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f); \
+    if (h->nlod) hot_row_lean_body(h, 0, true, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f ROWQ_0); \
+    else hot_row_lean_body(h, 0, false, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f ROWQ_0); \
 }                                                                                                       \
 static void __attribute__((noinline)) hot_row_blend_lean##SUF(const HotTri *h, int idx, int x, int xe, float zf, float cr, \
                                                          float cg, float cb, float ca, float uw, float vw, float sw, float rw) { \
-    if (h->nlod) hot_row_lean_body(h, 2, true, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f); \
-    else hot_row_lean_body(h, 2, false, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f); \
+    if (h->nlod) hot_row_lean_body(h, 2, true, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f ROWQ_0); \
+    else hot_row_lean_body(h, 2, false, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, 0.0f, 0.0f, 0.0f, 0.0f ROWQ_0); \
 }                                                                                                       \
 static void __attribute__((noinline)) hot_row_vk_lean##SUF(const HotTri *h, int idx, int x, int xe, float zf, float cr, \
                                                       float cg, float cb, float ca, float uw, float vw, float sw, float rw, \
                                                       float ckr, float ckg, float ckb, float cka) {            \
-    if (h->nlod) hot_row_lean_body(h, 1, true, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, ckr, ckg, ckb, cka); \
-    else hot_row_lean_body(h, 1, false, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, ckr, ckg, ckb, cka); \
+    if (h->nlod) hot_row_lean_body(h, 1, true, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, ckr, ckg, ckb, cka ROWQ_0); \
+    else hot_row_lean_body(h, 1, false, PV, idx, x, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, ckr, ckg, ckb, cka ROWQ_0); \
 }
 HOT_ROW_LEAN_FNS(, 0)
 HOT_ROW_LEAN_FNS(_v, 1) /* BK_SPANVEC */
+#if defined(HH_ROWS)
+static void __attribute__((noinline)) hot_row_lean_q(const HotTri *h, int idx, int x, int xe, float32x4_t P, float32x4_t C) {
+    if (h->nlod) hot_row_lean_body(h, 0, true, 2, idx, x, xe, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, P, C, vdupq_n_f32(0.0f));
+    else hot_row_lean_body(h, 0, false, 2, idx, x, xe, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, P, C, vdupq_n_f32(0.0f));
+}
+static void __attribute__((noinline)) hot_row_vk_lean_q(const HotTri *h, int idx, int x, int xe, float32x4_t P, float32x4_t C, float32x4_t K) {
+    if (h->nlod) hot_row_lean_body(h, 1, true, 2, idx, x, xe, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, P, C, K);
+    else hot_row_lean_body(h, 1, false, 2, idx, x, xe, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, P, C, K);
+}
+static void __attribute__((noinline)) hot_row_blend_lean_q(const HotTri *h, int idx, int x, int xe, float32x4_t P, float32x4_t C) {
+    if (h->nlod) hot_row_lean_body(h, 2, true, 2, idx, x, xe, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, P, C, vdupq_n_f32(0.0f));
+    else hot_row_lean_body(h, 2, false, 2, idx, x, xe, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, P, C, vdupq_n_f32(0.0f));
+}
+#endif
 #undef HOT_ROW_LEAN_FNS
+#if defined(HH_ROWS)
+/* ROWFAST (default 1): row functions of their own for the kinds of triangle that fill the picture: perspective, a 32-bit
+ * texture with power-of-two sizes, bilinear, no decal bias. In Pokemon Snap's forest a span is 8 pixels
+ * long and hot_row_lean_body set each up with ~420 instructions, more than its pixels took: ~25 questions about the
+ * triangle, a dozen moves of one float from NEON to the core and back, three to five divides. Here a span's set-up stays on
+ * NEON until its texel coordinates are integers:
+ *   - 1/w by the VFP's own divide (nr_rcp: the same quotient, the same x > 1e-12 choice), nothing through the core;
+ *   - a short span's (end - start) / n as q = d * (1/n), then q + (d - q n) (1/n) with the two fused multiply-adds: the
+ *     quotient rounded correctly, so the divide's own value (checked for n = 1..15 over all 2^23 mantissas);
+ *   - the mip level from the same products as the general function's, two at a time, and one transfer (lean_mip_lf after it);
+ *   - the range test of the coordinates and, on a clamped axis, lean_axis_in's test of the span's ends in one more
+ *     each; a clamped span with a tap outside takes the same loop with u, v held to the image (BK_CLAMPSPAN's argument).
+ * ROWNP2 (default 1): the same for a texture whose sizes are not both powers of two (the title's and the intro's close
+ * grass and leaves, clamped), one level only: its taps inside the image need no wrap, a clamped span's second tap stays on
+ * the last texel; a span that goes round on a repeating axis is the general function's.
+ * A span outside the common case (a coordinate past 16000, a step past 1000, two levels of a texture one texel wide) goes to the general function, which starts afresh from the same state (as after a hidden span).
+ * The pixel loops are TBQ_LOOP's with u, v and their fractions on NEON and, where shade and K are constant, those taken once;
+ * a cut-out pixel's alpha is tested after the lerp only (four clear taps lerp to 0, under any amin). A cut-out span's
+ * wholly clear texels are not looked for first (span_clear): it cost more than the few it found.
+ * The same operations on the same values: the same pixels. ROWFAST=0: the general functions. */
+static int sRowFast SAVESTATE_EXCLUDE = -1, sRowNp2 SAVESTATE_EXCLUDE = -1;
+static inline __attribute__((always_inline)) float32x2_t nr_rcp(float32x2_t x) { /* lane 0: lean_rcp_w */
+    float32x2_t r;
+    __asm__("vmov d7, %P1\n\tvdiv.f32 s14, %2, s14\n\tvmov %P0, d7" : "=w"(r) : "w"(x), "t"(1.0f) : "d7");
+    return vreinterpret_f32_u32(vand_u32(vreinterpret_u32_f32(r), vcgt_f32(x, vdup_n_f32(1e-12f))));
+}
+static const float kNrInv[8] = { 1.0f, 0.5f, 0.25f, 0.125f, 0.0625f, 0.03125f, 0.015625f, 0.0078125f };
+static const float kNrN[PERSP_SPAN + 1] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
+/* T from the quad at uv (biased by -0x8000) */
+#define NR_BIL                                                                                          \
+        {   int32_t u_, v_; tbq_uv2(uc, &u_, &v_);                                                      \
+            const int cb_ = (u_ >> 14) & qmu4, rb0_ = (v_ >> qk) & qmv, rb1_ = ((v_ + 0x10000) >> qk) & qmv; \
+            TBQ_PAIRB(q8, rb0_, rb1_, cb_, qmu4, X8, Y8)                                                \
+            const uint16x4_t fr_ = vreinterpret_u16_u32(vand_u32(vshr_n_u32(vreinterpret_u32_s32(uc), 8), vdup_n_u32(0xff))); \
+            const uint16x8_t H_ = vshrq_n_u16(vmlaq_lane_u16(vshll_n_u8(X8, 8), vsubl_u8(Y8, X8), fr_, 0), 8); \
+            T = vshr_n_u16(vmla_lane_u16(vshl_n_u16(vget_low_u16(H_), 8), vsub_u16(vget_high_u16(H_), vget_low_u16(H_)), fr_, 2), 8); }
+/* NR_BIL on a texture of any size: tws texels a row, no wrap; NR_NP2C the second tap held to the last texel */
+#define NR_NP2_(...)                                                                                    \
+        {   int32_t u_, v_; tbq_uv2(uc, &u_, &v_);                                                      \
+            const uint8_t *const p_ = q8 + (((v_ >> 16) * tws + (u_ >> 16)) << 2);                      \
+            __VA_ARGS__                                                                                 \
+            const uint8x8_t X8 = vget_low_u8(q_), Y8 = vget_high_u8(q_);                                \
+            const uint16x4_t fr_ = vreinterpret_u16_u32(vand_u32(vshr_n_u32(vreinterpret_u32_s32(uc), 8), vdup_n_u32(0xff))); \
+            const uint16x8_t H_ = vshrq_n_u16(vmlaq_lane_u16(vshll_n_u8(X8, 8), vsubl_u8(Y8, X8), fr_, 0), 8); \
+            T = vshr_n_u16(vmla_lane_u16(vshl_n_u16(vget_low_u16(H_), 8), vsub_u16(vget_high_u16(H_), vget_low_u16(H_)), fr_, 2), 8); }
+#define NR_NP2  NR_NP2_(const uint8x16_t q_ = tbq_ld2((const uint32_t *)p_, (const uint32_t *)(p_ + (tws << 2)));)
+#define NR_NP2C NR_NP2_(const int du_ = (u_ >> 16) < mu ? 4 : 0, dv_ = (v_ >> 16) < mv ? tws << 2 : 0;    \
+            const uint8x16_t q_ = tbq_ld4((const uint32_t *)p_, (const uint32_t *)(p_ + dv_), (const uint32_t *)(p_ + du_), (const uint32_t *)(p_ + dv_ + du_));)
+/* the nearest texel; two levels' nearest texels lerped */
+#define NR_NEAR                                                                                         \
+        {   int32_t u_, v_; tbq_uv2(uc, &u_, &v_);                                                      \
+            T = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vld1_dup_u32((const uint32_t *)(q8 + ((v_ >> qk) & qmv) + ((u_ >> 14) & qmu4)))))); }
+#define NR_TRI                                                                                          \
+        {   int32_t u_, v_; tbq_uv2(uc, &u_, &v_);                                                      \
+            const uint16x8_t L_ = vmovl_u8(vreinterpret_u8_u32(vld1_lane_u32((const uint32_t *)(q8b + ((v_ >> qkt) & qmvb) + ((u_ >> 15) & qmu4b)), \
+                vld1_dup_u32((const uint32_t *)(q8 + ((v_ >> qk) & qmv) + ((u_ >> 14) & qmu4))), 1)));     \
+            T = vshr_n_u16(vmla_u16(vshl_n_u16(vget_low_u16(L_), 8), vsub_u16(vget_high_u16(L_), vget_low_u16(L_)), vmf), 8); }
+/* two levels, both filtered (LEAN_TBIL32P's texel) */
+#define NR_TBIL                                                                                         \
+        {   int32_t u_, v_; tbq_uv2(uc, &u_, &v_);                                                      \
+            uint16x4_t T0_;                                                                             \
+            {   const int cb_ = (u_ >> 14) & qmu4, rb0_ = (v_ >> qk) & qmv, rb1_ = ((v_ + 0x10000) >> qk) & qmv; \
+                TBQ_PAIRB(q8, rb0_, rb1_, cb_, qmu4, X8, Y8)                                            \
+                const uint16x4_t fr_ = vreinterpret_u16_u32(vand_u32(vshr_n_u32(vreinterpret_u32_s32(uc), 8), vdup_n_u32(0xff))); \
+                const uint16x8_t H_ = vshrq_n_u16(vmlaq_lane_u16(vshll_n_u8(X8, 8), vsubl_u8(Y8, X8), fr_, 0), 8); \
+                T0_ = vshr_n_u16(vmla_lane_u16(vshl_n_u16(vget_low_u16(H_), 8), vsub_u16(vget_high_u16(H_), vget_low_u16(H_)), fr_, 2), 8); } \
+            {   const int cb_ = ((u_ - 0x8000) >> 15) & qmu4b, rb0_ = ((v_ - 0x8000) >> qkt) & qmvb, rb1_ = ((v_ + 0x18000) >> qkt) & qmvb; \
+                TBQ_PAIRB(q8b, rb0_, rb1_, cb_, qmu4b, X8, Y8)                                          \
+                const uint16x4_t fr_ = vreinterpret_u16_u32(vand_u32(vshr_n_u32(vreinterpret_u32_s32(vsub_s32(uc, vdup_n_s32(0x8000))), 9), vdup_n_u32(0xff))); \
+                const uint16x8_t H_ = vshrq_n_u16(vmlaq_lane_u16(vshll_n_u8(X8, 8), vsubl_u8(Y8, X8), fr_, 0), 8); \
+                const uint16x4_t T1_ = vshr_n_u16(vmla_lane_u16(vshl_n_u16(vget_low_u16(H_), 8), vsub_u16(vget_high_u16(H_), vget_low_u16(H_)), fr_, 2), 8); \
+                T = vshr_n_u16(vmla_u16(vadd_u16(vshl_n_u16(T0_, 8), vdup_n_u16(0x80)), vsub_u16(T1_, T0_), vmf), 8); } }
+/* the base's texel with the detail tile's lerped in by gf (FETCH_GRAIN) */
+#define NR_GRAIN                                                                                        \
+        {   NR_BIL                                                                                      \
+            const uint16x4_t Tb_ = T;                                                                   \
+            {   const int32x2_t ug_ = vmla_s32(gog, uc, h->gk);                                         \
+                const int32x2_t uc = ug_; const uint8_t *const q8 = g8; const int qk = gqk, qmu4 = gqmu4, qmv = gqmv; \
+                NR_BIL }                                                                                \
+            T = vshr_n_u16(vmla_u16(vmul_u16(T, vgn), Tb_, vgf), 8); }
+/* the span's pixels. In scope: the constants of nr_row, uv, duv, zq, zdq, acc, dacc, kacc, dkacc, fe, ze, s */
+#define NR_LOOP(TEXEL, CL)                                                                              \
+        for (int i = -s; i < 0; i++, uv = vadd_s32(uv, duv), zq += zdq, acc = flat ? acc : vaddq_s32(acc, dacc), \
+                                     kacc = vk && !flat ? vaddq_s32(kacc, dkacc) : kacc) {              \
+            const int uz = zt ? clamp16_sh8(zq) : 0;                                                    \
+            if (zt && uz > ze[i]) continue;                                                             \
+            const int32x2_t uc = (CL) ? vmin_s32(vmax_s32(uv, clo), chi) : uv;                          \
+            uint16x4_t T, M;                                                                            \
+            TEXEL                                                                                       \
+            const uint16x4_t S = flat ? S0 : vmin_u16(vqshrun_n_s32(acc, 16), v255);                    \
+            if (vk) {                                                                                   \
+                const uint16x4_t Kv = flat ? K0 : vmin_u16(vqshrun_n_s32(kacc, 16), v255);              \
+                const uint16x4_t q = lean_div255(vmul_u16(flat ? SK0 : vabd_u16(S, Kv), T));            \
+                M = vbsl_u16(flat ? SG0 : vcge_u16(S, Kv), vadd_u16(Kv, q), vsub_u16(Kv, q));           \
+            } else M = lean_div255(vmul_u16(T, S));                                                     \
+            if (kind >= 2) {                                                                            \
+                const int fa = vget_lane_u16(M, 3);                                                     \
+                if (fa < amin) continue;                                                                \
+                if (fa < blim) {                                                                        \
+                    const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vld1_dup_u32(fe + i)))); \
+                    M = lean_div255(vmla_n_u16(vmul_n_u16(M, (uint16_t)fa), D, (uint16_t)(255 - fa)));  \
+                }                                                                                       \
+            }                                                                                           \
+            vst1_lane_u32(fe + i, vorr_u32(vreinterpret_u32_u8(vtbl1_u8(vreinterpret_u8_u16(M), ix)), a255), 0); \
+            if (zt && dm) ze[i] = (uint16_t)uz;                                                         \
+        }
+/* kind 0: texture x shade, 1: K + (S - K) T, 2, 3: those blended or cut by the product's alpha */
+static inline __attribute__((always_inline)) void nr_row(const HotTri *h, const int kind, const int mip, const bool psh, const bool zt,
+                                                         const bool dm_, const bool flat, const bool np2, const bool gr, int idx, int n, float32x4_t P, float32x4_t C, float32x4_t K) {
+    const bool vk = kind & 1, nl = mip == 2, dm = kind >= 2 ? h->dmask : dm_;
+    uint32_t *fe = h->fbuf + idx;
+    uint16_t *ze = h->zb + idx;
+    const uint8_t *hid = h->hid;
+    const uint16x4_t v255 = vdup_n_u16(255);
+    const uint8x8_t ix = vcreate_u8(0xffffffffff040200ull);
+    const uint32x2_t a255 = vdup_n_u32(0xFF000000u);
+#if defined(AMIN_CUT)
+    const int amin = AMIN_OF(h->amin), blim = BLIM_OF(h->amin); (void)amin; (void)blim;
+#else
+    const int amin = h->amin, blim = 255; (void)amin; (void)blim;
+#endif
+    const int32_t zdq = h->zdq;
+    const SoftTex *const tex = h->tex;
+    float32x2_t rw = vdup_n_f32(0.0f), uva = rw;
+    float32x4_t ca = C, ka = K;
+    uint16x4_t S0 = v255, K0 = v255, SK0 = v255, SG0 = v255;
+    if (flat) {
+        S0 = vmin_u16(vqshrun_n_s32(vcvtq_n_s32_f32(C, 16), 16), v255);
+        if (vk) { K0 = vmin_u16(vqshrun_n_s32(vcvtq_n_s32_f32(K, 16), 16), v255); SK0 = vabd_u16(S0, K0); SG0 = vcge_u16(S0, K0); }
+    }
+    bool first = true;
+    do {
+        const int s = n < PERSP_SPAN ? n : PERSP_SPAN;
+        const float32x2_t fs = vld1_dup_f32(&kNrN[s]);
+        const float32x4_t Pn = vmlaq_lane_f32(P, h->dp, fs, 0);
+        const float32x4_t Cn = flat ? C : vmlaq_lane_f32(C, h->dc, fs, 0), Kn = vk && !flat ? vmlaq_lane_f32(K, h->dk, fs, 0) : K;
+        if (zt && *hid++) { first = true; goto next; }
+        {
+        if (first) {
+            rw = nr_rcp(vget_high_f32(P));
+            uva = vmul_lane_f32(vget_low_f32(P), rw, 0);
+            if (psh) { ca = vmulq_lane_f32(C, rw, 0); if (vk) ka = vmulq_lane_f32(K, rw, 0); }
+        }
+        const float32x2_t rwb = nr_rcp(vget_high_f32(Pn)), uvn = vmul_lane_f32(vget_low_f32(Pn), rwb, 0), d = vsub_f32(uvn, uva);
+        const float32x2_t is = vld1_dup_f32(&kLeanRcp[s]);
+        float32x2_t duvf = vmul_lane_f32(d, is, 0);
+        if (s < PERSP_SPAN) duvf = vfma_f32(duvf, vfms_f32(d, duvf, fs), is); /* d / s */
+        const uint8_t *q8 = (const uint8_t *)h->texpx, *q8b = q8;
+        const int tws = h->tw;
+        int mu = np2 ? tws - 1 : h->tmask_u, mv = np2 ? h->th - 1 : h->tmask_v;
+        bool bil = true, tri = false;
+        uint32_t mf = 0;
+        int gf = 256; (void)gf;
+        float32x4_t wh = h->nwh;
+        if (nl) { /* mip_pick_lean's */
+            const float32x2_t swdy = vget_low_f32(h->nswdy), par = vget_high_f32(h->nswdy);
+            const float32x2_t dx = vabs_f32(vmul_f32(duvf, vget_low_f32(wh)));
+            const float32x2_t ub = vmla_lane_f32(uva, duvf, fs, 0);
+            const float32x2_t t0 = vmul_lane_f32(vmls_lane_f32(h->nuvdy, uva, swdy, 0), rw, 0), t1 = vmul_lane_f32(vmls_lane_f32(h->nuvdy, ub, swdy, 0), rwb, 0);
+            const float32x2_t dy = vabs_f32(vmul_f32(vmul_n_f32(vadd_f32(t0, t1), 0.5f), vget_low_f32(wh)));
+            float32x2_t m = vpmax_f32(dx, dy);
+            m = vmul_lane_f32(vpmax_f32(m, m), par, 0);
+#if defined(PW64)
+            if (gr) gf = vget_lane_s32(vcvt_n_s32_f32(m, 8), 0);
+#endif
+            m = vmul_lane_f32(m, par, 1);
+            const int32_t lod = vget_lane_s32(vcvt_n_s32_f32(m, 5), 0); /* past 512 texels: at least 0x2000, as 0x7fff */
+            const int top = tex->nlev - 1;
+            int t1_, t2_; uint32_t f_;
+            n64_lod_tiles_lean(lod, sMaxLevel, &t1_, &t2_, &f_);
+            if (t1_ > top) t1_ = top;
+            if (t2_ > top) t2_ = top;
+            if (!sTrilin && t2_ != t1_) {
+                if (f_ < 64u) t2_ = t1_;
+                else if (f_ >= 192u) t1_ = t2_;
+                else f_ = (f_ - 64u) * 2u;
+            }
+            q8 = (const uint8_t *)tex->lev[t1_];
+            mu = h->tmu_l0 >> t1_; mv = h->tmv_l0 >> t1_;
+            tri = t2_ != t1_ && f_ != 0u && t1_ < sMipFar;
+            if (tri) { q8b = (const uint8_t *)tex->lev[t1_ + 1]; mf = f_; }
+            bil = t1_ < sMipFar || tri; /* biased by half a texel, both */
+            wh = vmulq_lane_f32(wh, vld1_dup_f32(&kNrInv[t1_]), 0);
+        } else
+        if (mip) { /* the general function's pick (hot_row_body's) */
+            const float32x2_t dx = vmul_f32(duvf, vget_low_f32(wh));
+            const float32x2_t dy = vmul_f32(vmul_lane_f32(vmls_lane_f32(h->nuvdy, uva, vget_low_f32(h->nswdy), 0), rw, 0), vget_low_f32(wh));
+            float32x2_t r2 = vpadd_f32(vmul_f32(dx, dx), vmul_f32(dy, dy));
+            r2 = vmul_f32(vpmax_f32(r2, r2), vget_high_f32(h->nswdy));
+            int lvl; uint32_t fr;
+            lean_mip_lf(vget_lane_u32(vreinterpret_u32_f32(r2), 0), &lvl, &fr);
+            if (lvl >= tex->nlev - 1) { lvl = tex->nlev - 1; fr = 0; }
+            const bool tl = sTrilin;
+            if (!tl && fr >= 192u) { lvl++; fr = 0; }
+            tri = tl ? fr > 0u : fr > 64u;
+            q8 = (const uint8_t *)tex->lev[lvl];
+            mu = h->tmu_l0 >> lvl; mv = h->tmv_l0 >> lvl;
+            if (tri) { q8b = (const uint8_t *)tex->lev[lvl + 1]; mf = tl ? fr : (fr - 64u) * 2u; }
+            bil = lvl == 0 && !tri;
+            wh = vmulq_lane_f32(wh, vld1_dup_f32(&kNrInv[lvl]), 0);
+        }
+        const float32x4_t F = vmulq_f32(vcombine_f32(uva, duvf), wh);
+        const int32x4_t fx = vcvtq_n_s32_f32(F, 16);
+        int32x2_t uv = vget_low_s32(fx);
+        const int32x2_t duv = vget_high_s32(fx);
+        if (bil) uv = vsub_s32(uv, vdup_n_s32(0x8000));
+        static const float lim[4] = { 16000.0f, 16000.0f, 1000.0f, 1000.0f };
+        const uint32x4_t in4 = vcaleq_f32(F, vld1q_f32(lim));
+        const uint32x2_t in2 = vand_u32(vget_low_u32(in4), vget_high_u32(in4));
+        bool cl = false, round = false, out = false;
+        int32x2_t clo = vdup_n_s32(0), chi = clo;
+        if (np2 || h->nclamp) { /* the span's ends inside [0, size - 1 << 16) (nearest: [0, size << 16)) on a clamped axis? */
+            const int32x2_t e = vmla_n_s32(uv, duv, s - 1);
+            const int32x2_t top = vshl_n_s32(vadd_s32(vset_lane_s32(mv, vdup_n_s32(mu), 1), vdup_n_s32(bil ? 0 : 1)), 16);
+            const uint32x2_t in = vand_u32(vcge_s32(vmin_s32(uv, e), vdup_n_s32(0)), vclt_s32(vmax_s32(uv, e), top));
+            const uint32x2_t in3 = np2 ? in : vorr_u32(in, h->nrep);
+            cl = vget_lane_u32(vpmin_u32(in3, in3), 0) == 0;
+            if (nl && tri) { /* lean_axis_in(.., 2): level L + 1's too */
+                const int32x2_t lo = vsub_s32(vmin_s32(uv, e), vdup_n_s32(0x8000)), hi = vsub_s32(vmax_s32(uv, e), vdup_n_s32(0x8000));
+                const int32x2_t topb = vsub_s32(top, vdup_n_s32(0x10000)); /* ((size / 2 - 1) << 16) * 2 */
+                const uint32x2_t inb = vorr_u32(vand_u32(vcge_s32(lo, vdup_n_s32(0)), vclt_s32(hi, topb)), h->nrep);
+                if (cl || vget_lane_u32(vpmin_u32(inb, inb), 0) == 0) out = true;
+            }
+            if (np2 && cl) { const uint32x2_t o3 = vbic_u32(h->nrep, in); round = vget_lane_u32(vpmax_u32(o3, o3), 0) != 0; }
+            clo = vand_s32(vreinterpret_s32_u32(h->nrep), vdup_n_s32(INT32_MIN));
+            chi = vbsl_s32(h->nrep, vdup_n_s32(INT32_MAX), bil ? top : vsub_s32(top, vdup_n_s32(1)));
+        }
+        if (vget_lane_u32(vpmin_u32(in2, in2), 0) == 0 || (tri && mu == 0) || (np2 && round) || out) {
+            ((HotTri *)h)->hid = NULL;
+            const int ix_ = (int)(fe - h->fbuf);
+            if (kind == 1 || kind == 3) hot_row_vk_lean_q(h, ix_, 0, s, P, C, K);
+            else if (kind == 2) hot_row_blend_lean_q(h, ix_, 0, s, P, C);
+            else hot_row_lean_q(h, ix_, 0, s, P, C);
+            first = true;
+            goto next;
+        }
+        int32x4_t acc, dacc = h->nda, kacc = vdupq_n_s32(0), dkacc = h->ndk;
+        if (psh) {
+            const float32x4_t cb = vmulq_lane_f32(Cn, rwb, 0);
+            acc = vcvtq_n_s32_f32(ca, 16);
+            dacc = vcvtq_n_s32_f32(vmulq_lane_f32(vsubq_f32(cb, ca), is, 0), 16);
+            ca = cb;
+            if (vk) {
+                const float32x4_t kb = vmulq_lane_f32(Kn, rwb, 0);
+                kacc = vcvtq_n_s32_f32(ka, 16);
+                dkacc = vcvtq_n_s32_f32(vmulq_lane_f32(vsubq_f32(kb, ka), is, 0), 16);
+                ka = kb;
+            }
+        } else {
+            acc = vcvtq_n_s32_f32(C, 16);
+            if (vk) kacc = vcvtq_n_s32_f32(K, 16);
+        }
+        int32_t zq = 0;
+        if (zt) zq = vget_lane_s32(vcvt_s32_f32(vmul_n_f32(vget_high_f32(P), 65535.0f * 256.0f)), 1); /* z in [-1, 2] (rowz) */
+        rw = rwb; uva = uvn; first = false;
+        {
+#if defined(PW64)
+            if (gr && gf < GRAIN_BASE) {
+                const SoftTex *const g = h->gtex;
+                const int32x2_t gog = vadd_s32(h->go, vsub_s32(vshl_n_s32(h->gk, 15), vdup_n_s32(0x8000)));
+                if (gf < h->gmin) gf = h->gmin;
+                if (gf < GRAIN_ALONE) { /* the detail tile alone */
+                    uv = vmla_s32(gog, uv, h->gk);
+                    const int32x2_t duv_ = vmul_s32(duv, h->gk);
+                    const int32x2_t duv = duv_;
+                    const uint8_t *const q8 = (const uint8_t *)g->px;
+                    const int sl = 31 - __builtin_clz((unsigned)g->w), qk = 14 - sl, qmu4 = (g->w - 1) << 2, qmv = (g->h - 1) << (sl + 2);
+                    fe += s; ze += s;
+                    NR_LOOP(NR_BIL, 0)
+                    fe -= s; ze -= s;
+                    goto next;
+                }
+                if (gf < GRAIN_BASE) {
+                    const int sl = 31 - __builtin_clz((unsigned)mu + 1u), qk = 14 - sl, qmu4 = mu << 2, qmv = mv << (sl + 2);
+                    const uint8_t *const g8 = (const uint8_t *)g->px;
+                    const int gl = 31 - __builtin_clz((unsigned)g->w), gqk = 14 - gl, gqmu4 = (g->w - 1) << 2, gqmv = (g->h - 1) << (gl + 2);
+                    const uint16x4_t vgf = vdup_n_u16((uint16_t)gf), vgn = vdup_n_u16((uint16_t)(256 - gf));
+                    fe += s; ze += s;
+                    NR_LOOP(NR_GRAIN, 0)
+                    fe -= s; ze -= s;
+                    goto next;
+                }
+            }
+#endif
+            const int sl = 31 - __builtin_clz((unsigned)mu + 1u), qk = 14 - sl, qmu4 = mu << 2, qmv = mv << (sl + 2);
+            fe += s; ze += s;
+            if (np2) { if (__builtin_expect(cl, 0)) { NR_LOOP(NR_NP2C, 1) } else { NR_LOOP(NR_NP2, 0) } }
+            else if (!mip || __builtin_expect(nl ? bil && !tri : bil, 1)) { if (__builtin_expect(cl, 0)) { NR_LOOP(NR_BIL, 1) } else { NR_LOOP(NR_BIL, 0) } }
+            else if (nl && tri) {
+                const int qkt = qk + 2, qmu4b = (mu >> 1) << 2, qmvb = (mv >> 1) << (sl + 1);
+                const uint16x4_t vmf = vdup_n_u16((uint16_t)mf);
+                NR_LOOP(NR_TBIL, 0)
+            } else if (tri) {
+                const int qkt = qk + 2, qmu4b = (mu >> 1) << 2, qmvb = (mv >> 1) << (sl + 1);
+                const uint16x4_t vmf = vdup_n_u16((uint16_t)mf);
+                if (cl) { NR_LOOP(NR_TRI, 1) } else { NR_LOOP(NR_TRI, 0) }
+            } else if (cl) { NR_LOOP(NR_NEAR, 1) } else { NR_LOOP(NR_NEAR, 0) }
+            fe -= s; ze -= s;
+        }
+        }
+    next:
+        fe += s; ze += s; n -= s;
+        P = Pn; C = Cn; K = Kn;
+    } while (n > 0);
+}
+#define NR_FN(NAME, KIND, MIP, PSH, ZT, DM, FLAT) NR_FN2(NAME, KIND, MIP, PSH, ZT, DM, FLAT, false)
+#define NR_FN2(NAME, KIND, MIP, PSH, ZT, DM, FLAT, NP2) NR_FN3(NAME, KIND, MIP, PSH, ZT, DM, FLAT, NP2, false)
+#define NR_FN3(NAME, KIND, MIP, PSH, ZT, DM, FLAT, NP2, GR)                                             \
+static void __attribute__((noinline)) NAME(const HotTri *h, int idx, int n, float32x4_t P, float32x4_t C, float32x4_t K) { \
+    nr_row(h, KIND, MIP, PSH, ZT, DM, FLAT, NP2, GR, idx, n, P, C, K);                                     \
+}
+typedef void (*NrFn)(const HotTri *h, int idx, int n, float32x4_t P, float32x4_t C, float32x4_t K);
+/* what the games' slow scenes were found to draw (counted by row): */
+NR_FN(nr_cm, 0, 1, true, true, true, false)          /* opaque texture x shade, mip-mapped */
+NR_FN(nr_cm_l, 0, 2, true, true, true, false)        /* .. the RDP's level pick, both levels filtered (Banjo's and Pilotwings' ground) */
+NR_FN(nr_cmf, 0, 1, false, true, true, true)         /* .. one shade */
+NR_FN(nr_cmf_l, 0, 2, false, true, true, true)
+NR_FN(nr_cm_z0, 0, 1, false, false, false, true)     /* .. without the depth test: skies */
+NR_FN(nr_vk, 1, 1, true, true, true, false)          /* K + (S - K) T: a fog or light term */
+NR_FN(nr_vk_l, 1, 2, false, true, true, false)
+NR_FN(nr_vk_z0, 1, 1, false, false, false, false)
+NR_FN(nr_vk_b, 1, 0, false, true, true, false)       /* .. without mips (Wave Race, Kirby, Quest 64) */
+NR_FN(nr_vk_b0, 1, 0, false, false, false, false)
+NR_FN(nr_cut, 2, 1, true, true, true, false)         /* cut-outs and blended ones */
+NR_FN(nr_cut_l, 2, 2, true, true, true, false)
+NR_FN(nr_cutf_l, 2, 2, false, true, true, true)
+NR_FN(nr_cut_b, 2, 0, true, true, true, false)
+NR_FN(nr_vkcut, 3, 1, true, true, true, false)
+NR_FN(nr_vka_b, 3, 0, false, true, true, false)
+NR_FN(nr_vka_b0, 3, 0, false, false, false, false)
+NR_FN2(nr_vk_n, 1, 0, false, true, true, false, true) /* ROWNP2 (Mega Man 64) */
+#if defined(PW64)
+NR_FN(nr_vk_lp, 1, 2, true, true, true, false)       /* the ground in the haze */
+NR_FN3(nr_cm_lg, 0, 2, true, true, true, false, false, true) /* and with its detail tile (sGrain) */
+NR_FN3(nr_cmf_lg, 0, 2, false, true, true, true, false, true)
+NR_FN3(nr_vk_lg, 1, 2, false, true, true, false, false, true)
+NR_FN3(nr_vk_lpg, 1, 2, true, true, true, false, false, true)
+#endif
+#undef NR_FN
+#undef NR_FN2
+#undef NR_FN3
+/* the triangle's row function, or NULL (the general ones); sets the HotTri fields only nr_row reads */
+static NrFn nr_pick(HotTri *h, int kind, bool flat, bool rowz) {
+    if (sRowFast < 0) { const char *e = getenv(HH_ENV("ROWFAST")); sRowFast = !(e && e[0] == '0'); }
+    if (sRowNp2 < 0) { const char *e = getenv(HH_ENV("ROWNP2")); sRowNp2 = !(e && e[0] == '0'); }
+    const bool np2 = h->tmu_l0 < 0 || h->tmv_l0 < 0;
+    if (sRowFast <= 0 || !h->persp || h->t16 || !h->bilin_l0 || h->zbias || !h->bilpair || sBilSpan <= 0 || (np2 && (sRowNp2 <= 0 || h->mip)) ||
+        h->tw_l0 != h->tex->w || h->th_l0 != h->tex->h || h->ztest != rowz || (kind && h->texa) || sSpanVec <= 0 ||
+        (h->ws != WRAP_REPEAT && h->ws != WRAP_CLAMP) || (h->wt != WRAP_REPEAT && h->wt != WRAP_CLAMP) || (h->ztest && gfx_soft_zoutint == 0))
+        return NULL;
+    if (kind >= 2 && (!h->a_tex || (kind == 2 && !h->a_in))) return NULL;
+    NrFn f = NULL;
+    const bool zt = h->ztest, psh = h->pshade;
+    const int m = !h->mip ? 0 : h->nlod ? 2 : 1;
+    if (m == 2 && ((sMipLod != 1 && sMipLod != 2) || !h->tbilpair || sTbilSpan <= 0)) return NULL;
+    if (kind < 2 && zt && !h->dmask) return NULL;
+    if (np2) f = kind == 1 && zt && !psh ? nr_vk_n : NULL;
+    else if (kind == 0) f = zt ? psh ? m == 1 ? nr_cm : m == 2 ? nr_cm_l : NULL : !flat ? NULL : m == 1 ? nr_cmf : m == 2 ? nr_cmf_l : NULL
+                               : !psh && flat && m == 1 ? nr_cm_z0 : NULL;
+    else if (kind == 1) f = psh ? zt && m == 1 ? nr_vk : NULL : zt ? m == 0 ? nr_vk_b : m == 2 ? nr_vk_l : NULL : m == 0 ? nr_vk_b0 : m == 1 ? nr_vk_z0 : NULL;
+    else if (kind == 2) f = psh ? m == 0 ? nr_cut_b : m == 1 ? nr_cut : nr_cut_l : flat && m == 2 ? nr_cutf_l : NULL;
+    else f = psh ? zt && m == 1 ? nr_vkcut : NULL : m == 0 ? zt ? nr_vka_b : nr_vka_b0 : NULL;
+#if defined(PW64)
+    if (kind == 1 && psh && zt && m == 2) f = nr_vk_lp;
+    if (h->gtex) f = f == nr_cm_l ? nr_cm_lg : f == nr_cmf_l ? nr_cmf_lg : f == nr_vk_l ? nr_vk_lg : f == nr_vk_lp ? nr_vk_lpg : NULL;
+#endif
+    if (!f) return NULL;
+    const float w = (float)h->tex->w, t = (float)h->tex->h;
+    h->nwh = (float32x4_t){ w, t, w, t };
+    h->nuvdy = (float32x2_t){ h->uwdy, h->vwdy }; h->nswdy = (float32x4_t){ h->swdy, h->swdy, sMipScale, sMipScale };
+    if (m == 2) h->nswdy = (float32x4_t){ h->swdy, h->swdy, sMipLin, sMipLod == 2 ? 0.70710678f : 1.0f };
+    h->nda = (int32x4_t){ h->bdq, h->gdq, h->rdq, h->adq }; h->ndk = (int32x4_t){ h->kdq_b, h->kdq_g, h->kdq_r, h->kdq_a };
+    h->nclamp = h->ws == WRAP_CLAMP || h->wt == WRAP_CLAMP;
+    h->nrep = (uint32x2_t){ h->ws == WRAP_CLAMP ? 0u : ~0u, h->wt == WRAP_CLAMP ? 0u : ~0u };
+    return f;
+}
+/* QROW8 (default 1): QROW's rows for perspective triangles with ROWE's row starts, worked out again for the A7: a group of
+ * four pixels took ~250 instructions there, half of them constants and coordinates going to the stack and back.
+ *   - The four pixels' whole texel coordinates are 16-bit lanes (u and v in one register: a repeat is one AND, a clamp one
+ *     max and min for both), the four weights a byte lookup each;
+ *   - every lerp and product narrows to bytes, a << 8 + (b - a) f >> 8 as a widening shift, multiply-add and multiply-
+ *     subtract (mod 2^16, the sum is 0..65280), (m + (m >> 8) + 1) >> 8 as shift-accumulate and add-narrow-high;
+ *   - a shade of 255 is not multiplied; one shade a triangle (FLAT) steps no colours;
+ *   - K + (S - K) T on the colours too (QM_VK, QM_VKB: nr_row's kinds 1 and 3 where the texture has one level);
+ *   - a span's set-up as nr_row's; a triangle stops looking for wholly clear spans after QROW8_CLEAR without one.
+ * The same operations on the same values: the same pixels. QROW8=0: QROW's functions. */
+#define QROW8_CLEAR 4
+enum { QM_VK = QM_VKS + 1, QM_VKB };
+static int sQRow8 SAVESTATE_EXCLUDE = -1;
+static inline bool qrow8_on(void) {
+    if (__builtin_expect(sQRow8 < 0, 0)) { const char *e = getenv(HH_ENV("QROW8")); sQRow8 = !(e && e[0] == '0'); }
+    return sQRow8 > 0;
+}
+/* the four pixels' colours from the first's and the step, as bytes */
+#define QROW8_S(o01, o23, acc, dacc) do { int32x4_t x0, x1, x2; \
+__asm__("vadd.i32 %q2, %q5, %q6\n\tvqshrun.s32 %e4, %q5, #16\n\tvadd.i32 %q3, %q2, %q6\n\tvqshrun.s32 %f4, %q2, #16\n\t" \
+"vadd.i32 %q2, %q3, %q6\n\tvqshrun.s32 %e3, %q3, #16\n\tvqshrun.s32 %f3, %q2, #16\n\tvqmovn.u16 %P0, %q4\n\tvqmovn.u16 %P1, %q3" \
+: "=&w"(o01), "=&w"(o23), "=&w"(x0), "=&w"(x1), "=&w"(x2) : "w"(acc), "w"(dacc)); } while (0)
+#define QROW8_D255(m) ({ const uint16x8_t m_ = (m); vaddhn_u16(vsraq_n_u16(m_, m_, 8), vdupq_n_u16(1)); })
+static inline __attribute__((always_inline)) void qrow8_body(QRow *h, int y, int xs, int count, float32x4_t P, float32x4_t C, float32x4_t K,
+                                                             const int M, const int ZT, const int FLAT) {
+    const bool blend = M == QM_BLEND || M == QM_VKB, vk = M == QM_VK || M == QM_VKB;
+    static const uint16_t kTail[4][4] = { { 0, 0, 0, 0 }, { 0xFFFF, 0, 0, 0 }, { 0xFFFF, 0xFFFF, 0, 0 }, { 0xFFFF, 0xFFFF, 0xFFFF, 0 } };
+    static const int32_t k0123_[4] = { 0, 1, 2, 3 };
+    const int32x4_t k0123 = vld1q_s32(k0123_);
+    const uint8x8_t vamin = vdup_n_u8((uint8_t)h->amin);
+    const uint8x8_t ixw0 = vcreate_u8(0x0202020200000000ull), ixw1 = vcreate_u8(0x0606060604040404ull), ixa = vcreate_u8(0x0707070703030303ull);
+    const bool cl = h->clamped, fm = h->a_tex && h->a_in, cut = h->cut;
+    const int32x4_t zr = vmulq_n_s32(k0123, h->zdq);
+    const int32x2_t dz4 = vdup_n_s32((int32_t)((uint32_t)h->zdq * 4u));
+    int room = h->sw - xs; /* pixels to the right edge of the target */
+    uint32_t *fb = h->fbuf + y * h->sw + xs;
+    uint16_t *zp = h->zb + y * h->sw + xs;
+    float32x2_t rw, uva = vdup_n_f32(0.0f);
+    uint8x8_t S0 = vdup_n_u8(255), K0 = S0;
+    bool white = false, first = true;
+    if (FLAT) {
+        const uint16x4_t s = vqshrun_n_s32(vcvtq_n_s32_f32(C, 16), 16);
+        S0 = vqmovn_u16(vcombine_u16(s, s));
+        white = vget_lane_u32(vreinterpret_u32_u8(S0), 0) == ~0u;
+        if (vk) { const uint16x4_t k = vqshrun_n_s32(vcvtq_n_s32_f32(K, 16), 16); K0 = vqmovn_u16(vcombine_u16(k, k)); }
+    }
+    do {
+        const int n = count < PERSP_SPAN ? count : PERSP_SPAN;
+        const float32x2_t fs = vld1_dup_f32(&kNrN[n]);
+        const float32x4_t Pn = vmlaq_lane_f32(P, h->dp, fs, 0);
+        if (ZT && *h->hid++) { first = true; goto skip; }
+        {
+        if (first) { rw = nr_rcp(vget_high_f32(P)); uva = vmul_lane_f32(vget_low_f32(P), rw, 0); }
+        rw = nr_rcp(vget_high_f32(Pn));
+        const float32x2_t uvn = vmul_lane_f32(vget_low_f32(Pn), rw, 0), d = vsub_f32(uvn, uva), is = vld1_dup_f32(&kLeanRcp[n]);
+        float32x2_t duv = vmul_lane_f32(d, is, 0);
+        if (n < PERSP_SPAN) duv = vfma_f32(duv, vfms_f32(d, duv, fs), is); /* d / n */
+        float32x4_t fv = vcombine_f32(vmul_f32(uva, h->suv), vmul_f32(duv, h->suv));
+        first = false; uva = uvn;
+        {
+            const uint32x4_t inr = vcaleq_f32(fv, vdupq_n_f32(16000.0f));
+            const uint32x2_t in2 = vand_u32(vget_low_u32(inr), vget_high_u32(inr));
+            if (__builtin_expect(vget_lane_u32(vpmin_u32(in2, in2), 0) == 0, 0)) {
+                fv = vsetq_lane_f32(wrap_far(vgetq_lane_f32(fv, 0), h->tw, h->ws), fv, 0);
+                fv = vsetq_lane_f32(wrap_far(vgetq_lane_f32(fv, 1), h->th, h->wt), fv, 1);
+                fv = vminq_f32(vmaxq_f32(fv, vdupq_n_f32(-16000.0f)), vdupq_n_f32(16000.0f));
+            }
+        }
+        const int32x4_t fx = vcvtq_n_s32_f32(fv, 16);
+        int left = n;
+        if (M == QM_BLEND && h->arows && n > 4 && h->nclear < QROW8_CLEAR) {
+            if (span_clear(h->arows, vgetq_lane_s32(fx, 0), vgetq_lane_s32(fx, 1), vgetq_lane_s32(fx, 2), vgetq_lane_s32(fx, 3), n, h->ws, h->wt)) {
+                SPANSKIP_ADD(n);
+                h->nclear = 0;
+                goto skip;
+            }
+            h->nclear++;
+        }
+        const int32x2_t uv0 = vsub_s32(vget_low_s32(fx), vdup_n_s32(0x8000)), dfx = vget_high_s32(fx), dfx4 = vshl_n_s32(dfx, 2);
+        int32x4_t U = vmlaq_lane_s32(vdupq_lane_s32(uv0, 0), k0123, dfx, 0), V = vmlaq_lane_s32(vdupq_lane_s32(uv0, 1), k0123, dfx, 1);
+        const int32x4_t st4 = vcombine_s32(dfx4, dz4), dA = h->dacc, dKA = h->dkacc;
+        int32x4_t Z = zr, A0 = zr, KA = zr;
+        if (ZT) Z = vaddq_s32(vdupq_lane_s32(vcvt_s32_f32(vmul_n_f32(vget_high_f32(P), 65535.0f * 256.0f)), 1), zr); /* z in [-1, 2] (rowz) */
+        if (!FLAT) A0 = vcvtq_n_s32_f32(C, 16);
+        if (M == QM_VKS) KA = vmlaq_n_s32(vcvtq_n_s32_f32(K, 16), k0123, h->kdq);
+        if (vk && !FLAT) KA = vcvtq_n_s32_f32(K, 16);
+        uint32_t *f = fb; uint16_t *z = zp;
+        for (;;) {
+            uint16x4_t zm = vdup_n_u16(0xFFFF), uz = zm, zold = zm;
+            uint32_t *fo = f; uint16_t *zo = z;
+            uint32_t ftmp[4]; uint16_t ztmp[4];
+            if (left < 4) {
+                zm = vld1_u16(kTail[left]);
+                if (__builtin_expect(room - (int)(f - fb) < 4, 0)) { /* the target's right edge */
+                    for (int i = 0; i < left; i++) { ftmp[i] = f[i]; if (ZT) ztmp[i] = z[i]; }
+                    for (int i = left; i < 4; i++) { ftmp[i] = 0; ztmp[i] = 0; }
+                    fo = ftmp; zo = ztmp;
+                }
+            }
+            if (ZT) {
+                zold = vld1_u16(zo);
+                uz = vqshrun_n_s32(Z, 8);
+                zm = vand_u16(zm, vcle_u16(uz, zold));
+                uint32_t m0, m1;
+                __asm__("vmov %0, %1, %P2" : "=r"(m0), "=r"(m1) : "w"(zm));
+                if ((m0 | m1) == 0) goto next;
+            }
+            {
+                uint32x4_t p0, p1; int16x8_t t0, t1; /* the texels' addresses; t0, t1 after the wrap */
+                {
+                    int16x8_t c0, c1;
+                    if (cl)
+                        __asm__("vld1.64 {%e4-%f4}, [%6]\n\tvshrn.i32 %e0, %q7, #16\n\tvmov.i16 %q5, #1\n\tvshrn.i32 %f0, %q8, #16\n\t"
+                                "vadd.i16 %q1, %q0, %q5\n\tvand %q0, %q0, %q4\n\tvand %q1, %q1, %q4\n\t"
+                                "vldr %e4, [%6, #16]\n\tvldr %f4, [%6, #24]\n\tvmov.i32 %q5, #0\n\t"
+                                "vmax.s16 %q0, %q0, %q5\n\tvmax.s16 %q1, %q1, %q5\n\tvmin.s16 %q0, %q0, %q4\n\tvmin.s16 %q1, %q1, %q4\n\t"
+                                "vldr %e4, [%6, #48]\n\tvld1.64 {%e5-%f5}, [%9]\n\tvmlal.s16 %q5, %e0, %e4\n\tvldr %f4, [%6, #56]\n\t"
+                                "vmull.s16 %q2, %f0, %f4\n\tvmull.s16 %q3, %f1, %f4\n\tvadd.i32 %q2, %q2, %q5\n\tvadd.i32 %q3, %q3, %q5"
+                                : "=&w"(t0), "=&w"(t1), "=&w"(p0), "=&w"(p1), "=&w"(c0), "=&w"(c1) : "r"(&h->wa), "w"(U), "w"(V), "r"(&h->rowb), "m"(*h));
+                    else
+                        __asm__("vld1.64 {%e4-%f4}, [%6]\n\tvshrn.i32 %e0, %q7, #16\n\tvmov.i16 %q5, #1\n\tvshrn.i32 %f0, %q8, #16\n\t"
+                                "vadd.i16 %q1, %q0, %q5\n\tvand %q0, %q0, %q4\n\tvand %q1, %q1, %q4\n\t"
+                                "vldr %e4, [%6, #48]\n\tvld1.64 {%e5-%f5}, [%9]\n\tvmlal.s16 %q5, %e0, %e4\n\tvldr %f4, [%6, #56]\n\t"
+                                "vmull.s16 %q2, %f0, %f4\n\tvmull.s16 %q3, %f1, %f4\n\tvadd.i32 %q2, %q2, %q5\n\tvadd.i32 %q3, %q3, %q5"
+                                : "=&w"(t0), "=&w"(t1), "=&w"(p0), "=&w"(p1), "=&w"(c0), "=&w"(c1) : "r"(&h->wa), "w"(U), "w"(V), "r"(&h->rowb), "m"(*h));
+                }
+                const int16x4_t du = vsub_s16(vget_low_s16(t1), vget_low_s16(t0));
+                uint32x4_t a, b, c, e; /* the left and right taps of the four pixels, above and below */
+                uint32_t l0, l1;
+                __asm__("vmov %0, %1, %P2" : "=r"(l0), "=r"(l1) : "w"(du));
+                if (__builtin_expect(l0 == 0x00010001u && l1 == l0, 1)) {
+                    uint32_t r0, r1, r2, r3;
+                    __asm__("vmov %4, %5, %e8\n\tvmov %6, %7, %f8\n\tvld1.32 {%e0}, [%4]\n\tvld1.32 {%f0}, [%5]\n\t"
+                            "vld1.32 {%e1}, [%6]\n\tvld1.32 {%f1}, [%7]\n\tvmov %4, %5, %e9\n\tvmov %6, %7, %f9\n\t"
+                            "vuzp.32 %q0, %q1\n\tvld1.32 {%e2}, [%4]\n\tvld1.32 {%f2}, [%5]\n\t"
+                            "vld1.32 {%e3}, [%6]\n\tvld1.32 {%f3}, [%7]\n\tvuzp.32 %q2, %q3"
+                            : "=&w"(a), "=&w"(b), "=&w"(c), "=&w"(e), "=&r"(r0), "=&r"(r1), "=&r"(r2), "=&r"(r3) : "w"(p0), "w"(p1), "m"(*(const uint32_t (*)[1 << 20])h->px));
+                } else { /* a pixel across an edge: its right taps are column 0's, or its left ones again */
+                    int16_t dd[4]; uint32_t q[8], s[16];
+                    vst1_s16(dd, du); vst1q_u32(q, p0); vst1q_u32(q + 4, p1);
+                    for (int j = 0; j < 4; j++) {
+                        const uint32_t *const k0 = (const uint32_t *)q[j], *const k1 = (const uint32_t *)q[j + 4];
+                        s[j] = k0[0]; s[j + 4] = k0[dd[j]]; s[j + 8] = k1[0]; s[j + 12] = k1[dd[j]];
+                    }
+                    a = vld1q_u32(s); b = vld1q_u32(s + 4); c = vld1q_u32(s + 8); e = vld1q_u32(s + 12);
+                }
+                uint8x8_t M01, M23, f01 = S0, f23 = S0, S01 = S0, S23 = S0;
+                uint8x8_t K01 = K0, K23 = K0;
+                if (!FLAT) QROW8_S(S01, S23, A0, dA);
+                if (vk && !FLAT) QROW8_S(K01, K23, KA, dKA);
+                if (M == QM_VKS) { /* the texel's alpha alone */
+                    const uint16x4_t a_ = vshrn_n_u32(vshrq_n_u32(a, 8), 16), b_ = vshrn_n_u32(vshrq_n_u32(b, 8), 16);
+                    const uint16x4_t c_ = vshrn_n_u32(vshrq_n_u32(c, 8), 16), d_ = vshrn_n_u32(vshrq_n_u32(e, 8), 16);
+                    const uint16x4_t m255 = vdup_n_u16(255);
+                    const uint16x4_t fu = vand_u16(vshrn_n_u32(vreinterpretq_u32_s32(U), 8), m255), fv4 = vand_u16(vshrn_n_u32(vreinterpretq_u32_s32(V), 8), m255);
+                    const uint16x4_t e0 = vshr_n_u16(vmla_u16(vshl_n_u16(a_, 8), vsub_u16(b_, a_), fu), 8);
+                    const uint16x4_t e1 = vshr_n_u16(vmla_u16(vshl_n_u16(c_, 8), vsub_u16(d_, c_), fu), 8);
+                    const uint16x4_t ta = vshr_n_u16(vmla_u16(vshl_n_u16(e0, 8), vsub_u16(e1, e0), fv4), 8);
+                    const uint16x4_t sa4 = FLAT ? vdup_lane_u16(vshr_n_u16(vreinterpret_u16_u8(S0), 8), 1)
+                                                : vshr_n_u16(vuzp_u16(vreinterpret_u16_u8(S01), vreinterpret_u16_u8(S23)).val[1], 8);
+                    const uint16x4_t kav = vmin_u16(vqshrun_n_s32(KA, 16), m255);
+                    /* K + (S - K) T / 255, the division toward 0: on the size, with the sign put back */
+                    const uint16x4_t m = cm_div255(vmul_u16(vabd_u16(sa4, kav), ta)), neg = vclt_u16(sa4, kav);
+                    const uint8x8_t fa = vreinterpret_u8_u16(vbsl_u16(neg, vsub_u16(kav, m), vadd_u16(kav, m)));
+                    f01 = vtbl1_u8(fa, ixw0); f23 = vtbl1_u8(fa, ixw1);
+                    M01 = S01; M23 = S23;
+                } else {
+                    uint8x8_t wu = vreinterpret_u8_s16(vshrn_n_s32(U, 8)), wv = vreinterpret_u8_s16(vshrn_n_s32(V, 8)), w1;
+                    uint16x8_t x0, x1;
+                    /* a + ((b - a) fu >> 8), c and e the same, then those two by fv */
+                    __asm__("vtbl.8 %P8, {%P6}, %P10\n\tvtbl.8 %P6, {%P6}, %P9\n\t"
+                            "vshll.i8 %q4, %e0, #8\n\tvshll.i8 %q5, %f0, #8\n\tvmlal.u8 %q4, %e1, %P6\n\tvmlal.u8 %q5, %f1, %P8\n\t"
+                            "vmlsl.u8 %q4, %e0, %P6\n\tvmlsl.u8 %q5, %f0, %P8\n\tvshrn.i16 %e0, %q4, #8\n\tvshrn.i16 %f0, %q5, #8\n\t"
+                            "vshll.i8 %q4, %e2, #8\n\tvshll.i8 %q5, %f2, #8\n\tvmlal.u8 %q4, %e3, %P6\n\tvmlal.u8 %q5, %f3, %P8\n\t"
+                            "vmlsl.u8 %q4, %e2, %P6\n\tvmlsl.u8 %q5, %f2, %P8\n\tvshrn.i16 %e2, %q4, #8\n\tvshrn.i16 %f2, %q5, #8\n\t"
+                            "vtbl.8 %P8, {%P7}, %P10\n\tvtbl.8 %P7, {%P7}, %P9\n\t"
+                            "vshll.i8 %q4, %e0, #8\n\tvshll.i8 %q5, %f0, #8\n\tvmlal.u8 %q4, %e2, %P7\n\tvmlal.u8 %q5, %f2, %P8\n\t"
+                            "vmlsl.u8 %q4, %e0, %P7\n\tvmlsl.u8 %q5, %f0, %P8\n\tvshrn.i16 %e0, %q4, #8\n\tvshrn.i16 %f0, %q5, #8"
+                            : "+w"(a), "+w"(b), "+w"(c), "+w"(e), "=&w"(x0), "=&w"(x1), "+w"(wu), "+w"(wv), "=&w"(w1) : "w"(ixw0), "w"(ixw1));
+                    const uint8x8_t T01 = vreinterpret_u8_u32(vget_low_u32(a)), T23 = vreinterpret_u8_u32(vget_high_u32(a));
+                    M01 = T01; M23 = T23;
+                    if (vk) { /* K + (S - K) T / 255, the division toward 0: on the size, with the sign put back */
+                        const uint8x8_t q0 = QROW8_D255(vmull_u8(T01, vabd_u8(S01, K01))), q1 = QROW8_D255(vmull_u8(T23, vabd_u8(S23, K23)));
+                        M01 = vbsl_u8(vcge_u8(S01, K01), vadd_u8(K01, q0), vsub_u8(K01, q0));
+                        M23 = vbsl_u8(vcge_u8(S23, K23), vadd_u8(K23, q1), vsub_u8(K23, q1));
+                    } else if (!FLAT || !white) { M01 = QROW8_D255(vmull_u8(T01, S01)); M23 = QROW8_D255(vmull_u8(T23, S23)); }
+                    if (blend) {
+                        f01 = M01; f23 = M23;
+                        if (M == QM_BLEND && !fm) { f01 = h->a_tex ? T01 : S01; f23 = h->a_tex ? T23 : S23; }
+                        f01 = vtbl1_u8(f01, ixa); f23 = vtbl1_u8(f23, ixa);
+                    }
+                }
+                const uint8x16_t old = vld1q_u8((const uint8_t *)fo);
+                uint8x16_t keep = vreinterpretq_u8_s32(vmovl_s16(vreinterpret_s16_u16(zm)));
+                if (M != QM_OPAQUE && M != QM_VK) {
+                    keep = vandq_u8(keep, vcombine_u8(vcge_u8(f01, vamin), vcge_u8(f23, vamin)));
+                    if (!cut) {
+                        M01 = QROW8_D255(vmlal_u8(vmull_u8(M01, f01), vget_low_u8(old), vmvn_u8(f01)));
+                        M23 = QROW8_D255(vmlal_u8(vmull_u8(M23, f23), vget_high_u8(old), vmvn_u8(f23)));
+                    }
+                }
+                const uint8x16_t out = vreinterpretq_u8_u32(vorrq_u32(vreinterpretq_u32_u8(vcombine_u8(M01, M23)), vdupq_n_u32(0xFF000000u)));
+                vst1q_u8((uint8_t *)fo, vbslq_u8(keep, out, old));
+                if (ZT && h->dmask) vst1_u16(zo, vbsl_u16(vmovn_u32(vreinterpretq_u32_u8(keep)), uz, zold));
+                if (__builtin_expect(fo != f, 0)) for (int i = 0; i < left; i++) { f[i] = ftmp[i]; if (ZT) z[i] = ztmp[i]; }
+            }
+        next:
+            left -= 4;
+            if (left <= 0) break;
+            f += 4; z += 4;
+            { int32x4_t x; __asm__("vdup.32 %q2, %e3[0]\n\tvadd.i32 %q0, %q0, %q2\n\tvdup.32 %q2, %e3[1]\n\tvadd.i32 %q1, %q1, %q2" : "+w"(U), "+w"(V), "=&w"(x) : "w"(st4)); }
+            if (ZT) { int32x4_t x; __asm__("vdup.32 %q1, %f2[0]\n\tvadd.i32 %q0, %q0, %q1" : "+w"(Z), "=&w"(x) : "w"(st4)); }
+            if (M == QM_VKS) KA = vaddq_s32(KA, vdupq_n_s32((int32_t)((uint32_t)h->kdq * 4u)));
+            if (!FLAT) { int32x4_t x; __asm__("vshl.i32 %q1, %q2, #2\n\tvadd.i32 %q0, %q0, %q1" : "+w"(A0), "=&w"(x) : "w"(dA)); }
+            if (vk && !FLAT) { int32x4_t x; __asm__("vshl.i32 %q1, %q2, #2\n\tvadd.i32 %q0, %q0, %q1" : "+w"(KA), "=&w"(x) : "w"(dKA)); }
+        }
+        }
+    skip:
+        P = Pn;
+        if (!FLAT) C = vmlaq_lane_f32(C, h->dc, fs, 0);
+        if (M == QM_VKS || (vk && !FLAT)) K = vmlaq_lane_f32(K, h->dk, fs, 0);
+        fb += n; zp += n; room -= n; count -= n;
+    } while (count > 0);
+}
+/* The same for a triangle without a texture (the shade alone: characters' faces, fades, bars), which went a pixel at a time
+ * through the general loop, set up a span for a texture it did not have. */
+static inline __attribute__((always_inline)) void srow8_body(QRow *h, int y, int xs, int count, float32x4_t P, float32x4_t C, const int BL, const int ZT, const int FLAT) {
+    static const uint16_t kTail[4][4] = { { 0, 0, 0, 0 }, { 0xFFFF, 0, 0, 0 }, { 0xFFFF, 0xFFFF, 0, 0 }, { 0xFFFF, 0xFFFF, 0xFFFF, 0 } };
+    static const int32_t k0123_[4] = { 0, 1, 2, 3 };
+    const int32x4_t zr = vmulq_n_s32(vld1q_s32(k0123_), h->zdq), dZ = vdupq_n_s32((int32_t)((uint32_t)h->zdq * 4u));
+    const uint8x8_t vamin = vdup_n_u8((uint8_t)h->amin), ixa = vcreate_u8(0x0707070703030303ull);
+    const uint32x4_t opq = vdupq_n_u32(0xFF000000u);
+    const int32x4_t dA = h->dacc;
+    const bool cut = h->cut;
+    int room = h->sw - xs;
+    uint32_t *fb = h->fbuf + y * h->sw + xs;
+    uint16_t *zp = h->zb + y * h->sw + xs;
+    uint8x8_t S0 = vdup_n_u8(255), F0 = S0;
+    uint16x8_t SF = vdupq_n_u16(0);
+    if (FLAT) {
+        const uint16x4_t s = vqshrun_n_s32(vcvtq_n_s32_f32(C, 16), 16);
+        S0 = vqmovn_u16(vcombine_u16(s, s));
+        if (BL) {
+            F0 = vtbl1_u8(S0, ixa);
+            if (vget_lane_u8(F0, 0) < h->amin) return;
+            SF = vmull_u8(S0, F0); F0 = vmvn_u8(F0);
+        }
+    }
+    do {
+        const int n = count < PERSP_SPAN ? count : PERSP_SPAN;
+        const float32x2_t fs = vld1_dup_f32(&kNrN[n]);
+        if (!(ZT && *h->hid++)) {
+            int left = n;
+            int32x4_t Z = zr, A0 = zr;
+            if (ZT) Z = vaddq_s32(vdupq_lane_s32(vcvt_s32_f32(vmul_n_f32(vget_high_f32(P), 65535.0f * 256.0f)), 1), zr); /* z in [-1, 2] (rowz) */
+            if (!FLAT) A0 = vcvtq_n_s32_f32(C, 16);
+            uint32_t *f = fb; uint16_t *z = zp;
+            for (;;) {
+                uint16x4_t zm = vdup_n_u16(0xFFFF), uz = zm, zold = zm;
+                uint32_t *fo = f; uint16_t *zo = z;
+                uint32_t ftmp[4]; uint16_t ztmp[4];
+                if (left < 4) {
+                    zm = vld1_u16(kTail[left]);
+                    if (__builtin_expect(room - (int)(f - fb) < 4, 0)) { /* the target's right edge */
+                        for (int i = 0; i < left; i++) { ftmp[i] = f[i]; if (ZT) ztmp[i] = z[i]; }
+                        for (int i = left; i < 4; i++) { ftmp[i] = 0; ztmp[i] = 0; }
+                        fo = ftmp; zo = ztmp;
+                    }
+                }
+                if (ZT) {
+                    zold = vld1_u16(zo);
+                    uz = vqshrun_n_s32(Z, 8);
+                    zm = vand_u16(zm, vcle_u16(uz, zold));
+                }
+                uint8x8_t M01 = S0, M23 = S0;
+                if (!FLAT) QROW8_S(M01, M23, A0, dA);
+                const uint8x16_t old = vld1q_u8((const uint8_t *)fo);
+                uint8x16_t keep = vreinterpretq_u8_s32(vmovl_s16(vreinterpret_s16_u16(zm)));
+                if (BL && FLAT) {
+                    if (!cut) {
+                        M01 = QROW8_D255(vmlal_u8(SF, vget_low_u8(old), F0));
+                        M23 = QROW8_D255(vmlal_u8(SF, vget_high_u8(old), F0));
+                    }
+                } else if (BL) {
+                    const uint8x8_t f01 = vtbl1_u8(M01, ixa), f23 = vtbl1_u8(M23, ixa);
+                    keep = vandq_u8(keep, vcombine_u8(vcge_u8(f01, vamin), vcge_u8(f23, vamin)));
+                    if (!cut) {
+                        M01 = QROW8_D255(vmlal_u8(vmull_u8(M01, f01), vget_low_u8(old), vmvn_u8(f01)));
+                        M23 = QROW8_D255(vmlal_u8(vmull_u8(M23, f23), vget_high_u8(old), vmvn_u8(f23)));
+                    }
+                }
+                const uint8x16_t out = vreinterpretq_u8_u32(vorrq_u32(vreinterpretq_u32_u8(vcombine_u8(M01, M23)), opq));
+                vst1q_u8((uint8_t *)fo, vbslq_u8(keep, out, old));
+                if (ZT && h->dmask) vst1_u16(zo, vbsl_u16(vmovn_u32(vreinterpretq_u32_u8(keep)), uz, zold));
+                if (__builtin_expect(fo != f, 0)) for (int i = 0; i < left; i++) { f[i] = ftmp[i]; if (ZT) z[i] = ztmp[i]; }
+                left -= 4;
+                if (left <= 0) break;
+                f += 4; z += 4;
+                if (ZT) Z = vaddq_s32(Z, dZ);
+                if (!FLAT) { int32x4_t x; __asm__("vshl.i32 %q1, %q2, #2\n\tvadd.i32 %q0, %q0, %q1" : "+w"(A0), "=&w"(x) : "w"(dA)); }
+            }
+        }
+        P = vmlaq_lane_f32(P, h->dp, fs, 0);
+        if (!FLAT) C = vmlaq_lane_f32(C, h->dc, fs, 0);
+        fb += n; zp += n; room -= n; count -= n;
+    } while (count > 0);
+}
+#undef QROW8_D255
+#undef QROW8_S
+typedef void (*Qr8Fn)(QRow *, int, int, int, float32x4_t, float32x4_t, float32x4_t);
+#define QROW8_FN(N, M, ZT, FL) static void __attribute__((noinline)) N(QRow *h, int y, int xs, int n, float32x4_t P, float32x4_t C, float32x4_t K) { qrow8_body(h, y, xs, n, P, C, K, M, ZT, FL); }
+#define QROW8_FNS(N, M) QROW8_FN(N##_zf, M, 1, 1) QROW8_FN(N##_z, M, 1, 0) QROW8_FN(N##_f, M, 0, 1) QROW8_FN(N, M, 0, 0) \
+    static const Qr8Fn N##_t[4] = { N, N##_f, N##_z, N##_zf };
+QROW8_FNS(qrow8_blend, QM_BLEND)
+QROW8_FNS(qrow8_opaque, QM_OPAQUE)
+QROW8_FNS(qrow8_vk, QM_VK)
+QROW8_FNS(qrow8_vkb, QM_VKB)
+#define SROW8_FN(N, BL, ZT, FL) static void __attribute__((noinline)) N(QRow *h, int y, int xs, int n, float32x4_t P, float32x4_t C, float32x4_t K) { (void)K; srow8_body(h, y, xs, n, P, C, BL, ZT, FL); }
+SROW8_FN(srow8, 0, 0, 0) SROW8_FN(srow8_f, 0, 0, 1) SROW8_FN(srow8_z, 0, 1, 0) SROW8_FN(srow8_zf, 0, 1, 1)
+SROW8_FN(srow8_bl, 1, 0, 0) SROW8_FN(srow8_bl_f, 1, 0, 1) SROW8_FN(srow8_bl_z, 1, 1, 0) SROW8_FN(srow8_bl_zf, 1, 1, 1)
+#undef SROW8_FN
+static const Qr8Fn srow8_t[8] = { srow8, srow8_f, srow8_z, srow8_zf, srow8_bl, srow8_bl_f, srow8_bl_z, srow8_bl_zf };
+QROW8_FN(qrow8_vks_zf, QM_VKS, 1, 1) QROW8_FN(qrow8_vks_z, QM_VKS, 1, 0)
+#undef QROW8_FNS
+#undef QROW8_FN
+/* The triangle's function, or NULL (QROW's f, nr_row's or a lean row); sets the QRow fields only qrow8_body reads, all of
+ * them from the HotTri for a K triangle (t: hotvk's lean rows), which is not QROW's. Only for ROWE's loop, which gives
+ * h->hid to a depth-tested row */
+static Qr8Fn qrow8_pick(QRow *h, void (*f)(QRow *, int, int, int, float32x4_t, float32x4_t, float), const HotTri *t, bool flat, bool ztest, bool rowz) {
+    if (!qrow8_on() || ztest != rowz || (ztest && gfx_soft_zoutint == 0)) return NULL;
+    const Qr8Fn *tab;
+    if (f) {
+        flat = h->flat;
+        tab = f == qrow_blend_z || f == qrow_blend ? qrow8_blend_t : f == qrow_opaque_z || f == qrow_opaque ? qrow8_opaque_t : NULL;
+        h->dk = vdupq_n_f32(h->kadx); h->dkacc = h->dacc;
+    } else {
+        if (!t->persp || t->mip || t->t16 || !t->bilin_l0 || t->pshade || t->zbias || t->texa || t->tw != t->tex->w || t->th != t->tex->h ||
+            !(t->ws == WRAP_REPEAT ? t->tmask_u >= 0 : t->ws == WRAP_CLAMP) || !(t->wt == WRAP_REPEAT ? t->tmask_v >= 0 : t->wt == WRAP_CLAMP) ||
+            (t->alpha && !t->a_tex))
+            return NULL;
+        tab = t->alpha ? qrow8_vkb_t : qrow8_vk_t;
+        h->dp = t->dp; h->dc = t->dc; h->dk = t->dk; h->dacc = (int32x4_t){ t->bdq, t->gdq, t->rdq, t->adq }; h->dkacc = (int32x4_t){ t->kdq_b, t->kdq_g, t->kdq_r, t->kdq_a };
+        h->suv = (float32x2_t){ t->su, t->sv };
+        h->fbuf = t->fbuf; h->zb = t->zb; h->px = (const uint8_t *)t->texpx; h->arows = t->arows; h->zdq = t->zdq; h->kdq = 0;
+        h->sw = sW; h->tw = t->tw; h->th = t->th; h->ws = t->ws; h->wt = t->wt;
+#if defined(AMIN_CUT)
+        h->amin = AMIN_OF(t->amin); h->cut = BLIM_OF(t->amin) == 0;
+#else
+        h->amin = t->amin; h->cut = false;
+#endif
+        h->persp = t->persp; h->dmask = t->dmask; h->a_tex = h->a_in = true; h->flat = flat;
+    }
+    if (!h->persp || (unsigned)h->amin > 255u || h->tw > 4096 || h->th > 4096) return NULL;
+    const int um = h->tw - 1, vm = h->th - 1;
+    const int16x4_t uh = vdup_n_s16((int16_t)um), vh = vdup_n_s16((int16_t)vm), all = vdup_n_s16(-1);
+    h->whi = vcombine_s16(uh, vh);
+    h->wa = vcombine_s16(h->ws == WRAP_REPEAT ? uh : all, h->wt == WRAP_REPEAT ? vh : all);
+    h->stp = (int16x8_t){ 4, 4, 4, 4, (int16_t)(h->tw * 4), (int16_t)(h->tw * 4), (int16_t)(h->tw * 4), (int16_t)(h->tw * 4) };
+    h->rowb = vdupq_n_u32((uint32_t)h->px);
+    h->clamped = h->ws != WRAP_REPEAT || h->wt != WRAP_REPEAT;
+    h->nclear = 0;
+    if (f == qrow_vks_z) return flat ? qrow8_vks_zf : qrow8_vks_z;
+    return tab ? tab[(ztest ? 2 : 0) + (flat ? 1 : 0)] : NULL;
+}
+#endif
 /* BK_LEANTRI (2026-10-01): a hot triangle's whole row loop in one function as well. raster_tri_body called
  * hot_row_lean once a row -- thirteen arguments moved, the callee's prologue (nine core and eight VFP registers
  * saved), the HotTri's fields reloaded -- and GoldenEye's triangles are small (the Dam: ~1,500 a frame at ~65 px,
@@ -3287,7 +5343,7 @@ static inline __attribute__((always_inline)) int hot_tri_lean_body(const HotTri 
         const int idx = y * t->sw + xs;
         float rw = 0.0f;
         if (t->persp) rw = lean_rcp_w(sw);
-        hot_row_lean_body(h, kind, h->nlod, 0, idx, xs, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, ckr, ckg, ckb, cka);
+        hot_row_lean_body(h, kind, h->nlod, 0, idx, xs, xe, zf, cr, cg, cb, ca, uw, vw, sw, rw, ckr, ckg, ckb, cka ROWQ_0);
     }
     return (int)tri_px;
 }
@@ -3456,7 +5512,7 @@ static uint32_t __attribute__((noinline)) fast_rows_blend(const HotTri *h, const
  * before span setup (the caller keeps the 3D-only profiling counters). */
 /* Deferred backgrounds (round 24; see def_record below): raster_tri's per-row hook. With sDefOp set,
  * every row's final span [xs, xe) -- the pixels the row draws, exactly -- goes to def_row first. */
-static const SoftTex *sTexOverride SAVESTATE_EXCLUDE; /* a resolve's copy of its batch's texture */
+static RTL const SoftTex *sTexOverride RTX; /* a resolve's copy of its batch's texture */
 /* The RDP's detail texture (round 32, BK_DETAILGRAIN; gfx_pc.c gfx_tri_rebuild_state_detail): GoldenEye's
  * ground (the Runway, the Dam, both Surfaces, the Depot) draws in detail mode with the TRILERP combiner,
  * (TEXEL1 - TEXEL0) * LOD_FRACTION + TEXEL0, where magnified TEXEL0 is tile 0 (the grain: the Runway's
@@ -3467,8 +5523,24 @@ static const SoftTex *sTexOverride SAVESTATE_EXCLUDE; /* a resolve's copy of its
  * alone everywhere, which reads soft up close (the user's IMG_0175). Here, on a span whose base is
  * magnified, each pixel lerps the grain's bilinear texel (its coordinate: the base's scaled by the
  * tiles' shifts, offset by their corners) into the base's by that fraction. */
-static struct { uint32_t id; int32_t ks, kt, os, ot; float minf; } sGrain SAVESTATE_EXCLUDE;
-void gfx_soft_set_grain(uint32_t id, float ks, float kt, float os, float ot, float minf) { PEND_FLUSH();
+typedef struct { uint32_t id; int32_t ks, kt, os, ot; float minf; } GrainTile;
+static RTL GrainTile sGrain RTX;
+#if defined(PW64) && defined(HH_CM_NEON)
+static bool grain_rows_on(void) { /* nr_row's own conditions that are switches */
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) {
+        static const char *const k[] = { HH_ENV("HOTROW"), HH_ENV("LEANROW"), HH_ENV("LEANVK"), HH_ENV("SPANVEC"), HH_ENV("ROWQ"), HH_ENV("ROWZ"), HH_ENV("ZSKIP"),
+            HH_ENV("ROWFAST"), HH_ENV("BILPAIR"), HH_ENV("TBILPAIR"), HH_ENV("BILSPAN"), HH_ENV("TBILSPAN"), HH_ENV("ZOUTINT"), HH_ENV("GRAINROW"),
+            HH_ENV("CMNEON"), HH_ENV("MIPNEON"), HH_ENV("VKNEON"), HH_ENV("LODFAST") };
+        on = 1;
+        for (unsigned i = 0; i < sizeof k / sizeof *k; i++) { const char *e = getenv(k[i]); if (e && e[0] == '0') on = 0; }
+        const char *e = getenv(HH_ENV("LEANTRI")), *f = getenv(HH_ENV("FASTROWS"));
+        if ((e && e[0] == '1') || (f && f[0] == '1')) on = 0;
+    }
+    return on > 0;
+}
+#endif
+void gfx_soft_set_grain(uint32_t id, float ks, float kt, float os, float ot, float minf) { PEND_ONLY();
     sGrain.id = id;
     sGrain.ks = (int32_t)(ks * 65536.0f); sGrain.kt = (int32_t)(kt * 65536.0f);
     sGrain.os = (int32_t)(os * 65536.0f); sGrain.ot = (int32_t)(ot * 65536.0f);
@@ -3487,6 +5559,14 @@ void gfx_soft_set_grain(uint32_t id, float ks, float kt, float os, float ot, flo
  * Texture-alpha edges (foliage, fences) keep the old blend, which stands in for the VI's edge filter there.
  * BK_CVGALPHA=0: the old path. */
 static bool sCvgMixed SAVESTATE_EXCLUDE;
+#if defined(Q64) || defined(MP3) || defined(MM64)
+static int sEdgeCut SAVESTATE_EXCLUDE = -1; /* see raster_tri_body */
+#if defined(MP3)
+#define EDGECUT_DEFAULT 0 /* measured against the N64 on a board and a minigame: no gain */
+#else
+#define EDGECUT_DEFAULT 128
+#endif
+#endif
 static int sCvgAlpha SAVESTATE_EXCLUDE = -1;
 unsigned long gfx_soft_cvg_tris[3] SAVESTATE_EXCLUDE; /* triangles taken opaque, dropped, mixed (cvgalpha_test) */
 /* BK_EDGESKIP (2026-10-05, the Cradle's lattice): raster_tri_body's right-hand edge solve (K < 0) skipped on a row whose
@@ -3504,6 +5584,9 @@ unsigned long gfx_soft_cvg_tris[3] SAVESTATE_EXCLUDE; /* triangles taken opaque,
  * Default OFF since the device Bench 2 of 2026-10-05 (railings 69.83 ms off vs 69.97 on, bridge 57.14 vs 57.22: the
  * row test costs more than the divides it saves there); BK_EDGESKIP=1 turns it on. */
 static int sEdgeSkip SAVESTATE_EXCLUDE = -1;
+#if defined(Q64) || defined(MP3)
+static int sVksLoop SAVESTATE_EXCLUDE = -1; /* Q64_VKS=0: SPAN_LOOP_VK for the shade-colour spans (A/B) */
+#endif
 static int sEmptyTri SAVESTATE_EXCLUDE = -1; /* BK_EMPTYTRI: see raster_tri_body */
 static inline void edge_end_setup(int n, float d, float *p, float *m) {
     *p = (float)n * d;
@@ -3516,7 +5599,7 @@ static inline __attribute__((always_inline)) bool edge_end_inside(float b, float
 static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z);
 static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z) {
     if (!sUseAlpha || !sCurShader || !sCurShader->cc.opt_texture_edge) return raster_tri_body(v0, v1, v2, use_z);
-    if (sCvgAlpha < 0) { const char *e = getenv("PW64_CVGALPHA"); sCvgAlpha = !(e && e[0] == '0'); }
+    if (sCvgAlpha < 0) { const char *e = getenv(HH_ENV("CVGALPHA")); sCvgAlpha = !(e && e[0] == '0'); }
     if (!sCvgAlpha) return raster_tri_body(v0, v1, v2, use_z);
     /* raster_tri_body's a_tex: the texture supplies the alpha only when a valid texture is bound */
     const SoftTex *tex = (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])
@@ -3568,8 +5651,14 @@ unsigned gfx_soft_split_tris SAVESTATE_EXCLUDE; /* triangles split (hh_gfx.c's P
 uint32_t gfx_soft_split_wpx SAVESTATE_EXCLUDE;  /* the span pixels the worker's shares drew */
 static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z);
 static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z);
+#if defined(HH_PQ)
+static void split_state_save(void), split_state_load(void);
+#endif
 static void split_job(void *arg) {
     SplitJob *const j = (SplitJob *)arg;
+#if defined(HH_PQ)
+    split_state_load(); /* the state is each thread's own (RTL) */
+#endif
     j->skip_spans = j->skip_px = 0;
     tlSplit = j;
     tlRowLo = j->ylo;
@@ -3617,6 +5706,9 @@ static void split_poller(void *unused) {
 }
 /* the game thread: hand the share over (starting a poller if none is running) */
 static void split_post(SplitJob *j) {
+#if defined(HH_PQ)
+    split_state_save();
+#endif
     sPollJob = j;
     for (;;) {
         if (poll_cas(0, 1)) return;
@@ -3650,7 +5742,7 @@ static void split_stop(void) {
 static int split_row(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, float area2, int minx, int maxx, int ylo,
                      int yhi) {
     if (sSplitPx < 0) {
-        const char *e = getenv("PW64_SPLITPX"), *r = getenv("PW64_SPLITROWS");
+        const char *e = getenv(HH_ENV("SPLITPX")), *r = getenv(HH_ENV("SPLITROWS"));
         sSplitPx = e && e[0] ? atoi(e) : 96;
         if (r && r[0] && atoi(r) >= 2) sSplitRows = atoi(r);
     }
@@ -3752,13 +5844,13 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     const float e2c = (fx - v0->x) * (v1->y - v0->y), e2x = v1->x - v0->x, e2y = v0->y; /* edge(v0,v1) */
     OwnTri oe; /* BK_FILLRULE: the owned-edge test (see own_edge) */
     const bool own = sOwnTri;
-    if (sOwnFast < 0) { const char *e = getenv("PW64_OWNFAST"); sOwnFast = e && e[0] == '1'; } /* off since the t10 Bench (0.25 ms slower on) */
+    if (sOwnFast < 0) { const char *e = getenv(HH_ENV("OWNFAST")); sOwnFast = e && e[0] == '1'; } /* off since the t10 Bench (0.25 ms slower on) */
     const bool ownfast = sOwnFast > 0; /* BK_OWNFAST: own_row */
     if (own) {
         const float s = area > 0.0f ? 1.0f : -1.0f;
         own_edge(&oe.e[0], v1, v2, s); own_edge(&oe.e[1], v2, v0, s); own_edge(&oe.e[2], v0, v1, s);
     }
-    if (sEdgeSkip < 0) { const char *e = getenv("PW64_EDGESKIP"); sEdgeSkip = e && e[0] == '1'; } /* default off (Bench 2) */
+    if (sEdgeSkip < 0) { const char *e = getenv(HH_ENV("EDGESKIP")); sEdgeSkip = e && e[0] == '1'; } /* default off (Bench 2) */
     /* BK_EDGESKIP: per right-hand edge, P and M of edge_end_inside (unused when off or a left edge) */
     const bool eskip = sEdgeSkip > 0;
     float ep0 = 0.0f, em0 = 0.0f, ep1 = 0.0f, em1 = 0.0f, ep2 = 0.0f, em2 = 0.0f;
@@ -3803,12 +5895,16 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
          * past the screen" for the ones that do not. Each edge's slope sign is the triangle's                         \
          * (ek0..ek2, above; round 20: the three edges unrolled, the same operations in the same                       \
          * order, without two float compares per edge per row). */                                                     \
+        /* an empty row (xs only rises, xe only falls) skips the solves left: the same rows drawn */                 \
         EDGE_SOLVE(b0, ek0, w0dx, ep0, em0)                                                                            \
         EDGE_SOLVE(b1, ek1, w1dx, ep1, em1)                                                                            \
+        if (xs >= xe) continue;                                                                                        \
         EDGE_SOLVE(b2, ek2, w2dx, ep2, em2)                                                                            \
         if (xs >= xe) continue;                                                                                        \
         /* Snap against rounding from the divisions above so the first pixel                                           \
          * really is inside per the linear edge functions. */                                                          \
+        /* the snap's barycentrics at the row's first pixel (snap: found there), the row loop's w0..w2 when set */   \
+        float snw0 = 0.0f, snw1 = 0.0f, snw2 = 0.0f; bool snap = false; (void)snap;                                   \
         if (own) { /* BK_FILLRULE: the row's ends by the owned-edge test, one pixel either side (see own_edge) */      \
             xs = xs > minx ? xs - 1 : minx; xe = xe < maxx ? xe + 1 : maxx;                                            \
             if (ownfast) own_row(&oe, py, &xs, &xe);                                                                   \
@@ -3819,10 +5915,11 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
         } else                                                                                                         \
         while (xs < xe) {                                                                                              \
             const float o = (float)(xs - minx);                                                                        \
-            if (b0 + o * w0dx >= 0 && b1 + o * w1dx >= 0 && b2 + o * w2dx >= 0) break;                                 \
+            snw0 = b0 + o * w0dx; snw1 = b1 + o * w1dx; snw2 = b2 + o * w2dx;                                          \
+            if (snw0 >= 0 && snw1 >= 0 && snw2 >= 0) { snap = true; break; }                                           \
             xs++;                                                                                                      \
         }                                                                                                              \
-        if (xs >= xe) continue;                                                                                        
+        if (xs >= xe) continue;
 
     const SoftTex *tex = (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1]))
                              ? (sTexOverride ? sTexOverride : &sTex[sBoundTex[0]]) : NULL;
@@ -3835,7 +5932,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
 #if defined(MIYOO)
         if (!tlSplit) { /* the game thread counted this triangle already */
 #endif
-        if (sCountAll < 0) sCountAll = getenv("PW64_UNTEXCOUNT") != NULL;
+        if (sCountAll < 0) sCountAll = getenv(HH_ENV("UNTEXCOUNT")) != NULL;
         sUntexTotal++;
         if (sUntexLogs < 4 || (sCountAll && (sUntexTotal & (sUntexTotal - 1)) == 0)) {
             sUntexLogs++;
@@ -3855,7 +5952,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
      * starts at y0, and the rest of the setup leaves nothing behind for a triangle that draws nothing (alpha_rows is
      * a cache, mip_lod_init and the switches read the environment once, sDbg* are read only after a pixel changed).
      * BK_EMPTYTRI=0: the old order. */
-    if (sEmptyTri < 0) { const char *e = getenv("PW64_EMPTYTRI"); sEmptyTri = !(e && e[0] == '0'); }
+    if (sEmptyTri < 0) { const char *e = getenv(HH_ENV("EMPTYTRI")); sEmptyTri = !(e && e[0] == '0'); }
     int y0 = miny;
     if (sEmptyTri) {
         for (; y0 < maxy; y0++) {
@@ -3901,8 +5998,32 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     if (!tlSplit)
 #endif
     sDbgBilin = use_bilin;
-    const bool cvg_nb = sCvgMixed; /* BK_CVGALPHA's mixed triangle: cut at 32, never blended (see raster_tri) */
-    const int amin = cvg_nb ? 32 : tex_edge ? 0x55 : 8; /* alpha reject: texture-edge or near-zero (only under sUseAlpha) */
+#if defined(Q64) || defined(MP3) || defined(MM64)
+    /* <P>_EDGECUT (default 128): a cut-out texture's pixel (AA_ZB_TEX_EDGE2: leaves, fences, poles) is written whole where
+     * its alpha passes 128 and not at all below. The N64 writes such a pixel without blending too, from a lower alpha up;
+     * 128 is the value nearest its pictures (compared at 32, 64, 85, 100 and 128). The old blend mixed the rim with
+     * whatever was drawn before it: trees over trees or a hill kept a rim of sky (Mega Man 64) or of the fog (Quest 64).
+     * EDGECUT=0: the old blend, cut at 0x55. */
+    if (sEdgeCut < 0) { const char *e = getenv(HH_ENV("EDGECUT")); sEdgeCut = e ? atoi(e) : EDGECUT_DEFAULT; }
+    const int edge_cut = (tex_edge && tex && sCurShader && sCurShader->a_tex
+#if defined(MP3)
+                          && !sAcmpMin
+#endif
+                          ) ? sEdgeCut : 0;
+#else
+    enum { edge_cut = 0 };
+#endif
+    const bool cvg_nb = sCvgMixed || edge_cut; /* BK_CVGALPHA's mixed triangle: cut at 32, never blended (see raster_tri) */
+#if defined(Q64) || defined(MP3)
+    if (sVksLoop < 0) { const char *e = getenv(HH_ENV("VKS")); sVksLoop = !(e && e[0] == '0'); }
+#endif
+#if defined(MP3)
+    const int amin = edge_cut ? edge_cut : cvg_nb ? 32 : tex_edge ? (sAcmpMin ? sAcmpMin : 0x55) : 8; /* alpha reject: texture-edge (or the threshold), near-zero (only under sUseAlpha) */
+#else /* Q64 MM64 DRM */
+    const int amin = edge_cut ? edge_cut : cvg_nb ? 32 : tex_edge ? 0x55 : 8; /* alpha reject: texture-edge or near-zero (only under sUseAlpha) */
+#endif
+    const int amin_n = edge_cut ? amin | AMIN_CUT : amin; /* for the NEON spans that take no cvg_nb */
+    (void)amin_n;
     const bool rgb_tex = tex && sCurShader && sCurShader->rgb_tex, rgb_in = !sCurShader || sCurShader->rgb_in || sForceIn;
     const bool a_tex = tex && sCurShader && sCurShader->a_tex, a_in = !sCurShader || sCurShader->a_in || sForceIn;
     const bool rgb_texa = sCurShader && sCurShader->rgb_texa;
@@ -3913,7 +6034,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     /* Per-vertex base colour K (see SoftVtx): only textured triangles with some K != 0. */
     const bool vk = tex && ((v0->kr | v0->kg | v0->kb | v0->ka | v1->kr | v1->kg | v1->kb | v1->ka |
                              v2->kr | v2->kg | v2->kb | v2->ka) != 0);
-    if (sPShade < 0) { const char *e = getenv("PW64_PSHADE"); sPShade = !(e && e[0] == '0'); }
+    if (sPShade < 0) { const char *e = getenv(HH_ENV("PSHADE")); sPShade = e ? e[0] != '0' : PSHADE_DEFAULT; }
     const bool pshade = sPShade && tex && ztest && !sUiMode && !flat && v0->invw > 0.0f && v1->invw > 0.0f && v2->invw > 0.0f;
     const float pm0 = pshade ? v0->invw : 1.0f, pm1 = pshade ? v1->invw : 1.0f, pm2 = pshade ? v2->invw : 1.0f;
     const float kr0 = v0->kr * pm0, kr1 = v1->kr * pm1, kr2 = v2->kr * pm2, kg0 = v0->kg * pm0, kg1 = v1->kg * pm1, kg2 = v2->kg * pm2;
@@ -3966,7 +6087,11 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     /* Per-pixel loop reloads these globals/fields otherwise (-fno-strict-aliasing
      * forces a reload after every framebuffer store): pin them to locals. */
     uint32_t *const fbuf = sFB; uint16_t *const zb = sZB;
+#if defined(Q64) || defined(MP3) || defined(MM64)
+    const int zbias = !sZDecal ? 0 : decal_window(zdx, ((v1->x - v2->x) * z0 + (v2->x - v0->x) * z1 + (v0->x - v1->x) * z2) * inv_area); const bool dmask = sDepthMask, texadd = sTexAdd;
+#else
     const int zbias = sZDecal ? gfx_soft_decal_bias() : 0; const bool dmask = sDepthMask, texadd = sTexAdd;
+#endif
     const bool texlerp = sTexLerp; const int lkr = sLerpR, lkg = sLerpG, lkb = sLerpB;
     const bool cm_mod = rgb_tex && rgb_in && !texlerp && !texadd && !rgb_texa; /* texture x shade: see SPAN_LOOP_CM */
     int tw = tex ? tex->w : 0, th = tex ? tex->h : 0; /* per span with mips */
@@ -3983,15 +6108,19 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
      * a coarse level, and a decal seen edge-on (the Runway's 32x64 oval, 64 texels in ~10 rows) lost its soft rim and
      * drew as a stepped dark trapezoid. Those draws now read level 0 as the RDP does (and BK_MIPLOD=1); alpha-tested
      * (texture-edge) and opaque draws keep the old pick. BK_XLUTILE0=0: the old pick. */
-    if (sXluTile0 < 0) { const char *e = getenv("PW64_XLUTILE0"); sXluTile0 = !(e && e[0] == '0'); }
+    if (sXluTile0 < 0) { const char *e = getenv(HH_ENV("XLUTILE0")); sXluTile0 = !(e && e[0] == '0'); }
     const bool xlu_tile0 = sXluTile0 && sMipLod != 1 && !sTexLod && sUseAlpha && !tex_edge && a_tex;
     const bool mip = tex && tex->nlev > 1 && persp && !sUiMode && !xlu_tile0 &&
+#if defined(Q64) || defined(MP3) || defined(MM64)
+                     (sMipLod == 1 ? sTexLod && sMaxLevel > 0 : ((ownmip_on() && !sN64Filter) || sTexLod));
+#else
                      (sMipLod == 1 ? sTexLod && sMaxLevel > 0 : (!sN64Filter || sTexLod));
+#endif
     /* the RDP's rule for this draw's level (mip_pick_n64): BK_MIPLOD on and a G_TL_LOD draw; 2 and 3 leave the
      * other draws (the sky, characters, the gun) on the old pick */
     const bool nlod = sMipLod > 0 && sTexLod;
     /* the sprite span skip (span_clear): blended, alpha from the texture, no K, level 0 */
-    if (sMipSkip < 0) { const char *e = getenv("PW64_MIPSKIP"); sMipSkip = !(e && e[0] == '0'); }
+    if (sMipSkip < 0) { const char *e = getenv(HH_ENV("MIPSKIP")); sMipSkip = !(e && e[0] == '0'); }
 #if defined(MIYOO)
     const AlphaRows *const arows = (tex && sUseAlpha && a_tex && !vk &&
                                     (!mip || (sMipSkip && tex->mw == tex->w && tex->mh == tex->h)))
@@ -4007,7 +6136,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     float su = (float)tw, sv = (float)th; /* texels per unit u/v at this span's level: the full image's, halved per level */
     const bool bilin_l0 = use_bilin;
     const bool tbil = nlod && bilin_l0; /* BK_MIPLOD: a two-level span filters both levels (tribil_texel) */
-    if (sLodFast < 0) { const char *e = getenv("PW64_LODFAST"); sLodFast = !(e && e[0] == '0'); }
+    if (sLodFast < 0) { const char *e = getenv(HH_ENV("LODFAST")); sLodFast = !(e && e[0] == '0'); }
     const bool lodfast = sLodFast > 0;                  /* BK_LODFAST: mip_pick_fast */
     const float ftw_l0 = (float)tw_l0, fth_l0 = (float)th_l0;
     bool mtri = false; /* this span blends level L (texpx..) with L+1 (texpx2..) by mfrac/256 */
@@ -4033,68 +6162,135 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
      * shared edges stay crack-free), minus 12 vertex loads + 9 subs + 3 muls. */
     const SoftTex *gtex = (sGrain.id != 0 && tex && persp && ztest && (cm_mod || (vk && rgb_tex)) && !sUseAlpha && !sUiMode) ? &sTex[sGrain.id] : NULL;
     if (gtex && !gtex->valid) gtex = NULL;
+#if defined(PW64)
+    if (gtex && mip) { /* not magnified at any corner: the base's levels alone, by the quick rows */
+        bool mag = false;
+        const float cu[3] = { uw0, uw1, uw2 }, cv[3] = { vw0, vw1, vw2 }, ci[3] = { iw0, iw1, iw2 };
+        for (int i = 0; i < 3 && !mag; i++) {
+            const float ux = (uwdx * ci[i] - cu[i] * swdx) * (float)tex->w, vx = (vwdx * ci[i] - cv[i] * swdx) * (float)tex->h;
+            const float uy = (uwdy * ci[i] - cu[i] * swdy) * (float)tex->w, vy = (vwdy * ci[i] - cv[i] * swdy) * (float)tex->h;
+            const float ii = ci[i] * ci[i];
+            mag = ux * ux + vx * vx < ii * ii && uy * uy + vy * vy < ii * ii;
+        }
+        if (!mag) gtex = NULL;
+    }
+#endif
     const int gmu = gtex ? pow2mask(gtex->w) : -1, gmv = gtex ? pow2mask(gtex->h) : -1;
     const int32_t gks = sGrain.ks, gkt = sGrain.kt, gos = sGrain.os, got = sGrain.ot;
 #if defined(HH_CM_NEON)
-    if (sHotRow < 0) { const char *e = getenv("PW64_HOTROW"); sHotRow = !(e && e[0] == '0'); }
-    if (sLeanRow < 0) { const char *e = getenv("PW64_LEANROW"); sLeanRow = !(e && e[0] == '0'); }
-    if (sLeanVk < 0) { const char *e = getenv("PW64_LEANVK"); sLeanVk = !(e && e[0] == '0'); }
-    if (sMipNeon < 0) sMipNeon = !(getenv("PW64_MIPNEON") && getenv("PW64_MIPNEON")[0] == '0');
-    if (sVkNeon < 0) { const char *e = getenv("PW64_VKNEON"); sVkNeon = !(e && e[0] == '0'); }
-    const bool hotrow = sHotRow && tex && ztest && cm_mod && !vk && !sUseAlpha && !sUiMode && sCmNeon && sMipNeon && !gtex;
+    if (sHotRow < 0) { const char *e = getenv(HH_ENV("HOTROW")); sHotRow = !(e && e[0] == '0'); }
+    if (sLeanRow < 0) { const char *e = getenv(HH_ENV("LEANROW")); sLeanRow = !(e && e[0] == '0'); }
+    if (sLeanVk < 0) { const char *e = getenv(HH_ENV("LEANVK")); sLeanVk = !(e && e[0] == '0'); }
+    if (sMipNeon < 0) sMipNeon = !(getenv(HH_ENV("MIPNEON")) && getenv(HH_ENV("MIPNEON"))[0] == '0');
+    if (sVkNeon < 0) { const char *e = getenv(HH_ENV("VKNEON")); sVkNeon = !(e && e[0] == '0'); }
+#if defined(PW64)
+    const bool grow = gtex && mip && nlod && tbil && !zbias && dmask && !t16 && !gtex->is16 && !rgb_texa && (vk || pshade || flat) &&
+                      (gks & 0xffff) == 0 && (gkt & 0xffff) == 0 && (gks | gkt) > 0 && tmu_l0 >= 0 && tmv_l0 >= 0 && gmu >= 0 && gmv >= 0 &&
+                      ws == WRAP_REPEAT && wt == WRAP_REPEAT && gtex->wrap_s == WRAP_REPEAT && gtex->wrap_t == WRAP_REPEAT &&
+                      tex->mw == tex->w && tex->mh == tex->h && (sMipLod == 1 || sMipLod == 2) && zdx > -0.25f && zdx < 0.25f &&
+                      z0 > -0.5f && z0 < 1.5f && z1 > -0.5f && z1 < 1.5f && z2 > -0.5f && z2 < 1.5f && maxx - minx <= PERSP_SPAN * ROWZ_SPANS &&
+                      grain_rows_on(); /* nr_row draws it (nr_pick) */
+    const SoftTex *const gslow = grow ? NULL : gtex;
+#else
+    const SoftTex *const gslow = gtex;
+#endif
+    const bool hotrow = sHotRow && tex && ztest && cm_mod && !vk && !sUseAlpha && !sUiMode && sCmNeon && sMipNeon && !gslow;
     /* VK rows: raster_tri's vk branch takes vk_bilin/vk_mip_span_neon for every span of these */
-    if (sVkaNeon < 0) { const char *e = getenv("PW64_VKANEON"); sVkaNeon = !(e && e[0] == '0'); }
-    const bool hotvk = sHotRow && vk && (!sUseAlpha || (sVkaNeon && !cvg_nb)) && rgb_tex && sVkNeon && sMipNeon && !gtex;
+    if (sVkaNeon < 0) { const char *e = getenv(HH_ENV("VKANEON")); sVkaNeon = !(e && e[0] == '0'); }
+    const bool hotvk = sHotRow && vk && (!sUseAlpha || (sVkaNeon && (!cvg_nb || edge_cut))) && rgb_tex && sVkNeon && sMipNeon && !gslow;
     /* BK_LEANNOZ (2026-10-01): hot_row's case without the depth test -- raster_tri's spans called
      * cm_bilin_span_neon_noz, or the scalar loops for the nearest and two-level mip texels -- through the lean rows,
      * when both axes repeat on a power of two (every span then takes their inline loops: no fallback needed) */
-    if (sLeanNoz < 0) { const char *e = getenv("PW64_LEANNOZ"); sLeanNoz = !(e && e[0] == '0'); }
+    if (sLeanNoz < 0) { const char *e = getenv(HH_ENV("LEANNOZ")); sLeanNoz = !(e && e[0] == '0'); }
     const bool hotnoz = sLeanNoz && sLeanRow && sHotRow && tex && !ztest && cm_mod && !vk && !sUseAlpha && !sUiMode &&
                         sCmNeon && sMipNeon && !gtex && ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmu_l0 >= 0 && tmv_l0 >= 0;
     /* BK_LEANBLEND (2026-10-01): the blended texture x shade rows (explosions and smoke, cut-outs at a distance) --
      * raster_tri's spans called the span skip and cm_bilin_blend_span_neon / cm_mip_blend_span_neon a span */
-    if (sLeanBlend < 0) { const char *e = getenv("PW64_LEANBLEND"); sLeanBlend = !(e && e[0] == '0'); }
-    if (sLeanNp2 < 0) { const char *e = getenv("PW64_LEANNP2"); sLeanNp2 = !(e && e[0] == '0'); }
-    if (sLeanAsm < 0) { const char *e = getenv("PW64_LEANASM"); sLeanAsm = e && e[0] == '1'; } /* default off (t6 Bench) */
-    if (sCmbNeon < 0) { const char *e = getenv("PW64_CMBNEON"); sCmbNeon = !(e && e[0] == '0'); }
-    const bool hotblend = sLeanBlend && sLeanRow && sHotRow && tex && ztest && cm_mod && !vk && sUseAlpha && !cvg_nb &&
+    if (sLeanBlend < 0) { const char *e = getenv(HH_ENV("LEANBLEND")); sLeanBlend = !(e && e[0] == '0'); }
+    if (sLeanNp2 < 0) { const char *e = getenv(HH_ENV("LEANNP2")); sLeanNp2 = !(e && e[0] == '0'); }
+    if (sLeanAsm < 0) { const char *e = getenv(HH_ENV("LEANASM")); sLeanAsm = e && e[0] == '1'; } /* default off (t6 Bench) */
+    if (sCmbNeon < 0) { const char *e = getenv(HH_ENV("CMBNEON")); sCmbNeon = !(e && e[0] == '0'); }
+    const bool hotblend = sLeanBlend && sLeanRow && sHotRow && tex && ztest && cm_mod && !vk && sUseAlpha && (!cvg_nb || edge_cut) &&
                           !sUiMode && sCmNeon && sMipNeon && sCmbNeon && !gtex;
+    QRow qr;
+    void (*qrow)(QRow *, int, int, int, float32x4_t, float32x4_t, float) = NULL;
+    if (tex && !t16 && !mip && bilin_l0 && !pshade && !gtex && !zbias && qrow_on() && sCmNeon &&
+        (ws == WRAP_REPEAT ? tmask_u >= 0 : ws == WRAP_CLAMP) && (wt == WRAP_REPEAT ? tmask_v >= 0 : wt == WRAP_CLAMP) &&
+        (vk ? !rgb_tex && sUseAlpha && a_tex : cm_mod)) {
+        /* blended, but every pixel's alpha is 255 (one shade of alpha 255, no texel under 255): the opaque row's pixels */
+        const bool shade255 = flat && v0->a == 255;
+        const bool solid = !vk && sUseAlpha && (a_tex ? (!a_in || shade255) && alpha_low(sBoundTex[0], tex) == 255 : shade255);
+        qrow = vk ? (ztest ? qrow_vks_z : qrow_vks) : sUseAlpha && !solid ? (ztest ? qrow_blend_z : qrow_blend) : (ztest ? qrow_opaque_z : qrow_opaque);
+        qr.p0 = lean_f4(uw0, vw0, iw0, z0); qr.p1 = lean_f4(uw1, vw1, iw1, z1); qr.p2 = lean_f4(uw2, vw2, iw2, z2);
+        qr.c0 = lean_f4(bl0, g0, r0, a0); qr.c1 = lean_f4(bl1, g1, r1, a1); qr.c2 = lean_f4(bl2, g2, r2, a2);
+        qr.dp = lean_f4(uwdx, vwdx, swdx, zdx); qr.dc = lean_f4(cbdx, cgdx, crdx, cadx);
+        qr.dacc = (int32x4_t){ bdq_t, gdq_t, rdq_t, adq_t };
+        qr.suv = (float32x2_t){ su, sv };
+        qr.fbuf = fbuf; qr.zb = zb; qr.px = (const uint8_t *)texpx; qr.arows = arows;
+        qr.k0 = ka0; qr.k1 = ka1; qr.k2 = ka2; qr.kadx = ckadx; qr.zdx = zdx; qr.zdq = zdq; qr.kdq = kdq_a_t;
+        qr.sw = sW; qr.tw = tw; qr.th = th; qr.ws = ws; qr.wt = wt; qr.mu = tmask_u; qr.mv = tmask_v; qr.amin = amin;
+        if (sZSkip < 0) { const char *e = getenv(HH_ENV("ZSKIP")); sZSkip = !(e && e[0] == '0'); }
+        qr.zsk = sZSkip > 0 && ztest ? 4 : 0;
+        qr.persp = persp; qr.dmask = dmask; qr.cut = cvg_nb; qr.a_tex = a_tex; qr.a_in = a_in; qr.flat = flat;
+#if defined(HH_ROWS)
+        qr.hid = NULL;
+        if (sRowZ < 0) { const char *e = getenv(HH_ENV("ROWZ")); sRowZ = !(e && e[0] == '0'); }
+        if (sRowQ < 0) { const char *e = getenv(HH_ENV("ROWQ")); sRowQ = !(e && e[0] == '0'); }
+#endif
+    }
     HotTri ht;
-    if (hotrow || hotvk || hotnoz || hotblend) {
+    if (!qrow && (hotrow || hotvk || hotnoz || hotblend)) {
         ht.fbuf = fbuf; ht.zb = zb; ht.zbias = zbias; ht.dmask = dmask; ht.persp = persp; ht.mip = mip; ht.t16 = t16;
         ht.bilin_l0 = bilin_l0; ht.tbil = tbil; ht.nlod = nlod; ht.lodfast = lodfast;
-        if (sTbilPair < 0) { const char *e = getenv("PW64_TBILPAIR"); sTbilPair = !(e && e[0] == '0'); }
-        if (sBilPair < 0) { const char *e = getenv("PW64_BILPAIR"); sBilPair = !(e && e[0] == '0'); }
-        if (sLodLean < 0) { const char *e = getenv("PW64_LODLEAN"); sLodLean = !(e && e[0] == '0'); }
+        if (sTbilPair < 0) { const char *e = getenv(HH_ENV("TBILPAIR")); sTbilPair = !(e && e[0] == '0'); }
+        if (sBilPair < 0) { const char *e = getenv(HH_ENV("BILPAIR")); sBilPair = !(e && e[0] == '0'); }
+        if (sLodLean < 0) { const char *e = getenv(HH_ENV("LODLEAN")); sLodLean = !(e && e[0] == '0'); }
         ht.lodlean = sLodLean > 0 && lodfast;
-        if (sTbilSpan < 0) { const char *e = getenv("PW64_TBILSPAN"); sTbilSpan = !(e && e[0] == '0'); }
-        if (sBilSpan < 0) { const char *e = getenv("PW64_BILSPAN"); sBilSpan = !(e && e[0] == '0'); }
-        if (sClampSpan < 0) { const char *e = getenv("PW64_CLAMPSPAN"); sClampSpan = !(e && e[0] == '0'); }
+        if (sTbilSpan < 0) { const char *e = getenv(HH_ENV("TBILSPAN")); sTbilSpan = !(e && e[0] == '0'); }
+        if (sBilSpan < 0) { const char *e = getenv(HH_ENV("BILSPAN")); sBilSpan = !(e && e[0] == '0'); }
+        { static int rd SAVESTATE_EXCLUDE; if (!rd) { rd = 1; const char *e = getenv(HH_ENV("BLENDBIL")); sBlendBil = !(e && e[0] == '0'); } }
+        if (sClampSpan < 0) { const char *e = getenv(HH_ENV("CLAMPSPAN")); sClampSpan = !(e && e[0] == '0'); }
         ht.tbilpair = sTbilPair > 0; ht.bilpair = sBilPair > 0; ht.ftw_l0 = ftw_l0; ht.fth_l0 = fth_l0; ht.tex = tex; ht.ws = ws; ht.wt = wt;
         ht.tw_l0 = tw_l0; ht.th_l0 = th_l0; ht.tmu_l0 = tmu_l0; ht.tmv_l0 = tmv_l0;
         ht.texpx = texpx; ht.tw = tw; ht.th = th; ht.tmask_u = tmask_u; ht.tmask_v = tmask_v; ht.su = su; ht.sv = sv;
         ht.zdx = zdx; ht.crdx = crdx; ht.cgdx = cgdx; ht.cbdx = cbdx; ht.cadx = cadx;
         ht.uwdx = uwdx; ht.vwdx = vwdx; ht.swdx = swdx; ht.uwdy = uwdy; ht.vwdy = vwdy; ht.swdy = swdy;
         ht.zdq = zdq; ht.rdq = rdq_t; ht.gdq = gdq_t; ht.bdq = bdq_t; ht.adq = adq_t; ht.pshade = pshade;
-        ht.ztest = ztest; ht.texa = rgb_texa; ht.alpha = sUseAlpha; ht.a_tex = a_tex; ht.amin = amin;
+        ht.ztest = ztest; ht.texa = rgb_texa; ht.alpha = sUseAlpha; ht.a_tex = a_tex; ht.amin = amin_n;
         ht.a_in = a_in; ht.arows = arows;
+#if defined(PW64)
+        ht.gtex = grow ? gtex : NULL;
+        if (grow) {
+            ht.gk = (int32x2_t){ gks >> 16, gkt >> 16 }; ht.go = (int32x2_t){ gos, got };
+            ht.gmin = (int)(sGrain.minf * 256.0f);
+        }
+#endif
+        if (sWhiteSpan < 0) { const char *e = getenv(HH_ENV("WHITESPAN")); sWhiteSpan = !(e && e[0] == '0'); }
+        ht.walo = -1;
+        if (sWhiteSpan && !vk && !t16 && flat && !ht.pshade && r0 == 255.0f && g0 == 255.0f && bl0 == 255.0f && (!hotblend || a0 == 255.0f))
+            ht.walo = !hotblend ? 0 : tex >= sTex && tex < sTex + MAX_TEXTURES ? alpha_low((uint32_t)(tex - sTex), tex) : -1;
         ht.ckrdx = ckrdx; ht.ckgdx = ckgdx; ht.ckbdx = ckbdx; ht.ckadx = ckadx;
         ht.kdq_r = kdq_r_t; ht.kdq_g = kdq_g_t; ht.kdq_b = kdq_b_t; ht.kdq_a = kdq_a_t;
-        if (sSpanVec < 0) { const char *e = getenv("PW64_SPANVEC"); sSpanVec = !(e && e[0] == '0'); }
-        if (sZSkip < 0) { const char *e = getenv("PW64_ZSKIP"); sZSkip = !(e && e[0] == '0'); }
+        if (sSpanVec < 0) { const char *e = getenv(HH_ENV("SPANVEC")); sSpanVec = !(e && e[0] == '0'); }
+        if (sZSkip < 0) { const char *e = getenv(HH_ENV("ZSKIP")); sZSkip = !(e && e[0] == '0'); }
         ht.dp = (float32x4_t){ uwdx, vwdx, swdx, zdx }; ht.dc = (float32x4_t){ cbdx, cgdx, crdx, cadx };
         ht.dk = (float32x4_t){ ckbdx, ckgdx, ckrdx, ckadx };
         ht.zsk = sZSkip > 0 && ztest ? 4 : 0; /* BK_ZSKIP: depth-tested rows only */
+#if defined(HH_ROWS)
+        ht.hid = NULL;
+        if (sRowZ < 0) { const char *e = getenv(HH_ENV("ROWZ")); sRowZ = !(e && e[0] == '0'); }
+        if (sRowQ < 0) { const char *e = getenv(HH_ENV("ROWQ")); sRowQ = !(e && e[0] == '0'); }
+#endif
     }
 #endif
     uint32_t tri_px = 0; /* span pixels of this triangle (<= 57,600); folded into the global once below */
 #if defined(HH_CM_NEON)
-    if (sTbilNeon < 0) { const char *e = getenv("PW64_TBILNEON"); sTbilNeon = !(e && e[0] == '0'); }
-    if (sLeanClamp < 0) { const char *e = getenv("PW64_LEANCLAMP"); sLeanClamp = !(e && e[0] == '0'); }
+    if (sTbilNeon < 0) { const char *e = getenv(HH_ENV("TBILNEON")); sTbilNeon = !(e && e[0] == '0'); }
+    if (sLeanClamp < 0) { const char *e = getenv(HH_ENV("LEANCLAMP")); sLeanClamp = !(e && e[0] == '0'); }
 #endif
 #if defined(HH_CM_NEON)
-    if (sLeanTri < 0) { const char *e = getenv("PW64_LEANTRI"); sLeanTri = e && e[0] == '1'; }
-    if (sLeanTri && sLeanRow && (hotrow || hotnoz || hotblend || (hotvk && sLeanVk))) { /* the row loop in hot_tri_lean (BK_LEANTRI) */
+    if (sLeanTri < 0) { const char *e = getenv(HH_ENV("LEANTRI")); sLeanTri = e && e[0] == '1'; }
+    if (sLeanTri && !zbias && sLeanRow && (hotrow || hotnoz || hotblend || (hotvk && sLeanVk))) { /* the row loop in hot_tri_lean (BK_LEANTRI) */
         const LeanTri lt = { minx, maxx, miny, maxy, ek0, ek1, ek2, sW,
                              inv_area, w0dx, w1dx, w2dx, e0c, e0x, e0y, e1c, e1x, e1y, e2c, e2x, e2y,
                              z0, z1, z2, r0, r1, r2, g0, g1, g2, bl0, bl1, bl2, a0, a1, a2,
@@ -4103,8 +6299,44 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
         return hotvk ? hot_tri_vk_lean(&ht, &lt) : hotblend ? hot_tri_blend_lean(&ht, &lt) : hot_tri_lean(&ht, &lt);
     }
     const bool spanvec = sSpanVec > 0; /* BK_SPANVEC: the lean rows' _v set-up (set with the HotTri, read with it) */
-    if (sFastRows < 0) { const char *e = getenv("PW64_FASTROWS"); sFastRows = e && e[0] == '1'; } /* default off (2026-10-10) */
-    if (sFastRows > 0 && !eskip && sLeanRow && (hotrow || hotnoz || hotblend || (hotvk && sLeanVk))) { /* BK_FASTROWS */
+#if defined(HH_ROWS)
+#if defined(Q64) || defined(MP3) || defined(MM64)
+    const bool dcrow = zbias && ztest && decal_near_on(); /* DECALNEAR masks each row: the rows as before */
+#else
+    enum { dcrow = 0 };
+#endif
+    const bool leanrow = !qrow && spanvec && sLeanRow && !dcrow && (hotrow || hotnoz || hotblend || (hotvk && sLeanVk));
+    if (!tex) {
+        if (sRowZ < 0) { const char *e = getenv(HH_ENV("ROWZ")); sRowZ = !(e && e[0] == '0'); }
+        if (sZSkip < 0) { const char *e = getenv(HH_ENV("ZSKIP")); sZSkip = !(e && e[0] == '0'); }
+    }
+    const bool srow1 = !tex && !zbias && qrow8_on() && (unsigned)amin <= 255u; /* no texture: QROW8's srow8_body */
+    const bool rowz = (leanrow || qrow || srow1) && sRowZ > 0 && sZSkip > 0 && ztest && zdx > -0.25f && zdx < 0.25f && z0 > -0.5f && z0 < 1.5f &&
+                      z1 > -0.5f && z1 < 1.5f && z2 > -0.5f && z2 < 1.5f && maxx - minx <= PERSP_SPAN * ROWZ_SPANS; /* ROWZ */
+    const bool rowq = leanrow && sRowQ > 0; /* ROWQ */
+    const bool srow = srow1 && ztest == rowz;
+    uint8_t hid[ROWZ_SPANS];
+    int zmiss = ROWZ_MISS;
+    float32x4_t qp0, qp1, qp2, qc0, qc1, qc2, qk0, qk1, qk2;
+    NrFn nr = NULL;
+    bool nrflat = false;
+    if (rowq) {
+        nrflat = flat && ckrdx == 0.0f && ckgdx == 0.0f && ckbdx == 0.0f && ckadx == 0.0f;
+        nr = nr_pick(&ht, hotvk ? sUseAlpha ? 3 : 1 : hotblend ? 2 : 0, nrflat, rowz);
+        qp0 = (float32x4_t){ uw0, vw0, iw0, z0 }; qp1 = (float32x4_t){ uw1, vw1, iw1, z1 }; qp2 = (float32x4_t){ uw2, vw2, iw2, z2 };
+        qc0 = (float32x4_t){ bl0, g0, r0, a0 }; qc1 = (float32x4_t){ bl1, g1, r1, a1 }; qc2 = (float32x4_t){ bl2, g2, r2, a2 };
+        qk0 = (float32x4_t){ kb0, kg0, kr0, ka0 }; qk1 = (float32x4_t){ kb1, kg1, kr1, ka1 }; qk2 = (float32x4_t){ kb2, kg2, kr2, ka2 };
+    } else if (srow) {
+        qp0 = lean_f4(0.0f, 0.0f, 0.0f, z0); qp1 = lean_f4(0.0f, 0.0f, 0.0f, z1); qp2 = lean_f4(0.0f, 0.0f, 0.0f, z2); qr.dp = lean_f4(0.0f, 0.0f, 0.0f, zdx);
+        qc0 = lean_f4(bl0, g0, r0, a0); qc1 = lean_f4(bl1, g1, r1, a1); qc2 = lean_f4(bl2, g2, r2, a2); qr.dc = lean_f4(cbdx, cgdx, crdx, cadx);
+        qr.dacc = (int32x4_t){ bdq_t, gdq_t, rdq_t, adq_t };
+        qr.fbuf = fbuf; qr.zb = zb; qr.sw = sW; qr.zdq = zdq; qr.amin = amin; qr.cut = cvg_nb; qr.dmask = dmask;
+    } else if (qrow) {
+        qk0 = vdupq_n_f32(ka0); qk1 = vdupq_n_f32(ka1); qk2 = vdupq_n_f32(ka2);
+        qp0 = qr.p0; qp1 = qr.p1; qp2 = qr.p2; qc0 = qr.c0; qc1 = qr.c1; qc2 = qr.c2; }
+#endif
+    if (sFastRows < 0) { const char *e = getenv(HH_ENV("FASTROWS")); sFastRows = e && e[0] == '1'; } /* default off (2026-10-10) */
+    if (sFastRows > 0 && !zbias && !eskip && sLeanRow && (hotrow || hotnoz || hotblend || (hotvk && sLeanVk))) { /* BK_FASTROWS */
         FastRows fr;
         fr.va0 = (float32x4_t){ z0, r0, g0, bl0 }; fr.vb0 = (float32x4_t){ a0, uw0, vw0, iw0 };
         fr.va1 = (float32x4_t){ z1, r1, g1, bl1 }; fr.vb1 = (float32x4_t){ a1, uw1, vw1, iw1 };
@@ -4121,6 +6353,10 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     }
 #endif
 
+#if defined(Q64) || defined(MP3) || defined(MM64)
+    const bool dcnear = zbias && ztest && decal_near_on();
+    DecalMask dcm; dcm.n = 0;
+#endif
 #if defined(MIYOO)
     /* the second core: the bottom share of a big triangle's rows (see SplitJob). Not on the worker itself, and not
      * while a deferred batch is marked (DEF_OP_MARK draws nothing and counts its pixels in one sum); def_row's
@@ -4132,7 +6368,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
         const int ym = split_row(v0, v1, v2, area, minx, maxx, y0, maxy);
         if (ym > y0 && ym < maxy) {
             /* a switch the rows read and set on first use, set here first so the two threads never race on it */
-            if (sCmNoZ < 0) sCmNoZ = !(getenv("PW64_CMNOZ") && getenv("PW64_CMNOZ")[0] == '0');
+            if (sCmNoZ < 0) sCmNoZ = !(getenv(HH_ENV("CMNOZ")) && getenv(HH_ENV("CMNOZ"))[0] == '0');
             job.v0 = v0; job.v1 = v1; job.v2 = v2; job.use_z = use_z; job.ylo = ym; job.arows = arows;
             job.bv = NULL; job.alpha_off = tlAlphaOff; job.cvg_mixed = tlCvgMixed;
             split_post(&job);
@@ -4140,6 +6376,81 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
             split = true;
         }
     }
+#elif defined(HH_ROWS)
+    const int yend = maxy;
+#endif
+#if defined(HH_ROWS)
+    int yn = y0;
+    if (sRowE < 0) { const char *e = getenv(HH_ENV("ROWE")); sRowE = !(e && e[0] == '0'); }
+    if ((rowq || srow || (qrow && sRowQ > 0)) && sRowE > 0 && !eskip && (ek0 || w0dx == 0.0f) && (ek1 || w1dx == 0.0f) && (ek2 || w2dx == 0.0f) && maxx - minx < 1024) { /* ROWE */
+        const Qr8Fn q8 = srow ? srow8_t[(sUseAlpha ? 4 : 0) + (ztest ? 2 : 0) + (flat ? 1 : 0)] :
+                         qrow || (leanrow && hotvk) ? qrow8_pick(&qr, qrow, &ht, nrflat, ztest, rowz) : NULL; /* QROW8 */
+        const float32x4_t EC = { e0c, e1c, e2c, 0.0f }, EX = { e0x, e1x, e2x, 0.0f }, EY = { e0y, e1y, e2y, 0.0f };
+        const float32x4_t INV = vdupq_n_f32(inv_area), WDX = { w0dx, w1dx, w2dx, 0.0f };
+        /* a flat edge (d_i = 0) and the fourth lane: a left edge whose first pixel is 0 */
+        const float32x4_t NRD = { ek0 ? -1.0f / w0dx : 0.0f, ek1 ? -1.0f / w1dx : 0.0f, ek2 ? -1.0f / w2dx : 0.0f, 0.0f };
+        const float32x4_t BIAS = { !ek0 ? -0.5f : ek0 > 0 ? -1e-5f : 1e-5f, !ek1 ? -0.5f : ek1 > 0 ? -1e-5f : 1e-5f, !ek2 ? -0.5f : ek2 > 0 ? -1e-5f : 1e-5f, -0.5f };
+        const uint32x4_t LM = { ek0 >= 0 ? ~0u : 0u, ek1 >= 0 ? ~0u : 0u, ek2 >= 0 ? ~0u : 0u, ~0u };
+        const int32x4_t NW = vdupq_n_s32(minx - maxx);
+        float32x4_t PY = vdupq_n_f32((float)yn + 0.5f);
+        for (; yn < yend; yn++, PY = vaddq_f32(PY, vdupq_n_f32(1.0f))) {
+            const int y = yn;
+            const float32x4_t B = vmulq_f32(vmlsq_f32(EC, vsubq_f32(PY, EY), EX), INV);
+            const int32x4_t F = vcvtq_n_s32_f32(vmlaq_f32(BIAS, B, NRD), 16); /* saturates far outside the box */
+            const uint32x4_t near = vcltq_u32(vandq_u32(vreinterpretq_u32_s32(vaddq_s32(F, vdupq_n_s32(64))), vdupq_n_u32(0xFFFF)), vdupq_n_u32(128));
+            const int32x4_t A = vaddq_s32(vshrq_n_s32(F, 16), vdupq_n_s32(1));
+            const int32x4_t L = vandq_s32(A, vreinterpretq_s32_u32(LM));                    /* a left edge's first pixel, or 0 */
+            const int32x4_t R = vbslq_s32(LM, NW, vmaxq_s32(vnegq_s32(A), NW));             /* -(a right edge's end), or -width */
+            int32x2_t E = vpmax_s32(vpmax_s32(vget_low_s32(L), vget_high_s32(L)), vpmax_s32(vget_low_s32(R), vget_high_s32(R)));
+            const float32x2_t o = vcvt_f32_s32(E);
+            float32x4_t W = vmlaq_lane_f32(B, WDX, o, 0);
+            const uint32x4_t bad = own ? near : vorrq_u32(near, vcltq_f32(W, vdupq_n_f32(0.0f)));
+            const uint32x2_t bad2 = vorr_u32(vget_low_u32(bad), vget_high_u32(bad));
+            int xs = minx + vget_lane_s32(E, 0), xe = minx - vget_lane_s32(E, 1);
+            if (vget_lane_u32(vpmax_u32(bad2, bad2), 0)) {
+                int a = 0, b = 0;
+                do { TRI_ROW_ENDS() a = xs; b = xe; } while (0);
+                if (a >= b) continue;
+                xs = a; xe = b;
+                W = vmlaq_n_f32(B, WDX, (float)(xs - minx));
+            } else if (xs >= xe) continue;
+            else if (own) { /* BK_FILLRULE, as TRI_ROW_ENDS */
+                const float py = y + 0.5f;
+                xs = xs > minx ? xs - 1 : minx; xe = xe < maxx ? xe + 1 : maxx;
+                if (ownfast) own_row(&oe, py, &xs, &xe);
+                else {
+                    while (xs < xe && !own_px(&oe, xs, py)) xs++;
+                    while (xe > xs && !own_px(&oe, xe - 1, py)) xe--;
+                }
+                if (xs >= xe) continue;
+                W = vmlaq_n_f32(B, WDX, (float)(xs - minx));
+            }
+            if (sDefOp != DEF_OP_NONE && def_row(y, xs, xe)) continue;
+            tri_px += (uint32_t)(xe - xs);
+            const float32x2_t Wl = vget_low_f32(W), Wh = vget_high_f32(W);
+#define ROWE_AT(a) vmlaq_lane_f32(vmlaq_lane_f32(vmulq_lane_f32(a##0, Wl, 0), a##1, Wl, 1), a##2, Wh, 0)
+            const float32x4_t P = ROWE_AT(qp);
+            if (rowz) {
+                const uint8_t *hd = kNoneHid;
+                if (zmiss > 0) {
+                    const uint32_t hr = row_hidden(zb + y * sW + xs, xe - xs, vgetq_lane_f32(P, 3), zdx, zdq, zbias, hid);
+                    if (hr & 0xFFFFu) { zmiss = ROWZ_MISS; continue; }
+                    if (hr) { zmiss = ROWZ_MISS; hd = hid; } else zmiss--;
+                }
+                if (qrow || q8) qr.hid = hd; else { ht.hid = hd; ht.zsk = 0; }
+            }
+            const float32x4_t C = flat ? qc0 : ROWE_AT(qc);
+            if (q8) q8(&qr, y, xs, xe - xs, P, C, vk ? ROWE_AT(qk) : C);
+            else if (qrow) qrow(&qr, y, xs, xe - xs, P, C, vk ? vgetq_lane_f32(ROWE_AT(qk), 3) : 0.0f);
+            else if (nr) nr(&ht, y * sW + xs, xe - xs, P, C, vk ? ROWE_AT(qk) : C);
+            else if (hotvk) hot_row_vk_lean_q(&ht, y * sW + xs, xs, xe, P, C, ROWE_AT(qk));
+            else if (hotblend) hot_row_blend_lean_q(&ht, y * sW + xs, xs, xe, P, C);
+            else hot_row_lean_q(&ht, y * sW + xs, xs, xe, P, C);
+#undef ROWE_AT
+        }
+    }
+    for (int y = yn; y < yend; y++) {
+#elif defined(MIYOO)
     for (int y = y0; y < yend; y++) {
 #else
     for (int y = y0; y < maxy; y++) {
@@ -4148,13 +6459,46 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
         if (sDefOp != DEF_OP_NONE && def_row(y, xs, xe)) continue;
         tri_px += (uint32_t)(xe - xs); /* fill/overdraw proxy (before z-reject) */
 
-        /* Barycentrics at the span start. */
-        const float o = (float)(xs - minx);
-        float w0 = b0 + o * w0dx;
-        float w1 = b1 + o * w1dx;
-        float w2 = b2 + o * w2dx;
+        /* Barycentrics at the span start: the snap's when it found the row's first pixel (the same operations on the
+         * same values: o, b0..b2 and the steps are those the snap used for this xs), else computed here. */
+        float w0, w1, w2;
+        if (snap) { w0 = snw0; w1 = snw1; w2 = snw2; }
+        else {
+            const float o = (float)(xs - minx);
+            w0 = b0 + o * w0dx;
+            w1 = b1 + o * w1dx;
+            w2 = b2 + o * w2dx;
+        }
+#if defined(HH_CM_NEON)
+        if (qrow) { /* QROW: w0 v0 + w1 v1 + w2 v2, each product and sum rounded, as below */
+            const float32x4_t P = vmlaq_n_f32(vmlaq_n_f32(vmulq_n_f32(qr.p0, w0), qr.p1, w1), qr.p2, w2);
+            const float32x4_t C = flat ? qr.c0 : vmlaq_n_f32(vmlaq_n_f32(vmulq_n_f32(qr.c0, w0), qr.c1, w1), qr.c2, w2);
+            qrow(&qr, y, xs, xe - xs, P, C, vk ? w0 * ka0 + w1 * ka1 + w2 * ka2 : 0.0f);
+            continue;
+        }
+#endif
 
         float zf = w0*z0 + w1*z1 + w2*z2;
+#if defined(HH_ROWS)
+        if (rowz) {
+            ht.hid = kNoneHid; ht.zsk = 0;
+            if (zmiss > 0) {
+                const uint32_t hr = row_hidden(zb + y * sW + xs, xe - xs, zf, zdx, zdq, zbias, hid);
+                if (hr & 0xFFFFu) { zmiss = ROWZ_MISS; continue; }
+                if (hr) { zmiss = ROWZ_MISS; ht.hid = hid; } else zmiss--;
+            }
+        }
+        if (rowq) {
+#define ROWQ_AT(a) vmlaq_n_f32(vmlaq_n_f32(vmulq_n_f32(a##0, w0), a##1, w1), a##2, w2)
+            const float32x4_t P = ROWQ_AT(qp), C = flat ? qc0 : ROWQ_AT(qc);
+            if (nr) nr(&ht, y * sW + xs, xe - xs, P, C, vk ? ROWQ_AT(qk) : C);
+            else if (hotvk) hot_row_vk_lean_q(&ht, y * sW + xs, xs, xe, P, C, ROWQ_AT(qk));
+            else if (hotblend) hot_row_blend_lean_q(&ht, y * sW + xs, xs, xe, P, C);
+            else hot_row_lean_q(&ht, y * sW + xs, xs, xe, P, C);
+#undef ROWQ_AT
+            continue;
+        }
+#endif
         float cr, cg, cb, ca;
         if (flat) { cr = r0; cg = g0; cb = bl0; ca = a0; } /* constant: no barycentric build */
         else { cr = w0*r0 + w1*r1 + w2*r2; cg = w0*g0 + w1*g1 + w2*g2; cb = w0*bl0 + w1*bl1 + w2*bl2; ca = w0*a0 + w1*a1 + w2*a2; }
@@ -4166,6 +6510,9 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
 
         int idx = y * sW + xs;
 
+#if defined(Q64) || defined(MP3) || defined(MM64)
+        if (dcnear) decal_mask(&dcm, zb + idx, xe - xs, zf, zdx, zbias);
+#endif
         /* 1/w at the span start. The old loop recomputed it every span, but
          * the next span's start w IS this span's end w (same float op), so
          * carry the reciprocal forward: one divide per span instead of two.
@@ -4261,16 +6608,19 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                 use_bilin = bilin_l0 && (lvl == 0 || (nlod && lvl < sMipFar)) && !mtri; /* BK_MIPLOD: every level filtered */
             }
             int grain_f = 256; /* < 256: this span lerps the detail grain in (gtex) */
-            if (gtex) {
-                const float gdux = du * (float)tex->w, gdvx = dv * (float)tex->h;
-                const float gduy = (uwdy - u_a * swdy) * rw * (float)tex->w, gdvy = (vwdy - v_a * swdy) * rw * (float)tex->h;
-                const float grx = gdux * gdux + gdvx * gdvx, gry = gduy * gduy + gdvy * gdvy;
-                const float grho2 = grx > gry ? grx : gry;
-                if (grho2 < 1.0f) {
-                    float grho = sqrtf(grho2);
-                    if (grho < sGrain.minf) grho = sGrain.minf;
+            if (gtex) { /* the RDP's lod: the largest texel step (mip_pick_n64) */
+                const float gw = (float)tex->w, gh = (float)tex->h, u_e = u_a + du * fspan, v_e = v_a + dv * fspan;
+                const float gx0 = fabsf(du * gw), gx1 = fabsf(dv * gh), rwe = persp ? rw_b : rw;
+                const float gy0 = fabsf(((uwdy - u_a * swdy) * rw + (uwdy - u_e * swdy) * rwe) * 0.5f * gw);
+                const float gy1 = fabsf(((vwdy - v_a * swdy) * rw + (vwdy - v_e * swdy) * rwe) * 0.5f * gh);
+                const float gxm = gx0 > gx1 ? gx0 : gx1, gym = gy0 > gy1 ? gy0 : gy1;
+                const float grho = (gxm > gym ? gxm : gym) * sMipLin;
+                if (grho < 1.0f) {
                     grain_f = (int)(grho * 256.0f);
-                    if (grain_f > 255) grain_f = 255;
+                    if (grain_f < GRAIN_BASE) {
+                        if (grain_f < (int)(sGrain.minf * 256.0f)) grain_f = (int)(sGrain.minf * 256.0f);
+                        grain_f = grain_f < GRAIN_ALONE ? 0 : grain_f < GRAIN_BASE ? grain_f : 256;
+                    } else grain_f = 256;
                 }
             }
             int32_t uf = 0, vf = 0, duf = 0, dvf = 0;
@@ -4410,6 +6760,33 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                 fbuf[idx] = argb((uint8_t)fr,(uint8_t)fg,(uint8_t)fb,255);                              \
                 if (ZTEST && dmask) zb[idx] = (uint16_t)uz;                                             \
             }
+#if defined(Q64) || defined(MP3)
+/* SPAN_LOOP_VK(ZTEST, 1, BILINEAR) when the colour does not use the texel (rgb_tex false: fr = sr): the texel's alpha
+ * alone is filtered (bilerp_a), the alpha test comes before the colour, and K's colour channels drop out. The same
+ * values in the same order: Quest 64's spell effects (Avalanche's peak: ~460k of these pixels a frame, 2026-12-06). */
+#define SPAN_LOOP_VKS(ZTEST)                                                                            \
+            for (int i = 0; i < span; i++, idx++, uf += duf, vf += dvf, zq += zdq, rq += rdq, gq += gdq, bq += bdq, aq += adq, \
+                 kq_a += kdq_a) {                                                                      \
+                const int uz = clamp16_sh8(zq);                                                         \
+                if (ZTEST) { if (uz > zb[idx] + zbias) continue; }                                      \
+                const int sa = clamp8_sh16(aq);                                                         \
+                int fa = sa;                                                                            \
+                if (a_tex) { const int ka = clamp8_sh16(kq_a);                                          \
+                             const int ta = bilerp_a(texpx, t16, tw, th, ws, wt, uf, vf, tmask_u, tmask_v); \
+                             fa = ka + ((sa - ka) * ta) / 255; }                                        \
+                if (fa < amin) continue;                                                                \
+                int fr = clamp8_sh16(rq), fg = clamp8_sh16(gq), fb = clamp8_sh16(bq);                   \
+                if (fa < 255 && !cvg_nb) {                                                              \
+                    const uint32_t d = fbuf[idx];                                                       \
+                    const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;                               \
+                    fr = div255(fr*fa + dr*(255-fa));                                                   \
+                    fg = div255(fg*fa + dg*(255-fa));                                                   \
+                    fb = div255(fb*fa + db*(255-fa));                                                   \
+                }                                                                                       \
+                fbuf[idx] = argb((uint8_t)fr,(uint8_t)fg,(uint8_t)fb,255);                              \
+                if (ZTEST && dmask) zb[idx] = (uint16_t)uz;                                             \
+            }
+#endif
             const bool boxspan = tex && !use_bilin && sUiMode && gfx_soft_hud_box > 0 && duf > 66846 && duf <= 196608;
             /* nearest (no mips, no HUD box): floor(u) is one of bilinear's taps, so the same test
              * is exact for it (MK64's finding, round 18) */
@@ -4423,12 +6800,24 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
 #else
                 gfx_soft_spanskip_spans++; gfx_soft_spanskip_px += (uint32_t)span;
 #endif
+#if defined(PW64) && defined(HH_CM_NEON)
+            } else if (grain_f < 256 && use_bilin && !sUseAlpha && !rgb_texa && (vk || (ztest && cm_mod && !boxspan)) &&
+                       (sGrainNeon >= 0 ? sGrainNeon : (sGrainNeon = !(getenv(HH_ENV("GRAINNEON")) && getenv(HH_ENV("GRAINNEON"))[0] == '0')))) {
+                const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
+                const CmTex cg = { gtex->px, gtex->w, gtex->h, gtex->wrap_s, gtex->wrap_t, gmu, gmv, gtex->is16 };
+                const GrainSt gs = { gks, gkt, gos, got, (uint32_t)grain_f };
+                const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
+                const int32_t kaccv[4] = { kq_b, kq_g, kq_r, kq_a }, dkaccv[4] = { kdq_b, kdq_g, kdq_r, kdq_a };
+                grain_span_neon(fbuf + idx, zb + idx, span, uf, vf, duf, dvf, zq, zdq, zbias, dmask, ztest, &ct, &cg, &gs, vk,
+                                vld1q_s32(accv), vld1q_s32(daccv), vld1q_s32(kaccv), vld1q_s32(dkaccv));
+                idx += span;
+#endif
             } else if (vk && grain_f < 256 && !sUseAlpha) {
                 /* the fogged ground (K + (S - K) * texel) under the RDP's detail mode: the grain lerped in */
                 if (ztest) SPAN_LOOP_VK(1, 0, GRAIN) else SPAN_LOOP_VK(0, 0, GRAIN)
             } else if (vk) {
 #if defined(HH_CM_NEON)
-                if (sVkNeon < 0) { const char *e = getenv("PW64_VKNEON"); sVkNeon = !(e && e[0] == '0'); }
+                if (sVkNeon < 0) { const char *e = getenv(HH_ENV("VKNEON")); sVkNeon = !(e && e[0] == '0'); }
                 if (use_bilin && !sUseAlpha && rgb_tex && sVkNeon) {
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                     const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
@@ -4437,7 +6826,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                                        rgb_texa, &ct, vld1q_s32(accv), vld1q_s32(daccv), vld1q_s32(kaccv), vld1q_s32(dkaccv));
                     idx += span;
                 } else if (!use_bilin && !sUseAlpha && rgb_tex && sVkNeon &&
-                           (sMipNeon >= 0 ? sMipNeon : (sMipNeon = !(getenv("PW64_MIPNEON") && getenv("PW64_MIPNEON")[0] == '0')))) {
+                           (sMipNeon >= 0 ? sMipNeon : (sMipNeon = !(getenv(HH_ENV("MIPNEON")) && getenv(HH_ENV("MIPNEON"))[0] == '0')))) {
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                     const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
                     const int32_t kaccv[4] = { kq_b, kq_g, kq_r, kq_a }, dkaccv[4] = { kdq_b, kdq_g, kdq_r, kdq_a };
@@ -4445,8 +6834,8 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                                      rgb_texa, &ct, mtri, texpx2, tw2, mfrac, vld1q_s32(accv), vld1q_s32(daccv),
                                      vld1q_s32(kaccv), vld1q_s32(dkaccv), tbil && mtri);
                     idx += span;
-                } else if (sUseAlpha && !cvg_nb && rgb_tex && sVkNeon && sMipNeon &&
-                           (sVkaNeon >= 0 ? sVkaNeon : (sVkaNeon = !(getenv("PW64_VKANEON") && getenv("PW64_VKANEON")[0] == '0')))) {
+                } else if (sUseAlpha && (!cvg_nb || edge_cut) && rgb_tex && sVkNeon && sMipNeon &&
+                           (sVkaNeon >= 0 ? sVkaNeon : (sVkaNeon = !(getenv(HH_ENV("VKANEON")) && getenv(HH_ENV("VKANEON"))[0] == '0')))) {
                     /* blended K spans (the Jungle's foliage): bilinear or mip, as the scalar loops below */
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                     const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
@@ -4454,12 +6843,26 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                     if (use_bilin)
                         vk_bilin_blend_span_neon(fbuf + idx, zb + idx, span, uf, vf, duf, dvf, zq, zdq, zbias, dmask, ztest,
                                                  rgb_texa, &ct, vld1q_s32(accv), vld1q_s32(daccv), vld1q_s32(kaccv),
-                                                 vld1q_s32(dkaccv), a_tex, amin);
+                                                 vld1q_s32(dkaccv), a_tex, amin_n);
                     else
                         vk_mip_blend_span_neon(fbuf + idx, zb + idx, span, uf, vf, duf, dvf, zq, zdq, zbias, dmask, ztest,
                                                rgb_texa, &ct, mtri, texpx2, tw2, mfrac, vld1q_s32(accv), vld1q_s32(daccv),
-                                               vld1q_s32(kaccv), vld1q_s32(dkaccv), a_tex, amin, tbil && mtri);
+                                               vld1q_s32(kaccv), vld1q_s32(dkaccv), a_tex, amin_n, tbil && mtri);
                     idx += span;
+                } else
+#endif
+#if defined(Q64) || defined(MP3)
+                if (use_bilin && sUseAlpha && !rgb_tex && sVksLoop) {
+#if defined(HH_CM_NEON)
+                    if (vks_on()) {
+                        const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
+                        const int32_t qv[5] = { rq, gq, bq, aq, kq_a }, dqv[5] = { rdq, gdq, bdq, adq, kdq_a };
+                        vks_span_neon(fbuf + idx, zb + idx, span, uf, vf, duf, dvf, zq, zdq, zbias, dmask, ztest, &ct, qv, dqv,
+                                      a_tex, amin, cvg_nb);
+                        idx += span;
+                    } else
+#endif
+                    if (ztest) SPAN_LOOP_VKS(1) else SPAN_LOOP_VKS(0)
                 } else
 #endif
                 if (use_bilin) {
@@ -4482,22 +6885,22 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                     cm_bilin_span_neon(fbuf + idx, zb + idx, span, uf, vf, duf, dvf, zq, zdq, zbias, dmask, &ct,
                                        vld1q_s32(accv), vld1q_s32(daccv));
                     idx += span;
-                } else if (use_bilin && sUseAlpha && !cvg_nb && sCmNeon &&
-                           (sCmbNeon >= 0 ? sCmbNeon : (sCmbNeon = !(getenv("PW64_CMBNEON") && getenv("PW64_CMBNEON")[0] == '0')))) {
+                } else if (use_bilin && sUseAlpha && (!cvg_nb || edge_cut) && sCmNeon &&
+                           (sCmbNeon >= 0 ? sCmbNeon : (sCmbNeon = !(getenv(HH_ENV("CMBNEON")) && getenv(HH_ENV("CMBNEON"))[0] == '0')))) {
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                     const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
                     cm_bilin_blend_span_neon(fbuf + idx, zb + idx, span, uf, vf, duf, dvf, zq, zdq, zbias, dmask, &ct,
-                                             vld1q_s32(accv), vld1q_s32(daccv), a_tex, a_in, amin);
+                                             vld1q_s32(accv), vld1q_s32(daccv), a_tex, a_in, amin_n);
                     idx += span;
-                } else if (!use_bilin && sUseAlpha && !cvg_nb && sCmNeon && sMipNeon > 0 && (sCmbNeon >= 0 ? sCmbNeon : (sCmbNeon = !(getenv("PW64_CMBNEON") && getenv("PW64_CMBNEON")[0] == '0')))) {
+                } else if (!use_bilin && sUseAlpha && (!cvg_nb || edge_cut) && sCmNeon && sMipNeon > 0 && (sCmbNeon >= 0 ? sCmbNeon : (sCmbNeon = !(getenv(HH_ENV("CMBNEON")) && getenv(HH_ENV("CMBNEON"))[0] == '0')))) {
                     /* blended nearest / two-level mip texels x shade (the Cradle's distant girders) */
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                     const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
                     cm_mip_blend_span_neon(fbuf + idx, zb + idx, span, uf, vf, duf, dvf, zq, zdq, zbias, dmask, &ct,
-                                           mtri, texpx2, tw2, mfrac, vld1q_s32(accv), vld1q_s32(daccv), a_tex, a_in, amin, tbil && mtri);
+                                           mtri, texpx2, tw2, mfrac, vld1q_s32(accv), vld1q_s32(daccv), a_tex, a_in, amin_n, tbil && mtri);
                     idx += span;
                 } else if (!use_bilin && !sUseAlpha && sCmNeon &&
-                           (sMipNeon >= 0 ? sMipNeon : (sMipNeon = !(getenv("PW64_MIPNEON") && getenv("PW64_MIPNEON")[0] == '0')))) {
+                           (sMipNeon >= 0 ? sMipNeon : (sMipNeon = !(getenv(HH_ENV("MIPNEON")) && getenv(HH_ENV("MIPNEON"))[0] == '0')))) {
                     /* nearest or two-level mip texels x shade (flat: zero steps, as above) */
                     const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                     const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
@@ -4515,10 +6918,17 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                 }
 #if defined(HH_CM_NEON)
             } else if (tex && !ztest && cm_mod && !boxspan && use_bilin && !sUseAlpha && sCmNeon &&
-                       (sCmNoZ >= 0 ? sCmNoZ : (sCmNoZ = !(getenv("PW64_CMNOZ") && getenv("PW64_CMNOZ")[0] == '0')))) {
+                       (sCmNoZ >= 0 ? sCmNoZ : (sCmNoZ = !(getenv(HH_ENV("CMNOZ")) && getenv(HH_ENV("CMNOZ"))[0] == '0')))) {
                 const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
                 const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
                 cm_bilin_span_neon_noz(fbuf + idx, span, uf, vf, duf, dvf, &ct, vld1q_s32(accv), vld1q_s32(daccv));
+                idx += span;
+            } else if (tex && !ztest && cm_mod && !boxspan && use_bilin && sUseAlpha && sCmNeon &&
+                       (sCmbNoz >= 0 ? sCmbNoz : (sCmbNoz = !(getenv(HH_ENV("CMBNOZ")) && getenv(HH_ENV("CMBNOZ"))[0] == '0')))) {
+                const CmTex ct = { texpx, tw, th, ws, wt, tmask_u, tmask_v, t16 };
+                const int32_t accv[4] = { bq, gq, rq, aq }, daccv[4] = { bdq, gdq, rdq, adq };
+                cm_bilin_blend_span_neon_noz(fbuf + idx, span, uf, vf, duf, dvf, &ct, vld1q_s32(accv), vld1q_s32(daccv),
+                                             a_tex, a_in, amin, cvg_nb);
                 idx += span;
 #endif
             } else if (tex) {
@@ -4542,6 +6952,14 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                 uint32_t *const row = fbuf + idx;
                 for (int i = 0; i < span; i++) row[i] = c;
                 idx += span;
+#if defined(MP3) && defined(HH_CM_NEON)
+            } else if (span >= 4 && vks_on()) { /* the shade alone, four pixels a step */
+                const CmTex ct = { NULL, 0, 0, 0, 0, -1, -1, false };
+                const int32_t qv[5] = { rq, gq, bq, aq, 0 }, dqv[5] = { rdq, gdq, bdq, adq, 0 };
+                vks_span_neon(fbuf + idx, zb + idx, span, uf, vf, duf, dvf, zq, zdq, zbias, dmask, ztest, &ct, qv, dqv,
+                              false, sUseAlpha ? amin : 0, sUseAlpha ? cvg_nb : true);
+                idx += span;
+#endif
             } else {
                 if (ztest) { if (sUseAlpha) SPAN_LOOP(0, 1, 1, NEAREST) else SPAN_LOOP(0, 1, 0, NEAREST) }
                 else       { if (sUseAlpha) SPAN_LOOP(0, 0, 1, NEAREST) else SPAN_LOOP(0, 0, 0, NEAREST) }
@@ -4564,6 +6982,9 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
             x += span;
         }
     }
+#if defined(Q64) || defined(MP3) || defined(MM64)
+    decal_unmask(&dcm);
+#endif
 #if defined(MIYOO)
     if (split) {
         split_wait();
@@ -4598,7 +7019,7 @@ unsigned gfx_soft_batch_splits SAVESTATE_EXCLUDE; /* batches shared (hh_gfx.c's 
 /* the split row of a batch's work, or -1 for too little to share: each triangle's area spread evenly over its rows
  * plus its setup at its first row, rows [ylo, yhi) (an estimate: only the balance depends on it) */
 static int batch_split_row(const SoftVtx *v, int n, int ylo, int yhi) {
-    if (sBatchMin < 0) { const char *e = getenv("PW64_BATCHPX"); sBatchMin = e && e[0] ? atoi(e) : 384; }
+    if (sBatchMin < 0) { const char *e = getenv(HH_ENV("BATCHPX")); sBatchMin = e && e[0] ? atoi(e) : 384; }
     if (sBatchMin <= 0 || yhi - ylo < 2 || yhi > 512) return -1;
     float dens[513], pm[513], quick = 0.0f;
     for (int i = 0; i < n; i++) {
@@ -4647,7 +7068,7 @@ static int batch_raster(const SoftVtx *v, int n, int *res, uint32_t *pollwork, u
     const SoftTex *tex = (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1]))
                              ? (sTexOverride ? sTexOverride : &sTex[sBoundTex[0]]) : NULL;
     if (tex && !tex->valid) tex = NULL;
-    if (sCmNoZ < 0) sCmNoZ = !(getenv("PW64_CMNOZ") && getenv("PW64_CMNOZ")[0] == '0'); /* as for a triangle share */
+    if (sCmNoZ < 0) sCmNoZ = !(getenv(HH_ENV("CMNOZ")) && getenv(HH_ENV("CMNOZ"))[0] == '0'); /* as for a triangle share */
     SplitJob job;
     memset(&job, 0, sizeof(job));
     job.use_z = true; job.ylo = ym; job.arows = tex ? alpha_rows(sBoundTex[0], tex) : NULL;
@@ -4684,6 +7105,10 @@ static bool sUnified SAVESTATE_EXCLUDE;       /* internal res == native: 3D draw
  * nothing. The colour is cleared just before its first write unless that
  * write covers the whole target. */
 static bool sNatStale SAVESTATE_EXCLUDE;
+#if defined(MP3)
+static uint32_t sLazyAddr SAVESTATE_EXCLUDE; static int sLazyW SAVESTATE_EXCLUDE;
+static const uint32_t *sLent SAVESTATE_EXCLUDE; /* see nat_ready */
+#endif
 /* The colour a stale native target stands for: 0 (the frame's clear) or the
  * last full-screen opaque solid rect. OoT's Gfx_SetupFrame fills the frame
  * black and then with the scene's clear colour -- two 57.6k-pixel fills, the
@@ -4706,7 +7131,7 @@ static void pick_dump_texture(uint32_t id) {
     if (id == 0 || id >= MAX_TEXTURES || dumped[id] || !sTex[id].valid) return;
     dumped[id] = 1;
     const SoftTex *t = &sTex[id];
-    const char *dir = getenv("PW64_DUMP"); /* only with a dump dir: never into the working tree */
+    const char *dir = getenv(HH_ENV("DUMP")); /* only with a dump dir: never into the working tree */
     char path[512];
     if (!dir) return;
     snprintf(path, sizeof(path), "%s/pick_tex_%u.ppm", dir, (unsigned)id);
@@ -4758,8 +7183,10 @@ typedef struct { /* every render-state global raster_tri reads (the rest are fix
     int bilinear, magbilin, max_level;
     float gate_scale, mip_scale;
     struct ShaderProgram *shader;
+    GrainTile grain;
 } RastState;
 static void rs_save(RastState *r) {
+    r->grain = sGrain;
     r->depth_test = sDepthTest; r->depth_mask = sDepthMask; r->zdecal = sZDecal; r->use_alpha = sUseAlpha;
     r->tex_add = sTexAdd; r->tex_lerp = sTexLerp; r->force_in = sForceIn; r->ui_mode = sUiMode;
     r->n64_filter = sN64Filter; r->tex_lod = sTexLod; r->own = sOwnTri; r->max_level = sMaxLevel;
@@ -4770,15 +7197,39 @@ static void rs_save(RastState *r) {
     r->gate_scale = sGateScale; r->mip_scale = sMipScale; r->shader = sCurShader;
 }
 static void rs_load(const RastState *r) {
+    sGrain = r->grain;
     sDepthTest = r->depth_test; sDepthMask = r->depth_mask; sZDecal = r->zdecal; sUseAlpha = r->use_alpha;
     sTexAdd = r->tex_add; sTexLerp = r->tex_lerp; sForceIn = r->force_in; sUiMode = r->ui_mode;
     sN64Filter = r->n64_filter; sTexLod = r->tex_lod; sOwnTri = r->own; sMaxLevel = r->max_level;
     sVpX = r->vpx; sVpY = r->vpy; sVpW = r->vpw; sVpH = r->vph;
     sScX0 = r->scx0; sScY0 = r->scy0; sScX1 = r->scx1; sScY1 = r->scy1;
     sLerpR = r->lerp_r; sLerpG = r->lerp_g; sLerpB = r->lerp_b;
+    #if defined(HH_PQ)
+    /* shared, and changed only between pictures: not written while the other core may read them */
+    if (gfx_soft_bilinear != r->bilinear) gfx_soft_bilinear = r->bilinear;
+    if (gfx_soft_magbilin != r->magbilin) gfx_soft_magbilin = r->magbilin;
+    if (sGateScale != r->gate_scale) sGateScale = r->gate_scale;
+    if (sMipScale != r->mip_scale) sMipScale = r->mip_scale;
+    sCurShader = r->shader;
+#else
     gfx_soft_bilinear = r->bilinear; gfx_soft_magbilin = r->magbilin;
     sGateScale = r->gate_scale; sMipScale = r->mip_scale; sCurShader = r->shader;
+#endif
 }
+#if defined(HH_PQ)
+static RastState sRsKept; /* in a save state, as the variables themselves were (RTL): gfx_soft_state_keep */
+static RTL uint8_t sDefId RTX;        /* DEF_OP_MARK / DEF_OP_RESOLVE: the batch's id */
+/* a share's state, for the second core (one share at a time) */
+static struct { RastState st; uint32_t t0, t1, *fb; uint16_t *zb; const SoftTex *ov; int w, h, op; uint8_t id; bool dw; } sSplitSt SAVESTATE_EXCLUDE;
+static void split_state_save(void) {
+    rs_save(&sSplitSt.st); sSplitSt.t0 = sBoundTex[0]; sSplitSt.t1 = sBoundTex[1]; sSplitSt.fb = sFB; sSplitSt.zb = sZB; sSplitSt.ov = sTexOverride;
+    sSplitSt.w = sW; sSplitSt.h = sH; sSplitSt.op = sDefOp; sSplitSt.id = sDefId; sSplitSt.dw = gfx_soft_depth_written;
+}
+static void split_state_load(void) {
+    rs_load(&sSplitSt.st); sBoundTex[0] = sSplitSt.t0; sBoundTex[1] = sSplitSt.t1; sFB = sSplitSt.fb; sZB = sSplitSt.zb; sTexOverride = sSplitSt.ov;
+    sW = sSplitSt.w; sH = sSplitSt.h; sDefOp = sSplitSt.op; sDefId = sSplitSt.id; gfx_soft_depth_written = sSplitSt.dw;
+}
+#endif
 typedef struct {
     RastState st;
     struct ShaderProgram shader; /* copies: shaders and textures can change before the resolve */
@@ -4786,27 +7237,29 @@ typedef struct {
     bool has_shader, has_tex;
     int vtx0, ntris;
 } DefBatch;
-static DefBatch sDef[DEF_MAX] SAVESTATE_EXCLUDE;
-static int sDefN SAVESTATE_EXCLUDE, sDefVtxN SAVESTATE_EXCLUDE;
-static size_t sDefTexN SAVESTATE_EXCLUDE;
-static SoftVtx sDefVtx[DEF_VTX] SAVESTATE_EXCLUDE;
+static RTL DefBatch sDef[DEF_MAX] RTX;
+static RTL int sDefN RTX, sDefVtxN RTX;
+static RTL size_t sDefTexN RTX;
+static RTL SoftVtx sDefVtx[DEF_VTX] RTX;
 static uint8_t *sDefTex SAVESTATE_EXCLUDE;      /* DEF_TEXB bytes */
 static uint8_t *sPend SAVESTATE_EXCLUDE;        /* per pixel of the deferring target: pending batch + 1, 0 = none */
 static uint8_t *sPendRow SAVESTATE_EXCLUDE;     /* per row: bit k = maybe pending for batch k */
 static uint8_t *sCovRow SAVESTATE_EXCLUDE;      /* per row: 1 = a cover or a second batch's mark touched it */
-bool gfx_soft_depth_written SAVESTATE_EXCLUDE;  /* a depth-writing batch drew since the frame's depth clear */
+RTL bool gfx_soft_depth_written RTX;  /* a depth-writing batch drew since the frame's depth clear */
 static uint32_t *sDefScratch SAVESTATE_EXCLUDE; /* resolves rasterize here */
-static uint32_t *sDefFB SAVESTATE_EXCLUDE;      /* the target the batches were deferred on */
+static RTL uint32_t *sDefFB RTX;      /* the target the batches were deferred on */
 static int sDefCap SAVESTATE_EXCLUDE, sDefRows SAVESTATE_EXCLUDE, sDefW SAVESTATE_EXCLUDE;
+#if !defined(HH_PQ)
 static uint8_t sDefId SAVESTATE_EXCLUDE;        /* DEF_OP_MARK / DEF_OP_RESOLVE: the batch's id */
+#endif
 int gfx_soft_defer SAVESTATE_EXCLUDE = -1;      /* BK_DEFER=0: draw every batch at once (A/B) */
 uint32_t gfx_soft_defer_px SAVESTATE_EXCLUDE;   /* sky pixels a resolve drew (tests) */
 /* Where the world covers little of the sky (the Cradle: nearly all of it shows) deferring only
  * costs: a frame whose resolves drew over 3/4 of the pixels it marked turns deferral off for the
  * next DEF_REST frames, then it is tried again. Either way every pixel is the same. */
 #define DEF_REST 8
-static uint32_t sDefMarkPx SAVESTATE_EXCLUDE, sDefDrawPx SAVESTATE_EXCLUDE; /* this frame */
-static int sDefRest SAVESTATE_EXCLUDE;
+static RTL uint32_t sDefMarkPx RTX, sDefDrawPx RTX; /* this frame */
+static RTL int sDefRest RTX;
 
 static bool def_row(int y, int xs, int xe) {
     uint8_t *const p = sPend + y * sDefW;
@@ -4855,7 +7308,7 @@ static bool def_row(int y, int xs, int xe) {
 static int sTjFill SAVESTATE_EXCLUDE = -1;
 uint32_t gfx_soft_tj_px SAVESTATE_EXCLUDE; /* pixels filled since start (tests, census) */
 static void tj_prepare(void) { /* select_target(true): the mask for the 3D target */
-    if (sTjFill < 0) { const char *e = getenv("PW64_TJFILL"); sTjFill = !(e && e[0] == '0') ? (e && e[0] == '2' ? 2 : 1) : 0; }
+    if (sTjFill < 0) { const char *e = getenv(HH_ENV("TJFILL")); sTjFill = !(e && e[0] == '0') ? (e && e[0] == '2' ? 2 : 1) : 0; }
     if (!sTjFill) return;
     if (sTjMask && sTjMaskW == sW && sTjMaskH == sH) return;
     free(sTjMask); free(sTjRow);
@@ -4897,6 +7350,9 @@ static inline int tj_gap_dir(const uint16_t *zb, int i, int x, int y, int pos, i
     const int n = k0 + k1 + 1;
     if (n > nmax || pos + k1 + 1 >= len || zb[i + (k1 + 1) * step] == 0xFFFF) return -1;
     const int a = i - (k0 + 1) * step, b = i + (k1 + 1) * step;
+#if defined(MM64)
+    if ((sTjMask[i] & 4) && ((sTjMask[a] | sTjMask[b]) & 2)) return -1; /* beside a cut-out's own pixel: its hole, not a crack (TJCUT) */
+#endif
     const int zaa = pos - k0 - 2 >= 0 && zb[a - step] != 0xFFFF ? zb[a - step] : -1;
     const int zbb = pos + k1 + 2 < len && zb[b + step] != 0xFFFF ? zb[b + step] : -1;
     if (!tj_continuous(zb[a], zb[b], zaa, zbb, n)) return -1;
@@ -4913,7 +7369,7 @@ static inline bool tj_gap(const uint16_t *zb, int w, int h, int i, int x, int y,
     return true;
 }
 #define TJ_BITW 16 /* 64-bit words a row: up to 1024 px (the 2x supersampled intro logo is 480) */
-static uint64_t sTjBits[3 * TJ_BITW] SAVESTATE_EXCLUDE;
+static uint64_t sTjBits[5 * TJ_BITW] SAVESTATE_EXCLUDE;
 /* bit x of bits[]: pixel x of the row unwritten (0xFFFF) */
 static void tj_row_bits(const uint16_t *zr, int w, uint64_t *bits) {
     int x = 0;
@@ -4923,6 +7379,14 @@ static void tj_row_bits(const uint16_t *zr, int w, uint64_t *bits) {
     const uint8x16_t wt = vld1q_u8(kWt);
     const uint16x8_t ff = vdupq_n_u16(0xFFFF);
     uint16_t *const b16 = (uint16_t *)bits; /* (little-endian: bit x of the u64 row is bit x & 15 of halfword x >> 4) */
+#define TJ_M16(O) vandq_u8(vuzpq_u8(vreinterpretq_u8_u16(vceqq_u16(vld1q_u16(zr + x + (O)), ff)), vreinterpretq_u8_u16(vceqq_u16(vld1q_u16(zr + x + (O) + 8), ff))).val[0], wt)
+    for (; x + 64 <= w; x += 64) {
+        const uint8x16_t t0 = TJ_M16(0), t1 = TJ_M16(16), t2 = TJ_M16(32), t3 = TJ_M16(48);
+        const uint8x8_t q0 = vpadd_u8(vpadd_u8(vget_low_u8(t0), vget_high_u8(t0)), vpadd_u8(vget_low_u8(t1), vget_high_u8(t1)));
+        const uint8x8_t q1 = vpadd_u8(vpadd_u8(vget_low_u8(t2), vget_high_u8(t2)), vpadd_u8(vget_low_u8(t3), vget_high_u8(t3)));
+        vst1_u8((uint8_t *)(bits + (x >> 6)), vpadd_u8(q0, q1));
+    }
+#undef TJ_M16
     for (; x + 16 <= w; x += 16) {
         const uint8x16_t m = vcombine_u8(vmovn_u16(vceqq_u16(vld1q_u16(zr + x), ff)), vmovn_u16(vceqq_u16(vld1q_u16(zr + x + 8), ff)));
         const uint8x16_t t = vandq_u8(m, wt);
@@ -4937,6 +7401,20 @@ static uint8_t *sTjSeen SAVESTATE_EXCLUDE;   /* per pixel: visited by a flood th
 static int32_t *sTjList SAVESTATE_EXCLUDE;   /* the flood's pixels, then every visited one (to clear sTjSeen) */
 static uint32_t *sTjCol SAVESTATE_EXCLUDE; static uint16_t *sTjZ SAVESTATE_EXCLUDE;
 static int sTjCap SAVESTATE_EXCLUDE;
+/* The rows whose pixels may have changed since the last tj_fill of this depth image (Mario Party 3 goes from 3D to 2D
+ * and back up to seven times a picture, and every time the whole depth image was read and searched again). A row more
+ * than four away from any depth written since -- by a batch, by tj_fill itself, or cleared in part -- holds the same
+ * gaps with the same neighbours, which failed the last time and fail again; a pixel a mark had stopped (the marks are
+ * the phase's) has its row looked at again. After a clear there is no gap at all. <GAME>_TJROWS=0: every row. */
+static int sTjLo SAVESTATE_EXCLUDE = 0, sTjHi SAVESTATE_EXCLUDE = 1 << 20, sTjRows SAVESTATE_EXCLUDE = -1;
+static inline void tj_rows_add(int lo, int hi) { if (lo < sTjLo) sTjLo = lo; if (hi > sTjHi) sTjHi = hi; }
+static inline void tj_rows_none(void) { sTjLo = 1 << 20; sTjHi = -(1 << 20); }
+static void tj_rows_batch(const SoftVtx *v, size_t ntris) {
+    float lo = 1e9f, hi = -1e9f;
+    for (size_t i = 0; i < ntris * 3; i++) { const float y = v[i].y; if (!(y >= lo)) lo = y; if (!(y <= hi)) hi = y; }
+    if (!(lo >= -1e6f && hi <= 1e6f)) { lo = -1e6f; hi = 1e6f; }
+    tj_rows_add((int)lo - 2, (int)hi + 2);
+}
 static void __attribute__((noinline)) tj_fill(void) {
     if (sTjFill <= 0 || !sTjMask || sTjMaskW != sW || sTjMaskH != sH || !sFB || !sZB) return;
     if (gfx_soft_depth_written && sW <= TJ_BITW * 64) {
@@ -4951,23 +7429,42 @@ static void __attribute__((noinline)) tj_fill(void) {
         }
         int nseen = 0; /* sTjList[0 .. nseen): every pixel marked in sTjSeen; a flood's own at its end */
         const int nw = (w + 63) >> 6;
-        uint64_t *const rb = sTjBits; /* three rows of "unwritten" bits, rolling: above, this one, below */
-        uint64_t *bu = rb, *bc = rb + TJ_BITW, *bd = rb + 2 * TJ_BITW;
-        tj_row_bits(zb, w, bc);
-        for (int y = 0; y < h; y++) {
-            const uint16_t *zr = zb + y * w;
-            if (y + 1 < h) tj_row_bits(zr + w, w, bd);
-            /* the pixels to look at: every unwritten one, less the sky's own -- unwritten above and below and on both
-             * sides, so a run of 3 or more either way, which no gap of 1 or 2 passes through (the top and bottom rows
-             * take runs up to 4 and have no row on one side: all of theirs) */
+        /* five rows of "unwritten" bits, rolling: two above, this one, two below (off the screen: unwritten) */
+        uint64_t *r2u = sTjBits, *bu = r2u + TJ_BITW, *bc = bu + TJ_BITW, *bd = bc + TJ_BITW, *r2d = bd + TJ_BITW;
+        memset(r2u, 0xFF, 2 * TJ_BITW * sizeof(uint64_t)); memset(bd, 0xFF, 2 * TJ_BITW * sizeof(uint64_t));
+        int ylo = 0, yhi = h - 1;
+#if defined(MP3)
+        if (sTjRows < 0) { const char *e = getenv(HH_ENV("TJROWS")); sTjRows = !(e && e[0] == '0'); }
+        if (sTjRows && sUnified) { if (sTjLo - 4 > ylo) ylo = sTjLo - 4; if (sTjHi + 4 < yhi) yhi = sTjHi + 4; }
+        tj_rows_none();
+#endif
+        if (ylo > yhi) goto done;
+        if (ylo > 0) tj_row_bits(zb + (size_t)(ylo - 1) * w, w, bu);
+        if (ylo > 1) tj_row_bits(zb + (size_t)(ylo - 2) * w, w, r2u);
+        tj_row_bits(zb + (size_t)ylo * w, w, bc);
+        if (ylo + 1 < h) tj_row_bits(zb + (size_t)(ylo + 1) * w, w, bd);
+        const uint64_t endm = (w & 63) ? (1ull << (w & 63)) - 1 : ~0ull; /* the last word's pixels */
+        for (int y = ylo; y <= yhi; y++) {
+            if (y + 2 < h) tj_row_bits(zb + (size_t)(y + 2) * w, w, r2d); else memset(r2d, 0xFF, TJ_BITW * sizeof(uint64_t));
+            /* the pixels to look at: the unwritten ones with written depth on both sides of a gap short enough for
+             * tj_gap (its first tests, 64 pixels at once): 1 or 2 along the column or the row, up to 4 along the top
+             * and bottom rows. Every silhouette against the sky was walked before (2.7 M instructions a picture in
+             * Mario Party 3's Thwomp Pull); tj_gap still decides. */
             uint64_t cand[TJ_BITW];
+            const bool edge = y == 0 || y == h - 1;
             for (int k = 0; k < nw; k++) {
-                if (y == 0 || y == h - 1) { cand[k] = bc[k]; continue; }
-                const uint64_t lft = (bc[k] << 1) | (k ? bc[k - 1] >> 63 : 1u);           /* pixel x-1 unwritten (x = 0: yes) */
-                const uint64_t rgt = (bc[k] >> 1) | (k + 1 < nw ? bc[k + 1] << 63 : 0); /* pixel x+1 unwritten */
-                uint64_t r = rgt;
-                if (k == ((w - 1) >> 6)) r |= 1ull << ((w - 1) & 63);                    /* (x = w-1: yes) */
-                cand[k] = bc[k] & ~(bu[k] & bd[k] & lft & r);
+                const uint64_t c = bc[k];
+                if (c == 0) { cand[k] = 0; continue; }
+                const uint64_t m = k == nw - 1 ? endm : ~0ull, wc = ~c & m;
+                const uint64_t wp = k ? ~bc[k - 1] : 0, wn = k + 1 < nw ? ~bc[k + 1] & (k + 1 == nw - 1 ? endm : ~0ull) : 0;
+                const uint64_t l1 = wc << 1 | wp >> 63, l2 = wc << 2 | wp >> 62, r1 = wc >> 1 | wn << 63, r2 = wc >> 2 | wn << 62;
+                const uint64_t a1 = ~bu[k], b1 = ~bd[k];
+                uint64_t v = (a1 & (b1 | ~r2d[k])) | (~r2u[k] & b1) | (l1 & (r1 | r2)) | (l2 & r1);
+                if (edge) {
+                    const uint64_t l3 = wc << 3 | wp >> 61, l4 = wc << 4 | wp >> 60, r3 = wc >> 3 | wn << 61, r4 = wc >> 4 | wn << 60;
+                    v |= (l1 & (r3 | r4)) | (l2 & (r2 | r3)) | (l3 & (r1 | r2)) | (l4 & r1);
+                }
+                cand[k] = c & v & m;
             }
             for (int k = 0; k < nw; k++) {
                 uint64_t bitsk = cand[k];
@@ -4977,9 +7474,16 @@ static void __attribute__((noinline)) tj_fill(void) {
                     bitsk &= bitsk - 1;
                     if (x >= w) break;
                     const int i0 = y * w + x;
+#if defined(MP3)
+                    sTjHit = false;
+                    if (sTjSeen[i0] || TJ_MARKED(x, y)) { if (sTjHit) tj_rows_add(y, y); continue; }
+                    uint32_t c0; uint16_t z0;
+                    if (!tj_gap(zb, w, h, i0, x, y, fb, &c0, &z0)) { if (sTjHit) tj_rows_add(y, y); continue; }
+#else
                     if (sTjSeen[i0] || TJ_MARKED(x, y)) continue;
                     uint32_t c0; uint16_t z0;
                     if (!tj_gap(zb, w, h, i0, x, y, fb, &c0, &z0)) continue;
+#endif
                     /* the unwritten pixels joined to it side by side: every one must be in a gap too (a crack is closed;
                      * a notch in an outline or a slit between two separate objects opens onto the sky) */
                     const int first = nseen;
@@ -4997,6 +7501,9 @@ static void __attribute__((noinline)) tj_fill(void) {
                             sTjSeen[n] = 1; sTjCol[nseen] = cn; sTjZ[nseen] = zn; sTjList[nseen++] = n;
                         }
                     }
+#if defined(MP3)
+                    if (ok || sTjHit) { tj_rows_add(y, y); for (int q = first; q < nseen; q++) { const int r = sTjList[q] / w; tj_rows_add(r, r); } }
+#endif
                     if (ok) {
                         const bool paint = sTjFill == 2;
                         for (int q = first; q < nseen; q++) {
@@ -5007,7 +7514,7 @@ static void __attribute__((noinline)) tj_fill(void) {
                     }
                 }
             }
-            uint64_t *t = bu; bu = bc; bc = bd; bd = t;
+            uint64_t *t = r2u; r2u = bu; bu = bc; bc = bd; bd = r2d; r2d = t;
         }
         for (int q = 0; q < nseen; q++) sTjSeen[sTjList[q]] = 0;
     }
@@ -5065,6 +7572,10 @@ static bool def_record(const SoftVtx *v, size_t ntris) {
     DefBatch *d = &sDef[sDefN];
     const size_t tex_mark = sDefTexN;
     d->has_tex = sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1]);
+#if defined(HH_PQ)
+    if (tlPq) { if (d->has_tex) d->tex = *sTexOverride; } /* (the queue is drawn before a texture it uses changes) */
+    else
+#endif
     if (d->has_tex && !def_copy_tex(&sTex[sBoundTex[0]], &d->tex)) { sDefTexN = tex_mark; return false; }
     d->has_shader = sCurShader != NULL;
     if (sCurShader) d->shader = *sCurShader;
@@ -5123,7 +7634,11 @@ static void def_raster(int k, int ry0, int ry1) {
     sFB = fb;
     sTexOverride = NULL;
     rs_load(&cur);
-    gfx_soft_span_px += px; gfx_soft_defer_px += px; sDefDrawPx += px;
+#if defined(HH_PQ)
+    if (tlPq) tlPqPx += px; else
+#endif
+    { gfx_soft_span_px += px; gfx_soft_defer_px += px; }
+    sDefDrawPx += px;
     for (int y = ry0; y < ry1; y++) {
         if (!(sPendRow[y] & bit)) continue;
         if (!sCovRow[y]) { sPendRow[y] &= (uint8_t)~bit; continue; } /* drawn in place */
@@ -5147,6 +7662,11 @@ static void def_raster(int k, int ry0, int ry1) {
 static void def_resolve_rows(int y0, int y1) {
     if (y0 < 0) y0 = 0;
     if (y1 > sH) y1 = sH;
+#if defined(HH_PQ)
+    if (y0 < tlRowLo) y0 = tlRowLo; /* a band of the picture queue: its own rows */
+    if (y1 > tlRowHi) y1 = tlRowHi;
+    if (y0 >= y1) return;
+#endif
     for (int k = 0; k < sDefN; k++) {
         const uint8_t id = (uint8_t)(k + 1), bit = (uint8_t)(1u << k);
         int run = -1;
@@ -5180,7 +7700,11 @@ static void def_resolve_all(void) {
     uint32_t *const fb = sFB; const int w = sW, h = sH;
     if (sDefFB != sFB) { sFB = sDefFB; sW = sDefW; sH = sDefRows; }
     def_resolve_rows(0, sH);
+#if defined(HH_PQ)
+    { const int a = tlRowLo, b = tlRowHi < sH ? tlRowHi : sH; if (b > a) memset(sCovRow + a, 0, (size_t)(b - a)); }
+#else
     memset(sCovRow, 0, (size_t)sH);
+#endif
     sFB = fb; sW = w; sH = h;
     sDefN = 0; sDefVtxN = 0; sDefTexN = 0; sDefFB = NULL;
 }
@@ -5194,9 +7718,9 @@ void gfx_scegu_set_sky_pass(bool on);
 static bool sFpModel SAVESTATE_EXCLUDE;
 static unsigned long sFpSkyN SAVESTATE_EXCLUDE;
 static void fp_sky_report(void) { fprintf(stderr, "[soft] BK_FPSKYCOUNT: %lu first-person batches kept off the sky pass\n", sFpSkyN); }
-void gfx_soft_set_fpmodel(bool on) { PEND_FLUSH();
+void gfx_soft_set_fpmodel(bool on) { PEND_ONLY();
     static int sCount SAVESTATE_EXCLUDE = -1;
-    if (sCount < 0) { sCount = getenv("PW64_FPSKYCOUNT") != NULL; if (sCount) atexit(fp_sky_report); }
+    if (sCount < 0) { sCount = getenv(HH_ENV("FPSKYCOUNT")) != NULL; if (sCount) atexit(fp_sky_report); }
     sFpModel = on;
 }
 extern uint32_t hh_rsp_poll(void) __attribute__((weak));
@@ -5206,9 +7730,30 @@ static uint32_t sPollWork SAVESTATE_EXCLUDE;
  * frame has depth (the gun), marks its triangles' pixels by the pixel-centre rule (gfx_soft_draw_triangles, once a
  * batch: nothing in raster_tri). See-through draws that write no depth (water, smoke, glass) are not marked: a crack
  * under them takes its neighbours' colour, which carries the same overlay. */
-static void __attribute__((noinline)) tj_mark_batch(const SoftVtx *v, size_t num_tris) {
+#if defined(MM64)
+/* <P>_TJCUT (default 1): a cut-out batch marks only the pixels it writes itself (2: no side of a gap), not all of its
+ * triangles. A crack in the ground seen past a tree's leaves lies in the tree's triangles: it was left alone, and the
+ * sky showed through as bright dashes and dots on Mega Man 64's grass (the N64 has none). The depth under the batch's
+ * triangles is kept before it draws (op 1) and compared after (op 2). TJCUT=0: the old marks. */
+static int sTjCut SAVESTATE_EXCLUDE = -1;
+static uint16_t *sTjZ0 SAVESTATE_EXCLUDE; static int sTjZ0Cap SAVESTATE_EXCLUDE;
+static bool sTjCutBatch SAVESTATE_EXCLUDE;
+#endif
+static void __attribute__((noinline)) tj_mark_batch(const SoftVtx *v, size_t num_tris, int op) {
+#if defined(MM64)
+    if (op == 0) {
+        if (sTjCut < 0) { const char *e = getenv(HH_ENV("TJCUT")); sTjCut = !(e && e[0] == '0'); }
+        sTjCutBatch = false;
+    } else if (!sTjCutBatch) return;
+#endif
     if (!sTjMask || !sPhase3D || sSkyPass || !(sDepthTest ? (sUseAlpha && sDepthMask) : gfx_soft_depth_written)) return;
     if (sTjMaskW != sW || sTjMaskH != sH) return;
+#if defined(MM64)
+    if (op == 0 && sTjCut && sDepthTest) {
+        if (sTjZ0Cap < sW * sH) { free(sTjZ0); sTjZ0 = (uint16_t *)malloc((size_t)sW * sH * 2); sTjZ0Cap = sTjZ0 ? sW * sH : 0; }
+        if (sTjZ0) { sTjCutBatch = true; op = 1; }
+    }
+#endif
     const float fw = (float)sW;
     for (size_t i = 0; i < num_tris; i++) {
         /* a scanline walk: the vertices by y, the long edge a-c against a-b then b-c, x at each row's centre */
@@ -5222,7 +7767,13 @@ static void __attribute__((noinline)) tj_mark_batch(const SoftVtx *v, size_t num
         const float sbc = c->y > b->y ? (c->x - b->x) / (c->y - b->y) : 0.0f;
         int y = a->y > 0.5f ? (int)(a->y - 0.5f) : 0;
         if ((float)y + 0.5f < a->y) y++;
+#if defined(HH_PQ)
+        if (y < tlRowLo) y = tlRowLo;
+        const int yend = tlRowHi < sH ? tlRowHi : sH;
+        for (; y < yend; y++) {
+#else
         for (; y < sH; y++) {
+#endif
             const float yc = (float)y + 0.5f;
             if (yc > c->y) break;
             const float xl = a->x + (yc - a->y) * sac;
@@ -5231,7 +7782,24 @@ static void __attribute__((noinline)) tj_mark_batch(const SoftVtx *v, size_t num
             if (!(hi >= 0.0f) || lo >= fw - 1.0f) continue;
             int x0 = lo <= 0.0f ? 0 : (int)lo; if ((float)x0 < lo) x0++;  /* ceil: the first centre at or right of lo */
             const int x1 = hi >= fw - 1.0f ? sW : (int)hi + 1;           /* past the last centre at or left of hi */
-            if (x0 < x1) { memset(sTjMask + y * sTjMaskW + x0, 1, (size_t)(x1 - x0)); sTjRow[y] = 1; }
+            if (x0 >= x1) continue;
+#if defined(MM64)
+            const int at = y * sTjMaskW;
+            if (op == 1) { memcpy(sTjZ0 + at + x0, sZB + at + x0, (size_t)(x1 - x0) * 2); continue; }
+            if (op == 2) {
+                const uint16_t *zn = sZB + at, *zo = sTjZ0 + at; uint8_t *m = sTjMask + at;
+                int x = x0;
+#if defined(HH_CM_NEON)
+                for (; x + 8 <= x1; x += 8) { /* the same, eight at once */
+                    const uint8x8_t ne = vmvn_u8(vmovn_u16(vceqq_u16(vld1q_u16(zn + x), vld1q_u16(zo + x))));
+                    vst1_u8(m + x, vorr_u8(vld1_u8(m + x), vorr_u8(vdup_n_u8(4), vand_u8(ne, vdup_n_u8(2)))));
+                }
+#endif
+                for (; x < x1; x++) m[x] |= (uint8_t)(4 | ((zn[x] != zo[x]) << 1)); /* 4: in its triangles */
+                sTjRow[y] = 1; continue;
+            }
+#endif
+            memset(sTjMask + y * sTjMaskW + x0, 1, (size_t)(x1 - x0)); sTjRow[y] = 1;
         }
     }
 }
@@ -5309,12 +7877,12 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
     if (gfx_soft_stencil) {
         def_resolve_all(); /* deferred draws first: the stencil reads and darkens final pixels */
         static int slog = -1;
-        if (slog < 0) slog = getenv("PW64_STENLOG") != NULL;
+        if (slog < 0) slog = getenv(HH_ENV("STENLOG")) != NULL;
         if (slog)
             for (size_t i = 0; i < num_tris; i++)
                 port_log("STEN m%d (%.1f,%.1f,%.4f) (%.1f,%.1f,%.4f) (%.1f,%.1f,%.4f)\n", gfx_soft_stencil, v[i*3].x, v[i*3].y, v[i*3].z,
                          v[i*3+1].x, v[i*3+1].y, v[i*3+1].z, v[i*3+2].x, v[i*3+2].y, v[i*3+2].z);
-        { const char *zd = getenv("PW64_ZDUMP");
+        { const char *zd = getenv(HH_ENV("ZDUMP"));
           if (zd && gfx_soft_stencil == 2) {
               FILE *f = fopen(zd, "wb");
               if (f) { fprintf(f, "P5 %d %d 255\n", sW, sH); for (int k = 0; k < sW * sH; k++) fputc(sZB[k] >> 8, f); fclose(f); }
@@ -5329,7 +7897,7 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
     }
     if (!sUnified) { if (sPhase3D) { sIntDirty = true; sIntClean = false; } else sNatDirty = true; }
     if (sPickX == -2) {
-        const char *e = getenv("PW64_PICK");
+        const char *e = getenv(HH_ENV("PICK"));
         if (!e || sscanf(e, "%d,%d", &sPickX, &sPickY) != 2) sPickX = -1;
     }
     /* The half-resolution sky (round 24; NOT exact, the user saw the before/after sheets: "looks fine
@@ -5342,7 +7910,7 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
      * the Dam's backdrop cliffs went through it too, stair-stepped against the sky with a dotted crack
      * line across the mountains (IMG_0225). Unset/0 = full resolution everywhere; BK_HALFSKY=2 or 1 to opt in. */
     static int sHalfSky SAVESTATE_EXCLUDE = -1;
-    if (sHalfSky < 0) { const char *e = getenv("PW64_HALFSKY"); sHalfSky = !e || !e[0] || e[0] == '0' ? 0 : e[0] == '2' ? 2 : 1; }
+    if (sHalfSky < 0) { const char *e = getenv(HH_ENV("HALFSKY")); sHalfSky = !e || !e[0] || e[0] == '0' ? 0 : e[0] == '2' ? 2 : 1; }
     
     const bool half_sky = sHalfSky == 1 || (sHalfSky == 2 && (-1) != 35 /* LEVELID_RUNWAY */);
     /* Only perspective scenery (round 25): the folder screens draw their paper as large flat
@@ -5372,7 +7940,7 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
             }
         }
     }
-    if (gfx_soft_defer < 0) { const char *e = getenv("PW64_DEFER"); gfx_soft_defer = !(e && e[0] == '0'); }
+    if (gfx_soft_defer < 0) { const char *e = getenv(HH_ENV("DEFER")); gfx_soft_defer = !(e && e[0] == '0'); }
     bool cover = false;
     const bool writes_depth = sDepthTest && sDepthMask; /* raster_tri writes depth only under its test */
     if (gfx_soft_defer && sPhase3D && !sSkyPass && sPickX < 0) {
@@ -5385,8 +7953,14 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
         def_resolve_all();
     }
     if (cover) sDefOp = DEF_OP_COVER;
-    tj_mark_batch(v, num_tris); /* BK_TJFILL */
+    tj_mark_batch(v, num_tris, 0); /* BK_TJFILL */
+#if defined(MM64)
+    const SoftVtx *const tjv = v; const size_t tjn = num_tris;
+#endif
     if (writes_depth) gfx_soft_depth_written = true;
+#if defined(MP3)
+    if (writes_depth) tj_rows_batch(v, num_tris);
+#endif
     uint32_t away = 0; /* BK_RSPYIELD (hh_os.c): time the kernel ran during the polls below, out of this timer */
 #if defined(MIYOO)
     /* the second core: the batch's rows shared (batch_raster), chunk by chunk; not with BK_PICK, the trace or the
@@ -5416,14 +7990,14 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
             for (int k = 0; k < 3; k++) { h[k] = v[i*3+k]; h[k].x *= 0.5f; h[k].y *= 0.5f; }
         }
         static int sPickFrom SAVESTATE_EXCLUDE = -1; /* BK_PICK_FRAME: log from that rendered frame on */
-        if (sPickFrom < 0) sPickFrom = getenv("PW64_PICK_FRAME") ? atoi(getenv("PW64_PICK_FRAME")) : 0;
+        if (sPickFrom < 0) sPickFrom = getenv(HH_ENV("PICK_FRAME")) ? atoi(getenv(HH_ENV("PICK_FRAME"))) : 0;
         const bool pick = sPickX >= 0 && sPickX < sW && sPickY >= 0 && sPickY < sH && gfx_soft_frames_rendered >= (u32)sPickFrom;
         const uint32_t pick_c0 = pick ? sFB[sPickY * sW + sPickX] : 0;
         const uint16_t pick_z0 = pick ? sZB[sPickY * sW + sPickX] : 0;
         const int px = sSkyPass ? raster_tri(&h[0], &h[1], &h[2], true) : raster_tri(&v[i*3+0], &v[i*3+1], &v[i*3+2], true);
         if (pick && (sFB[sPickY * sW + sPickX] != pick_c0 || sZB[sPickY * sW + sPickX] != pick_z0)) {
             const SoftTex *t = &sTex[sBoundTex[0]];
-            if (pick && getenv("PW64_PICKTRAP") && sFB[sPickY * sW + sPickX] == 0xFF000000u) {
+            if (pick && getenv(HH_ENV("PICKTRAP")) && sFB[sPickY * sW + sPickX] == 0xFF000000u) {
                 const SoftVtx *q = sSkyPass ? h : &v[i * 3];
                 for (int k = 0; k < 3; k++)
                     port_log("TRAPV rgba %02X%02X%02X%02X xyz %.1f %.1f %.4f invw %.4f\n", q[k].r, q[k].g, q[k].b, q[k].a, q[k].x, q[k].y, q[k].z, q[k].invw);
@@ -5458,12 +8032,15 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
         }
     }
     gfx_soft_t_solo += port_time_us() - ts0;
+#if defined(MM64)
+    if (sTjCutBatch) tj_mark_batch(tjv, tjn, 2);
+#endif
     sDefOp = DEF_OP_NONE;
     PORT_PROF_ADD(sPhase3D ? PROF_R3D : PROF_R2D, port_time_us() - _pt0 - away);
 }
 /* gfx_pc tells us when a batch is real perspective geometry (the sky quads
  * also render on the internal target but must not count as "3D present"). */
-void gfx_scegu_note_persp(void) { PEND_FLUSH(); sHad3D = true; }
+void gfx_scegu_note_persp(void) { PEND_ONLY(); sHad3D = true; }
 
 /* 2D path (HUD, menus, logo): gfx_pc.c emits PSP GU_SPRITES — TWO corners per
  * rect in a VertexColor {s16 u,v; RGBA; u16 x,y,z}: screen pixels + TEXEL UVs
@@ -5552,6 +8129,15 @@ bool gfx_soft_rect_flip SAVESTATE_EXCLUDE; /* gfx_pc: the next rectangle is a G_
  * path's bilerp at the pixel centre. Shrunk sprites (the HUD at 240) keep the area filter, 1:1 ones
  * the copy. As Smash 872636f. BK_2DBILIN=0: nearest, as before. */
 bool gfx_soft_2d_bilin SAVESTATE_EXCLUDE;
+#if defined(Q64) || defined(MP3) || defined(MM64)
+/* A magnified rectangle's S and T as the RDP steps them, in texels: at the first pixel (its corner; the start
+ * is the command's S less the part of a pixel the left edge lies in) and per pixel. gfx_pc's corners hold whole
+ * texels only, so each piece of a zoomed picture (Mario Party 3's zoomed rooms are 42x42 pieces meeting at
+ * quarter pixels) sat up to a texel off its neighbours: seams. gfx_pc sets it per sprite; <GAME>_RECTFRAC=0
+ * keeps the whole texels. */
+bool gfx_soft_2d_step SAVESTATE_EXCLUDE;
+float gfx_soft_2d_st[4] SAVESTATE_EXCLUDE; /* s, t, ds, dt */
+#endif
 static int sBilin2DOn SAVESTATE_EXCLUDE = -1;
 static int s2dSkip SAVESTATE_EXCLUDE = -1; /* BK_2DSKIP (see the sprite loop) */
 void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites) { PEND_FLUSH();
@@ -5607,6 +8193,9 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
         if (!tex && (!use_alpha || ca >= 255) && cx0 == 0 && cy0 == 0 && cx1 == sW && cy1 == sH && sFB == sNatFB) {
             /* covers the whole target: deferred (see sNatFill) */
             sNatStale = true;
+#if defined(MP3)
+            sLent = NULL; sLazyAddr = 0;
+#endif
             sNatFill = argb((uint8_t)cr, (uint8_t)cg, (uint8_t)cb2, 255);
             continue;
         }
@@ -5619,28 +8208,35 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
          * the general loop and the box loops alike (the plain and texel-is-pixel paths need ca 255 or no alpha
          * input). Skipped whole (the OoT port round 53's OOT_2DSKIP: a sprite drawn every frame at alpha 0). Exact.
          * BK_2DSKIP=0: every pixel walked, as before. */
-        if (s2dSkip < 0) { const char *e = getenv("PW64_2DSKIP"); s2dSkip = !(e && e[0] == '0'); }
-        if (s2dFill < 0) { const char *e = getenv("PW64_2DFILL"); s2dFill = !(e && e[0] == '0'); }
+        if (s2dSkip < 0) { const char *e = getenv(HH_ENV("2DSKIP")); s2dSkip = !(e && e[0] == '0'); }
+        if (s2dFill < 0) { const char *e = getenv(HH_ENV("2DFILL")); s2dFill = !(e && e[0] == '0'); }
         if (s2dSkip && tex && use_alpha && (!a_tex || a_in) && ca < amin) continue;
         /* plain: the texel IS the pixel (both channels from the texture, no
          * input, or a white opaque input that changes nothing). */
         const bool t16 = tex && tex->is16; const void *texpx = tex ? tex->px : NULL;
         /* plain raw-copy fast path applies only to 8888 storage (16-bit needs
          * per-texel unpack, so those fall to the general loop below). */
-        if (gfx_soft_hud_box < 0) { const char *e = getenv("PW64_HUDFILTER"); gfx_soft_hud_box = !(e && e[0] == '0'); }
+        if (gfx_soft_hud_box < 0) { const char *e = getenv(HH_ENV("HUDFILTER")); gfx_soft_hud_box = !(e && e[0] == '0'); }
         /* shrunk 1..3x along S: area-average (see texel_box) */
         const bool boxf = tex && gfx_soft_hud_box && dudx > 1.02f && dudx <= 3.0f;
         const bool texel_is_pixel = tex && rgb_tex && a_tex && !rgb_texa &&
                            ((!rgb_in && !a_in) || (!sTexAdd && !sTexLerp && cr == 255 && cg == 255 && cb2 == 255 && ca == 255));
-        if (sBilin2DOn < 0) { const char *e = getenv("PW64_2DBILIN"); sBilin2DOn = !(e && e[0] == '0'); }
+        if (sBilin2DOn < 0) { const char *e = getenv(HH_ENV("2DBILIN")); sBilin2DOn = !(e && e[0] == '0'); }
         const bool mag2 = tex && sBilin2DOn && gfx_soft_2d_bilin && !boxf &&
                           (fabsf(dudx) < 0.999f || fabsf(dvdy) < 0.999f);
         const bool plain = !boxf && !mag2 && !t16 && texel_is_pixel;
         const int tw = tex ? tex->w : 0, th = tex ? tex->h : 0;
         const int mu = tex ? pow2mask(tw) : -1, mv = tex ? pow2mask(th) : -1;
         const int ws2 = tex ? tex->wrap_s : 0, wt2 = tex ? tex->wrap_t : 0; /* pinned: the row[] stores are an aliasing barrier */
+#if defined(Q64) || defined(MP3) || defined(MM64)
+        const bool step2 = mag2 && gfx_soft_2d_step && !flipr && sW == 320 && sH == 240; /* bilerp's texel centres are at .5 */
+        const int32_t duf = tex ? to_fix16(step2 ? gfx_soft_2d_st[2] : dudx) : 0;
+        const int32_t uf_row = step2 ? to_fix16(gfx_soft_2d_st[0] + 0.5f + (cx0 - x0) * gfx_soft_2d_st[2])
+                                     : tex ? to_fix16(u0 + (cx0 - x0 + 0.5f) * dudx) : 0; /* every row starts here */
+#else
         const int32_t duf = tex ? to_fix16(dudx) : 0;
         const int32_t uf_row = tex ? to_fix16(u0 + (cx0 - x0 + 0.5f) * dudx) : 0; /* every row starts here */
+#endif
         if (sPickX >= cx0 && sPickX < cx1 && sPickY >= cy0 && sPickY < cy1 && sPickY >= 0) /* BK_PICK: the 2D sprites over the pixel */
             port_log("  PICK2D (%d,%d) %08X: rect x %d..%d y %d..%d u %.3f..%.3f v %.3f..%.3f dudx %.4f dvdy %.4f tex %u %dx%d%s wrap %d/%d uf %d duf %d box %d boxc? plain %d alpha %d flip %d col %02X%02X%02X%02X\n",
                      sPickX, sPickY, (unsigned)sFB[sPickY * sW + sPickX], x0, x1, y0, y1, u0, u1, v0, v1, dudx, dvdy,
@@ -5648,7 +8244,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                      (int)plain, (int)use_alpha, (int)flipr, cr, cg, cb2, ca);
         /* area filter a row at a time, through the cross-frame row cache */
         const bool boxc = boxf && cx1 > cx0 && cx1 - cx0 <= BOX_MAX;
-        if (sTextV < 0) { const char *e = getenv("PW64_TEXTV"); sTextV = !(e && e[0] == '0'); }
+        if (sTextV < 0) { const char *e = getenv(HH_ENV("TEXTV")); sTextV = !(e && e[0] == '0'); }
         const bool boxcv = boxc && sTextV && ((dvdy > 1.02f && dvdy <= 3.0f) || (dvdy < -1.02f && dvdy >= -3.0f));
         if (flipr) {
             /* G_TEXRECTFLIP: T (v) across, S (u) down, area-filtered where the output shrinks
@@ -5689,6 +8285,15 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
             }
             continue;
         }
+#if defined(HH_CM_NEON)
+        Row2D rk = { { (uint8_t)cb2, (uint8_t)cg, (uint8_t)cr, (uint8_t)ca }, rgb_tex, rgb_in, a_tex, a_in, sTexAdd, false, rgb_texa, use_alpha, (uint8_t)amin };
+#if defined(MP3)
+        rk.pm = rgb_pm;
+#endif
+        if (texel_is_pixel) rk.rgb_in = rk.a_in = false; /* the texel alone: a white opaque input changes nothing */
+        const bool r2dbil = mag2 && !boxc && !boxf && row2d_bil_ok(t16, ws2, wt2, mu, mv);
+        const bool r2d = tex && (boxc || r2dbil || (!mag2 && !boxf)) && !(rgb_tex && rgb_in && sTexLerp && !texel_is_pixel) && row2d_on();
+#endif
         for (int y = cy0; y < cy1; y++) {
             uint32_t *row = &sFB[y * sW];
             if (!tex) { /* solid rect */
@@ -5699,7 +8304,11 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                 }
                 continue;
             }
+#if defined(Q64) || defined(MP3) || defined(MM64)
+            const float v = step2 ? gfx_soft_2d_st[1] + 0.5f + (y - y0) * gfx_soft_2d_st[3] : v0 + (y - y0 + 0.5f) * dvdy;
+#else
             const float v = v0 + (y - y0 + 0.5f) * dvdy;
+#endif
             const int32_t vf_row = mag2 ? to_fix16(v) : 0; /* bilerp: texel coordinate of the pixel centre */
             const int iv = wrapf(ifloorf(v), th, wt2, mv);
             const int trow_base = iv * tw; /* texel index of this scanline's row start */
@@ -5710,6 +8319,25 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                                    : boxc ? box_row_cached(boxtmp, cx1 - cx0, sBoundTex[0], texpx, t16, trow_base, uf_row,
                                                            duf, tw, ws2, mu, use_alpha)
                                           : NULL;
+#if defined(HH_CM_NEON)
+            if (r2d) { /* ROW2D: every case below but the bilinear one */
+                if (boxc) { row2d_neon(row + cx0, boxrow, cx1 - cx0, &rk); continue; }
+                uint32_t tmp[64];
+                if (r2dbil) {
+                    for (int x = cx0, m; x < cx1; x += m) {
+                        m = cx1 - x < 64 ? cx1 - x : 64;
+                        row2d_bilin(tmp, m, (const uint32_t *)texpx, tw, th, ws2, wt2, mu, mv, uf_row + (x - cx0) * duf, vf_row, duf);
+                        row2d_neon(row + x, tmp, m, &rk);
+                    }
+                    continue;
+                }
+                for (int x = cx0, m; x < cx1; x += m) {
+                    const uint32_t *const t = row2d_texels(tmp, &m, cx1 - x, texpx, t16, trow_base, uf_row + (x - cx0) * duf, duf, tw, ws2, mu);
+                    row2d_neon(row + x, t, m, &rk);
+                }
+                continue;
+            }
+#endif
             if (boxc && texel_is_pixel) {
                 /* the averaged texel is the pixel: as the general loop below
                  * with no combiner work (white opaque input changes nothing) */
@@ -5756,6 +8384,23 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                 }
                 continue;
             }
+#if defined(HH_CM_NEON)
+            /* a bilinear row (the magnified tiles and pictures of a scrolling board: half of Mario Party 3's board
+             * drawing) with texel, colour or texel x colour: the span function's, the same values. 2DBILNEON=0: below */
+            if (mag2 && !boxc && !boxf && rgb_tex && !rgb_texa && !sTexLerp && !sTexAdd && sCmNeon != 0 &&
+                (s2dBilNeon >= 0 ? s2dBilNeon : (s2dBilNeon = !(getenv(HH_ENV("2DBILNEON")) && getenv(HH_ENV("2DBILNEON"))[0] == '0')))
+#if defined(MP3)
+                && !rgb_pm
+#endif
+               ) {
+                const CmTex ct = { texpx, tw, th, ws2, wt2, mu, mv, t16 };
+                const int32x4_t acc = { rgb_in ? cb2 << 16 : 255 << 16, rgb_in ? cg << 16 : 255 << 16,
+                                        rgb_in ? cr << 16 : 255 << 16, ca << 16 };
+                if (use_alpha) cm_bilin_blend_span_neon_noz(row + cx0, cx1 - cx0, uf, vf_row, duf, 0, &ct, acc, vdupq_n_s32(0), a_tex, a_in, amin, false);
+                else cm_bilin_blend_span_neon_noz(row + cx0, cx1 - cx0, uf, vf_row, duf, 0, &ct, acc, vdupq_n_s32(0), false, true, -1, true);
+                continue;
+            }
+#endif
             /* General: per-channel combiner (RGB and alpha each from the
              * texel, the input colour, or their product). */
             for (int x = cx0; x < cx1; x++, uf += duf) {
@@ -5829,7 +8474,33 @@ static void build_maps(void) {
     for (int x = 0; x < sIntW && x < MAP_MAX; x++) sI2N_x[x] = (uint16_t)(x * sNatW / sIntW);
     for (int y = 0; y < sIntH && y < MAP_MAX; y++) sI2N_y[y] = (uint16_t)(y * sNatH / sIntH);
 }
+#if defined(MP3)
+/* What a stale native target stands for when it is not a fill: LAZYCIMG (2026-12-24). The game goes to its next buffer
+ * and fills it whole before it draws, so the load of the buffer's old picture (150 KB read, 300 KB written) was thrown
+ * away every time; and the copy a store keeps for the panel is the target itself, lent, with another buffer taking its
+ * place (sLent: copied back only if drawing goes on in that picture). Both are settled by nat_ready, as the lazy clear.
+ * MP3_LAZYCIMG=0: loaded and copied at once. */
+static int sLazyCimg SAVESTATE_EXCLUDE = -1;
+static inline int lazy_cimg(void) {
+    if (sLazyCimg < 0) { const char *e = getenv(HH_ENV("LAZYCIMG")); sLazyCimg = !(e && e[0] == '0'); }
+    return sLazyCimg;
+}
+void gfx_soft_cimg_load(uint32_t addr, int width);
+#endif
 static void nat_ready(void) {
+#if defined(MP3)
+    if (sNatStale && sNatFB && sLent) {
+        memcpy(sNatFB, sLent, (size_t)sNatW * sNatH * 4);
+        sLent = NULL; sNatStale = false;
+        return;
+    }
+    if (sNatStale && sNatFB && sLazyAddr) {
+        const uint32_t a = sLazyAddr;
+        sLazyAddr = 0;
+        gfx_soft_cimg_load(a, sLazyW); /* (sNatStale false) */
+        return;
+    }
+#endif
     if (sNatStale && sNatFB) {
         if (sNatFill == 0) memset(sNatFB, 0, (size_t)sNatW * sNatH * 4);
         else fill32(sNatFB, sNatFill, sNatW * sNatH);
@@ -5839,8 +8510,313 @@ static void nat_ready(void) {
 /* Before writing the current target (only native is cleared lazily). */
 static void target_ready(void) { if (sFB == sNatFB) nat_ready(); }
 /* Presented image: always the native target (composited at end_frame). */
+#if defined(MP3)
+static uint32_t *sPresFB SAVESTATE_EXCLUDE; /* gfx_soft_pres_load: the picture to show instead of the target */
+static uint32_t *sPresFrom SAVESTATE_EXCLUDE; /* sPresFB or a kept copy */
+static int sPresOn SAVESTATE_EXCLUDE;
+uint32_t *gfx_soft_get_framebuffer(int *w, int *h) {
+    if (sPresOn) { if (w) *w = sNatW; if (h) *h = sNatH; return sPresFrom; }
+    PEND_FLUSH(); if (sLent || sLazyAddr) nat_ready(); if (w) *w = sNatW; if (h) *h = sNatH; return sNatFB; }
+#else /* Q64 MM64 DRM */
 uint32_t *gfx_soft_get_framebuffer(int *w, int *h) { PEND_FLUSH(); if (w) *w = sNatW; if (h) *h = sNatH; return sNatFB; }
+#endif
 
+#if defined(HH_XRAM)
+#include "hh_xram.h"
+#if (defined(MM64) || defined(MP3)) && defined(HH_CM_NEON)
+static int sCimgNeon SAVESTATE_EXCLUDE = 1; /* <GAME>_CIMGNEON=0: the colour image's load and store pixel by pixel */
+#endif
+#if defined(MP3) && defined(HH_CM_NEON)
+/* one row of n RGBA16 pixels (n64 words: pixel x the high half of its word) to 0xFFRRGGBB, as the loops below; returns
+ * the pixels done */
+static int cimg_row_load(uint32_t *d, const uint32_t *wp, int n) {
+    int x = 0;
+    for (; x + 7 < n; x += 8) {
+        const uint16x8_t p = vrev32q_u16(vld1q_u16((const uint16_t *)(wp + (x >> 1))));
+        const uint16x8_t m = vdupq_n_u16(31), r5 = vshrq_n_u16(p, 11), g5 = vandq_u16(vshrq_n_u16(p, 6), m), b5 = vandq_u16(vshrq_n_u16(p, 1), m);
+        uint8x8x4_t o;
+        o.val[0] = vmovn_u16(vorrq_u16(vshlq_n_u16(b5, 3), vshrq_n_u16(b5, 2)));
+        o.val[1] = vmovn_u16(vorrq_u16(vshlq_n_u16(g5, 3), vshrq_n_u16(g5, 2)));
+        o.val[2] = vmovn_u16(vorrq_u16(vshlq_n_u16(r5, 3), vshrq_n_u16(r5, 2)));
+        o.val[3] = vdup_n_u8(0xFF);
+        vst4_u8((uint8_t *)(d + x), o);
+    }
+    return x;
+}
+#endif
+/* The N64's colour image as the frame's starting picture and its result (the recompiled game's RAM, RGBA16 halfwords
+ * at addr ^ 2): the game draws over what the buffer held (it does not clear it), renders into buffers of its own
+ * (an off-screen background) and reads frame buffers back. Native target only (320 x 240 unified). */
+void gfx_soft_cimg_load(uint32_t addr, int width) {
+    PEND_FLUSH();
+    def_resolve_all();
+    if (!sNatFB || width <= 0) return;
+#if defined(MP3)
+    sLent = NULL; sLazyAddr = 0;
+#endif
+    const int w = width < sNatW ? width : sNatW;
+    for (int y = 0; y < sNatH; y++) {
+        uint32_t *d = sNatFB + (size_t)y * sNatW;
+        const uint32_t row = addr + (uint32_t)(y * width) * 2;
+        int x = 0;
+        if (((row) & 3) == 0) {
+            const uint32_t *wp = (const uint32_t *)hh_xa(row);
+#if defined(MP3) && defined(HH_CM_NEON)
+            if (sCimgNeon) x = cimg_row_load(d, wp, w);
+#elif defined(MM64) && defined(HH_CM_NEON)
+            /* Mega Man 64 (TEST6): eight pixels a step in NEON lanes, the loop below's bits (each word holds the
+             * pixels x, x + 1 as its high and low halves: vrev32 puts them in order; c8 = c5 << 3 | c5 >> 2) */
+            if (sCimgNeon)
+                for (; x + 7 < w; x += 8) {
+                    const uint16x8_t p = vrev32q_u16(vld1q_u16((const uint16_t *)(wp + (x >> 1))));
+                    const uint16x8_t r5 = vandq_u16(vshrq_n_u16(p, 11), vdupq_n_u16(31));
+                    const uint16x8_t g5 = vandq_u16(vshrq_n_u16(p, 6), vdupq_n_u16(31));
+                    const uint16x8_t b5 = vandq_u16(vshrq_n_u16(p, 1), vdupq_n_u16(31));
+                    uint8x8x4_t o;
+                    o.val[0] = vmovn_u16(vorrq_u16(vshlq_n_u16(b5, 3), vshrq_n_u16(b5, 2)));
+                    o.val[1] = vmovn_u16(vorrq_u16(vshlq_n_u16(g5, 3), vshrq_n_u16(g5, 2)));
+                    o.val[2] = vmovn_u16(vorrq_u16(vshlq_n_u16(r5, 3), vshrq_n_u16(r5, 2)));
+                    o.val[3] = vdup_n_u8(0xFF);
+                    vst4_u8((uint8_t *)(d + x), o);
+                }
+#endif
+            for (; x + 1 < w; x += 2) {
+                const uint32_t v = wp[x >> 1];
+                const uint16_t a = (uint16_t)(v >> 16), b = (uint16_t)v;
+                d[x] = 0xFF000000u | ((a >> 11) & 31) << 19 | ((a >> 6) & 31) << 11 | ((a >> 1) & 31) << 3;
+                d[x + 1] = 0xFF000000u | ((b >> 11) & 31) << 19 | ((b >> 6) & 31) << 11 | ((b >> 1) & 31) << 3;
+                d[x] |= (d[x] >> 5) & 0x00070707u;
+                d[x + 1] |= (d[x + 1] >> 5) & 0x00070707u;
+            }
+        }
+        for (; x < w; x++) {
+            const uint16_t a = hh_rd16(row + 2 * x);
+            d[x] = 0xFF000000u | ((a >> 11) & 31) << 19 | ((a >> 6) & 31) << 11 | ((a >> 1) & 31) << 3;
+            d[x] |= (d[x] >> 5) & 0x00070707u;
+        }
+    }
+    sNatStale = false;
+}
+#if defined(MP3)
+/* The colour image moved to this buffer: its picture, when something other than a whole fill touches the target */
+void gfx_soft_cimg_goto(uint32_t addr, int width) {
+    PEND_FLUSH();
+    def_resolve_all();
+    if (!sNatFB || width <= 0) return;
+    if (!lazy_cimg() || width < sNatW) { if (width < sNatW) nat_ready(); gfx_soft_cimg_load(addr, width); return; }
+    sLent = NULL; sLazyAddr = addr; sLazyW = width;
+    sNatStale = true; sNatFill = 0;
+}
+/* Shadows of the last stored colour images at the target's full colour (TEST1 device report, slot 5: "HUD sprites
+ * flash in a minigame"). A 30 fps frame is shown at two retraces: at the first straight from the target (8 bits a
+ * channel), at the second -- after the game's next tasks moved the target to the other buffer -- read back from the
+ * N64 buffer (5 bits a channel), so every other retrace the picture stepped by up to 7 levels a channel, a 30 Hz
+ * shimmer strongest on the HUD's flat colours and dark gradients. The store keeps a copy of the target and a sum of
+ * the RGBA16 words it wrote; a later read of that buffer whose words still sum the same (nothing drew there since,
+ * CPU included) shows the copy, so a frame looks the same at every retrace it is shown. MP3_PRESSHADOW=0: off. */
+enum { PRES_SHADOWS = 3 };
+static struct { uint32_t key, sum; uint32_t *px; } sShadow[PRES_SHADOWS] SAVESTATE_EXCLUDE;
+static uint32_t *sPresShown SAVESTATE_EXCLUDE; /* the copy the panel shows, unchanged since (gfx_soft_pres_same) */
+static int sShadowNext SAVESTATE_EXCLUDE, sShadowOn SAVESTATE_EXCLUDE = -1;
+#if defined(HH_CM_NEON)
+static uint32_t cimg_sum_end(uint32x4_t s, uint32x4_t t) {
+    uint32_t v[8], a = 0, b = 0;
+    vst1q_u32(v, s); vst1q_u32(v + 4, t);
+    for (int i = 0; i < 8; i++) { a += v[i]; b = (b << 5 | b >> 27) ^ (v[i] * 2654435761u); }
+    return a ^ b;
+}
+#endif
+static uint32_t cimg_sum(uint32_t addr, int width) {
+    uint32_t a = 0, b = 0;
+    const int w = width < sNatW ? width : sNatW;
+#if defined(HH_CM_NEON)
+    if (((addr | (uint32_t)(width * 2)) & 3) == 0 && (w & 7) == 0) { /* sums and sums of sums in four lanes */
+        uint32x4_t s = vdupq_n_u32(0), t = vdupq_n_u32(0);
+        for (int y = 0; y < sNatH; y++) {
+            const uint32_t *wp = (const uint32_t *)hh_xa(addr + (uint32_t)(y * width) * 2);
+            for (int x = 0; x < w / 2; x += 4) { s = vaddq_u32(s, vld1q_u32(wp + x)); t = vaddq_u32(t, s); }
+        }
+        return cimg_sum_end(s, t);
+    }
+#endif
+    for (int y = 0; y < sNatH; y++) {
+        const uint32_t row = addr + (uint32_t)(y * width) * 2;
+        if ((row & 3) == 0 && (w & 1) == 0) {
+            const uint32_t *wp = (const uint32_t *)hh_xa(row);
+            for (int x = 0; x < w / 2; x++) { a += wp[x]; b = (b << 1 | b >> 31) ^ wp[x]; }
+        } else {
+            for (int x = 0; x < w; x++) { const uint32_t v = hh_rd16(row + 2 * x); a += v; b = (b << 1 | b >> 31) ^ v; }
+        }
+    }
+    return a ^ (b * 2654435761u);
+}
+static int shadow_on(void) {
+    if (sShadowOn < 0) { const char *e = getenv(HH_ENV("PRESSHADOW")); sShadowOn = !(e && e[0] == '0'); }
+    return sShadowOn;
+}
+static void shadow_keep(uint32_t addr, int width, const uint32_t *sum) {
+    if (!shadow_on() || width != sNatW || !sNatFB) return;
+    const uint32_t key = addr & 0x1FFFFFFFu;
+    int i;
+    for (i = 0; i < PRES_SHADOWS && sShadow[i].key != key; i++) {}
+    if (i == PRES_SHADOWS) { i = sShadowNext; sShadowNext = (sShadowNext + 1) % PRES_SHADOWS; }
+    if (!sShadow[i].px && !(sShadow[i].px = (uint32_t *)malloc((size_t)sNatW * sNatH * 4))) return;
+#if defined(MIYOO)
+    { extern void gfx_miyoo_present_fence_src(const uint32_t *px); gfx_miyoo_present_fence_src(sShadow[i].px); } /* not under the present thread's hands */
+#endif
+    if (sPresShown == sShadow[i].px) sPresShown = NULL;
+    if (lazy_cimg()) { /* the target itself, and its old copy's memory the target */
+        uint32_t *const p = sShadow[i].px;
+        sShadow[i].px = sNatFB;
+        if (sFB == sNatFB) sFB = p;
+        sNatFB = p;
+        sLent = sShadow[i].px; sLazyAddr = 0;
+        sNatStale = true; sNatFill = 0;
+    } else
+    memcpy(sShadow[i].px, sNatFB, (size_t)sNatW * sNatH * 4);
+    sShadow[i].key = key;
+    sShadow[i].sum = sum ? *sum : cimg_sum(addr, width);
+}
+static int shadow_show(uint32_t addr, int width, uint32_t *dst) {
+    if (!shadow_on() || width != sNatW) return 0;
+    const uint32_t key = addr & 0x1FFFFFFFu;
+    for (int i = 0; i < PRES_SHADOWS; i++)
+        if (sShadow[i].px && sShadow[i].key == key) {
+            if (sShadow[i].sum != cimg_sum(addr, width)) return 0;
+            memcpy(dst, sShadow[i].px, (size_t)sNatW * sNatH * 4);
+            return 1;
+        }
+    return 0;
+}
+/* The picture the VI shows, for a game that draws a frame in several tasks (Mario Party 3: a background task, then
+ * one per microcode): read from the N64 buffer the game swapped to (RGBA16 at addr ^ 2) into a buffer of its own,
+ * which gfx_soft_get_framebuffer returns until gfx_soft_pres_end. The render target is not touched. */
+/* The buffer the VI shows is the one already on the panel, and nothing drew into it since: a 30 fps game's picture is
+ * on the screen for two retraces, and the second one was read back, summed, copied, scaled to 640x480 on the second core
+ * and flipped again, with the game thread waiting for that at its next task. MP3_PRESDUP=1: presented again. */
+int gfx_soft_pres_same(uint32_t addr, int width) {
+    static int dup SAVESTATE_EXCLUDE = -1;
+    if (dup < 0) { const char *e = getenv(HH_ENV("PRESDUP")); dup = e && e[0] == '1'; }
+    if (dup || !sPresShown || width != sNatW) return 0;
+    const uint32_t key = addr & 0x1FFFFFFFu;
+    for (int i = 0; i < PRES_SHADOWS; i++)
+        if (sShadow[i].px == sPresShown) return sShadow[i].key == key && sShadow[i].sum == cimg_sum(addr, width);
+    return 0;
+}
+/* Just stored (gfx_soft_cimg_store): show its copy, which stays as it is until that buffer is drawn again, so the next
+ * task need not wait until the present thread has read it. 0: no copy, show the target. */
+int gfx_soft_pres_shadow(uint32_t addr, int width) {
+    extern int hh_gfx_vi_black_on(void);
+    sPresShown = NULL;
+    if (!shadow_on() || width != sNatW || hh_gfx_vi_black_on()) return 0;
+    const uint32_t key = addr & 0x1FFFFFFFu;
+    for (int i = 0; i < PRES_SHADOWS; i++)
+        if (sShadow[i].px && sShadow[i].key == key) { sPresShown = sPresFrom = sShadow[i].px; sPresOn = 1; return 1; }
+    return 0;
+}
+void gfx_soft_pres_load(uint32_t addr, int width) {
+    extern int hh_gfx_vi_black_on(void);
+    PEND_FLUSH();
+    if (sNatW <= 0 || sNatH <= 0 || width <= 0) return;
+    sPresShown = NULL;
+    if (shadow_on() && width == sNatW && !hh_gfx_vi_black_on()) { /* the kept copy itself, if it still is the picture */
+        const uint32_t key = addr & 0x1FFFFFFFu;
+        for (int i = 0; i < PRES_SHADOWS; i++)
+            if (sShadow[i].px && sShadow[i].key == key && sShadow[i].sum == cimg_sum(addr, width)) {
+                sPresShown = sPresFrom = sShadow[i].px; sPresOn = 1;
+                return;
+            }
+    }
+    if (sPresFB == NULL && (sPresFB = (uint32_t *)malloc((size_t)sNatW * sNatH * 4)) == NULL) return;
+#if defined(MIYOO)
+    { extern void gfx_miyoo_present_fence_src(const uint32_t *px); gfx_miyoo_present_fence_src(sPresFB); }
+#endif
+    sPresFrom = sPresFB;
+    if (shadow_show(addr, width, sPresFB)) { sPresOn = 1; return; }
+    const int w = width < sNatW ? width : sNatW;
+    for (int y = 0; y < sNatH; y++) {
+        uint32_t *d = sPresFB + (size_t)y * sNatW;
+        const uint32_t row = addr + (uint32_t)(y * width) * 2;
+        int x = 0;
+        if ((row & 3) == 0) {
+            const uint32_t *wp = (const uint32_t *)hh_xa(row);
+#if defined(HH_CM_NEON)
+            if (sCimgNeon) x = cimg_row_load(d, wp, w);
+#endif
+            for (; x + 1 < w; x += 2) {
+                const uint32_t v = wp[x >> 1];
+                const uint16_t a = (uint16_t)(v >> 16), b = (uint16_t)v;
+                d[x] = 0xFF000000u | ((a >> 11) & 31) << 19 | ((a >> 6) & 31) << 11 | ((a >> 1) & 31) << 3;
+                d[x + 1] = 0xFF000000u | ((b >> 11) & 31) << 19 | ((b >> 6) & 31) << 11 | ((b >> 1) & 31) << 3;
+                d[x] |= (d[x] >> 5) & 0x00070707u;
+                d[x + 1] |= (d[x + 1] >> 5) & 0x00070707u;
+            }
+        }
+        for (; x < w; x++) {
+            const uint16_t a = hh_rd16(row + 2 * x);
+            d[x] = 0xFF000000u | ((a >> 11) & 31) << 19 | ((a >> 6) & 31) << 11 | ((a >> 1) & 31) << 3;
+            d[x] |= (d[x] >> 5) & 0x00070707u;
+        }
+        for (; x < sNatW; x++) d[x] = 0xFF000000u;
+    }
+    sPresOn = 1;
+}
+void gfx_soft_pres_end(void) { sPresOn = 0; }
+/* A task that goes on drawing into the colour image the last one left (no SETCIMG of its own): the target already
+ * holds that picture, so it is not cleared at the first draw. */
+void gfx_soft_cimg_drop(void) { sLent = NULL; sLazyAddr = 0; } /* a frame that starts from nothing */
+void gfx_soft_cimg_keep(void) { if (sNatFB) sNatStale = sLent != NULL || sLazyAddr != 0; }
+#endif
+void gfx_soft_cimg_store(uint32_t addr, int width) {
+    PEND_FLUSH();
+    def_resolve_all();
+    if (!sNatFB || width <= 0) return;
+    nat_ready();
+    const int w = width < sNatW ? width : sNatW;
+#if defined(MP3) && defined(HH_CM_NEON)
+    /* cimg_sum's sum of what is written, on the way */
+    const bool summed = sCimgNeon && width == sNatW && (w & 7) == 0 && ((addr | (uint32_t)(width * 2)) & 3) == 0;
+    uint32x4_t ss = vdupq_n_u32(0), st = ss;
+#endif
+    for (int y = 0; y < sNatH; y++) {
+        const uint32_t *sp = sNatFB + (size_t)y * sNatW;
+        const uint32_t row = addr + (uint32_t)(y * width) * 2;
+        int x = 0;
+#if (defined(MM64) || defined(MP3)) && defined(HH_CM_NEON)
+        /* Mega Man 64 (TEST6): eight pixels a step in NEON lanes, the loop's bits, stored as the halfword writes do
+         * (pixel x the high half of its word: vrev32) when the row's start is word-aligned */
+        if (sCimgNeon && (row & 3) == 0) {
+            uint16_t *const wp = (uint16_t *)hh_xa(row);
+            for (; x + 7 < w; x += 8) {
+                const uint8x8x4_t c = vld4_u8((const uint8_t *)(sp + x)); /* B G R A planes */
+                const uint16x8_t r5 = vshrq_n_u16(vmovl_u8(c.val[2]), 3), g5 = vshrq_n_u16(vmovl_u8(c.val[1]), 3);
+                const uint16x8_t b5 = vshrq_n_u16(vmovl_u8(c.val[0]), 3);
+                const uint16x8_t p = vorrq_u16(vorrq_u16(vshlq_n_u16(r5, 11), vshlq_n_u16(g5, 6)),
+                                               vorrq_u16(vshlq_n_u16(b5, 1), vdupq_n_u16(1)));
+                vst1q_u16(wp + x, vrev32q_u16(p));
+#if defined(MP3)
+                ss = vaddq_u32(ss, vreinterpretq_u32_u16(vrev32q_u16(p))); st = vaddq_u32(st, ss);
+#endif
+            }
+        }
+#endif
+        for (; x < w; x++) {
+            const uint32_t c = sp[x];
+            hh_wr16(row + 2 * x, (uint16_t)(((c >> 19) & 31) << 11 | ((c >> 11) & 31) << 6 | ((c >> 3) & 31) << 1 | 1));
+        }
+    }
+#if defined(MP3)
+    uint32_t sum = 0;
+#if defined(HH_CM_NEON)
+    if (summed) sum = cimg_sum_end(ss, st);
+    shadow_keep(addr, width, summed ? &sum : NULL);
+#else
+    (void)sum;
+    shadow_keep(addr, width, NULL);
+#endif
+#endif
+}
+#endif
 /* The 3D pass's size (the PERF line): native when unified, else the internal target. */
 void gfx_soft_get_internal_size(int *w, int *h) { PEND_FLUSH();
     *w = sUnified ? sNatW : sIntW;
@@ -5988,7 +8964,13 @@ static void ensure_targets(void) {
 static void gfx_soft_init(void) { PEND_FLUSH();
     unpack_lut_init();
 #if defined(HH_CM_NEON)
-    { const char *e = getenv("PW64_CMNEON"); if (e && e[0] == '0') sCmNeon = 0; }
+    { const char *e = getenv(HH_ENV("CMNEON")); if (e && e[0] == '0') sCmNeon = 0; }
+#if defined(MM64)
+    { const char *e = getenv(HH_ENV("CMCLAMP")); if (e && e[0] == '0') sCmClampFast = 0; }
+#if defined(HH_XRAM)
+    { const char *e = getenv(HH_ENV("CIMGNEON")); if (e && e[0] == '0') sCimgNeon = 0; }
+#endif
+#endif
 #endif
     if (!sTexArena) {
         sTexArena = aligned_alloc(16, TEXARENA_SZ);
@@ -6023,7 +9005,7 @@ void gfx_soft_set_pause_background_active(bool on) { PEND_FLUSH();
 #if defined(PW64)
 static int gfx_soft_keepfb(void) {
     static int k = -1;
-    if (k < 0) { const char *e = getenv("PW64_KEEPFB"); k = !(e && e[0] == '0'); }
+    if (k < 0) { const char *e = getenv(HH_ENV("KEEPFB")); k = !(e && e[0] == '0'); }
     return k;
 }
 #endif
@@ -6032,7 +9014,72 @@ static int gfx_soft_keepfb(void) {
  * the scene but not over last frame's text and HUD (menu text ghosting). */
 static uint32_t *sKeep SAVESTATE_EXCLUDE;
 static int sKeepW SAVESTATE_EXCLUDE, sKeepH SAVESTATE_EXCLUDE, sKeepTaken SAVESTATE_EXCLUDE, sKeepValid SAVESTATE_EXCLUDE;
+/* PW64_KEEPTWO (default 1): the buffer as the N64 has it instead: the game swaps two and clears neither, so a frame is
+ * drawn over the whole picture, 2D layer and all, of the frame before the last. What it draws once and then only fades
+ * needs it: the title went dark without its pilots and menu, and never to black. =0: the last frame's 3D image. */
+static uint32_t *sKeepTwo[2] SAVESTATE_EXCLUDE;
+static int sKeepTwoW SAVESTATE_EXCLUDE, sKeepTwoH SAVESTATE_EXCLUDE, sKeepTwoN SAVESTATE_EXCLUDE;
+static int gfx_soft_keeptwo(void) {
+    static int k = -1;
+    if (k < 0) { const char *e = getenv(HH_ENV("KEEPTWO")); k = !(e && e[0] == '0'); }
+    return k;
+}
+static bool keep_two_alloc(void) {
+    if (sKeepTwoW != sNatW || sKeepTwoH != sNatH || !sKeepTwo[0] || !sKeepTwo[1]) {
+        for (int i = 0; i < 2; i++) { free(sKeepTwo[i]); sKeepTwo[i] = calloc((size_t)sNatW * sNatH, 4); }
+        if (!sKeepTwo[0] || !sKeepTwo[1]) { sKeepTwoW = sKeepTwoH = 0; return false; }
+        sKeepTwoW = sNatW; sKeepTwoH = sNatH;
+    }
+    return true;
+}
+static bool keep_two_start(void) { /* the native target <- the frame before the last */
+    if (!gfx_soft_keeptwo()) return false;
+    if (!keep_two_alloc()) return false;
+    memcpy(sNatFB, sKeepTwo[sKeepTwoN & 1], (size_t)sNatW * sNatH * 4);
+    /* the scenes start half way down the first line: the N64 mixes them into it by their coverage, and what a screen
+     * before left there goes in half a second. A line half covered is not drawn here, so it starts black. */
+    memset(sNatFB, 0, (size_t)sNatW * 4);
+    return true;
+}
+static void keep_two_end(void) {
+    if (gfx_soft_keepfb() && gfx_soft_keeptwo() && sNatFB && sKeepTwoW == sNatW && sKeepTwoH == sNatH && sKeepTwo[0] && sKeepTwo[1])
+        memcpy(sKeepTwo[sKeepTwoN++ & 1], sNatFB, (size_t)sNatW * sNatH * 4);
+}
+/* The two pictures in a save state, 16 bits a pixel, the older one first: the photo album is drawn once and stayed black
+ * after a load. Written only as a state is saved. PW64_KEEPSTATE=0: both start black after a load. */
+#define KEEP_STATE_PX (320 * 240)
+static uint16_t sKeepState[2][KEEP_STATE_PX];
+static int sKeepStateW, sKeepStateH; /* 0: no pictures in this state */
+static bool keep_state_on(void) {
+    static int k SAVESTATE_EXCLUDE = -1;
+    if (k < 0) { const char *e = getenv(HH_ENV("KEEPSTATE")); k = !(e && e[0] == '0'); }
+    return k && gfx_soft_keepfb() && gfx_soft_keeptwo();
+}
+void gfx_savestate_pack(void) { /* savestate.c, before a state is written */
+    const size_t n = (size_t)sKeepTwoW * sKeepTwoH;
+    sKeepStateW = sKeepStateH = 0;
+    if (!keep_state_on() || !sKeepTwo[0] || !sKeepTwo[1] || !n || n > KEEP_STATE_PX) return;
+    for (int i = 0; i < 2; i++) {
+        const uint32_t *s = sKeepTwo[(sKeepTwoN + i) & 1];
+        for (size_t k = 0; k < n; k++) sKeepState[i][k] = (uint16_t)(((s[k] >> 8) & 0xF800u) | ((s[k] >> 5) & 0x07E0u) | ((s[k] >> 3) & 0x001Fu));
+    }
+    sKeepStateW = sKeepTwoW; sKeepStateH = sKeepTwoH;
+}
+void gfx_soft_keep_loaded(void) { /* a save state was loaded: the pictures kept are of another place, the state's take over */
+    const bool have = keep_state_on() && sNatFB && sKeepStateW == sNatW && sKeepStateH == sNatH && keep_two_alloc();
+    for (int i = 0; i < 2; i++) {
+        if (!sKeepTwo[i]) continue;
+        const size_t n = (size_t)sKeepTwoW * sKeepTwoH;
+        if (!have) { memset(sKeepTwo[i], 0, n * 4); continue; }
+        for (size_t k = 0; k < n; k++) {
+            const uint32_t c = sKeepState[i][k], r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
+            sKeepTwo[i][k] = 0xFF000000u | ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) | (b << 3 | b >> 2);
+        }
+    }
+    sKeepTwoN = 0;
+}
 static void keep_snapshot(void) {
+    if (gfx_soft_keeptwo()) return;
     if (sKeepTaken || !gfx_soft_keepfb() || !sNatFB) return;
     if (!sKeep || sKeepW != sNatW || sKeepH != sNatH) {
         free(sKeep);
@@ -6046,10 +9093,65 @@ static void keep_snapshot(void) {
     sKeepValid = 1;
 }
 #endif
+#if defined(MP3)
+#if defined(HH_XRAM)
+/* Mario Party 3 draws a frame in several tasks, and the depth image (in RDRAM on the N64) carries over from one task to
+ * the next: the game clears it once, with a fill of the depth image in the frame's first task. The book that opens
+ * before a minigame is drawn in one task and the star with the minigame's screenshot (on the page under the cover,
+ * depth-tested, no depth write) in a later one; with the depth cleared at every task the star was drawn over the
+ * closed cover (TEST1, the owner's slot 3). gfx_pc sets gfx_soft_keep_depth when the task goes on in the kept colour
+ * target (gfx_present_vi), and the depth is then cleared only by the game's fill (gfx_soft_depth_fill); if no such
+ * fill came in the last 8 tasks the old per-task clear is used. MP3_KEEPZ=0: cleared at every task (TEST1). */
+bool gfx_soft_keep_depth SAVESTATE_EXCLUDE;
+static int sZFillAge SAVESTATE_EXCLUDE = 1000;
+int gfx_soft_keepz(void) { static int on = -1; if (on < 0) { const char *e = getenv(HH_ENV("KEEPZ")); on = !(e && e[0] == '0'); } return on; }
+void gfx_soft_depth_fill(int ulx, int uly, int lrx, int lry, int w, int h) { /* the N64 rect (pixels, inclusive) of a w x h image */
+    PEND_FLUSH();
+    def_resolve_all();
+    sZFillAge = 0;
+    if (!sNatZB || w <= 0 || h <= 0) return;
+    int x0 = ulx * sNatW / w, x1 = (lrx + 1) * sNatW / w, y0 = uly * sNatH / h, y1 = (lry + 1) * sNatH / h;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > sNatW) x1 = sNatW;
+    if (y1 > sNatH) y1 = sNatH;
+    if (x0 == 0 && y0 == 0 && x1 == sNatW && y1 == sNatH) { gfx_soft_depth_written = false; tj_rows_none(); }
+    else tj_rows_add(y0, y1);
+    for (int y = y0; y < y1; y++) memset(sNatZB + (size_t)y * sNatW + x0, 0xFF, (size_t)(x1 > x0 ? x1 - x0 : 0) * 2);
+}
+#endif
+#endif
+#if defined(PW64)
+/* The game's own clears of the depth image. The picture's first finds it clear already; a later one is for what is drawn
+ * next with a near plane of its own: the glider and its pilot, seen from behind him or after a crash, whose depths then
+ * mean nothing beside the scenery's, and they went under the snow. The rectangle is in the N64's pixels, inclusive.
+ * PW64_ZCLEAR=0: only the clear at the picture's start. */
+void gfx_soft_depth_fill(int ulx, int uly, int lrx, int lry, int w, int h) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("ZCLEAR")); on = !(e && e[0] == '0'); }
+    if (!on) return;
+    PEND_FLUSH();
+    if (!gfx_soft_depth_written || !sZB || w <= 0 || h <= 0) return;
+    int x0 = ulx * sW / w, x1 = (lrx + 1) * sW / w, y0 = uly * sH / h, y1 = (lry + 1) * sH / h;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > sW) x1 = sW;
+    if (y1 > sH) y1 = sH;
+    if (x1 <= x0 || y1 <= y0) return;
+    def_resolve_all();
+    tj_fill(); /* the scenery's cracks are found by its depth: filled before it goes */
+    if (x0 == 0 && y0 == 0 && x1 == sW && y1 == sH) gfx_soft_depth_written = false;
+    for (int y = y0; y < y1; y++) memset(sZB + (size_t)y * sW + x0, 0xFF, (size_t)(x1 - x0) * 2);
+}
+#endif
 static void gfx_soft_start_frame(void) {
-    if (gfx_soft_zoutint < 0) { const char *e = getenv("PW64_ZOUTINT"); gfx_soft_zoutint = !(e && e[0] == '0'); } PEND_FLUSH();
+    if (gfx_soft_zoutint < 0) { const char *e = getenv(HH_ENV("ZOUTINT")); gfx_soft_zoutint = !(e && e[0] == '0'); } PEND_FLUSH();
 #if defined(MIYOO)
+#if defined(MP3)
+    { extern void gfx_miyoo_present_fence_src(const uint32_t *px); gfx_miyoo_present_fence_src(sNatFB); }
+#else
     { extern void gfx_miyoo_present_fence(void); gfx_miyoo_present_fence(); } /* the last frame taken (gfx_sdl12.c sPresSrc) */
+#endif
 #endif
     ensure_targets();
     PROF_BEGIN();
@@ -6061,7 +9163,8 @@ static void gfx_soft_start_frame(void) {
     /* Pilotwings 64 never clears the colour buffer: its sky blends a cloud layer over what the buffer held (the N64's
      * frame two swaps back), converging to the sky colour. The last frame stands in for it (PW64_KEEPFB=0: cleared). */
     if (gfx_soft_keepfb() && sNatFB) {
-        if (sKeepValid && sKeep && sKeepW == sNatW && sKeepH == sNatH) memcpy(sNatFB, sKeep, (size_t)sNatW * sNatH * 4);
+        if (keep_two_start()) {}
+        else if (sKeepValid && sKeep && sKeepW == sNatW && sKeepH == sNatH) memcpy(sNatFB, sKeep, (size_t)sNatW * sNatH * 4);
         sKeepTaken = 0;
         sNatStale = false;
     } else
@@ -6071,6 +9174,11 @@ static void gfx_soft_start_frame(void) {
         sNatFill = 0;
     }
     memset(sNatZB, 0xFF, (size_t)sNatW * sNatH * 2);
+#if defined(MP3)
+    gfx_soft_depth_written = false; /* every target's depth is cleared here (and, for MP3, at the game's own clear) */
+    tj_rows_none();
+    }
+#endif
     if (sStencil) memset(sStencil, 0, (size_t)sStencilW * sStencilH);
     gfx_soft_depth_written = false; /* every target's depth is cleared here, and only here */
     if (!sUnified) { /* the internal buffer is unused in unified mode */
@@ -6090,7 +9198,7 @@ static void gfx_soft_start_frame(void) {
 static int sFillEdge SAVESTATE_EXCLUDE = -1;
 static void fill_edge_strip(void) {
     extern int gfx_pc_frame_w(void);
-    if (sFillEdge < 0) { const char *e = getenv("PW64_FILLEDGE"); sFillEdge = !(e && e[0] == '0'); }
+    if (sFillEdge < 0) { const char *e = getenv(HH_ENV("FILLEDGE")); sFillEdge = !(e && e[0] == '0'); }
     if (!sFillEdge || gfx_pc_frame_w() != 440 || sNatW != 240 || !sNatFB) return;
     const int w = sNatW, h = sNatH;
     int k = 0;
@@ -6134,24 +9242,39 @@ static void gfx_soft_end_frame(void) { PEND_FLUSH();
     gfx_soft_last_frame_had_3d = sHad3D;
     gfx_soft_frames_rendered++;
     select_target(false); /* leave native current for present/menu/dumps */
+#if defined(PW64)
+    keep_two_end();
+#endif
     fill_edge_strip();
 #if defined(MIYOO)
     if (miyoo_worker_ready()) split_stop(); /* the second core sleeps until the next frame's first big triangle */
 #endif
 }
+#if defined(HH_PQ)
+/* The save states (hh_plat.c, before savestate_check; gfx_pc.c gfx_savestate_fixup, after a load): the render state is the
+ * thread's own, outside a state's memory, so a copy in it goes along. What a state never held stays as it is. */
+void gfx_soft_state_keep(void) { PEND_FLUSH(); rs_save(&sRsKept); }
+void gfx_soft_state_loaded(void) {
+    RastState now;
+    rs_save(&now);
+    sRsKept.shader = now.shader; sRsKept.own = now.own;
+    sRsKept.bilinear = now.bilinear; sRsKept.magbilin = now.magbilin; sRsKept.gate_scale = now.gate_scale; sRsKept.mip_scale = now.mip_scale;
+    rs_load(&sRsKept);
+}
+#endif
 static void gfx_soft_finish_render(void) { PEND_FLUSH(); }
 
 /* -------------------------------------------------------------- shims --- */
 /* gfx_pc.c calls these sceGu/texman helpers directly; software equivalents. */
-void gfx_scegu_set_cull_mode(uint32_t cull) { PEND_FLUSH(); (void)cull; /* GE-only API; winding cull lives in gfx_sp_tri1 */ }
-void gfx_scegu_set_texfunc_add(bool on) { PEND_FLUSH(); sTexAdd = on; }
-void gfx_scegu_reset_texfunc_add(void) { PEND_FLUSH(); sTexAdd = false; }
-void gfx_scegu_set_force_in(bool on) { PEND_FLUSH(); sForceIn = on; }
-void gfx_scegu_set_n64_filter(bool on, bool tex_lod) { PEND_FLUSH(); sN64Filter = on; sTexLod = tex_lod; }
-void gfx_scegu_set_lod_level(int max_level) { if (max_level != sMaxLevel) PEND_FLUSH(); sMaxLevel = max_level; }
-void gfx_scegu_set_ui_mode(bool on) { PEND_FLUSH();
+void gfx_scegu_set_cull_mode(uint32_t cull) { PEND_ONLY(); (void)cull; /* GE-only API; winding cull lives in gfx_sp_tri1 */ }
+void gfx_scegu_set_texfunc_add(bool on) { PEND_ONLY(); sTexAdd = on; }
+void gfx_scegu_reset_texfunc_add(void) { PEND_ONLY(); sTexAdd = false; }
+void gfx_scegu_set_force_in(bool on) { PEND_ONLY(); sForceIn = on; }
+void gfx_scegu_set_n64_filter(bool on, bool tex_lod) { PEND_ONLY(); sN64Filter = on; sTexLod = tex_lod; }
+void gfx_scegu_set_lod_level(int max_level) { if (max_level != sMaxLevel) PEND_ONLY(); sMaxLevel = max_level; }
+void gfx_scegu_set_ui_mode(bool on) { PEND_ONLY();
     sUiMode = on;
-    if (gfx_soft_hud_box < 0) { const char *e = getenv("PW64_HUDFILTER"); gfx_soft_hud_box = !(e && e[0] == '0'); }
+    if (gfx_soft_hud_box < 0) { const char *e = getenv(HH_ENV("HUDFILTER")); gfx_soft_hud_box = !(e && e[0] == '0'); }
 }
 
 /* S2DEX background (gfx_pc gfx_s2dex_bg): nearest blit of a 16-bit RGBA5551
@@ -6188,7 +9311,7 @@ void gfx_soft_draw_bg(const void *img, int img_w, int img_h, int fmt, const uint
     sNatDirty = true;
     PROF_END(PROF_R2D);
 }
-void gfx_scegu_set_tex_lerp(bool on, uint8_t r, uint8_t g, uint8_t b) { PEND_FLUSH(); sTexLerp = on; sLerpR = r; sLerpG = g; sLerpB = b; }
+void gfx_scegu_set_tex_lerp(bool on, uint8_t r, uint8_t g, uint8_t b) { PEND_ONLY(); sTexLerp = on; sLerpR = r; sLerpG = g; sLerpB = b; }
 
 /* Half-resolution sky. OoT draws the skybox first, over the whole screen, and
  * the world then covers most of it: ~57k of the frame's ~190k 3D pixels in
@@ -6253,6 +9376,9 @@ static void sky_upscale(void) {
         full &= (acc >> 24) != 0;
     }
     /* full: every native pixel is written below, so native needs no clear */
+#if defined(MP3)
+    if (full && dst == sNatFB && W == sNatW && H == sNatH) { sLent = NULL; sLazyAddr = 0; }
+#endif
     if (full && dst == sNatFB && W == sNatW && H == sNatH) sNatStale = false; else if (dst == sNatFB) nat_ready();
     for (int y = 0; y < H; y++) {
         const int j = y >> 1;
@@ -6269,7 +9395,7 @@ static void sky_upscale(void) {
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
         /* NEON (round 24): the same integer sums four columns / eight pixels at a time. BK_SKYNEON=0: scalar */
         static int sSkyNeon SAVESTATE_EXCLUDE = -1;
-        if (sSkyNeon < 0) { const char *e = getenv("PW64_SKYNEON"); sSkyNeon = !(e && e[0] == '0'); }
+        if (sSkyNeon < 0) { const char *e = getenv(HH_ENV("SKYNEON")); sSkyNeon = !(e && e[0] == '0'); }
         const uint32x4_t mrb = vdupq_n_u32(0xFF00FFu), mg = vdupq_n_u32(0x00FF00u);
         if (sSkyNeon)
             for (; i0 + 4 <= sw; i0 += 4) {
@@ -6326,7 +9452,7 @@ void gfx_scegu_set_sky_pass(bool on) { PEND_FLUSH();
         /* native at 100% only (round 26: allowed on the internal target too, the user's 90% trial ran
          * slower still in the Dam -- 90% is slower than 100% either way: the composite costs more than
          * the pixels save) */
-        if (!sUnified || sFB != sNatFB || getenv("PW64_FULLSKY") != NULL) return;
+        if (!sUnified || sFB != sNatFB || getenv(HH_ENV("FULLSKY")) != NULL) return;
         const int w = (sNatW + 1) / 2, h = (sNatH + 1) / 2;
         if (sSkyW != w || sSkyH != h) {
             free(sSkyFB); free(sSkyZB);
@@ -6487,7 +9613,12 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
     if (!t0->valid || !t1->valid || W <= 0 || H <= 0 || W * H > 256 * 256) return false;
     uint32_t *out;
     sTexGen[dst]++; /* rewritten, possibly in place: box row cache key */
+#if defined(Q64)
+    /* (a q16 slot as a 16-bit one was: a new 8888 image, its levels built fresh) */
+    if (sTex[dst].valid && !sTex[dst].is16 && !sTex[dst].q16 && sTex[dst].w == W && sTex[dst].h == H) {
+#else
     if (sTex[dst].valid && !sTex[dst].is16 && sTex[dst].w == W && sTex[dst].h == H) {
+#endif
         out = (uint32_t *)sTex[dst].px;
     } else {
         const size_t bytes = ((size_t)W * H * 4 + 15u) & ~(size_t)15;
@@ -6495,6 +9626,9 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
         out = (uint32_t *)&sTexArena[sArenaUsed];
         sArenaUsed += bytes;
         sTex[dst].px = out; sTex[dst].is16 = false; sTex[dst].w = W; sTex[dst].h = H; sTex[dst].valid = true;
+#if defined(Q64)
+        sTex[dst].q16 = false;
+#endif
         if (sTex[dst].nlev > 1) sTex[dst].nlev = 1; /* its levels were another size's */
     }
     /* filt1: bit 0 = sample tile 1 bilinearly (the RDP filters; only worth it where a shift
@@ -6577,8 +9711,8 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
     }
     return true;
 }
-void gfx_scegu_sync_pending(void) { PEND_FLUSH(); }
-void gfx_scegu_upload_texture(const uint8_t *buf, int w, int h, unsigned int type) { PEND_FLUSH(); gfx_soft_upload_texture(buf, w, h, type); }
+void gfx_scegu_sync_pending(void) { PEND_ONLY(); }
+void gfx_scegu_upload_texture(const uint8_t *buf, int w, int h, unsigned int type) { PEND_ONLY(); gfx_soft_upload_texture(buf, w, h, type); }
 int  gfx_vram_space_available(void) { return 1; }
 
 int  texman_usage_percent(void) { return (int)(sArenaUsed * 100 / TEXARENA_SZ); }
@@ -6591,7 +9725,7 @@ int  texman_can_hold(unsigned int num, unsigned int bytes) {
     if (gfx_soft_mips) need += need / 3u;
     return sArenaUsed + need <= TEXARENA_SZ;
 }
-void texman_bind_tex(unsigned int num) { PEND_FLUSH(); sBoundTex[sTexUploadTile] = num; }
+void texman_bind_tex(unsigned int num) { PEND_ONLY(); sBoundTex[sTexUploadTile] = num; }
 /* The cache reset (gfx_texture_cache_reset). Ids restart at 1, so the bound ids and everything keyed by
  * an id (the alpha-row table, the tile-1 samples: id + generation) must not match the new textures that
  * take them: the bindings are dropped and every generation moves on (round 20; gfx_cache_epoch). */
@@ -6610,6 +9744,9 @@ void texman_clear(void) { PEND_FLUSH();
  * while the game builds the next display list). The stub here was why the
  * transition wipe drew see-through and the Jumbotrons were blank. */
 void port_fb_copy_request(int x, int y, int w, int h, uint16_t *target) {
+#if defined(HH_PQ)
+    pq_drain();
+#endif
     def_resolve_all();
     /* Always read the NATIVE (presented, composited) target -- the internal
      * 3D buffer is cleared once composited and may be a different size. */
@@ -6637,6 +9774,9 @@ void port_fb_copy_request(int x, int y, int w, int h, uint16_t *target) {
 void gfx_soft_dump_ppm(const char *path) { PEND_FLUSH();
     def_resolve_all();
     if (!sNatFB) return;
+#if defined(MP3)
+    nat_ready();
+#endif
     FILE *f = fopen(path, "wb");
     if (!f) return;
     fprintf(f, "P6\n%d %d\n255\n", sNatW, sNatH);
@@ -6654,6 +9794,306 @@ void gfx_soft_dump_ppm(const char *path) { PEND_FLUSH();
  * ~300 a frame, all on the game thread before. The same triangles in the same order with the same state: the same
  * pixels. Only 3D, depth-tested or blended draws outside the deferred-background and sky paths (those keep their
  * per-draw handling). BK_SPLIT=old: every draw at once, as before. */
+#if defined(HH_PQ)
+static bool sHoldPq SAVESTATE_EXCLUDE; /* the held triangles are in the queue's vertices */
+/* ------------------------------------------------------------------------------------------------ the picture queue ---
+ * PW64_PQ (from the Doom 64 port, D64_PQ; first the Wave Race 64 port's). The scenery is a few hundred to a thousand
+ * triangles a picture in small batches, one texture each. The batch split above shares each batch as it comes: the second core waited through the display
+ * list and the vertices, and at every batch one core waited for the other. Here the batches are kept, each with the state it
+ * was given (pq_push), and drawn by rows. The second core starts at once on the lower half, a batch behind the game thread,
+ * which goes on with the display list; whenever it has caught up it takes PQ_STEP more rows (their batches so far, then all
+ * of its rows on). When something needs the picture (pq_drain: the 2D phase, the picture's end, a change of a texture in
+ * use) the game thread draws the rows that are left, and the core that is done first gets, at the other's next batch, the
+ * half of the rows (by the work left in them) it still has to do. Every row's pixels are drawn by the same code from the same
+ * values in the same order as before, whichever core does it (raster_tri with a y scissor, as the batch split has it): the
+ * same picture to the bit.
+ * PW64_PQ=0: the batch split. */
+#define PQ_CMDS 1024
+#define PQ_VTX (3 * 6144)
+typedef struct {
+    RastState st;
+    uint32_t tex0, tex1, fill;
+    const AlphaRows *arows;
+    bool has_tex;
+    SoftTex tex;                /* its texture as it was: the same texels can be drawn repeated and clamped in one picture */
+    int v0, n;
+    short y0, y1;               /* the rows its triangles touch */
+    float cost;                 /* about its work on each of them (pixels, and the set-up) */
+    bool clear;                 /* the target's rows to fill, no triangles */
+} PqCmd;
+static PqCmd *sPqCmd SAVESTATE_EXCLUDE;      /* PQ_CMDS batches */
+static SoftVtx *sPqVtx SAVESTATE_EXCLUDE;    /* PQ_VTX of them */
+static int sPqW SAVESTATE_EXCLUDE, sPqV SAVESTATE_EXCLUDE;      /* the game thread's: batches and vertices in */
+static volatile int sPqN SAVESTATE_EXCLUDE;                     /* batches the second core may draw */
+static volatile int sPqEnd SAVESTATE_EXCLUDE;                   /* no more come */
+static volatile int sPqTop SAVESTATE_EXCLUDE;                   /* the rows above it are nobody's yet; 0 = none left */
+static int sPqFirst SAVESTATE_EXCLUDE;                          /* the second core's first row (sPqTop may be taken before it starts) */
+/* the end: index 0 the game thread, 1 the second core */
+static volatile int sPqIdle[2] SAVESTATE_EXCLUDE;               /* done with its rows */
+static volatile int sPqAsk[2] SAVESTATE_EXCLUDE;                /* asked for rows: 1 the question, 2 the answer in sPqGive */
+static struct { int lo, hi, i; bool dw; } sPqGive[2] SAVESTATE_EXCLUDE;
+#define PQ_STEP 24
+static struct { uint32_t *fb; uint16_t *zb; int w, h; bool dw; } sPqT SAVESTATE_EXCLUDE; /* the target; depth written before */
+static uint32_t sPqStarve SAVESTATE_EXCLUDE, sPqTook SAVESTATE_EXCLUDE, sPqWpx SAVESTATE_EXCLUDE; /* the second core's (read after its job): time without a batch, strips, pixels */
+static uint32_t sPqGave SAVESTATE_EXCLUDE;
+static __thread uint32_t tlPqGiven; /* times it gave rows away */
+static uint32_t sPqAway SAVESTATE_EXCLUDE; /* the audio's turns inside a drain, out of the drawing's time */
+static uint32_t sPqSkipN SAVESTATE_EXCLUDE, sPqSkipPx SAVESTATE_EXCLUDE;
+unsigned gfx_soft_pq_n SAVESTATE_EXCLUDE, gfx_soft_pq_wait SAVESTATE_EXCLUDE, gfx_soft_pq_starve SAVESTATE_EXCLUDE, gfx_soft_pq_strip SAVESTATE_EXCLUDE,
+         gfx_soft_pq_row SAVESTATE_EXCLUDE, gfx_soft_pq_cmds SAVESTATE_EXCLUDE, gfx_soft_pq_gave SAVESTATE_EXCLUDE; /* hh_gfx.c's QUEUE line reads and clears them */
+extern int gfx_soft_holdlog, gfx_soft_census_on;
+static int sPqOn SAVESTATE_EXCLUDE = -1;
+static bool pq_ready(void) {
+    if (sPqOn < 0) {
+        const char *e = getenv("PW64_PQ"), *h = getenv("PW64_HALFSKY"), *o = getenv("PW64_SPLIT");
+        sPqOn = !(e && e[0] == '0') && !(h && h[0] > '0') && !(o && strcmp(o, "old") == 0) && !getenv("PW64_PICK") && !getenv("PW64_PXCENSUS");
+        if (sPqOn) {
+            sPqCmd = (PqCmd *)malloc(PQ_CMDS * sizeof(PqCmd)); sPqVtx = (SoftVtx *)malloc(PQ_VTX * sizeof(SoftVtx));
+            sPqOn = sPqCmd && sPqVtx;
+        }
+    }
+    return sPqOn && sPhase3D && sUnified && !sSkyPass && !gfx_soft_stencil && gfx_trace_frames <= 0 && !gfx_soft_holdlog && miyoo_worker_ready();
+}
+static void pq_batch(const PqCmd *c) {
+    const SoftVtx *v = &sPqVtx[c->v0];
+    const int n = c->n;
+    bool cover = false;
+    if (c->clear) {
+        const int a = tlRowLo, b = tlRowHi < sH ? tlRowHi : sH;
+        if (b > a) fill32(sFB + a * sW, c->fill, (b - a) * sW);
+        return;
+    }
+    if (c->y0 >= tlRowHi || c->y1 <= tlRowLo) { /* nothing of it here; its depth counts (tj_mark_batch, def_record) */
+        if (c->st.depth_test && c->st.depth_mask) gfx_soft_depth_written = true;
+        return;
+    }
+    rs_load(&c->st);
+    sBoundTex[0] = c->tex0; sBoundTex[1] = c->tex1;
+    tlSplit->arows = c->arows;
+    sTexOverride = c->has_tex ? &c->tex : NULL;
+    if (gfx_soft_defer) { /* as gfx_soft_draw_triangles_now */
+        if (!sUseAlpha && !sDepthTest && !sDepthMask && def_record(v, (size_t)n)) { sTexOverride = NULL; return; }
+        if (sDefN) {
+            if (sUseAlpha) { def_resolve_batch(v, (size_t)n); sTexOverride = c->has_tex ? &c->tex : NULL; }
+            else cover = sFB == sDefFB;
+        }
+    }
+    if (cover) sDefOp = DEF_OP_COVER;
+    tj_mark_batch(v, (size_t)n, 0);
+    if (sDepthTest && sDepthMask) gfx_soft_depth_written = true;
+    const float lo = (float)tlRowLo - 1.0f, hi = (float)tlRowHi + 1.0f;
+    for (int i = 0; i < n; i++, v += 3) {
+        if ((v[0].y < lo && v[1].y < lo && v[2].y < lo) || (v[0].y > hi && v[1].y > hi && v[2].y > hi)) continue;
+        const int px = raster_tri(&v[0], &v[1], &v[2], true);
+        if (px > 0) tlPqPx += (uint32_t)px;
+        if (tlPq == 1 && (sPollWork += (uint32_t)(px > 0 ? px : 0) + 64u) >= 8192u && hh_rsp_poll != NULL) { sPollWork = 0; sPqAway += hh_rsp_poll(); }
+    }
+    sDefOp = DEF_OP_NONE; sTexOverride = NULL;
+}
+static void pq_band_begin(int lo, int hi) {
+    sFB = sPqT.fb; sZB = sPqT.zb; sW = sPqT.w; sH = sPqT.h;
+    gfx_soft_depth_written = sPqT.dw;
+    sDefRest = 0; sDefOp = DEF_OP_NONE; sTexOverride = NULL;
+    tlRowLo = lo; tlRowHi = hi;
+}
+static void pq_band_end(void) { def_resolve_all(); }
+/* the row that halves the work of the batches i..n-1 in the rows lo..hi-1; -1 = too little to share */
+static int pq_half(int i, int n, int lo, int hi) {
+    float w[32], sum = 0.0f, half = 0.0f;
+    const int step = (hi - lo + 31) / 32;
+    if (hi - lo < 8) return -1;
+    memset(w, 0, sizeof w);
+    for (; i < n; i++) {
+        const PqCmd *const c = &sPqCmd[i];
+        int a = c->y0 > lo ? c->y0 : lo, b = c->y1 < hi ? c->y1 : hi;
+        if (c->clear || a >= b) continue;
+        a = (a - lo) / step; b = (b - 1 - lo) / step;
+        for (; a <= b; a++) w[a] += c->cost;
+    }
+    for (int k = 0; k < 32; k++) sum += w[k];
+    if (sum * (float)step < 3000.0f) return -1;
+    for (int k = 0; k < 32; k++) {
+        half += w[k];
+        if (half * 2.0f >= sum) { const int m = lo + (k + 1) * step; return m < hi ? m : hi - 1; }
+    }
+    return -1;
+}
+/* the batches i.. of the rows lo..hi-1 to the end, as far as this core keeps them */
+static void pq_range(int me, int lo, int hi, int i) {
+    const int n = __atomic_load_n(&sPqN, __ATOMIC_ACQUIRE); /* (no more come) */
+    tlRowLo = lo; tlRowHi = hi;
+    while (i < n) {
+        if (__atomic_load_n(&sPqAsk[me], __ATOMIC_ACQUIRE) == 1) {
+            const int m = pq_half(i, n, tlRowLo, tlRowHi);
+            if (m > 0) {
+                def_resolve_all(); /* of all its rows, before some go */
+                sPqGive[me].lo = tlRowLo; sPqGive[me].hi = m; sPqGive[me].i = i; sPqGive[me].dw = gfx_soft_depth_written;
+                tlRowLo = m;
+                __atomic_store_n(&sPqIdle[me ^ 1], 0, __ATOMIC_RELEASE);
+                __atomic_store_n(&sPqAsk[me], 2, __ATOMIC_RELEASE);
+                tlPqGiven++;
+            }
+        }
+        pq_batch(&sPqCmd[i++]);
+    }
+    pq_band_end();
+}
+/* this core's rows are done: the half of what the other still has, until it has nothing to share */
+static __attribute__((noinline)) bool pq_ask(int me) {
+    const int o = me ^ 1;
+    unsigned n = 0;
+    __atomic_store_n(&sPqIdle[me], 1, __ATOMIC_RELEASE);
+    __atomic_store_n(&sPqAsk[o], 1, __ATOMIC_RELEASE);
+    for (;;) {
+        const bool idle = __atomic_load_n(&sPqIdle[o], __ATOMIC_ACQUIRE) != 0; /* read first: an answer before it is then seen */
+        if (__atomic_load_n(&sPqAsk[o], __ATOMIC_ACQUIRE) == 2) break;
+        if (idle) return false;
+        split_relax();
+        if ((++n & 127u) == 0) sched_yield();
+    }
+    pq_band_begin(sPqGive[o].lo, sPqGive[o].hi);
+    gfx_soft_depth_written = sPqGive[o].dw;
+    return true;
+}
+static void pq_finish(int me) { while (pq_ask(me)) pq_range(me, tlRowLo, tlRowHi, sPqGive[me ^ 1].i); }
+/* the second core waits for a batch after the first i: how many there are, 0 when no more come, -1 when there are rows to
+ * take meanwhile (a function of its own, so that a profile tells the wait from the work) */
+static __attribute__((noinline)) int pq_next(int i, uint32_t *starve) {
+    uint32_t t0 = 0;
+    unsigned n = 0;
+    for (;;) {
+        const bool end = __atomic_load_n(&sPqEnd, __ATOMIC_ACQUIRE) != 0; /* read first: what came before it is then seen */
+        const int have = __atomic_load_n(&sPqN, __ATOMIC_ACQUIRE);
+        if (i < have || end) { if (t0) *starve += port_time_us() - t0; return i < have ? have : 0; }
+        if (n >= 64 && __atomic_load_n(&sPqTop, __ATOMIC_RELAXED) > 0) { if (t0) *starve += port_time_us() - t0; return -1; }
+        if (!t0) t0 = port_time_us() | 1u;
+        split_relax();
+        if ((++n & 127u) == 0) sched_yield(); /* the present thread may want this core */
+    }
+}
+static void pq_worker(void *unused) {
+    SplitJob job;
+    int i = 0, have, lo = sPqFirst;
+    uint32_t starve = 0, took = 0;
+    (void)unused;
+    memset(&job, 0, sizeof job);
+    tlSplit = &job; tlPq = 2; tlPqPx = 0; tlPqGiven = 0;
+    pq_band_begin(lo, sPqT.h);
+    while ((have = pq_next(i, &starve)) != 0) {
+        if (have < 0) { /* caught up: more rows */
+            int t = lo;
+            const int l = lo > PQ_STEP + PQ_STEP / 2 ? lo - PQ_STEP : 0;
+            if (!__atomic_compare_exchange_n(&sPqTop, &t, l, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) continue; /* (the game thread took them) */
+            def_resolve_all();
+            pq_band_begin(l, lo);
+            for (int k = 0; k < i; k++) pq_batch(&sPqCmd[k]);
+            pq_band_end();
+            lo = l; tlRowLo = lo; tlRowHi = sPqT.h; /* the depth-written flag is the same: of the same batches */
+            took++;
+            continue;
+        }
+        while (i < have && !__atomic_load_n(&sPqEnd, __ATOMIC_RELAXED)) pq_batch(&sPqCmd[i++]);
+        if (i < have) break; /* the end: pq_range shares the rest */
+    }
+    while (!__atomic_load_n(&sPqEnd, __ATOMIC_ACQUIRE)) split_relax();
+    pq_range(1, lo, sPqT.h, i);
+    pq_finish(1);
+    sPqStarve = starve; sPqTook = took; sPqGave = tlPqGiven; sPqWpx = tlPqPx; sPqSkipN = job.skip_spans; sPqSkipPx = job.skip_px;
+    tlRowLo = 0; tlRowHi = 0x7fffffff;
+    tlSplit = NULL; tlPq = 0;
+}
+/* the held triangles (at the queue's end) as a batch with the state they were given */
+static void pq_push(int n) {
+    PqCmd *c;
+    const AlphaRows *rows = NULL;
+    if (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])) {
+        const uint32_t id = sBoundTex[0];
+        const SoftVtx *const held = &sPqVtx[sPqV];
+        if (id < MAX_TEXTURES && sUseAlpha && sCurShader->a_tex && sTex[id].valid) {
+            rows = alpha_rows(id, &sTex[id]); /* may draw the queue first, to take the place of a table in use */
+            if (sPqW == 0 && held != sPqVtx) memmove(sPqVtx, held, (size_t)n * 3 * sizeof *held);
+            if (rows) sARowsUse[rows - sARows] = sPqEpoch;
+        }
+        for (int i = 0; i < 2; i++) if (sBoundTex[i] < MAX_TEXTURES) sTexUse[sBoundTex[i]] = sPqEpoch; if (sGrain.id < MAX_TEXTURES) sTexUse[sGrain.id] = sPqEpoch;
+    }
+    if (sPqW == 0) { /* the first: the target, and the second core starts */
+        if (gfx_soft_defer < 0) { const char *e = getenv("PW64_DEFER"); gfx_soft_defer = !(e && e[0] == '0'); }
+        if (sCmNoZ < 0) sCmNoZ = !(getenv("PW64_CMNOZ") && getenv("PW64_CMNOZ")[0] == '0');
+        def_resolve_all();
+        if (!def_buffers()) gfx_soft_defer = 0;
+        sPqT.fb = sFB; sPqT.zb = sZB; sPqT.w = sW; sPqT.h = sH; sPqT.dw = gfx_soft_depth_written;
+        sPqTop = sPqFirst = sH / 2; sPqEnd = 0; sPqN = 0;
+        sPqIdle[0] = sPqIdle[1] = 0; sPqAsk[0] = sPqAsk[1] = 0;
+        split_stop();
+        miyoo_worker_run(pq_worker, NULL);
+    }
+    if (sNatStale && sFB == sNatFB) { /* the picture's clear, by rows too */
+        c = &sPqCmd[sPqW++];
+        memset(c, 0, sizeof *c);
+        c->clear = true; c->fill = sNatFill;
+        sNatStale = false;
+    }
+    c = &sPqCmd[sPqW++];
+    rs_save(&c->st);
+    c->tex0 = sBoundTex[0]; c->tex1 = sBoundTex[1];
+    c->clear = false;
+    c->v0 = sPqV; c->n = n;
+    c->arows = rows;
+    c->has_tex = sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1]);
+    if (c->has_tex) c->tex = sTex[sBoundTex[0]];
+    {
+        const SoftVtx *v = &sPqVtx[sPqV];
+        float a = 1e9f, b = -1e9f, px = 0.0f; bool nan = false;
+        for (int i = 0; i < n * 3; i++) { const float y = v[i].y; if (y < a) a = y; if (y > b) b = y; if (y != y) nan = true; }
+        for (int i = 0; i < n * 3; i += 3) px += fabsf((v[i + 1].x - v[i].x) * (v[i + 2].y - v[i].y) - (v[i + 2].x - v[i].x) * (v[i + 1].y - v[i].y));
+        px *= 0.5f; if (!(px < (float)(sW * sH))) px = (float)(sW * sH);
+        if (nan) { a = 0.0f; b = 1e4f; }
+        c->y0 = (short)(a < 1.0f ? 0 : a > 10000.0f ? 10000 : (int)a - 1);
+        c->y1 = (short)(b < 0.0f ? 0 : b > 10000.0f ? 10000 : (int)b + 2);
+        c->cost = c->y1 > c->y0 ? (px + 60.0f * (float)n) / (float)(c->y1 - c->y0) : 0.0f;
+    }
+    gfx_soft_tris += (uint32_t)n;
+    sPqV += n * 3;
+    __atomic_store_n(&sPqN, sPqW, __ATOMIC_RELEASE);
+}
+/* everything kept is drawn: both cores on it */
+static void pq_drain(void) {
+    SplitJob job;
+    RastState st;
+    uint32_t t0, tw, b0, b1;
+    bool dw = sPqT.dw;
+    if (sPqW == 0 || tlPq) return;
+    t0 = port_time_us();
+    sPqAway = 0;
+    rs_save(&st); b0 = sBoundTex[0]; b1 = sBoundTex[1];
+    SplitJob *const sp = tlSplit;
+    memset(&job, 0, sizeof job);
+    __atomic_store_n(&sPqEnd, 1, __ATOMIC_RELEASE);
+    tlSplit = &job; tlPq = 1; tlPqPx = 0;
+    tlPqGiven = 0;
+    {
+        const int top = __atomic_exchange_n(&sPqTop, 0, __ATOMIC_ACQ_REL);
+        if (top > 0) { pq_band_begin(0, top); pq_range(0, 0, top, 0); }
+        gfx_soft_pq_row += (unsigned)top;
+    }
+    tw = port_time_us();
+    pq_finish(0);
+    miyoo_worker_wait();
+    tw = port_time_us() - tw;
+    tlSplit = sp; tlPq = 0; tlRowLo = 0; tlRowHi = 0x7fffffff;
+    sFB = sPqT.fb; sZB = sPqT.zb; sW = sPqT.w; sH = sPqT.h;
+    rs_load(&st); sBoundTex[0] = b0; sBoundTex[1] = b1; sTexOverride = NULL;
+    for (int i = 0; i < sPqW && !dw; i++) dw = !sPqCmd[i].clear && sPqCmd[i].st.depth_test && sPqCmd[i].st.depth_mask;
+    gfx_soft_depth_written = dw;
+    gfx_soft_span_px += tlPqPx + sPqWpx; gfx_soft_split_wpx += sPqWpx;
+    gfx_soft_spanskip_spans += job.skip_spans + sPqSkipN; gfx_soft_spanskip_px += job.skip_px + sPqSkipPx;
+    gfx_soft_pq_n++; gfx_soft_pq_wait += tw; gfx_soft_pq_starve += sPqStarve; gfx_soft_pq_strip += sPqTook; gfx_soft_pq_gave += sPqGave + tlPqGiven; gfx_soft_pq_cmds += (unsigned)sPqW;
+    if (sHoldPq && sHoldN > 0 && sPqV > 0) memmove(sPqVtx, &sPqVtx[sPqV], (size_t)sHoldN * 3 * sizeof *sPqVtx); /* (held, not in the queue yet) */
+    sPqW = sPqV = 0; sPqN = 0;
+    sPqEpoch++;
+    PORT_PROF_ADD(PROF_R3D, port_time_us() - t0 - sPqAway);
+}
+#endif
 static SoftVtx sHold[512 * 3] SAVESTATE_EXCLUDE;
 static int sHoldOn SAVESTATE_EXCLUDE = -1;
 unsigned gfx_soft_pend_draws SAVESTATE_EXCLUDE, gfx_soft_pend_batches SAVESTATE_EXCLUDE;
@@ -6667,28 +10107,62 @@ static void pend_flush_at(const char *f) {
 }
 static void pend_flush(void) {
     if (sHoldN == 0) return;
+    /* gfx_flush sets the shadow mode for the new batch before that batch's state calls flush this older one: held draws
+     * are never shadows (gfx_soft_draw_triangles), so they are drawn as what they are. The pilot's arms and the clouds
+     * were left out of single pictures before (since 1.6.1). PW64_HOLDSTEN=0: as before. */
+    static int hs SAVESTATE_EXCLUDE = -1;
+    if (hs < 0) { const char *e = getenv(HH_ENV("HOLDSTEN")); hs = !(e && e[0] == '0'); }
+    const int sten = gfx_soft_stencil;
+    if (hs) gfx_soft_stencil = 0;
     const int n = sHoldN;
     sHoldN = 0;
+#if defined(HH_PQ)
+    if (sHoldPq) {
+        sHoldPq = false;
+        gfx_soft_pend_batches++;
+        pq_push(n);
+        gfx_soft_stencil = sten;
+        if (sUnloadPend) { sUnloadPend = false; sCurShader = NULL; }
+        return;
+    }
+#endif
     gfx_soft_pend_batches++;
     gfx_soft_draw_triangles_now((float *)sHold, (size_t)n * sizeof(SoftVtx) / sizeof(float) * 3, (size_t)n);
+    gfx_soft_stencil = sten;
     if (sUnloadPend) { sUnloadPend = false; sCurShader = NULL; } /* the unload the held draws came before */
 }
 static void gfx_soft_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t num_tris) {
     if (gfx_soft_stencil) { /* PW64 shadow passes: never held; held draws go first, as normal draws */
         const int m = gfx_soft_stencil;
         gfx_soft_stencil = 0;
-        pend_flush();
+        PEND_FLUSH();
         gfx_soft_stencil = m;
         gfx_soft_draw_triangles_now(buf_vbo, buf_vbo_len, num_tris);
         return;
     }
     if (sUnloadPend) pend_flush(); /* an unload with no load after it: as before, the draw without that program */
-    if (sHoldOn < 0) { const char *e = getenv("PW64_SPLIT"); sHoldOn = !(e && strcmp(e, "old") == 0); }
+    if (sHoldOn < 0) { const char *e = getenv(HH_ENV("SPLIT")); sHoldOn = !(e && strcmp(e, "old") == 0); }
 #if defined(MIYOO)
     const bool hold = sHoldOn && sPhase3D && !sSkyPass && sPickX < 0 && !(gfx_trace_frames > 0) &&
                       (sUseAlpha || sDepthTest || sDepthMask) && num_tris > 0 && num_tris < 512;
 #else
     const bool hold = false;
+#endif
+#if defined(HH_PQ)
+    if (pq_ready()) { /* into the queue's own vertices: consecutive ones of the same state are one batch */
+        const bool together = (sUseAlpha || sDepthTest || sDepthMask) && num_tris < 512;
+        if (num_tris == 0) return;
+        if (sHoldN && (!sHoldPq || !together || sHoldN + (int)num_tris > 512)) pend_flush();
+        if (sPqV + (sHoldN + (int)num_tris) * 3 > PQ_VTX || sPqW >= PQ_CMDS - 2) PEND_FLUSH();
+        if ((int)num_tris * 3 <= PQ_VTX) {
+            memcpy(&sPqVtx[sPqV + sHoldN * 3], buf_vbo, num_tris * 3 * sizeof(SoftVtx));
+            sHoldPq = true;
+            sHoldN += (int)num_tris;
+            gfx_soft_pend_draws++;
+            if (!together) pend_flush();
+            return;
+        }
+    } else if (sPqW || sHoldPq) PEND_FLUSH();
 #endif
     if (gfx_soft_holdlog) port_log_always("HOLD draw %d %s a%d dt%d dm%d 3d%d sky%d tex%u sh%p\n", (int)num_tris, hold ? "held" : "now", sUseAlpha, sDepthTest, sDepthMask, sPhase3D, sSkyPass, (unsigned)sBoundTex[0], (void *)sCurShader);
     if (!hold) { PEND_FLUSH(); gfx_soft_draw_triangles_now(buf_vbo, buf_vbo_len, num_tris); return; }
@@ -6729,7 +10203,7 @@ void gfx_soft_census_report(void)
 {
     int i, k, best[8] = {-1,-1,-1,-1,-1,-1,-1,-1};
     uint64_t tot = 0;
-    if (gfx_soft_census_on < 0) gfx_soft_census_on = getenv("PW64_PXCENSUS") != NULL;
+    if (gfx_soft_census_on < 0) gfx_soft_census_on = getenv(HH_ENV("PXCENSUS")) != NULL;
     if (!gfx_soft_census_on) return;
     for (i = 0; i < 4096; i++) tot += gfx_soft_census_px[i];
     for (k = 0; k < 8; k++) {

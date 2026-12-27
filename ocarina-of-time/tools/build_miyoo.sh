@@ -56,7 +56,10 @@ done
 test -x "${TC}gcc" || { echo "ERROR: no Miyoo toolchain at ${TC}gcc (MIYOO_TOOLCHAIN)"; exit 1; }
 test -f "$DROM" || { echo "ERROR: $DROM missing (the decomp's setup makes it from the player's ROM)"; exit 1; }
 grep -aFq "$ROM_SHA1" "$B/oot" || { echo "FAIL: binary ROM version does not match $VERSION"; exit 1; }
-expected=$(cut -d' ' -f1 "port/baseroms/$VERSION/checksum.md5")
+SUM=port/baseroms/$VERSION/checksum.md5
+[ -f "$SUM" ] || SUM=port/baseroms/$VERSION/checksum-US.md5 # ntsc-1.0 has one for the US and one for the Japanese ROM
+expected=$(cut -d' ' -f1 "$SUM")
+[ -n "$expected" ] || { echo "ERROR: no checksum for $VERSION"; exit 1; }
 actual=$(md5sum "$DROM" | cut -d' ' -f1)
 [ "$expected" = "$actual" ] || { echo "FAIL: decompressed ROM mismatch"; exit 1; }
 

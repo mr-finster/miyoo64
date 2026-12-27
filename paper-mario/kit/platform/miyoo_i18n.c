@@ -96,12 +96,14 @@ const char *miyoo_remap_translate(const char *text) {
     static const char *const actions[][4] = {
         {"JUMP, TALK", "SPRINGEN, REDEN", "SAUTER, PARLER", "SALTAR, HABLAR"},
         {"HAMMER", "HAMMER", "MARTEAU", "MARTILLO"},
-        {"PARTNER", "PARTNER", "PARTENAIRE", "COMPAÑERO"},
+        {"HOLD: WALK", "LANGSAM", "LENTEMENT", "DESPACIO"},
+        {"SPIN DASH", "DREHSPURT", "TOURBILLON", "GIRO RÁPIDO"},
         {"PAGE, TABS", "SEITE, REITER", "PAGE, ONGLETS", "PÁGINA, PESTAÑAS"},
         {"PAUSE", "PAUSE", "PAUSE", "PAUSA"},
         {"STATUS BAR", "STATUSLEISTE", "BARRE D'ÉTAT", "BARRA DE ESTADO"},
-        {"ABILITY", "FÄHIGKEIT", "CAPACITÉ", "HABILIDAD"},
-        {"MENU", "MENÜ", "MENU", "MENÚ"},
+        {"PARTNER ABILITY", "PARTNERFÄHIGKEIT", "CAPACITÉ PARTENAIRE", "HABILIDAD COMPAÑERO"},
+        {"ITEMS", "ITEMS", "OBJETS", "OBJETOS"},
+        {"PARTNERS", "PARTNER", "PARTENAIRES", "COMPAÑEROS"},
         {"MOVE", "BEWEGEN", "BOUGER", "MOVER"},
     };
     for (size_t i=0; i<sizeof(actions)/sizeof(actions[0]); ++i)

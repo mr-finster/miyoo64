@@ -4,7 +4,7 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), built on 
 [chris-gilmore/tnt-splat](https://github.com/chris-gilmore/tnt-splat) decompilation. It uses a software renderer and has save states.
 **There is no game data in it.** It reads everything from your own USA ROM.
 
-**Status:** version 1.0.2, a beta (this source; the released zip is 1.0.1). Known issues: [README.md](README.md#known-issues).
+**Status:** version 1.0.3, a beta. Known issues: [README.md](README.md#known-issues).
 
 ## How it plays
 
@@ -23,8 +23,9 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), built on 
 1. Unzip `NewTetris-miyoo.zip` onto the SD card's root, letting it merge with the folders there.
 2. Put your ROM in `App/NewTetris/` as `rom.z64`, or in `Roms/N64/` under any name. It must be **The New Tetris
    (USA)**, SHA-1 `83fff25e82181a6993f28c91b9eeb8430396838b` (the .z64 byte order), 12 MB. Any byte order works.
-3. Start **The New Tetris**. The first start finds and checks the ROM and keeps a copy in
-   `App/NewTetris/data/tnt.z64`, once, with a bar on the screen.
+3. Start **The New Tetris**. The first start finds and checks the ROM, once, with a bar on the screen. A `rom.z64` in
+   `App/NewTetris/` is used where it is, so leave it there. A ROM from anywhere else is copied to
+   `App/NewTetris/data/tnt.z64`.
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
@@ -35,7 +36,7 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), built on 
 
 Everything the game writes stays in `App/NewTetris/data/`: the ROM copy, the game's saves (`sram.bin`), the save
 states and the auto save, the button layout from MENU > CONTROLS (`controls.cfg`), `console.log` from the last
-session (its first line names the build, `SESSION tnt The New Tetris 1.0.2 version <commit> ...`) and `launch.log`.
+session (its first line names the build, `SESSION tnt The New Tetris 1.0.3 version <commit> ...`) and `launch.log`.
 
 **Updating:** unzip the new zip over the old one. The game's saves carry over. Save states and the auto save belong to
 the build that made them.
@@ -51,7 +52,10 @@ In `App/NewTetris/data/debug.cfg`, one `TNT_NAME=value` per line (or in `launch.
 
 | Setting | Default | What |
 |---|---|---|
+| `TNT_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for as many as the game gives it (two is an even 30, one is 60); it goes up at most one refresh (17 ms) later |
 | `TNT_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's 36 kHz is resampled once, in the game; `32000`: as before 1.0.1 |
+| `TNT_CPUCLOCK` | | the CPU clock in MHz, instead of the model's default; `0` leaves it alone |
+| `TNT_THREADS` | 2 | `1` draws on one core only |
 
 ## Credits and licence
 

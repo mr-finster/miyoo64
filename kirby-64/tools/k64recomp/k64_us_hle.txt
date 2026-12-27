@@ -1,0 +1,69 @@
+# Kirby 64 (USA): the libultra OS/device functions the runtime replaces (name vram), found in the ROM by masked-signature
+# matches against the same functions of our other IDO games' lists (Wave Race 64, Quest 64, Yoshi's Story), and the rest
+# by the registers and structures they touch and their callers.
+hle_osCreateMesgQueue 80033ae0
+hle_osSendMesg 8002d2f0
+hle_osJamMesg 80033d90
+hle_osRecvMesg 8002d500
+hle_osSetEventMesg 80032ab0
+hle_osCreateThread 8002fbe0
+hle_osStartThread 80038cd0
+hle_osStopThread 8002d440
+hle_osDestroyThread 8002db90
+hle_osSetThreadPri 80033ee0
+hle_osGetThreadPri 80033fc0
+hle_osYieldThread 80037030
+hle_osGetTime 80034610
+hle_osSetTime 80035980
+hle_osSetTimer 80037850
+hle_osGetCount 800314d0
+hle_osSetIntMask 8002d640
+hle___osDisableInt 80035360
+hle___osRestoreInt 80035380
+hle_osInitialize 800300a0
+hle_osVirtualToPhysical 8002ffa0
+hle_osInvalDCache 80033b90
+hle_osInvalICache 80033b10
+hle_osWritebackDCache 80030020
+hle_osWritebackDCacheAll 80038ca0
+hle_osCreateViManager 80038980
+hle_osViSetMode 80030d80
+hle_osViSetEvent 800359b0
+hle_osViSwapBuffer 80033fe0
+hle_osViBlack 800305e0
+hle_osViSetYScale 80038e20
+hle_osViGetNextFramebuffer 80030410
+hle_osViGetCurrentFramebuffer 800391b0
+hle_osSpTaskLoad 8002d9bc
+hle_osSpTaskStartGo 8002db4c
+hle_osSpTaskYield 800306a0
+hle_osSpTaskYielded 80034470
+hle_osAiSetFrequency 80034af0
+hle_osAiSetNextBuffer 80038e80
+hle_osCartRomInit 80035a20
+hle_osCreatePiManager 80032280
+hle_osEPiStartDma 800338c0
+hle___osSiCreateAccessQueue 8002f410
+hle___osSiGetAccess 8002f460
+hle___osSiRelAccess 8002f4a4
+hle_osContInit 8002f4d0
+hle_osContStartQuery 80032b50
+hle_osContGetQuery 80032bd4
+hle_osContStartReadData 8002fd30
+hle_osContGetReadData 8002fdb4
+hle_osEepromProbe 80032060
+hle_osEepromWrite 8002f810
+hle_osEepromRead 80038f60
+# the Rumble Pak and the Controller Pak's pages: no pak
+hle_osMotorInit 8002f2b4
+hle___osContRamWrite 800370d0
+hle___osContRamRead 80037320
+hle___osPfsGetStatus 80035f20
+# the RDP fed from the CPU: the display processor's next buffer (the scheduler's RDP tasks)
+hle_osDpSetNextBuffer 80038880
+# Two getters of the sound driver's state, called only from loops that wait for it to change (ovl00 0x800A74B8,
+# 0x800A7508): on the N64 the sound thread cuts in; here the waiter sleeps to the next event.
+hle_k64_audio_busy 80020eb4
+hle_k64_song_busy 80020bb8
+# overlay 19: unscrambles and runs a cartridge check (hh_k64.c)
+hle_k64_boot_check 80300000

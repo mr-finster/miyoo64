@@ -4,14 +4,16 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), with a so
 save states and a first-start data builder. **There is no game data in it.** It builds everything
 from your own USA 1.0 ROM the first time you run it.
 
-**Status:** version 1.1.14. It plays on a Mini Plus with Onion from Apps at the game's own 20 fps, with both cores drawing
-(2026-10-10). This build adds the CPU clock (1800 MHz on the Mini Plus, `cpuclock=` below), not yet
-run on a device. Onion's Ports list, MinUI, Allium and spruce still need a first run.
+**Status:** version 1.1.15. It plays on a Mini and a Mini Plus with Onion, with both cores drawing,
+at 30 frames a second by default (the game itself updates 20 times a second, as on the N64); what
+changed in each version is in the [changelog](../CHANGELOG.md). Please report anything odd on MinUI,
+Allium or spruce.
 
 ## How it works on the Mini
 
-- **Screen:** the game draws at 320x240, the N64's own size, and each frame is doubled to fill
-  the 640x480 panel, turned 180 degrees as the panel is mounted.
+- **Screen:** the game draws at 320x240, the N64's own size, and each frame is doubled to fill the
+  640x480 panel, turned 180 degrees as the panel is mounted. On a Mini v4 or Mini Flip (752x560) it
+  fills that panel too (`OOT_FLIPFILL=0` for the 640x480 picture with a border).
 - **Power:** when the OS shuts the game down (the power button, or any
   SIGTERM), the game saves the auto save and quits, and the next start asks RESUME GAME or NEW
   GAME, the same as EXIT GAME in the menu. (At that question itself, a shutdown just quits and
@@ -19,23 +21,24 @@ run on a device. Onion's Ports list, MinUI, Allium and spruce still need a first
 - **Sleep:** a POWER press to sleep, or 50 s with no button, writes the auto save first, so RESUME
   GAME brings you back even if the Mini then powers itself off while asleep (`OOT_SLEEPSAVE=0` in
   launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)).
-- **Menu:** the same menu as the other Miyoo ports (GoldenEye's `miyoo_menu.c`): RESUME, SAVE
-  STATE, LOAD STATE, EXIT GAME, in a built-in 8x8 font. Volume and brightness are left to the OS.
-  Notices like SAVED SLOT 1 show in the top-left corner for two seconds.
+- **Menu:** the same menu as the other Miyoo ports (GoldenEye's `miyoo_menu.c`): RESUME, SAVE STATE,
+  LOAD STATE, CONTROLS, OPTIONS, EXIT GAME, in a built-in 8x8 font. Volume and brightness are left
+  to the OS. Notices like SAVED SLOT 1 show in the top-left corner for two seconds.
 - **First start:** screens while it looks for the ROM and builds the data, in the menu's font; full screen on
   a Mini v4 or Mini Flip too.
-- **Both cores:** the Mini has two CPU cores. The big 3D triangles are drawn
-  half by each core, with the picture the same pixel for pixel. `threads=1` in `debug.cfg` (below)
-  draws on one core, for comparing.
+- **Both cores:** the Mini has two CPU cores. The two cores share the rows of every 3D triangle,
+  with the picture the same pixel for pixel. `threads=1` in `debug.cfg` (below) draws on one core,
+  for comparing.
 
 ## Install
 
 1. Unzip `OcarinaOfTime-miyoo.zip` onto the SD card's root (let it merge with the folders there).
-2. Put your ROM in `Roms/N64/`. It must be **The Legend of Zelda: Ocarina of Time (USA 1.0)**,
-   SHA-1 `ad69c91157f6705e8ab06c79fe08aad47bb57ba7` (the .z64 byte order), as `.z64`, `.v64`,
-   `.n64`, `.u64`, `.rom` or `.bin`, with any file name. The game also takes
-   `App/OcarinaOfTime/rom.z64`, and looks anywhere on the card down to two folders deep. Other
-   versions (USA 1.1 / 1.2, European, Japanese) are refused with a message saying which one it is.
+2. Put your ROM in `Roms/N64/`. It must be **The Legend of Zelda: Ocarina of Time (USA 1.0)**, SHA-1
+   `ad69c91157f6705e8ab06c79fe08aad47bb57ba7` (the .z64 byte order), as `.z64`, `.v64`, `.n64`,
+   `.u64`, `.rom` or `.bin`, with any file name. The game also takes `App/OcarinaOfTime/rom.z64`,
+   and looks anywhere on the card down to two folders deep. Other versions (USA 1.1 / 1.2, European,
+   Japanese) are refused with a message saying which one it is; the European 1.0 ROM has its own
+   download, `OcarinaOfTimePAL-miyoo.zip`.
 3. Start **Ocarina of Time**. The first start checks the ROM and builds the game data into
    `App/OcarinaOfTime/data/` (about 52 MB), once. After that the ROM is no longer needed (keep it
    on the card anyway: an update may need to rebuild).
@@ -98,7 +101,7 @@ While you play the ocarina, the d-pad is the four C notes and A is A; B puts the
 boomerang), the d-pad starts as a small push of the stick, 20% of full tilt, for the first quarter second,
 then eases up to full tilt at one second (until 1.1.6: a third, full tilt at 0.4 s). A tap nudges the aim by
 about 0.4 degrees (7.9 at full tilt); holding turns as fast as before. Walking, menus and every other view are
-unchanged (full tilt). The port has no walk or half-stick button. `fineaim=0` in `debug.cfg` turns it off;
+unchanged (full tilt). The port has no walk or half-stick button. For the same reason the ocarina has no pitch bend (no song needs it). `fineaim=0` in `debug.cfg` turns it off;
 `fineaimpct=` (default 20) and `fineaimms=` (default 1000) tune it (SETTINGS.md).
 
 MENU > OPTIONS > CONTROLS > STYLE (`controls=` in `debug.cfg`, ORIGINAL by default): MODERN gives Link a jump on

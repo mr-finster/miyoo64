@@ -318,6 +318,13 @@ static void prof_iteration_end(u32 iter_us, int rendered) {
                         (float)(gfx_soft_split_px - sSpP) / (1000.0f * nr), jobs, sleeps, miyoo_clock_mhz());
         sSpT = gfx_soft_split_tris; sSpP = gfx_soft_split_px;
     }
+    { /* for how many refreshes of the panel the pictures stayed up (hh_lead.h) */
+        extern unsigned hh_shown[4];
+        static unsigned sSh[4] SAVESTATE_EXCLUDE;
+        port_log_always("SHOWN refreshes 1: %u, 2: %u, 3: %u, more: %u\n", hh_shown[0] - sSh[0], hh_shown[1] - sSh[1],
+                        hh_shown[2] - sSh[2], hh_shown[3] - sSh[3]);
+        memcpy(sSh, hh_shown, sizeof(sSh));
+    }
 #endif
     /* Raster shape (device round 10: compute vs memory bound). The span-pixel
      * count needs no PMU and already separates the two cases: a big overdraw

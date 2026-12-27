@@ -96,9 +96,9 @@ const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_START, MB_START, 0, 0, "PAUSE (ON RELEASE)" },
     { MR_CUP, MB_Y, 0, 0, "LOOK BACK" },
     { MR_CDOWN, MB_X, 0, 0, "AIR BRAKE" },
-    { MR_CLEFT, MB_L2, 0, 0, NULL },
+    { MR_CLEFT, MB_L2, 0, 0, "NOVICE CUPS (MACHINES)" },
     { MR_CRIGHT, MB_R2, MB_SELECT, 0, "CAMERA" },
-    { MR_L, MB_L1, 0, MB_START, NULL },
+    { MR_L, MB_L1, 0, MB_START, "RIVAL TIME GAP" },
     { MR_STICK, MB_DPAD, 0, 0, "STEER" },
     { MR_DPAD, MB_DPAD, 0, 0, "MENUS" },
 };
@@ -228,7 +228,7 @@ void port_input_read(OSContPad* pad) {
         if (sKeys[K_DOWN]) { b |= D_CBUTTONS; sStartChord = true; }
         if (sKeys[K_LEFT]) { b |= L_CBUTTONS; sStartChord = true; }
         if (sKeys[K_RIGHT]) { b |= R_CBUTTONS; sStartChord = true; }
-        if (sKeys[K_L]) { b |= L_TRIG; sStartChord = true; }
+        if (sKeys[K_L]) { b |= L_TRIG; if (sKeys[K_R]) b |= R_TRIG; sStartChord = true; } /* L and R together: the mini cars' code */
     } else {
         if (sKeys[K_UP]) { y += STICK_MAX; b |= U_JPAD; }
         if (sKeys[K_DOWN]) { y -= STICK_MAX; b |= D_JPAD; }

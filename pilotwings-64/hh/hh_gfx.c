@@ -382,6 +382,23 @@ static void hh_perf_frame(uint32_t render_us)
                         (unsigned)hh_audio_underruns, (unsigned)hh_audio_overruns, (unsigned)hh_ai_drops,
                         (unsigned)hh_audio_fill_ms(), (unsigned)(hh_rsp_yields - sPerfYields));
 #endif
+#if defined(MIYOO)
+        { /* how many refreshes of the panel the pictures stayed up (gfx/hh_even.h) */
+            extern unsigned hh_shown[4];
+            if (hh_shown[0] + hh_shown[1] + hh_shown[2] + hh_shown[3])
+                port_log_always("SHOWN refreshes 1: %u, 2: %u, 3: %u, more: %u\n", hh_shown[0], hh_shown[1], hh_shown[2], hh_shown[3]);
+            memset(hh_shown, 0, sizeof hh_shown);
+        }
+        { /* the picture queue (gfx_soft.c PW64_PQ), a frame: drawn, batches, the game thread's time after its own rows (with what
+           * it got of the other's), the second core's time without a batch, the times it took more rows, the times one gave the
+           * other rows at the end; the rows left to the game thread */
+            extern unsigned gfx_soft_pq_n, gfx_soft_pq_wait, gfx_soft_pq_starve, gfx_soft_pq_strip, gfx_soft_pq_row, gfx_soft_pq_cmds, gfx_soft_pq_gave;
+            if (gfx_soft_pq_n)
+                port_log_always("QUEUE %.2f batches %.0f wait %.2f ms starve %.2f ms took %.1f gave %.1f rows %u\n", gfx_soft_pq_n / n, gfx_soft_pq_cmds / n,
+                                gfx_soft_pq_wait / n / 1000.0f, gfx_soft_pq_starve / n / 1000.0f, gfx_soft_pq_strip / n, gfx_soft_pq_gave / n, gfx_soft_pq_row / gfx_soft_pq_n);
+            gfx_soft_pq_n = gfx_soft_pq_wait = gfx_soft_pq_starve = gfx_soft_pq_strip = gfx_soft_pq_gave = gfx_soft_pq_row = gfx_soft_pq_cmds = 0;
+        }
+#endif
         sPerfYields = hh_rsp_yields;
 #if defined(MIYOO)
         sPerfSteps = 0;

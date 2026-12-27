@@ -1,0 +1,13 @@
+{
+  "id": "mm64",
+  "title": "Mega Man 64",
+  "folder": "MegaMan64",
+  "exe": "megaman64",
+  "files": ["megaman64"],
+  "icon": "icon.png",
+  "env": "MM64",
+  "data": "data",
+  "rom": {"name": "Mega Man 64 (USA)", "sha1": "f24fe0aff01aec018e2dd558ec4f076cf328129f", "size": 33554432},
+  "system": "MEGAMAN64",
+  "minui_tag": "MM64"
+}

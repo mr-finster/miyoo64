@@ -1624,6 +1624,15 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
         if (fabsf(fabsf(su) - 1.0f) <= 0.02f && fabsf(fabsf(sv) - 1.0f) <= 0.02f && fabsf(cu) < 1.0f / 64 && fabsf(cv) < 1.0f / 64) {
             SoftVtx q[3] = { *v0, *v1, *v2 };
             for (int i = 0; i < 3; i++) { q[i].x = floorf(q[i].x + 0.5f); q[i].y = floorf(q[i].y + 0.5f); }
+            /* The filter's half texel (gfx_pc.c filt) put every pixel's centre exactly between two texels, and the last
+             * bits of the sum picked one: letters lost a row ("good" read "mood"), the window's edge was jagged. At one
+             * texel per pixel the N64 reads the texel itself. HM64_HUDTEXEL=0: as before. */
+            static int texel = -1;
+            if (texel < 0) { const char *e = getenv("HM64_HUDTEXEL"); texel = !(e && e[0] == '0'); }
+            if (texel) for (int i = 0; i < 3; i++) {
+                q[i].u = floorf(q[i].u * (float)tex->w + 1.0f / 64) / (float)tex->w;
+                q[i].v = floorf(q[i].v * (float)tex->h + 1.0f / 64) / (float)tex->h;
+            }
             sHudExactRun = true;
             const int r = raster_tri(&q[0], &q[1], &q[2], use_z);
             sHudExactRun = false;

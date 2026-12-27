@@ -2,6 +2,8 @@
 
 A native port of Star Fox 64, built from the [sonicdcer/sf64](https://github.com/sonicdcer/sf64) decompilation, with a software renderer that draws the 3D on both of the Mini's cores. It fills the screen without the N64's black border. It runs on the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip).
 
+For the European version, Lylat Wars (English, French and German), see [README_PAL.md](README_PAL.md).
+
 **No game data is included**, here or in the zip. You need your own ROM.
 
 Download `StarFox64-miyoo.zip` from https://miyoo-n64.pages.dev, and install it as the [top-level README](../README.md#install) says.
@@ -24,10 +26,10 @@ Download `StarFox64-miyoo.zip` from https://miyoo-n64.pages.dev, and install it 
 | X | Boost |
 | Y | Brake |
 | L2 | Camera |
-| R2 | N64 L (menus) |
+| R2 | N64 L (not used by the game) |
 | SELECT | Answer ROB |
 | START | Pause |
-| MENU | Game menu: save, load, exit |
+| MENU | Game menu: resume, save state, load state, controls, exit |
 
 In the menu, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out; the next start offers RESUME GAME or NEW GAME.
 
@@ -39,7 +41,7 @@ Optional: a text file `App/StarFox64/sf64_display.cfg`, one `key=value` per line
 |---|---|
 | `fill=0` | keep the N64's 8-pixel black border |
 | `threads=1` | draw on one core only (default `2`) |
-| `cpuclock=<MHz>` | the CPU clock while the game runs (default 1500 / 1800; `0` leaves it alone) |
+| `cpuclock=<MHz>` | the CPU clock while the game runs (default 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus; `0` leaves it alone) |
 | `bomb=0` | the N64's full smart-bomb blast (slower) |
 | `reticle=0` | smoothed crosshairs, as on the N64 |
 

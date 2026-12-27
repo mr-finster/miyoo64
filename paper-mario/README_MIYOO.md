@@ -3,40 +3,40 @@
 Paper Mario for the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip): the natively compiled game, a software
 renderer and save states. **There is no game data in it.** The first time you run it, it builds what it needs from your own ROM.
 
-**Status:** version 1.1.10. Built and checked under qemu with the US ROM: first start, play, menu, save states,
-the power-off save and RESUME, the two cores frame for frame. It hasn't run on a Mini yet.
-The European (PAL) ROM in English, German, French and Spanish has its own build and package, an alpha
-(`App/PaperMarioPAL/`, contributed by SunnyBoon in [PR #7](https://github.com/mr-finster/miyoo64/pull/7);
-[PAL_ALPHA.md](PAL_ALPHA.md) says how it is built).
+**Status:** version 1.1.11; what changed in each version is in the [changelog](../CHANGELOG.md). Test builds have been
+played on a Mini, and players use it. The European (PAL) ROM in English, German, French and Spanish has its own
+download, `PaperMarioPAL-miyoo.zip` (Paper Mario PAL 1.0.0, `App/PaperMarioPAL/`, contributed by SunnyBoon in
+[PR #54](https://github.com/mr-finster/miyoo64/pull/54); [PAL_ALPHA.md](PAL_ALPHA.md) says how it is built).
 
 ## How it plays
 
-- **Screen:** the picture fills the 640x480 panel. In the field and in battles the game draws its scene in a
-  296x200 box inside a black frame (the N64's overscan margin, which a TV mostly hid); that box is stretched over the
-  whole panel. Screens without the frame (the logos, the title,
-  the chapter cards) show the whole 320x240 picture doubled. The scaling keeps every pixel sharp: only the one panel
-  pixel where two game pixels meet is blended, so text and the HUD stay crisp. `PM64_STRETCH=0` in `debug.cfg` gives
-  the bordered picture. On a bigger panel (752x560 on the Mini v4) the 640x480 picture sits in the middle with black
-  borders.
-- **Speed:** the game runs at its own 30 fps, as on the N64. A frame is shown as soon as it's drawn: no smoothing and no
-  in-between frames. The renderer splits each big triangle between the Mini's two cores (same pixels either way), and
-  the CPU runs at 1500 MHz on the Mini and 1800 MHz on the Mini Plus while the game is up (the stock clock is 1200).
+- **Screen:** the picture fills the 640x480 panel. In the field and in battles the game draws its scene in a 296x200 box
+  inside a black frame (the N64's overscan margin, which a TV mostly hid); that box is stretched over the whole panel.
+  Screens without the frame (the logos, the title, the chapter cards) show the whole 320x240 picture doubled. The
+  scaling keeps every pixel sharp: only the one panel pixel where two game pixels meet is blended, so text and the HUD
+  stay crisp. `PM64_STRETCH=0` in `debug.cfg` gives the bordered picture. On a Mini v4 or Mini Flip (752x560) it fills
+  that panel too; `PM64_FLIPFILL=0` in `launch.sh` brings back the 640x480 picture with a border.
+- **Speed:** the game runs at its own 30 fps, as on the N64. Each picture that is ready in time stays up for two
+  refreshes of the panel, an even 30 (`PM64_PANEL` below). There are no in-between frames. The renderer splits each big
+  triangle between the Mini's two cores (same pixels either way), and the CPU runs at 1500 MHz on the Mini and the Mini
+  Flip, and 1800 MHz on the Mini Plus, while the game is up (the stock clock is 1200).
 - **Power:** when the OS shuts the game down (the power button, or any kill), the game writes
   the auto save and quits. The next start asks RESUME GAME or NEW GAME, the same as after EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or 50 s with no button, writes the auto save first, so RESUME
   GAME brings you back even if the Mini then powers itself off while asleep (`PM64_SLEEPSAVE=0` in
   launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)).
-- **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE, EXIT GAME, in a built-in font.
-  The OS handles volume and brightness. Notices like SAVED SLOT 1 show in the top-left corner for two seconds.
-- **Buttons:** SELECT or R2 is C-up, and L2 is N64 R (the full table is under Controls).
+- **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE, CONTROLS, EXIT GAME (the European
+  version also has LANGUAGE and RESET GAME), in a built-in font. The OS handles volume and brightness. Notices like
+  SAVED SLOT 1 show in the top-left corner for two seconds.
+- **Buttons:** R2 is C-up, SELECT held is a slow walk, and L2 is N64 R (the full table is under Controls).
 
 ## Install
 
 1. Unzip `PaperMario-miyoo.zip` onto the SD card's root, letting it merge with the folders already there.
-2. Put your ROM in `Roms/N64/`, or anywhere on the card up to two folders deep, under any file name. It must be
-   **Paper Mario (USA)**, SHA-1 `3837f44cda784b466c9a2d99df70d77c322b97a0`, 40 MB, as `.z64`, `.v64` or `.n64`
-   (`.rom`, `.bin`, `.u64` and `.usa` work too). The game checks `App/PaperMario/rom.z64` first. European and Japanese
-   carts are refused, and the screen tells you which one you have.
+2. Put your ROM in `Roms/N64/`, or anywhere on the card up to two folders deep, under any file name. It must be **Paper
+   Mario (USA)**, SHA-1 `3837f44cda784b466c9a2d99df70d77c322b97a0`, 40 MB, as `.z64`, `.v64` or `.n64` (`.rom`, `.bin`
+   and `.u64` work too). The game checks `App/PaperMario/rom.z64` first. European and Japanese carts are refused, and
+   the screen tells you which one you have.
 3. Start **Paper Mario**. The first start builds the game data from the ROM
    (`App/PaperMario/data/assets.bin`, about 11 MB). Later starts skip that step, but the game still reads music, maps
    and sprites from the ROM while it runs, so leave the ROM on the card. To redo the first start, put an empty file
@@ -73,8 +73,8 @@ this zip no longer has it (the game is in Apps and Ports), so delete those two f
 update, or the game is listed twice.
 The first Ports entry (also 2026-10-12) sat in `Roms/PORTS/Shortcuts/_N64/`: delete that folder too.
 
-**Updating:** unzip the new zip over the old one. In-game saves carry over. Save states only load in the build that
-made them, so an old auto save is removed when the game starts and old slots are refused.
+**Updating:** unzip the new zip over the old one. In-game saves carry over. Save states only load in the build that made
+them, so an old auto save is kept aside as `state_quick.sav.rejected`, not loaded, and old slots are refused.
 
 `tools/port/miyoo.sh` builds the zip, using the packer shared by all the ports (`miyoo/tools/miyoo_pack.py`, from
 the shared Miyoo kit) and this port's `miyoo/game.json`. With `PERSONAL=1` it puts your ROM in as
@@ -91,10 +91,11 @@ the shared Miyoo kit) and this port's `miyoo/game.json`. With `PERSONAL=1` it pu
 | Y | spin dash (Z) |
 | L1 | items (C-left) |
 | R1 | partners (C-right) |
-| SELECT or R2 | show or hide the status bar (C-up) |
+| R2 | show or hide the status bar (C-up) |
+| SELECT (held) | walk instead of run (part of the stick's tilt) |
 | L2 | N64 R: pages lists down, moves to the pause menu's next tab |
 | START | pause |
-| MENU | the game menu (resume, save or load a state, exit) |
+| MENU | the game menu (resume, save or load a state, controls, exit) |
 
 In the menu, up and down pick an entry, and left and right change the slot. LOAD also offers the auto save, one step
 left of slot 1. A or START selects. B backs out of a confirmation or closes the menu, and so does MENU.
@@ -110,6 +111,9 @@ the Mini:
 | `PM64_CPUCLOCK` | (the model's) | the CPU clock in MHz: 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus. `0` leaves it as the OS set it. The old clock comes back when the game quits |
 | `PM64_ROTATE` | 1 | `0` draws the picture unturned, for an SDL that turns the panel itself (MinUI's launcher sets this) |
 | `PM64_STRETCH` | 1 | `0` keeps the N64's black frame around the field and battle scenes (the bordered picture of the first Miyoo build) |
+| `PM64_FLIPFILL` | 1 | `0`: on a Mini v4 or Mini Flip, the 640x480 picture with a border |
+| `PM64_FIRECHEAP` | 1 | `0`: Bowser's fire breath with all its flames, as on the N64 (slower) |
+| `PM64_PANEL` | 1 | `0`: the game goes by the CPU's clock and a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for two (an even 30) |
 | `PM64_LOADPIC` | 1 | `0` shows the game's boot frames before a resumed auto save loads, as before |
 | `PM64_SPLIT` | 64 | the smallest triangle (in pixels) that both cores share |
 | `PM64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's 32 kHz is resampled once, in the game; `32000`: as before 1.1.7 |

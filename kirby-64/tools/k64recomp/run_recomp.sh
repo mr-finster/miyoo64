@@ -1,0 +1,24 @@
+#!/bin/bash
+# run_recomp.sh <rom> <gen dir> <hle list> [N64Recomp]: symbols from our analysis, then N64Recomp; a function N64Recomp
+# cannot translate becomes stub_<name> (the runtime's stub logs and stops if the game ever calls it) and the run is
+# repeated. Writes <gen>/stubs.txt.
+set -e
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROM=$1; G=$2; HLE=$3; R=${4:?N64Recomp binary}
+mkdir -p "$G"; [ "$(readlink -f "$ROM")" = "$(readlink -f "$G/rom.z64")" ] || cp "$ROM" "$G/rom.z64"; cp "$HERE/known_stubs.txt" "$G/stubs.txt" # what N64Recomp could not translate last time (libultra exception, TLB and COP0 code)
+for n in $(seq 1 200); do
+  python3 "$HERE/gen_syms.py" "$G/rom.z64" "$G" "$HLE" "$G/stubs.txt" > "$G/gen_syms.log"
+  rm -rf "$G/funcs"; mkdir -p "$G/funcs"
+  out=$(cd "$G" && "$R" k64.recomp.toml 2>&1 || true)
+  bad=$(echo "$out" | sed -n 's/^Error recompiling \([A-Za-z0-9_]*\).*/\1/p' | head -1)
+  if [ -z "$bad" ]; then
+    echo "$out" | grep -v '^\[Info\]\|^Tail call\|^Function .* is being' | tail -3; cat "$G/gen_syms.log"; echo "stubs: $(wc -l < "$G/stubs.txt")"
+    [ -s "$G/funcs/funcs.h" ] || { echo "N64Recomp wrote no funcs.h"; exit 1; }
+    sed -i 's/^\( *\)0 = \(MEM_[A-Z]*(\)/\1(void) \2/' "$G"/funcs/*.c # lw $zero (0x80033270): a read for nothing
+    python3 "$HERE/spcheck.py" "$G" || { echo "functions cut at a wrong place (above)"; exit 1; }
+    exit 0
+  fi
+  echo "$out" | grep -B2 "Error recompiling $bad" | head -2 | sed 's/^/  /'
+  echo "$bad" >> "$G/stubs.txt"
+done
+echo "too many stubs"; exit 1

@@ -82,11 +82,11 @@ void controller_handheld_key(int sym, int down)
 /* MENU > CONTROLS: the layout above. */
 const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_A, MB_A, 0, 0, "THRUST, OK" },
-    { MR_B, MB_B, 0, 0, "BRAKE, BACK" },
-    { MR_Z, MB_L1, 0, 0, "PHOTO, FIRE" },
-    { MR_R, MB_R1, 0, 0, "R BUTTON" },
-    { MR_CUP, MB_X, 0, 0, "CAMERA VIEW" },
-    { MR_CDOWN, MB_Y, 0, 0, "CAMERA VIEW" },
+    { MR_B, MB_B, 0, 0, "LESS THRUST, BACK" },
+    { MR_Z, MB_L1, 0, 0, "PHOTO, FIRE, AIR BRAKE" },
+    { MR_R, MB_R1, 0, 0, "CHANGE VIEW" },
+    { MR_CUP, MB_X, 0, 0, "LOOK DOWN" },
+    { MR_CDOWN, MB_Y, 0, 0, "LOOK UP" },
     { MR_CLEFT, MB_L2, 0, 0, "CAMERA LEFT" },
     { MR_CRIGHT, MB_R2, 0, 0, "CAMERA RIGHT" },
     { MR_START, MB_START, 0, 0, "PAUSE" },

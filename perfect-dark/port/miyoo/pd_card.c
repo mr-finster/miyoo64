@@ -706,7 +706,7 @@ static void card_work(void)
         if (sLocalReject != NULL)
             card_fail(sLocalName, "This ROM can't be used.", sLocalReject, "Use the matching ROM as rom.z64.");
         card_fail(NULL, "No Perfect Dark PAL ROM found.",
-                  "Put your PAL z64 ROM at", "Roms/N64/PerfectDarkPAL.z64");
+                  "Put your PAL ROM (.z64/.v64/.n64)", "anywhere on the SD card.");
 #else
         printf("FATAL: no Perfect Dark (USA) (Rev 1) ROM found. Copy your dump (.z64, .n64 or .v64) anywhere on the\n"
                "card (App/PerfectDark/, Roms/ and its folders, or up to two folders deep), and start again.\n");

@@ -42,6 +42,16 @@ extern int sched_yield(void); /* not <sched.h>: the game has a sched.h of its ow
 #endif
 extern u32 port_time_us(void);
 
+#if defined(MIYOO)
+#include "hh_game.h"
+unsigned long long hh_host_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec;
+}
+#include "hh_lead.h" /* SM64_PANEL: each picture at its own refresh of the panel */
+#endif
+
 /* Mirror of gfx_pc.h's GfxDimensions (that header drags in Gfx/ultra types).
  * gfx_pc reads it only at init; the res ladder pokes it directly. */
 struct GfxDimensions { uint32_t width, height; float aspect_ratio; };
@@ -125,6 +135,7 @@ static volatile int sPresentPending SAVESTATE_EXCLUDE, sPresentBusy SAVESTATE_EX
  * F-Zero X's device bench, 2.0 -> 1.5 ms with the prefetch), 0 = staging; SM64_PRES=0|1, and the
  * bench (SM64_BENCH / sm64_bench.cfg, hh_main.c) switches it per PERF window. */
 int gfx_sdl12_pres_direct SAVESTATE_EXCLUDE = -1;
+static uint64_t sPresJobT SAVESTATE_EXCLUDE;          /* when that job was handed over */
 static volatile int sPresentDirect SAVESTATE_EXCLUDE; /* the pending picture is already in the surface */
 
 static bool sDoRender SAVESTATE_EXCLUDE = true;
@@ -315,6 +326,7 @@ static void gfx_sdl12_handle_events(void) {
         switch (event.type) {
             case SDL_KEYDOWN:
                 if (event.key.keysym.sym == MIYOO_KEY_MENU) { /* MENU button (Escape) */
+                    if (savestate_boot_load_pending()) break; /* nor as the menu's backdrop: the resume is a few frames away */
                     { const u32 t0 = port_time_us();
                       present_acquire();
                       handheld_menu_run(sScreen);
@@ -486,6 +498,40 @@ static bool gfx_sdl12_start_frame(void) {
         if (sNoPace < 0) { const char *e = getenv("SM64_NOPACE"); sNoPace = e && e[0] == '1'; }
         if (sNoPace) { sDoRender = true; sSkipsInARow = 0; return true; }
     }
+#if defined(MIYOO)
+    { /* SM64_PANEL (hh_lead.h): the frame's time on the panel's clock */
+        const int64_t late = lead_late();
+        if (late != LEAD_OLD) {
+            extern volatile u32 gPortResetDebtUs;
+            static int sPaid SAVESTATE_EXCLUDE;
+#if FRAMERATE == 25 /* two and three refreshes by turns */
+            static double sPart SAVESTATE_EXCLUDE;
+            if (sLeadP > 0) sPart += 1e9 / FRAMERATE / sLeadP;
+            int vis = sPart >= 3 ? 3 : 2;
+            sPart = sPart > vis && sPart < vis + 1 ? sPart - vis : 0;
+#else
+            int vis = 2;
+#endif
+            if (late < 0) { const uint32_t t = port_time_us(); lead_wait(); PORT_PROF_ADD(PROF_SLEEP, port_time_us() - t); }
+            if (late < LATE_SLOWDOWN_MS * 1000000) sLateRun = 0;
+            else if (sDoRender) sLateRun++;
+            sDoRender = sLateRun < LATE_RUN; /* the pacer's rule below: then one iteration of logic only */
+            if (!sDoRender) sLateRun = 0;
+            /* an audio reset's debt (below): a refresh more on every fourth frame, or a frame that is late by one */
+            sPaid++;
+            if (gPortResetDebtUs) {
+                if (late > 16000000) gPortResetDebtUs = (u32)(late / 1000) >= gPortResetDebtUs ? 0 : gPortResetDebtUs - (u32)(late / 1000);
+                else if (gPortResetDebtUs < 8000u) gPortResetDebtUs = 0;
+                else if (sPaid >= 4 && sDoRender) { sPaid = 0; vis++; gPortResetDebtUs = gPortResetDebtUs < 16700u ? 0 : gPortResetDebtUs - 16700u; }
+            }
+            lead_begin(sDoRender ? vis : 0);
+            sSkipsInARow = 0; sDeadlineMs = 0;
+            sLastFrameMs = SDL_GetTicks();
+            gfx_sdl12_handle_events(); /* the buttons as they are now, not before the wait */
+            return sDoRender;
+        }
+    }
+#endif
     const uint32_t now = SDL_GetTicks();
     if (sDeadlineMs == 0) sDeadlineMs = now;
     const int late = (int)(now - sDeadlineMs); /* < 0: early */
@@ -590,10 +636,20 @@ static int present_thread(void *arg) {
         if (sPinPresent) { sPinPresent = 0; miyoo_worker_pin_self(1); } /* core 1, beside the worker: core 0 is the game's */
         (void) blit_stage_to_screen; /* (the handheld's 16 bpp stage) */
         if (!sPresentDirect) miyoo_panel_present32(sStage32, sStage32W, sStage32H); /* doubled, turned, the notice drawn in */
+#if defined(MIYOO)
+        lead_take();
+        if (sPresentDirect) sUpTaken = sPresJobT; /* (the worker's copy and doubling count too) */
+#endif
         sPresentDirect = 0; /* (SM64_PRESJOB: the worker drew it already) */
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
+#if defined(MIYOO)
+        lead_hold();                       /* until the picture's refresh is the next */
+#endif
         const uint32_t t0 = port_time_us();
         miyoo_panel_flip();
+#if defined(MIYOO)
+        lead_up();
+#endif
         gPortProfFlipUs += port_time_us() - t0;
         SDL_mutexP(sPresentLock);
         sPresentBusy = 0;
@@ -644,6 +700,14 @@ void gfx_miyoo_present_fence(void) {
  * convert this one. Present is one frame behind the render at most. */
 static void present(void) {
     int rw = 0, rh = 0;
+    {   /* SM64_LOADPIC (as Diddy Kong Racing's, Perfect Dark's ...): RESUME GAME starts the game afresh and loads the state a
+         * few frames in (savestate.c HH_BOOT_LOAD_FRAME). None of those frames reaches the panel, which stays black: they
+         * showed as a flash of the opening. SM64_LOADPIC=0: as before. */
+        static int sOn SAVESTATE_EXCLUDE = -1, sHidden SAVESTATE_EXCLUDE;
+        if (sOn < 0) { const char *e = getenv("SM64_LOADPIC"); sOn = !(e && e[0] == '0'); }
+        if (sOn && savestate_boot_load_pending()) { sHidden++; return; }
+        if (sHidden > 0) { fprintf(stderr, "loadpic: %d frames before the resume not shown\n", sHidden); sHidden = -1; }
+    }
     uint32_t *fb = gfx_soft_get_framebuffer(&rw, &rh);
     if (!fb || rw <= 0 || rh <= 0) return;
 
@@ -659,9 +723,11 @@ static void present(void) {
         if (gMiyooPresJob < 0) { const char *e = getenv("SM64_PRESJOB"); gMiyooPresJob = !(e && e[0] == '0'); }
         if (gMiyooPresJob > 0 && gMiyooMt && miyoo_worker_ready()) { /* SM64_PRESJOB: copy and doubling on the second core */
             gfx_miyoo_present_fence(); /* (normally done already, at this frame's start) */
+            lead_ready();
             SDL_mutexP(sPresentLock);
             while (sPresentPending || sPresentBusy) SDL_CondWait(sPresentCond, sPresentLock); /* the last flip is done: the panel is free */
             SDL_mutexV(sPresentLock);
+            lead_taken(); lead_due(); sPresJobT = hh_host_ns(); /* (the present thread reads it once the job has told it to flip) */
             sPresJobFb = fb; sPresJobRw = rw; sPresJobX0 = x0; sPresJobW = w; sPresJobH = h;
             gfx_miyoo_job_fence(); /* (the worker takes one job at a time) */
             sPresJobOut = 1; gMiyooJobOut = 1; gMiyooJobBusy = 1;
@@ -669,10 +735,13 @@ static void present(void) {
             PORT_PROF_ADD(PROF_PRES, port_time_us() - t0);
             return;
         }
+        lead_ready();
         SDL_mutexP(sPresentLock);
         while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock); /* staging still unread */
+        lead_taken();
         for (int y = 0; y < h; y++) memcpy(&sStage32[y * w], fb + y * rw + x0, (size_t)w * 4);
         sStage32W = w; sStage32H = h;
+        lead_due();
         sPresentPending = 1;
         SDL_CondBroadcast(sPresentCond);
         SDL_mutexV(sPresentLock);

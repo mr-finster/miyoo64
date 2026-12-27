@@ -42,14 +42,14 @@ void controller_sdl_key(int scancode, bool down) {
 const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_A, MB_A, 0, 0, "ACCELERATE" },
     { MR_B, MB_B, 0, 0, "BRAKE" },
-    { MR_Z, MB_L1, MB_Y, 0, "FIRE ITEM" },
+    { MR_Z, MB_L1, MB_Y, 0, "FIRE ITEM, HORN" },
     { MR_R, MB_R1, MB_X, 0, "HOP, POWERSLIDE" },
     { MR_START, MB_START, 0, 0, "PAUSE" },
-    { MR_L, MB_L2, 0, 0, NULL },
-    { MR_CUP, MB_R2, MB_SELECT, 0, "CAMERA" },
-    { MR_CDOWN, MB_NONE, 0, 0, NULL },
+    { MR_L, MB_NONE, 0, 0, NULL },
+    { MR_CUP, MB_R2, 0, 0, "CAMERA" },
+    { MR_CDOWN, MB_L2, 0, 0, "COURSE ARROWS" },
     { MR_CLEFT, MB_NONE, 0, 0, NULL },
-    { MR_CRIGHT, MB_NONE, 0, 0, NULL },
+    { MR_CRIGHT, MB_SELECT, 0, 0, "MAP, SPEEDOMETER" },
     { MR_STICK, MB_DPAD, 0, 0, "STEER" },
     { MR_DPAD, MB_NONE, 0, 0, NULL },
 };
@@ -80,16 +80,17 @@ void port_input_read(OSContPad *pad) {
 #if defined(MIYOO)
     /* Miyoo Mini (the device's SDL keysyms, see miyoo_video.h): the handheld layout, with the
      * Miyoo's extra buttons. A accelerate, B brake, R1 or X hop / powerslide / plane tricks
-     * (N64 R), L1 or Y fire item (N64 Z), START pause, L2 = N64 L, R2 or SELECT = C-up (the
-     * camera). MENU
+     * (N64 R), L1 or Y fire item (N64 Z), START pause, L2 = C-down (the course arrows), R2 = C-up
+     * (the camera), SELECT = C-right (the map or the speedometer). MENU
      * (ESCAPE) opens the menu in gfx_sdl12.c and never reaches here. */
     if (sKeys[SDLK_SPACE])  b |= CONT_A;
     if (sKeys[SDLK_LCTRL])  b |= CONT_B;
     if (sKeys[SDLK_RETURN]) b |= CONT_START;
     if (sKeys[SDLK_t] || sKeys[SDLK_LSHIFT]) b |= CONT_R;
     if (sKeys[SDLK_e] || sKeys[SDLK_LALT])   b |= CONT_G;
-    if (sKeys[SDLK_TAB]) b |= CONT_L;
-    if (sKeys[SDLK_BACKSPACE] || sKeys[SDLK_RCTRL]) b |= CONT_E;
+    if (sKeys[SDLK_TAB]) b |= CONT_D;       /* L2: the course arrows (the game has no use for N64 L) */
+    if (sKeys[SDLK_BACKSPACE]) b |= CONT_E; /* R2: the camera */
+    if (sKeys[SDLK_RCTRL]) b |= CONT_F;     /* SELECT: the map or the speedometer */
     du = sKeys[SDLK_UP]; dd = sKeys[SDLK_DOWN]; dl = sKeys[SDLK_LEFT]; dr = sKeys[SDLK_RIGHT];
 #elif defined(TARGET_PC)
     if (sKeys[SDL_SCANCODE_X] || sKeys[SDL_SCANCODE_SPACE]) b |= CONT_A;

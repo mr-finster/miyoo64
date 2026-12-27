@@ -1,0 +1,56 @@
+# Quest 64 (USA): the libultra OS/device functions the runtime replaces, found by our own analysis of the ROM (the call
+# graph from the game code to every function that touches an RCP register or COP0, cut at the library's entry points;
+# each entry point told apart by its arguments, the registers and structures it touches, and by comparing its shape
+# with IDO libultra builds of the same era). name  vram
+hle_osInitialize 80033850
+hle_osCreateThread 80033ae0
+hle_osStartThread 80033c30
+hle_osCreatePiManager 80033d80
+hle_osCreateMesgQueue 80033f10
+hle_osViSetEvent 80033f40
+hle_osSetEventMesg 80033fb0
+hle_osRecvMesg 80034020
+hle_osSetIntMask 80034160
+hle_osSendMesg 80034200
+hle_osWritebackDCacheAll 80034350
+hle_osSpTaskYield 80034380
+hle_osSpTaskYielded 800343a0
+hle_osSpTaskLoad 8003452c
+hle_osSpTaskStartGo 80034694
+hle_osViBlack 800346e0
+hle_osViSwapBuffer 80034750
+hle_osViGetCurrentFramebuffer 800347a0
+hle_osCreateViManager 80034840
+hle_osViSetMode 80034ba0
+hle_osViSetSpecialFeatures 80034c10
+hle_osVirtualToPhysical 80034dd0
+hle_osWritebackDCache 80034e50
+hle_osGetTime 80034ed0
+hle_osInvalICache 800363e0
+hle_osInvalDCache 80036460
+hle_osPiStartDma 80036510
+hle_osAiSetFrequency 800366c0
+hle_osAiGetLength 80037000
+hle_osAiSetNextBuffer 80037010
+hle_osContInit 8003a7e0
+hle_osContStartReadData 8003ac10
+hle_osContGetReadData 8003ac9c
+hle_osContSetCh 8003aba0
+hle_osContStartQuery 8003c8e0
+hle___osDisableInt 8003d4d0
+hle___osRestoreInt 8003d4f0
+hle_osCartRomInit 8003d550
+hle_osGetThreadPri 8003d810
+hle_osSetThreadPri 8003d830
+hle_osGetCount 8003ed90
+hle_osJamMesg 8003fbc0
+hle___osSiCreateAccessQueue 800447f0
+hle___osSiGetAccess 80044840
+hle___osSiRelAccess 80044884
+hle___osPfsGetStatus 800448b0
+hle___osContRamRead 80045850
+hle___osContRamWrite 80046b80
+hle_osSetTimer 80046ee0
+hle_osYieldThread 80047c80
+# not replaced: the game's DMA routine dma(rom, vram, size); its calls give the code overlays (overlays.py)
+q64_dma 80024260

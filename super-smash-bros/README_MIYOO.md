@@ -6,30 +6,33 @@ needs from your own US ROM the first time you run it.
 
 No multiplayer: VS Mode is one player against CPUs.
 
-**Status (2026-10-11):** built and checked under qemu with a real ROM (first start, frames identical on one and two
-cores, save states, the OS's power-off, the menu); not yet run on a device.
+**Status:** version 1.1.11; what changed in each version is in the [changelog](../CHANGELOG.md).
+Players run it on their Minis; each build is also checked in an emulator (first start, frames
+identical on one and two cores, save states, the OS's power-off, the menu).
 
 ## How it plays
 
 - **Screen:** the game draws the N64's own 320x240 picture, and each frame is doubled to fill the
-  640x480 panel (on the 752x560 Mini v4 panel, the 640x480 picture sits in the middle). The picture is
-  4:3, as on the N64. The N64 draws its picture inside a thin black border (a TV's edge hid it); that
-  frame is stretched over the whole screen as it goes out (sharp: one column in 15 and one row in 11 shown twice). `SSB64_FILLBORDER=0`
-  below brings the border back.
+  640x480 panel (on a Mini v4 or Mini Flip, 752x560, it fills the whole panel; `SSB64_FLIPFILL=0` brings
+  back the 640x480 picture with a border). The picture is 4:3, as on the N64. The N64 draws its picture
+  inside a thin black border (a TV's edge hid it); that frame is stretched over the whole screen as it
+  goes out (sharp: one column in 15 and one row in 11 shown twice). `SSB64_FILLBORDER=0` below brings
+  the border back.
 - **Speed:** the game runs at its own 60 frames a second wherever the Mini can draw that fast. A picture
   is shown as soon as it is ready; when one comes late, that one picture is skipped and the game keeps
-  its speed. There is no frame blending or interpolation. The Mini has two cores: the second draws half of every big 3D triangle (its odd rows) while the first draws
-  the other half, and the picture is the same pixel for pixel either way. The game raises the CPU clock
-  while it runs (1500 MHz on the Mini, 1800 MHz on the Mini Plus, from the OS's 1200; below what Onion
-  itself asks for its heaviest games) and puts it back when it quits.
+  its speed. There is no frame blending or interpolation. The Mini has two cores: the second draws half
+  of every big 3D triangle (its odd rows) while the first draws the other half, and the picture is the
+  same pixel for pixel either way. The game raises the CPU clock while it runs (1500 MHz on the Mini and
+  the Mini Flip, 1800 MHz on the Mini Plus, from the OS's 1200; below what Onion itself asks for its
+  heaviest games) and puts it back when it quits.
 - **Power:** when the OS shuts the game down (the power button, or any kill),
   the game saves the auto save and quits, and the next start asks RESUME GAME or NEW GAME, the same as
   EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or 50 s with no button, writes the auto save first, so RESUME
   GAME brings you back even if the Mini then powers itself off while asleep (`SSB64_SLEEPSAVE=0` in
   launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)).
-- **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE, EXIT GAME, in a
-  built-in font. Volume and brightness are left to the OS. Notices like SAVED SLOT 1 show in the
+- **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE, CONTROLS, EXIT GAME,
+  in a built-in font. Volume and brightness are left to the OS. Notices like SAVED SLOT 1 show in the
   top-left corner for two seconds.
 
 ## Install
@@ -108,7 +111,7 @@ Control scheme 1, plus the Mini's extra shoulder buttons:
 | L2 / R2 | C-left / C-right (the character select's fighter colours; in a fight a jump, as every C button) |
 | (none) | C-down: no button by default; MENU > CONTROLS can put it on any button, which then gives C-down in place of its own input |
 | START | START |
-| MENU | the game menu (resume, save/load state, exit) |
+| MENU | the game menu (resume, save/load state, controls, exit) |
 
 In the menu: up and down pick an entry, left and right change the slot, A or START selects, and B backs
 out of a confirmation or closes the menu (so does MENU).
@@ -126,6 +129,7 @@ line (every switch is in [SETTINGS.md](SETTINGS.md)). The same as an environment
 | `cpuclock=` / `SSB64_CPUCLOCK` | the model's | the CPU clock in MHz while the game runs: 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus; `0` leaves it as the OS set it. It goes back when the game quits. |
 | `SSB64_FILLBORDER=0` | `4` | the N64's black border around the picture (`1`: the stretch smoothed) |
 | `SSB64_ROTATE=0` | turned | draw the picture unturned, for an SDL that turns the panel itself (the MinUI launcher sets it) |
+| `SSB64_PANEL=1` | off | time the game by the panel's refreshes instead of the CPU's clock: no picture waits in a queue, so a button shows about 20 ms sooner (measured on a simulated panel), and the sound may skip once or twice while the game starts. The pictures are no more even with it. The PERF block's `SHOWN refreshes` line counts for how many refreshes they stayed up |
 | `SSB64_LOADPIC=0` | on | show the boot's first pictures before RESUME GAME's load |
 | `SSB64_OUTFREQ=<Hz>` | `48000` | the sound's output rate: the OS mixer's own, so the game's 32 kHz is resampled once, in the game; `32000`: as before 1.1.9 |
 

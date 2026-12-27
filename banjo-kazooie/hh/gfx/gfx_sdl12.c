@@ -307,6 +307,7 @@ static void gfx_sdl12_handle_events(void) {
         switch (event.type) {
             case SDL_KEYDOWN:
                 if (event.key.keysym.sym == SDLK_ESCAPE) { /* MENU button */
+                    if (savestate_boot_load_pending()) break; /* nor as the menu's backdrop: the resume is a few frames away */
                     { const u32 t0 = port_time_us();
                       present_acquire();
                       handheld_menu_run(sScreen);
@@ -436,6 +437,7 @@ static uint32_t sDeadlineMs SAVESTATE_EXCLUDE;
  * skips here. (MK64's deadline pacer above stays for reference; unused.) */
 static bool gfx_sdl12_start_frame(void) {
     (void)sDeadlineMs;
+    { extern void hh_even_begin(void); hh_even_begin(); } /* hh_even.h: the retrace this picture is begun at */
     sDoRender = true;
     sSkipsInARow = 0;
     sLastFrameMs = SDL_GetTicks();
@@ -724,6 +726,10 @@ void gfx_miyoo_present_now(void) {
     present_release();
 }
 
+#define HH_ENV(name) "BK_" name
+#define HH_EVEN 1
+#include "hh_even.h"
+
 static int present_thread(void *arg) {
     (void)arg;
     SDL_mutexP(sPresentLock);
@@ -733,10 +739,13 @@ static int present_thread(void *arg) {
         sPresentBusy = 1;
         if (!sPresentDirect) blit_stage_to_screen();
         sPresentDirect = 0;
+        const uint64_t slot = sPresSlot;
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
+        even_wait(slot);                   /* ready early, it goes up at its own refresh (hh_even.h) */
         const uint32_t t0 = port_time_us();
         SDL_Flip(sScreen);
         gPortProfFlipUs += port_time_us() - t0;
+        even_up();
         SDL_mutexP(sPresentLock);
         sPresentBusy = 0;
         SDL_CondBroadcast(sPresentCond);
@@ -748,6 +757,14 @@ static int present_thread(void *arg) {
  * convert this one. Present is one frame behind the render at most. */
 static void present(void) {
     int rw = 0, rh = 0;
+    {   /* BK_LOADPIC (as Diddy Kong Racing's, Perfect Dark's ...): RESUME GAME starts the game afresh and loads the state a
+         * few frames in (savestate.c HH_BOOT_LOAD_FRAME). None of those frames reaches the panel, which stays black: they
+         * showed as a flash of the opening. BK_LOADPIC=0: as before. */
+        static int sOn SAVESTATE_EXCLUDE = -1, sHidden SAVESTATE_EXCLUDE;
+        if (sOn < 0) { const char *e = getenv("BK_LOADPIC"); sOn = !(e && e[0] == '0'); }
+        if (sOn && savestate_boot_load_pending()) { sHidden++; return; }
+        if (sHidden > 0) { fprintf(stderr, "loadpic: %d frames before the resume not shown\n", sHidden); sHidden = -1; }
+    }
     uint32_t *fb = gfx_soft_get_framebuffer(&rw, &rh);
     if (!fb || rw <= 0 || rh <= 0) return;
     { /* the game thread only copies the frame out (~0.3 ms); the scale and the flip run on the
@@ -772,6 +789,7 @@ static void present(void) {
         }
         sStageW = rw; sStageH = rh;
         sPresentDirect = 0;
+        even_due();
         sPresentPending = 1;
         SDL_CondBroadcast(sPresentCond);
         SDL_mutexV(sPresentLock);

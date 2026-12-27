@@ -4,7 +4,7 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), made by s
 with [N64Recomp](https://github.com/N64Recomp/N64Recomp). No decompilation is used. It uses a software renderer and
 has save states. **There is no game data in it.** It reads the game's data from your own USA ROM.
 
-**Status:** version 1.0.1, a beta. Known issues: [README.md](README.md#known-issues).
+**Status:** version 1.0.2, a beta. Known issues: [README.md](README.md#known-issues).
 
 ## How it plays
 
@@ -27,8 +27,9 @@ has save states. **There is no game data in it.** It reads the game's data from 
 1. Unzip `DrMario64-miyoo.zip` onto the SD card's root, letting it merge with the folders there.
 2. Put your ROM in `App/DrMario64/` as `rom.z64`, or in `Roms/N64/` under any name. It must be **Dr. Mario 64
    (USA)**, SHA-1 `a130d3622ce40e0158db2da4247101f6e92206fc` (the .z64 byte order), 4 MB. Any byte order works.
-3. Start **Dr. Mario 64**. The first start finds and checks the ROM and keeps a copy in
-   `App/DrMario64/data/drm.z64`, once, with a bar on the screen.
+3. Start **Dr. Mario 64**. The first start finds and checks the ROM, once, with a bar on the screen. A `rom.z64` in
+   `App/DrMario64/` is used where it is, so leave it there. A ROM from anywhere else is copied to
+   `App/DrMario64/data/drm.z64`.
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
@@ -39,7 +40,7 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 Everything the game writes stays in `App/DrMario64/data/`: the ROM copy, the game's saves (`eeprom.bin`), the save
 states and the auto save, the button layout from MENU > CONTROLS (`controls.cfg`), `console.log` from the last
-session (its first line names the build, `SESSION drm Dr. Mario 64 1.0.1 version <commit> ...`) and `launch.log`.
+session (its first line names the build, `SESSION drm Dr. Mario 64 1.0.2 version <commit> ...`) and `launch.log`.
 
 **Updating:** unzip the new zip over the old one. The game's saves carry over. Save states and the auto save belong to
 the build that made them.
@@ -57,6 +58,7 @@ In `App/DrMario64/data/debug.cfg`, one `DRM_NAME=value` per line (or in `launch.
 |---|---|---|
 | `DRM_BILINEAR` | 0 | `1`: smooth (bilinear) texture filtering instead of sharp |
 | `DRM_FLIPFILL` | 1 | Mini v4 / Flip: `0` gives the 640x480 picture with a border |
+| `DRM_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, and a second time when the game has put the falling capsule in, which can hold the game to 30 pictures a second while one falls. With `1` it goes up once, whole, evenly up to 60 a second |
 | `DRM_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's rate is resampled once, in the game |
 | `DRM_CPUCLOCK` | | the CPU clock in MHz, instead of the model's default; `0` leaves it alone |
 

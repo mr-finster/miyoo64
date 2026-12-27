@@ -4,7 +4,7 @@ A native port of Majora's Mask, built from the [zeldaret/mm](https://github.com/
 of this repository's Ocarina of Time port (its software renderer, audio, the Miyoo kit). It runs on the Miyoo Mini
 family (Mini, Mini Plus, Mini v4, Mini Flip).
 
-**Version 1.0.19, a beta**: the whole game plays, and it was compared scene by scene against an N64 renderer
+**Version 1.0.20, a beta**: the whole game plays, and it was compared scene by scene against an N64 renderer
 (angrylion), but it has had less play on real devices than the other games. Please report what you find.
 
 **No game data is included**, here or in the zip. You need your own ROM.
@@ -36,6 +36,7 @@ Download `MajorasMask-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 | START + R1, or START + up | C-up |
 | START + left / down / right | C-left / C-down / C-right |
 | START + L1 | N64 L (the minimap on/off) |
+| SELECT | C-left, with MENU > OPTIONS > CONTROLS > STYLE: MODERN (X then jumps) |
 | MENU | Game menu: resume, save state, load state, controls, options, exit |
 
 While you play an instrument, the d-pad is the four C notes and A is A; B puts it away.
@@ -75,9 +76,9 @@ byte; no ROM data left in any texture, palette or font of the executable; a leak
 8 KB of decomp-built tables in the executable); no host paths or authoring metadata; and exactly the files
 `miyoo/game.json` lists (no ROM, no pack).
 
-The release zips are linked with `PIN_BASE=<the first release's link map and objects>` (`hh/Makefile.handheld`), so
-every game address stays where the first release had it and save states carry over from one release to the next.
-A build without it is the same code with another layout: its save states and the release zip's don't mix.
+A build linked with `PIN_BASE=<an earlier release's link map and objects>` (`hh/Makefile.handheld`) keeps every game
+address where that release had it and loads its save states. The release zips are built without it, so save states from
+an earlier version do not load.
 
 `tools/pack_miyoo_personal.sh <dir> <out.zip>` makes a card-ready zip WITH the data pack built from your ROM. Keep it
 to yourself.
@@ -86,7 +87,9 @@ to yourself.
 
 - [zeldaret/mm](https://github.com/zeldaret/mm): the decompilation. The game code is theirs.
 - The handheld layer (renderer, audio mixer, libultra on pthreads, input, the Miyoo kit) comes from this repository's
-  Ocarina of Time port, itself built with [z2442/oot-PSP](https://github.com/z2442/oot-PSP), and the renderer from
-  the Super Mario 64 PC port's Fast3D.
+  Ocarina of Time port, itself built with [z2442/oot-PSP](https://github.com/z2442/oot-PSP), and the renderer from the
+  Super Mario 64 PC port's Fast3D.
+- [cacuracaptors](https://github.com/cacuracaptors) (Kooky): 30 fps, the Modern controls, the light halos, the faster
+  sky and the two cores sharing a frame's rows.
 
 Majora's Mask is Nintendo's. This is an unofficial port, not connected to Nintendo or Miyoo.

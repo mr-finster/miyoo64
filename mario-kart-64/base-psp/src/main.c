@@ -1414,6 +1414,9 @@ void port_game_loop_one_iteration(void) {
         PORT_TRACE(" update_gamestate done\n");
     }
     config_gfx_pool();
+#ifdef MIYOO
+    { extern void port_frame_wait(void); port_frame_wait(); } /* MK64_PANEL: the frame's time, then the buttons as they are */
+#endif
     read_controllers();
     PORT_TRACE(" game_state_handler (state %d, menu %d)\n", gGamestate, gMenuSelection);
 #ifdef PORT_PROFILE

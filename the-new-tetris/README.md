@@ -5,8 +5,8 @@ A native port of The New Tetris, built from the [tnt-splat decompilation](https:
 on top of this repository's Banjo-Kazooie port (its libultra on coroutine threads with the N64's priorities, the
 software renderer, the Miyoo kit). It runs on the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip).
 
-**Version 1.0.2, a beta** (this source; the released zip is 1.0.1): Marathon, Sprint, Ultra, the Wonders and their 3D scenes, and the original music all run.
-It has had little play on real devices yet. Please report what you find.
+**Version 1.0.3, a beta**: Marathon, Sprint, Ultra, vs CPU, the Wonders and their 3D scenes, and the original music all
+run. It has had little play on real devices yet. Please report what you find.
 
 **No game data is included**, here or in the zip. You need your own ROM.
 
@@ -20,8 +20,9 @@ Download `NewTetris-miyoo.zip` from https://miyoo-n64.pages.dev, and install it 
 - .z64, .v64 or .n64, under any name: in `App/NewTetris/` (as `rom.z64` it is used where it is), in `Roms/N64/`, or
   anywhere on the card down to two folders deep
 - The European and Japanese versions are refused; the screen says which one it found.
-- The first start checks the ROM and keeps a copy in the game's own byte order, `App/NewTetris/data/tnt.z64`
-  (12 MB). The game reads its pictures, scenes and music from that copy while it runs.
+- The first start checks the ROM. A ROM that is not `App/NewTetris/rom.z64` is copied, in the N64's own byte order, to
+  `App/NewTetris/data/tnt.z64` (12 MB). The game reads its pictures, scenes and music from that copy, or from `rom.z64`,
+  while it runs, so keep that file on the card.
 
 ## Controls
 
@@ -30,8 +31,8 @@ Download `NewTetris-miyoo.zip` from https://miyoo-n64.pages.dev, and install it 
 | D-pad | D-pad | Move; up and down drop |
 | A / X | A | Rotate, OK |
 | B / Y | B | Rotate back, back |
-| L1 / R1 / L2 / R2 | L / R / Z | Hold piece |
-| SELECT | C-down | C-down |
+| L1 / R1 / L2 / R2 | L | Hold piece |
+| SELECT | C-down | Not used by the game |
 | START | START | Pause |
 | MENU | | Game menu: resume, save state, load state, controls, exit |
 

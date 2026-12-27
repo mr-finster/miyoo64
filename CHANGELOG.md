@@ -3,6 +3,131 @@
 Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own
 fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
+## 1.7.0 (2026-12-27: eight new games, and speed and fixes for the older ones)
+
+New: Doom 64, Kirby 64, Mario Party 3, Mega Man 64, Pokemon Snap, Quest 64, Wave Race 64 and Yoshi's Story, all first
+betas at version 1.0.0, which makes 24 games. Every older game is rebuilt as well. The All Game Pack
+(`Miyoo64-all-miyoo.zip`) holds the 24 US games.
+
+The new ones have what the other games have: nine save states and the auto save, RESUME GAME after EXIT GAME or a
+power-off, the sleep save's seal, MENU > CONTROLS with what each button does in that game, the Mini v4 / Flip full
+screen and the Flip at 1500 MHz, sound at 48 kHz, and the launchers for Onion (Apps and Ports), MinUI, Allium, spruce
+and the stock OS. EXIT GAME shows SAVING... PLEASE WAIT while it writes. Test builds of each were played on a Miyoo Mini.
+Save states from the test builds do not load. The games' own saves do.
+
+- New: Wave Race 64 (USA ROM, the first version, rev 0), 1.0.0, a beta (`WaveRace64-miyoo.zip`, `App/WaveRace64`). Static recompilation of the
+  player's ROM with [N64Recomp](https://github.com/N64Recomp/N64Recomp). All eight courses were compared against an exact
+  N64 renderer. Races draw up to 30 pictures a second where the N64 draws 20, at the game's own speed. No specks along the
+  sea's horizon, with the fix yughias made for Kirby 64.
+- New: Kirby 64 (USA ROM), 1.0.0, a beta (`Kirby64-miyoo.zip`, `App/Kirby64`). Static recompilation too. The opening and
+  levels of several worlds were compared against an exact N64 renderer. Not played by hand to the end: the later levels,
+  most of the bosses and the endings.
+  Thanks to yughias, whose own port of this game ([pull request 72](https://github.com/mr-finster/miyoo64/pull/72)) found
+  and fixed three faults this one had: a crash in the fight with Whispy Woods, black dots along the castle fountain's
+  water and the broken rings of Spark + Spark.
+- New: Yoshi's Story (USA ROM), 1.0.0, a beta (`YoshiStory-miyoo.zip`, `App/YoshisStory`). Static recompilation too. The
+  pictures were compared against an exact N64 renderer. Not played by hand to the end: most of the levels past the first
+  page, and three of the bosses.
+- New: Doom 64 (USA ROM, version 1.0), 1.0.0, a beta (`Doom64-miyoo.zip`, `App/Doom64`). Built from Erick194's
+  [DOOM64-RE](https://github.com/Erick194/DOOM64-RE) (GPL-3.0, so the `doom-64/` folder is GPL-3.0 as well) on the
+  Pilotwings 64 port's handheld layer. All 32 maps, the menus, the text screens and the whole cast were compared against
+  the N64 game with an exact renderer (angrylion). Passwords work both ways with the cartridge's, the Controller Pak's
+  saves are kept, and the port remembers the Options, with Brightness at 100 to start with (the N64's 0 is very dark on
+  the Mini). Movement in play is up to 60 pictures a second, with the game's own 30 steps a second as on the N64, and an even 30 where a scene is too heavy for that. Known: the demo behind the title is
+  the heaviest scene and may drop below 30 fps in its busiest parts, a few thin lines at wall corners, and the attract demos drift from the N64's.
+- New: Mario Party 3 (USA ROM), 1.0.0, a beta (`MarioParty3-miyoo.zip`, `App/MarioParty3`). By static recompilation of
+  the player's ROM with [N64Recomp](https://github.com/N64Recomp/N64Recomp) (MIT), as Dr. Mario 64, fed by this
+  project's own analysis of the ROM. No decompilation is used. One player against the computer's. Boards, Story Mode and
+  49 of its minigames were compared against an exact N64 renderer, and two Battle Royal games ran from power on to the
+  final results on the test build. The board view moves an even step at every refresh of the screen (duel boards and
+  zoom-ins at 30 fps, as on the N64). Known: small
+  differences at edges, thin ropes and fades. Not checked: the Game Guy room, the results screens and the other minigames
+  against the N64.
+- New: Mega Man 64 (USA ROM), 1.0.0, a beta (`MegaMan64-miyoo.zip`, `App/MegaMan64`). Static recompilation too. 93 of
+  its 151 areas, Roll's weapon screens and 13 special weapons were compared against an exact N64 renderer, most of them
+  opened directly and not by playing up to them. Known: a few blue specks on one block of ice under water, a thin line down a
+  tree faced squarely, a few dots in a dark hedge, a dotted line across a plaza's paving, a wire fence with a coarser mesh. Not played through: the shop, the story fights and the ending.
+- New: Pokemon Snap (USA ROM), 1.0.0, a beta (`PokemonSnap-miyoo.zip`, `App/PokemonSnap`). Built from
+  [ethteck/pokemonsnap](https://github.com/ethteck/pokemonsnap) on the Pilotwings 64 port's handheld layer. The seven
+  courses, the camera check, Professor Oak's scoring, the report and the album, compared against the N64 game. The same
+  photo gets the same score. The intro, title and main menu run at 60 where they can and hold an even 30 where they
+  can't. Known: PKMN Report > Best Shot with an empty report stops the game (the N64 stops there
+  too), and the camera check counts faster than the N64. Not checked: the gallery with photos, Rainbow Cloud's ending and
+  the credits against the N64, the signs and bonus events. No Transfer Pak and no printer kiosk.
+- New: Quest 64 (USA ROM), 1.0.0, a beta (`Quest64-miyoo.zip`, `App/Quest64`). Static recompilation too. A tour of the
+  game's maps, the four kinds of spell and the boss Solvaring were compared against an exact N64 renderer. The inns save
+  to the game's Controller Pak. Known: on one test the card took about 20 seconds to take EXIT GAME's save, which can
+  happen again. Not checked: the other bosses, the shops and most of the spells.
+
+The older games:
+
+- Every game: MENU > CONTROLS says what each button does in that game, checked button by button against the game's own
+  code. Harvest Moon 64 had no descriptions at all, and Paper Mario's Y said PARTNER where it is the spin dash.
+- The New Tetris 1.0.3: R1, L2 and R2 hold a piece too. Only L1 did.
+- Mario Kart 64 1.1.11: SELECT is the camera, near or far, which no button gave before. R2 is still the HUD.
+- Super Mario 64 1.1.10 and Paper Mario 1.1.11: hold SELECT to walk slowly, past a sleeping Piranha Plant or Clubba. The
+  D-pad alone always runs. L2 still looks around in Super Mario 64, and R2 still shows Paper Mario's status bar.
+- Diddy Kong Racing 1.1.10: SELECT switches between the map and the speedometer and L2 turns the course arrows on and
+  off, which no button gave before. R2 is still the camera.
+- Every game: the app icon fits Onion's menu, where some were cut off at the sides.
+- Banjo-Kazooie 1.0.7, Dr. Mario 64 1.0.2, The New Tetris 1.0.3 and Pilotwings 64 1.0.4: the same picture takes less work
+  to draw, and each picture stays up for the same number of the screen's refreshes, so movement is smoother at the same
+  frame rate. Banjo-Kazooie and Pilotwings 64 also share the drawing between the two cores as they go, about a fifth less
+  time a picture in busy scenes.
+- Banjo-Kazooie 1.0.7: walls close to the camera are cut as on the N64, and the picture reaches the bottom edge.
+- Banjo-Kazooie 1.0.7: the ground and walls have the N64's light and dark (the stones of Mumbo's Mountain were too
+  bright or too dark over half the picture), and a line of dialogue that scrolls away leaves the box at its top edge
+  instead of standing over it.
+- Dr. Mario 64 1.0.2: more pictures a second while a capsule falls (many went up twice). The menus' fades, shades,
+  dimmed buttons and tinted frames have the N64's colours. A resume no longer crashes the game.
+- The New Tetris 1.0.3: closer to the N64. The menu's stone wall falls into place stone by stone (the finished wall stood
+  there at once), the falling, next and held pieces have their solid colour, and the 3D scenes' bricks, sand and ropes are
+  drawn right (checkered noise in the bricks, a twist running along the ropes).
+- Pilotwings 64 1.0.4: the pilot's arms, the gyrocopter's spinning rotors, clouds and smoke no longer drop out of pictures, and the picture behind
+  the menu keeps its full size while the game saves.
+- Pilotwings 64 1.0.4: a flight that can't hold 60 pictures a second holds an even 30 instead of hopping between the two.
+- Diddy Kong Racing 1.1.10: the black picture before a level is up to half a second shorter. The last of the music fades
+  out where the game waited for it to end.
+- Pilotwings 64 1.0.4: the pilot and the glider no longer vanish behind the snow in the close view or after a crash.
+- Pilotwings 64 1.0.4: closer to the N64. The screens fade to black, the photo album after a hang glider flight can be seen
+  (it was missing), the ground close to the plane has its fine detail, the islands have no grey rim, the clouds no white
+  streaks, and the title's copyright line is there at once.
+- Star Fox 64 1.1.9: even pictures too, and the buttons are read just before the frame they steer, one frame fresher than
+  before.
+- Paper Mario 1.1.11: even pictures too, and the opening story takes about a quarter less work to draw.
+- Paper Mario 1.1.11: no light outlines around leaves, branches, rocks and grass (the trees by Mario's house had them over the
+  roof and the trunks), and the lamp pillars in Boo's Mansion are solid stone, as on the N64.
+- Paper Mario 1.1.11: the sun's rays are as soft as on the N64 (there was one ray too many, and brighter), and a white
+  wall in Peach's Castle is no longer grey at the top.
+- Super Mario 64 1.1.10, Diddy Kong Racing 1.1.10 and Mario Kart 64 1.1.11: even pictures too. In Super Mario 64 and
+  Mario Kart 64 the buttons are read just before the frame they steer.
+- Ocarina of Time 1.1.15, and Majora's Mask 1.0.20 with its 30 FPS option on: a long load no longer holds the game at
+  20 fps after a room change.
+- Harvest Moon 64 1.0.7: walking, the camera and the title's scroll move at up to 60 pictures a second. The game's own
+  speed is the N64's 20 steps a second, as before. Even pictures too, and letters and window edges keep every row of
+  pixels.
+- Star Fox 64 1.1.9: the Arwing's nose and wings stay whole close to the camera, as on the N64. No thin line flashes
+  through the sky in Katina's and Corneria's intros.
+- F-Zero X 1.1.8: the 3D takes about a third less work to draw in a race, and Super Smash Bros. 1.1.11 about a fifth less
+  in a four-player fight. The pixels are the same. The savings were counted in an emulator. On a Mini a race in F-Zero X and
+  a fight in Super Smash Bros. held 60 pictures a second.
+- GoldenEye 1.1.11 and Perfect Dark 1.0.11: the two cores share the drawing as they go, as in Banjo-Kazooie. About a
+  quarter less time a picture at GoldenEye's Dam and a sixth less in Perfect Dark's Chicago, with the same pixels. On a
+  Mini the Dam averaged 53 pictures a second, up from 39 before, and Perfect Dark's first mission averaged 49.
+- F-Zero X 1.1.8: the machines you haven't unlocked are dimmed evenly on the select screen, as on the N64. Some had bright
+  stripes and fins.
+- F-Zero X 1.1.8: the speed counter and the top row in a race are no longer cut off at the edge.
+- GoldenEye 1.1.11: the folder menus reach the right edge of the screen, where a thin black strip stood, and the letters
+  of the Rareware logo at the start are whole.
+- Banjo-Kazooie, Dr. Mario 64, GoldenEye, Pilotwings 64, Super Mario 64 and The New Tetris: a resume no longer shows a
+  picture of the fresh start first.
+- The European (PAL) versions share one menu in the game's own languages, with a warning before a reset loses unsaved
+  progress. Both from SunnyBoon ([#60](https://github.com/mr-finster/miyoo64/pull/60),
+  [#65](https://github.com/mr-finster/miyoo64/pull/65)).
+
+The speed figures come from a model of the Mini's two cores, except where they say on a Mini. Save states made with an older version of a
+rebuilt game do not load in the new one. The game's own saves do.
+
 ## 1.6.1, updated 2026-12-07 (Majora's Mask 1.0.19)
 
 Two fixes for Majora's Mask, swapped into the 1.6.1 release (`MajorasMask-miyoo.zip`, and the All Game Pack
@@ -36,7 +161,7 @@ download and its own app beside the US game (`StarFox64PAL-miyoo.zip`, `App/Lyla
 Ocarina of Time, Perfect Dark and Paper Mario now start from MinUI and Allium too, as the US games and the other two
 PAL games do. Star Fox 64 (US) is rebuilt with the European code beside it, as 1.1.8; the other fourteen US zips are
 the 1.5.0 ones, unchanged, and so are the Super Mario 64 PAL and Diddy Kong Racing PAL zips, which already had every
-launcher. The All Game Pack (`Miyoo64-all-miyoo.zip`) holds the sixteen US games.
+launcher. The All Game Pack (`Miyoo64-all-miyoo.zip`) holds the 16 US games.
 
 - New: Dr. Mario 64 (USA ROM), version 1.0.0, a beta (`DrMario64-miyoo.zip`, `App/DrMario64`). The first game here
   made without a decompilation: the player's ROM is statically recompiled, as the PC recompilations such as Zelda 64:

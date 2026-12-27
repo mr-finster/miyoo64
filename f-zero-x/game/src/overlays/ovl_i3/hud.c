@@ -1021,6 +1021,7 @@ Gfx* Hud_DrawLapCounter(Gfx* gfx, s32 numPlayersIndex, s32 playerIndex) {
 
 extern s32 gNumPlayers;
 
+#if defined(TARGET_HANDHELD)
 /* The port's HUD placement (gfx_pc.c hud_fit_*, FZX_HUDUNSQ): the race HUD's elements named with
  * their boxes in the 320x240 layout, so each is laid out at 1:1 as one piece on the 240-wide
  * screen. The boxes come from the position tables above and the draws' extents (FZX_TRACE_VI,
@@ -1066,6 +1067,7 @@ Gfx* Hud_PortHudGroups(Gfx* gfx) {
     }
     return gfx;
 }
+#endif
 
 Gfx* Hud_DrawHud(Gfx* gfx) {
 

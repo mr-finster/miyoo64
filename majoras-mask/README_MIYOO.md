@@ -5,28 +5,30 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), built on 
 states and a first-start data builder. **There is no game data in it.** It builds everything from your
 own USA ROM the first time you run it.
 
-**Status:** version 1.0.19, a beta. It plays on the Mini (OG, 640x480) with Onion from Apps at the game's own
-20 fps; test builds have been played on that device. The Mini Plus, Mini v4 and Flip, and Onion's Ports list,
-MinUI, Allium and spruce still need a first run. Known issues: [README.md](README.md#known-issues).
+**Status:** version 1.0.20, a beta. It plays on the Mini (OG, 640x480) with Onion from Apps at the game's own 20
+fps; test builds have been played on that device. Players have run it on a Mini Plus and a Mini Flip too. The
+Mini v4, and Onion's Ports list, MinUI, Allium and spruce, still need a first run. Known issues:
+[README.md](README.md#known-issues).
 
 ## How it works on the Mini
 
 - **Screen:** the game draws at 320x240, the N64's own size. On a Mini each frame is doubled to fill the
   640x480 panel. On a Mini v4 or Mini Flip it is drawn at the panel's full height. Either way it is
   turned 180 degrees, as the panel is mounted.
-- **Frame rate:** gameplay runs at 20 fps and the pause menu at 30, as on the N64. Frames go to the
-  panel on its refresh, so they come out evenly.
+- **Frame rate:** gameplay runs at 20 fps and the pause menu at 30, as on the N64 (MENU > OPTIONS >
+  PICTURE > 30 FPS draws frames in between, off by default). Frames go to the panel on its refresh,
+  so they come out evenly.
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the
   auto save and quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or 50 s with no button, writes the auto save first
   (`MM_SLEEPSAVE=0` in launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)).
-- **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE and EXIT GAME, in a
-  built-in 8x8 font. Volume and brightness are left to the OS.
+- **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE, CONTROLS,
+  OPTIONS and EXIT GAME, in a built-in 8x8 font. Volume and brightness are left to the OS.
 - **Saves:** the in-game saves (owl statues, the Song of Time) go to `data/mm-flash.bin`, written off
   the frame. A copy that fails the game's own checksum is kept aside as `mm-flash.bin.bad-<time>`.
 - **First start:** screens while it looks for the ROM and builds the data, in the menu's font. They
   are full screen on a Mini v4 or Mini Flip too.
-- **Both cores:** the big 3D triangles are drawn half by each core, with the same picture pixel for
+- **Both cores:** the two cores share the rows of every 3D triangle, with the same picture pixel for
   pixel.
 
 ## Install
@@ -53,9 +55,10 @@ Everything the game writes stays in `App/MajorasMask/data/`:
 - `console.log` from the last session;
 - `launch.log` and `games_launch.log`, which record each start.
 
-**Updating:** unzip the new zip over the old one. The in-game save carries over, and so do save states. If
-the new version needs different game data, the next start rebuilds it from your ROM (`data/mm_pack.id`
-records which data it is), so keep the ROM on the card.
+**Updating:** unzip the new zip over the old one. The in-game save carries over. Save states and the auto
+save belong to the build that made them: an auto save from an older version is kept aside as
+`state_quick.sav.rejected`, not loaded. If the new version needs different game data, the next start
+rebuilds it from your ROM (`data/mm_pack.id` records which data it is), so keep the ROM on the card.
 
 ## Controls
 
@@ -89,12 +92,12 @@ water work their own way. Each part has its own key too (SETTINGS.md), to try th
 Deku bubbles, Zora fins), the d-pad starts as a small push of the stick, 20% of full tilt, for the first
 quarter second, then eases up to full tilt at one second. A tap nudges the aim by about 0.4 degrees (7.9
 before); holding turns as fast as before. Walking, menus and every other view are unchanged (full tilt). The
-port has no walk or half-stick button.
+port has no walk or half-stick button. For the same reason the ocarina has no pitch bend (no song needs it).
 
 ## Settings (in `launch.sh`)
 
-MENU > OPTIONS changes the fine aim, the dialog text, the HUD filter, the sound's fades and 30 fps, and keeps them in
-`data/debug.cfg` ([SETTINGS.md](SETTINGS.md)). The variables below go in `launch.sh`.
+MENU > OPTIONS changes the controls' style, the fine aim, the dialog text, the HUD filter, the sound's fades and 30
+fps, and keeps them in `data/debug.cfg` ([SETTINGS.md](SETTINGS.md)). The variables below go in `launch.sh`.
 
 30 fps (off by default; MENU > OPTIONS > PICTURE > 30 FPS, or `fps30=1`): the game still updates 20 times a second,
 so its speed is the same, and the frames in between are drawn with everything that moves blended between two updates.
@@ -153,6 +156,8 @@ The steps and the release gates: [README.md](README.md#building-the-miyoo-zip).
 ## Credits
 
 The game code is the [zeldaret/mm](https://github.com/zeldaret/mm) decompilation. The renderer, the
-first-start builder and the Miyoo kit come from this project's Ocarina of Time port (itself built with
-[z2442/oot-PSP](https://github.com/z2442/oot-PSP)) and are shared with the other ports. Majora's Mask
-is Nintendo's; this project ships none of its data.
+first-start builder and the Miyoo kit come from this project's Ocarina of Time port (itself built
+with [z2442/oot-PSP](https://github.com/z2442/oot-PSP)) and are shared with the other ports. The 30
+fps, the Modern controls, the light halos, the faster sky and the two cores sharing a frame's rows
+are by [cacuracaptors](https://github.com/cacuracaptors) (Kooky). Majora's Mask is Nintendo's; this
+project ships none of its data.

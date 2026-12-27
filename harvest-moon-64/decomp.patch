@@ -1,8 +1,8 @@
 diff --git a/include/common.h b/include/common.h
-index fd9a449..aa2e9c2 100644
+index fd9a449..239fe29 100644
 --- a/include/common.h
 +++ b/include/common.h
-@@ -17,6 +17,28 @@
+@@ -17,6 +17,40 @@
  #define FALSE 0
  
  typedef u32 Addr;
@@ -23,6 +23,18 @@ index fd9a449..aa2e9c2 100644
 +#endif
 +#ifndef HH_WAIT_RETRACE_MAIN
 +#define HH_WAIT_RETRACE_MAIN()
++#endif
++#ifdef TARGET_HANDHELD
++/* in-between pictures (hh/game/hh_smooth.c): what each entry of the scene's list belongs to, and where that is now */
++#define HH_SMOOTH_MAP 0
++#define HH_SMOOTH_SPRITE 1 /* + its index in globalSprites */
++void hh_smooth_step(void);
++void hh_smooth_bitmap(u16 bitmap, int key, const Vec3f *at);
++void hh_smooth_bitmap_node(u16 node, int bitmap);
++void hh_smooth_node(u16 node, int key, const Vec3f *at);
++const Vec3f *hh_smooth_map(int map);
++int hh_smooth_begin(void);
++void hh_smooth_place(int i, int n);
 +#endif
 +/* a float to an unsigned type as the N64 does it (negatives wrap); the port's is in hh/game/hh_compat.h */
 +#ifndef HM64_F2U
@@ -1147,7 +1159,7 @@ index d718508..e1854e5 100644
                  if ((directionalOffset + entities[i].animationIndices.animationIndex) != entities[i].animationIndices.nextAnimationIndex) {
                      
 diff --git a/src/system/globalSprites.c b/src/system/globalSprites.c
-index 6099847..93c5946 100644
+index 6099847..d2d6b35 100644
 --- a/src/system/globalSprites.c
 +++ b/src/system/globalSprites.c
 @@ -155,15 +155,15 @@ bool dmaSprite(u16 index,
@@ -1180,7 +1192,13 @@ index 6099847..93c5946 100644
      
  }
  
-@@ -1302,7 +1302,7 @@ void setBitmapFromSpriteObject(u16 spriteIndex, AnimationFrameMetadata* animatio
+@@ -1299,10 +1299,13 @@ void setBitmapFromSpriteObject(u16 spriteIndex, AnimationFrameMetadata* animatio
+                 bitmapIndex = setBitmap(texturePtr, palettePtr, (0x8 | SCENE_NODE_UPDATE_SCALE | SCENE_NODE_UPDATE_ROTATION));
+             }
+ 
++#ifdef TARGET_HANDHELD
++            hh_smooth_bitmap(bitmapIndex, HH_SMOOTH_SPRITE + spriteIndex, &globalSprites[spriteIndex].viewSpacePosition);
++#endif
              setBitmapViewSpacePosition(bitmapIndex, viewSpacePositionX, viewSpacePositionY, viewSpacePositionZ);
              setBitmapScale(bitmapIndex, globalSprites[spriteIndex].scale.x, globalSprites[spriteIndex].scale.y, globalSprites[spriteIndex].scale.z);
              setBitmapRotation(bitmapIndex, globalSprites[spriteIndex].rotation.x, globalSprites[spriteIndex].rotation.y, globalSprites[spriteIndex].rotation.z);
@@ -1190,10 +1208,31 @@ index 6099847..93c5946 100644
              
              setBitmapFlip(bitmapIndex, globalSprites[spriteIndex].renderingFlags & SPRITE_RENDERING_FLIP_HORIZONTAL, globalSprites[spriteIndex].renderingFlags & SPRITE_RENDERING_FLIP_VERTICAL);
 diff --git a/src/system/graphic.c b/src/system/graphic.c
-index c01bbf7..8094f42 100644
+index c01bbf7..357cf5c 100644
 --- a/src/system/graphic.c
 +++ b/src/system/graphic.c
-@@ -191,11 +191,11 @@ void setBitmapFormat(BitmapObject *sprite, Texture *timg, u16 *palette) {
+@@ -77,6 +77,20 @@ void drawFrame(void) {
+ 
+     gfxTaskNo = 0;
+ 
++#ifdef TARGET_HANDHELD
++    { /* the step's pictures: in-between ones first (hh/game/hh_smooth.c) */
++        int i, n = hh_smooth_begin();
++        for (i = 1; i < n; i++) {
++            hh_smooth_place(i, n);
++            gfxTaskNo = 0;
++            startGfxTask();
++            renderScene();
++            doViewportGfxTask();
++        }
++        hh_smooth_place(n, n);
++        gfxTaskNo = 0;
++    }
++#endif
+     startGfxTask();
+     renderScene();
+     doViewportGfxTask();
+@@ -191,11 +205,11 @@ void setBitmapFormat(BitmapObject *sprite, Texture *timg, u16 *palette) {
      sprite->timg = &timg->texture;
      
      // bytes 4-8 = width and height (16 bit) (byte swapped)
@@ -1208,7 +1247,7 @@ index c01bbf7..8094f42 100644
          case 0:
            sprite->fmt = G_IM_FMT_CI;
            sprite->pixelSize = G_IM_SIZ_8b;
-@@ -264,7 +264,7 @@ void setBitmapFormatAndSize(BitmapObject* sprite, u16* palette) {
+@@ -264,7 +278,7 @@ void setBitmapFormatAndSize(BitmapObject* sprite, u16* palette) {
      sprite->pal = palette + 2;
  
      // get pixel size from bit 5 in header
@@ -1217,7 +1256,7 @@ index c01bbf7..8094f42 100644
          case 0:
              sprite->fmt = G_IM_FMT_CI;
              sprite->pixelSize = G_IM_SIZ_8b;
-@@ -805,7 +805,7 @@ f32 getSpriteYValueFromDirection(u8 direction) {
+@@ -805,7 +819,7 @@ f32 getSpriteYValueFromDirection(u8 direction) {
  
  // get ptr to ci texture from index
  u8* getTexturePtr(u16 spriteIndex, u32* textureIndex) {
@@ -1226,7 +1265,7 @@ index c01bbf7..8094f42 100644
  }
  
  // alternate
-@@ -821,7 +821,7 @@ void *getTexturePtr(u16 arg0, u32 *arg1) {
+@@ -821,7 +835,7 @@ void *getTexturePtr(u16 arg0, u32 *arg1) {
  // get ptr to palette
  // FIXME: should return u16*?
  u8 *getPalettePtrType1(u16 index, u32 *paletteIndex) {
@@ -1235,7 +1274,7 @@ index c01bbf7..8094f42 100644
  }
  
  //INCLUDE_ASM("asm/nonmatchings/system/graphic", getPalettePtrType2);
-@@ -833,7 +833,7 @@ u8* getPalettePtrType2(u16 spriteIndex, u32* paletteIndex, u8* spriteToPaletteIn
+@@ -833,7 +847,7 @@ u8* getPalettePtrType2(u16 spriteIndex, u32* paletteIndex, u8* spriteToPaletteIn
      u8* arr = spriteToPaletteIndex + 4;
      u16 i = arr[spriteIndex];
      
@@ -1245,7 +1284,7 @@ index c01bbf7..8094f42 100644
  }
  
 diff --git a/src/system/map.c b/src/system/map.c
-index 4720b9f..6e3916d 100644
+index 4720b9f..af28038 100644
 --- a/src/system/map.c
 +++ b/src/system/map.c
 @@ -65,7 +65,13 @@ Vtx tileVertices[2][2560];
@@ -1446,7 +1485,17 @@ index 4720b9f..6e3916d 100644
  
                  texturePtr = getTexturePtrInline(mainMap->coreMapObjectsMetadata[i].spriteIndex, mainMap->coreMapObjectsTextures);
                  palettePtr = getPalettePtrTypeInline(mainMap->coreMapObjectsMetadata[i].spriteIndex, mainMap->coreMapObjectsPalettes);
-@@ -2806,7 +2830,7 @@ void setupCoreMapObjectSprites(MainMap* mainMap) {
+@@ -2791,6 +2815,9 @@ void setupCoreMapObjectSprites(MainMap* mainMap) {
+                 }
+ 
+                 bitmapIndex = setBitmap(texturePtr, palettePtr, (0x8 | SCENE_NODE_UPDATE_SCALE | SCENE_NODE_UPDATE_ROTATION));
++#ifdef TARGET_HANDHELD
++                hh_smooth_bitmap(bitmapIndex, HH_SMOOTH_MAP, hh_smooth_map(0));
++#endif
+ 
+                 setBitmapViewSpacePosition(bitmapIndex, xPosition, yPosition, zPosition);
+                 setBitmapRotation(bitmapIndex, rotationX, rotationY, rotationZ);
+@@ -2806,7 +2833,7 @@ void setupCoreMapObjectSprites(MainMap* mainMap) {
                      setBitmapBlendMode(bitmapIndex, SPRITE_BLEND_ALPHA_DECAL);
                  }
  
@@ -1455,7 +1504,7 @@ index 4720b9f..6e3916d 100644
                  setBitmapAnchor(bitmapIndex, 0, 0);
                  
                  bitmaps[bitmapIndex].flags |= BITMAP_USE_BILINEAR_FILTERING;
-@@ -2939,7 +2963,7 @@ void setupMapObjectSprites(MainMap *mainMap) {
+@@ -2939,7 +2966,7 @@ void setupMapObjectSprites(MainMap *mainMap) {
                  setSpriteRotation(mainMap->mapObjects[i].spriteIndex, mainMap->mapGlobals.rotation.x, mainMap->mapGlobals.rotation.y + mainMap->mapObjects[i].unk_10, mainMap->mapGlobals.rotation.z);
              }
              
@@ -1464,7 +1513,7 @@ index 4720b9f..6e3916d 100644
              setBilinearFiltering(mainMap->mapObjects[i].spriteIndex, TRUE);
          
          }
-@@ -3030,10 +3054,10 @@ void setupWeatherSprites(MainMap* mainMap) {
+@@ -3030,10 +3057,10 @@ void setupWeatherSprites(MainMap* mainMap) {
                  xPosition, yPosition, zPosition);
  
              setSpriteColor(mainMap->weatherSprites[i].spriteIndex, 
@@ -1479,7 +1528,17 @@ index 4720b9f..6e3916d 100644
              
              setBilinearFiltering(mainMap->weatherSprites[i].spriteIndex, TRUE);
                  
-@@ -3356,10 +3380,10 @@ Gfx* renderGroundObject(Gfx* dl, MainMap* map, GroundObjectBitmap* bitmap, u16 v
+@@ -3048,6 +3075,9 @@ void setupWeatherSprites(MainMap* mainMap) {
+ void processMapSceneNode(u16 mapIndex, Gfx* dl) {
+ 
+     u16 temp = addSceneNode(dl, (0x8 | SCENE_NODE_UPDATE_ROTATION));
++#ifdef TARGET_HANDHELD
++    hh_smooth_node(temp, HH_SMOOTH_MAP + mapIndex, hh_smooth_map(mapIndex));
++#endif
+     
+     addSceneNodePosition(temp, mainMap[mapIndex].mapGlobals.translation.x + mainMap[mapIndex].mapCameraView.viewOffset.x, 
+         mainMap[mapIndex].mapGlobals.translation.y + mainMap[mapIndex].mapCameraView.viewOffset.y, 
+@@ -3356,10 +3386,10 @@ Gfx* renderGroundObject(Gfx* dl, MainMap* map, GroundObjectBitmap* bitmap, u16 v
          0, 
          0, 
          (BITMAP_ANCHOR_H(SPRITE_ANCHOR_CENTER) | BITMAP_ANCHOR_V(SPRITE_ANCHOR_CENTER) | BITMAP_AXIS(SPRITE_BILLBOARD_XY)),
@@ -1494,6 +1553,22 @@ index 4720b9f..6e3916d 100644
   
      // FIXME: might be a wrapper around gSPVertex
      gSPVertex(&tempDl[1], &groundObjectVertices[gGraphicsBufferIndex][vtxIndex][0], 4, 0);
+@@ -3412,7 +3442,15 @@ inline void addGroundObjectToSceneGraph(MainMap* map, f32 arg1, f32 arg2, f32 ar
+     f32 y = arg2 + map->mapCameraView.viewOffset.y;
+     f32 z = (arg3 + map->mapState.mapOriginZ + map->mapCameraView.viewOffset.z) - arg5;
+ 
++#ifdef TARGET_HANDHELD
++    { /* it moves with its map's camera */
++        u16 node = addSceneNode(dl, 8);
++        hh_smooth_node(node, HH_SMOOTH_MAP + (int) (map - mainMap), hh_smooth_map((int) (map - mainMap)));
++        addSceneNodePosition(node, x, y, z);
++    }
++#else
+     addSceneNodePosition(addSceneNode(dl, 8), x, y, z);
++#endif
+ 
+ }
+ 
 diff --git a/src/system/map.h b/src/system/map.h
 index cb99b54..fab2350 100644
 --- a/src/system/map.h
@@ -1591,10 +1666,20 @@ index 17ab5e0..008b0c1 100644
  
              sprite.timg = fontTexturesBuffer[gGraphicsBufferIndex][messageBox->totalCharactersProcessed + charOffset].timg;
 diff --git a/src/system/sprite.c b/src/system/sprite.c
-index 7836959..6ece45a 100644
+index 7836959..76128f5 100644
 --- a/src/system/sprite.c
 +++ b/src/system/sprite.c
-@@ -366,7 +366,7 @@ bool setBitmapAnchor(u16 index, s16 anchorX, s16 anchorY) {
+@@ -61,6 +61,9 @@ void resetBitmaps(void) {
+     int i = 0;
+ 
+     bitmapCounter = 0;
++#ifdef TARGET_HANDHELD
++    hh_smooth_step();
++#endif
+ 
+     while (i < MAX_BITMAPS) {
+         bitmaps[i].flags = 0;
+@@ -366,7 +369,7 @@ bool setBitmapAnchor(u16 index, s16 anchorX, s16 anchorY) {
  
  u8* setSpriteDMAInfo(u16 index, u32 *spritesheetIndex, u8 *timg, u8 *romAddr) {
  
@@ -1603,7 +1688,7 @@ index 7836959..6ece45a 100644
  
      setSpriteAssetDescriptors(romAddr + offset, timg, getTextureLength(index, spritesheetIndex));
  
-@@ -389,7 +389,7 @@ u32 getTextureLength(u16 spriteIndex, u32 spritesheetIndex[]) {
+@@ -389,7 +392,7 @@ u32 getTextureLength(u16 spriteIndex, u32 spritesheetIndex[]) {
  
      }
  
@@ -1612,7 +1697,7 @@ index 7836959..6ece45a 100644
  
  }
  
-@@ -585,10 +585,10 @@ Gfx* generateBitmapDisplayList(Gfx* dl, BitmapObject* bitmap, u16 spriteNumber)
+@@ -585,10 +588,10 @@ Gfx* generateBitmapDisplayList(Gfx* dl, BitmapObject* bitmap, u16 spriteNumber)
              bitmap->anchorX,
              bitmap->anchorY,
              bitmap->renderingFlags,
@@ -1627,3 +1712,13 @@ index 7836959..6ece45a 100644
          );
  
          dl = loadBitmapTexture(dl, bitmap, textureDimensions, textureSize);
+@@ -636,6 +639,9 @@ static void processBitmapSceneNode(BitmapObject* sprite, Gfx *dl) {
+ 
+     spriteIndex = addSceneNode(dl, (sprite->flags & (0x8 | SCENE_NODE_UPDATE_SCALE | SCENE_NODE_UPDATE_ROTATION | SCENE_NODE_TRANSFORM_EXEMPT)) | SCENE_NODE_Z_OFFSET);
+ 
++#ifdef TARGET_HANDHELD
++    hh_smooth_bitmap_node(spriteIndex, (int) (sprite - bitmaps));
++#endif
+     addSceneNodePosition(spriteIndex, vec.x, vec.y, vec.z);
+     addSceneNodeScaling(spriteIndex, sprite->scaling.x, sprite->scaling.y, sprite->scaling.z);
+     addSceneNodeRotation(spriteIndex, sprite->rotation.x, sprite->rotation.y, sprite->rotation.z);

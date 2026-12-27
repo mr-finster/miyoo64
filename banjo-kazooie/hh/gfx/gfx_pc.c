@@ -424,6 +424,15 @@ static unsigned long get_time(void) {
  * BK_CLIPEDGES: 2 = the RSP's (default), 1 = the kit's screen edges on its old trigger,
  * 0 = no side planes (A/B). */
 static float gfx_clip_ratio SAVESTATE_EXCLUDE = 2.0f;
+/* The game hardly ever sets it, so it is what the microcode's own data starts each task with: 1, the picture's very edge
+ * (F3DEX 1.21, data 0x40). At 2 a floor crossing the edge kept corners far outside, and its shade, stepped on screen from
+ * corner to corner, was not the N64's: brighter or darker over half the picture. And because the shade is stepped on
+ * screen, the corner a cut triangle is fanned from shows as well: gfx_clip_order. BK_CLIPONE=0: as before. */
+static int gfx_clipone SAVESTATE_EXCLUDE = -1;
+static void gfx_clip_ratio_start(void) {
+    if (gfx_clipone < 0) { const char *e = getenv("BK_CLIPONE"); gfx_clipone = !(e && e[0] == '0'); }
+    if (gfx_clipone) gfx_clip_ratio = 1.0f;
+}
 static int gfx_clipedges SAVESTATE_EXCLUDE = -1;
 static inline int gfx_clipedges_mode(void) {
     if (gfx_clipedges < 0) { const char *e = getenv("BK_CLIPEDGES"); gfx_clipedges = (e && (e[0] == '0' || e[0] == '1')) ? e[0] - '0' : 2; }
@@ -507,6 +516,21 @@ static const float NDCPlane[6][4] =
 	                            // -0.97 w for the PSP GE; the SM64 port 5cd6699)
 };
 
+/* the edge a pass of the clipper starts on, from the returned corner to the next: the N64's begins each cut polygon where its
+ * edge comes back inside */
+static uint32_t clip_first(const struct LoadedVertex *source, uint32_t n, const float *plane, float wmin) {
+#define CLIP_OUT(q) ((plane != NULL ? (q)->_x * plane[0] + (q)->_y * plane[1] + (q)->_z * plane[2] + (q)->_w * plane[3] : wmin - (q)->_w) > 0.00000001)
+	if (n == 0 || gfx_clipone <= 0) return 0;
+	bool o = CLIP_OUT(&source[0]);
+	for (uint32_t i = 0; i < n; i++) {
+		const bool t = CLIP_OUT(&source[(i + 1) % n]);
+		if (o && !t) return i;
+		o = t;
+	}
+#undef CLIP_OUT
+	return n - 1; /* nothing cut: the corners stay in their order */
+}
+
 static uint32_t clipToHyperPlane( struct LoadedVertex *dest, const struct LoadedVertex *source, uint32_t inCount, const float plane[4] )
 {
 	uint32_t outCount;
@@ -521,14 +545,15 @@ static uint32_t clipToHyperPlane( struct LoadedVertex *dest, const struct Loaded
 
 	out = dest;
 	outCount = 0;
-	b = source;
+	const uint32_t first = clip_first(source, inCount, plane, 0.0f);
+	b = source + first;
 	bDotPlane = vec4_dot(&b->_x, plane);
     size_t i;
 
 #define EPSILON 0.00000001
 	for(i = 1; i < inCount + 1; ++i)
 	{
-		a = &source[i%inCount];
+		a = &source[(i + first)%inCount];
 		aDotPlane = vec4_dot(&a->_x, plane);
 
 		// current point inside
@@ -614,11 +639,12 @@ static uint32_t clipToNearW( struct LoadedVertex *dest, const struct LoadedVerte
 {
 	uint32_t outCount = 0;
 	struct LoadedVertex *out = dest;
-	const struct LoadedVertex *a, *b = source;
+	const uint32_t first = clip_first(source, inCount, NULL, W_MIN);
+	const struct LoadedVertex *a, *b = source + first;
 	float aOut, bOut = W_MIN - b->_w;   // > 0 == outside (too near/behind)
 	size_t i;
 	for (i = 1; i < inCount + 1; ++i) {
-		a = &source[i % inCount];
+		a = &source[(i + first) % inCount];
 		aOut = W_MIN - a->_w;
 		if (aOut <= EPSILON) {                 // a inside
 			if (bOut > EPSILON) {              // b outside -> add intersection
@@ -650,10 +676,13 @@ static uint32_t clipToNearW( struct LoadedVertex *dest, const struct LoadedVerte
  * for other microcodes) cut holes in whatever passed close to the camera: the Dam intro's
  * truck (its cab, bumper and wheels at 11-34 units, the near plane at 30) showed the cliff
  * through it where the z64 LLE reference draws it whole. So GoldenEye clips only behind the
- * eye (clipToNearW, w >= W_MIN). BK_NEARCLIP=1 restores the z = -w plane (A/B). */
+ * eye (clipToNearW, w >= W_MIN).
+ * Banjo-Kazooie's is another one, F3DEX 1.21, whose table of clip planes has z = -w: it cuts there. Without the cut the
+ * demo in Clanker's cavern kept a wall of colour across the picture and a tooth in front of Banjo that the N64 cuts
+ * away (compared picture by picture). BK_NEARCLIP=0: uncut, as up to 1.0.6 (A/B). */
 static int gfx_nearclip SAVESTATE_EXCLUDE = -1;
 static inline bool gfx_nearclip_on(void) {
-    if (gfx_nearclip < 0) { const char *e = getenv("BK_NEARCLIP"); gfx_nearclip = (e != NULL && e[0] == '1'); }
+    if (gfx_nearclip < 0) { const char *e = getenv("BK_NEARCLIP"); gfx_nearclip = !(e != NULL && e[0] == '0'); }
     return gfx_nearclip != 0;
 }
 
@@ -666,6 +695,23 @@ uint32_t clip_to_frustum( struct LoadedVertex * v0, struct LoadedVertex * v1, ui
 
 	// Near plane (w-based) first: removes behind-camera parts so the NDC-plane
 	// clips below see only w>0 vertices.
+	if (gfx_clipone > 0 && gfx_clipedges_mode() == 2) {
+		/* gfx_clip_order: F3DEX 1.21's own (its table of planes at data 0x40, taken last to first): z = -w, the far plane,
+		 * +y, +x, -y, -x. The corners go in last to first and the result is fanned around its first corner
+		 * (gfx_clip_single_vert). Only the planes a corner is beyond: the others would only copy the polygon. */
+		const float r = gfx_clip_ratio;
+		const float gp[4][4] = { { 1.f, 0.f, 0.f, -r }, { -1.f, 0.f, 0.f, -r }, { 0.f, 1.f, 0.f, -r }, { 0.f, -1.f, 0.f, -r } };
+		const uint32_t o = r == 1.0f ? v0[0].clip_rej | v0[1].clip_rej | v0[2].clip_rej : ~0u;
+		if ((o & Z_POS) && gfx_nearclip_on()) CLIP_PASS( clipToHyperPlane( dst, src, vOut, NDCPlane[5] ) );
+		if (v0[0]._w < W_MIN || v0[1]._w < W_MIN || v0[2]._w < W_MIN) CLIP_PASS( clipToNearW( dst, src, vOut ) );
+		if (o & Z_NEG) CLIP_PASS( clipToHyperPlane( dst, src, vOut, NDCPlane[0] ) );
+		if (o & Y_OUT_T) CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[2] ) );
+		if (o & X_OUT_R) CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[0] ) );
+		if (o & Y_OUT_B) CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[3] ) );
+		if (o & X_OUT_L) CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[1] ) );
+		*result = src;
+		return vOut;
+	}
 	CLIP_PASS( clipToNearW( dst, src, vOut ) );
 	if (gfx_clipedges_mode() == 2) {	// the RSP's guard band (R33)
 		const float r = gfx_clip_ratio;
@@ -810,7 +856,7 @@ static size_t fog_split(struct LoadedVertex **tris, size_t n, bool pcut) {
 static struct LoadedVertex temp_a[12];
 static struct LoadedVertex temp_b[12];
 
-void gfx_clip_single_vert( struct LoadedVertex *p_p_vertices, size_t *p_num_vertices, struct LoadedVertex *v_arr[3])
+void gfx_clip_single_vert( struct LoadedVertex *p_p_vertices, size_t *p_num_vertices, struct LoadedVertex *v_arr[3], struct LoadedVertex **where)
 {
 	//
 	//	At this point all vertices are lit/projected and have both transformed and projected
@@ -824,9 +870,10 @@ void gfx_clip_single_vert( struct LoadedVertex *p_p_vertices, size_t *p_num_vert
 	//
     size_t clipped_vertices_num = 0;
 
-    temp_a[ 0 ] = *v_arr[ 0 ];
+    const int c0 = where != NULL ? 2 : 0;
+    temp_a[ 0 ] = *v_arr[ c0 ];
     temp_a[ 1 ] = *v_arr[ 1 ];
-    temp_a[ 2 ] = *v_arr[ 2 ];
+    temp_a[ 2 ] = *v_arr[ 2 - c0 ];
 
     struct LoadedVertex *res;
     uint32_t out = clip_to_frustum( temp_a, temp_b, 3, &res );
@@ -834,6 +881,8 @@ void gfx_clip_single_vert( struct LoadedVertex *p_p_vertices, size_t *p_num_vert
         *p_num_vertices = 0;
         return;
     }
+
+    if (where != NULL) { *where = res; *p_num_vertices = ((out < 11 ? out : 11) - 2) * 3; return; }
 
     // Retesselate.  out <= 10 (3 verts + 7 clip planes), so this emits at most
     // 3*(10-2)=24 vertices; cap defensively at the caller's buffer size (32) so a
@@ -2150,9 +2199,15 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     key[8] = krgb[0] | (krgb[1] << 8) | (krgb[2] << 16) | ((uint32_t) ka << 24);
     key[9] = n0->texture_id;
     key[10] = n1->texture_id;
-    /* tile 1 filtered as the RDP filters it (bilinear unless G_TF_POINT), clamped as it says */
+    /* tile 1 filtered as the RDP filters it (bilinear unless G_TF_POINT), clamped as it says: read by whole texels it
+     * always repeated (the mask on the dialogue's scrolling line, three rows high, came out as stripes); a tile larger
+     * than its mask repeats inside it. BK_BLENDCLAMP=0: as before. */
+    static int sBlendClamp SAVESTATE_EXCLUDE = -1;
+    if (sBlendClamp < 0) { const char *e = getenv("BK_BLENDCLAMP"); sBlendClamp = !(e && e[0] == '0'); }
+    const uint8_t cs1 = sBlendClamp ? gfx_tile_cm(rdp.tiles[1].cms, rdp.tiles[1].masks, rdp.tiles[1].uls, rdp.tiles[1].lrs) : rdp.tiles[1].cms,
+                  ct1 = sBlendClamp ? gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt) : rdp.tiles[1].cmt;
     const int filt1 = ((rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT ? 1 : 0) |
-                      ((rdp.tiles[1].cms & G_TX_CLAMP) ? 2 : 0) | ((rdp.tiles[1].cmt & G_TX_CLAMP) ? 4 : 0);
+                      ((cs1 & G_TX_CLAMP) ? sBlendClamp ? 2 | 8 : 2 : 0) | ((ct1 & G_TX_CLAMP) ? sBlendClamp ? 4 | 16 : 4 : 0);
     if (gfx_blendfrac < 0) { const char *e = getenv("BK_BLENDFRAC"); gfx_blendfrac = !(e && e[0] == '0'); }
     if (gfx_blendfrac && (filt1 & 1) && gfx_tile1_shift(false) == 0 && gfx_tile1_shift(true) == 0) {
         dq_s = (int) (rdp.texture_tile.uls & 3) - (int) (rdp.tiles[1].uls & 3);
@@ -4135,7 +4190,11 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
             // front of the near plane (Z_NEAR) no longer sends it -- the guard band keeps
             // its projection bounded.
             const uint32_t trig = gfx_clipedges_mode() == 2 ? (Z_POS | Z_NEG | GB_OUT) : (Z_POS | Z_NEG | Z_NEAR);
-            const uint32_t any = v1->clip_rej | v2->clip_rej | v3->clip_rej;
+            uint32_t any = v1->clip_rej | v2->clip_rej | v3->clip_rej;
+            /* cut at the picture's edge for its shade alone (BK_CLIPONE): one shade needs no cut within the guard band */
+            if (gfx_clipone > 0 && !(any & (X_POS | X_NEG | Y_POS | Y_NEG)) && memcmp(&v1->color, &v2->color, sizeof(v1->color)) == 0 &&
+                memcmp(&v1->color, &v3->color, sizeof(v1->color)) == 0)
+                any &= ~(uint32_t) GB_OUT;
             if (any & trig) {
                 span_clip = true;
             }
@@ -4151,13 +4210,21 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
 #ifdef PORT_PROFILE_DL
         gfx_prof_clipcalls++;
 #endif
-        gfx_clip_single_vert(_clipped_vertices, &clipped_vertices_num, v_arr);
+        struct LoadedVertex *fan = NULL;
+        gfx_clip_single_vert(_clipped_vertices, &clipped_vertices_num, v_arr, gfx_clipone > 0 ? &fan : NULL);
 
         if(!clipped_vertices_num){
             /* No idea if this is possible */
             return;
         }
         size_t i;
+        if (fan != NULL) { /* the corners where the clipper left them; reversed, as they went in */
+            for (i = 0; i < clipped_vertices_num / 3; i++) {
+                ptr_clipped_vertices[3 * i] = fan + i + 2;
+                ptr_clipped_vertices[3 * i + 1] = fan + i + 1;
+                ptr_clipped_vertices[3 * i + 2] = fan;
+            }
+        } else
         for(i = 0;i < clipped_vertices_num;i++){
             ptr_clipped_vertices[i] = &_clipped_vertices[i];
         }
@@ -4640,7 +4707,13 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
     bool used_textures[2];
     gfx_rapi->shader_get_info(prg, &num_inputs, used_textures);
     if (gfx_trace_frames > 0) port_log("  2d: inputs %d tex %d %d\n", num_inputs, used_textures[0], used_textures[1]);
-    
+    /* Cycle 1 mixes the rectangle's two tiles: the dialogue's scrolling line, each letter's alpha times a mask on
+     * tile 1 that fades it out at the box's edge. As the triangles do it (gfx_blend_tiles). Drawn from tile 0 alone the
+     * line stood whole over the box's edge and was gone at once. BK_RECTBLEND=0: tile 0 alone. */
+    static int sRectBlend SAVESTATE_EXCLUDE = -1;
+    if (sRectBlend < 0) { const char *e = getenv("BK_RECTBLEND"); sRectBlend = !(e && e[0] == '0'); }
+    const bool rect_t1 = sRectBlend && used_textures[0] && used_textures[1] && gfx_cc1_uses_texel1() &&
+                         (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) == G_CYC_2CYCLE && !(rdp.other_mode_h & G_TL_LOD);
     for (int pass = 0; pass < 2; pass++) {
     const uint32_t epoch = gfx_cache_epoch; /* a reset under tile 1's import: tile 0 again (gfx_cache_epoch) */
     gfx_tex_stress_hold = pass;
@@ -4648,7 +4721,8 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
         if (used_textures[i]) {
             if (rdp.textures_changed[i]) {
                 gfx_flush();
-                import_texture(i);
+                if (i == 1 && rect_t1 && gfx_tile1_importable()) import_texture_tile1();
+                else import_texture(i);
                 rdp.textures_changed[i] = false;
             }
             bool linear_filter = (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT;
@@ -4669,7 +4743,13 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
     gfx_tex_stress_hold = 0;
     // The GE has one texture unit: whatever was bound last (possibly tile 1's
     // mip level, or a texture just uploaded) must give way to tile 0's texture.
-    if (used_textures[0] && rendering_state.textures[0] != NULL) {
+    uint32_t blend_w = 0, blend_h = 0;
+    const uint32_t blend_id = rect_t1 ? gfx_blend_tiles(&blend_w, &blend_h) : 0;
+    if (blend_id != 0) {
+        gfx_rapi->select_texture(0, blend_id);
+        gfx_rapi->set_sampler_parameters(0, (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT,
+                                         rdp.texture_tile.cms, rdp.texture_tile.cmt);
+    } else if (used_textures[0] && rendering_state.textures[0] != NULL) {
         gfx_rapi->select_texture(0, rendering_state.textures[0]->texture_id);
     }
     
@@ -5700,6 +5780,12 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
         gfx_flush();
         gfx_n64_w = (int)width;
         gfx_n64_h = (int)width * 3 / 4;
+        { /* The game draws 292x216 and the TV hid the rest; at 4:3 of 292 (219 lines) the last three lines, six on the
+           * panel, stayed black under every picture. Those 216 lines fill the height (1.4% taller). BK_FULLH=0: as before */
+            static int on SAVESTATE_EXCLUDE = -1;
+            if (on < 0) { const char *e = getenv("BK_FULLH"); on = !(e && e[0] == '0'); }
+            if (on && width == 292) gfx_n64_h = 216;
+        }
         if (gfx_raw_vp_valid) gfx_calc_and_set_viewport(&gfx_raw_vp);
         if (gfx_raw_sc_valid) gfx_dp_set_scissor(0, gfx_raw_sc[0], gfx_raw_sc[1], gfx_raw_sc[2], gfx_raw_sc[3]);
         rdp.viewport_or_scissor_changed = true;
@@ -6343,6 +6429,8 @@ void gfx_overlay_state_dirty(void) {
  * Then forget cached GE state so the whole pipeline is re-sent. */
 void gfx_savestate_fixup(void) {
     extern void hh_os_state_loaded(void) __attribute__((weak));
+    extern void gfx_soft_state_loaded(void) __attribute__((weak));
+    if (gfx_soft_state_loaded != NULL) gfx_soft_state_loaded(); /* the renderer's state, from its copy in the save state */
     gfx_texture_cache_reset(false);
     gfx_overlay_state_dirty();
     if (hh_os_state_loaded != NULL) hh_os_state_loaded(); /* GoldenEye: the game clock against the host's */
@@ -6379,6 +6467,7 @@ void gfx_start_frame(void) {
 
 void gfx_run(Gfx *commands) {
     gfx_sp_reset();
+    gfx_clip_ratio_start();
     gfx_cmd_budget = 0;
     gfx_debug_frame = gfx_trace_frames > 0; /* OOT_TRACE_AT: per-draw state too */
     

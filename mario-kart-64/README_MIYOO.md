@@ -4,25 +4,23 @@ A port of Mario Kart 64 to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini
 software renderer, save states and an in-game menu. **There is no game data in it.** It builds
 everything from your own US ROM the first time you run it.
 
-**Status:** plays well on a Mini Plus with Onion, started from Apps (2026-10-02; 30 fps with 8-11 ms
-of every frame to spare, 2026-10-09). The one-zip release layout below (2026-10-09) still needs its
-first device run on Onion's Ports list, MinUI, Allium and spruce. Since 2026-10-09 the renderer
-also uses the Mini's second core (see "The second core"): checked frame for frame under qemu, not
-yet on the device.
+**Status:** version 1.1.11; what changed in each version is in the [changelog](../CHANGELOG.md). It
+plays well on a Mini Plus with Onion, at 30 fps.
 
 ## How it works on the Mini
 
-- **Screen:** the game draws at 320x240, the N64's own width, and each frame is doubled to fill the 640x480 panel. On a bigger panel
-  (752x560 on the Mini v4) the 640x480 picture sits in the middle with black borders.
+- **Screen:** the game draws at 320x240, the N64's own width, and each frame is doubled to fill the
+  640x480 panel. On a bigger panel (752x560 on the Mini v4 and the Flip) the picture is scaled up to
+  fill the screen; `MK64_FLIPFILL=0` in `launch.sh` shows it at 640x480 with black borders.
 - **Power:** when the OS shuts the game down (the power button, or any
   kill), the game saves the auto save and quits, and the next start asks RESUME GAME or NEW GAME,
   the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or 50 s with no button, writes the auto save first, so RESUME
   GAME brings you back even if the Mini then powers itself off while asleep (`MK64_SLEEPSAVE=0` in
   launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)).
-- **Menu:** the same menu as the other Miyoo ports (GoldenEye's `miyoo_menu.c`): RESUME, SAVE
-  STATE, LOAD STATE, EXIT GAME, in a built-in 8x8 font at 640x480. Volume and brightness are
-  left to the OS. Notices like SAVED SLOT 1 show in the top-left corner for two seconds.
+- **Menu:** the same menu as the other Miyoo ports (GoldenEye's `miyoo_menu.c`): RESUME, SAVE STATE,
+  LOAD STATE, CONTROLS, EXIT GAME, in a built-in 8x8 font at 640x480. Volume and brightness are left
+  to the OS. Notices like SAVED SLOT 1 show in the top-left corner for two seconds.
 - **Two cores:** the Mini has two Cortex-A7s. The game runs on the first,
   and the second draws half of every big 3D triangle (its odd rows) while the first draws the
   other half, and shows the frames. The picture is the same pixel for pixel either way (see
@@ -77,10 +75,11 @@ The zip comes from `miyoo/tools/miyoo_pack.py` (shared by all the ports, from th
 | B | brake / reverse |
 | R1 or X | hop / power slide |
 | L1 or Y | use item |
-| L2 | N64 L |
-| R2 or SELECT | switch the race HUD (C-right) |
+| L2 | music volume; OPTION on the main menu (N64 L) |
+| R2 | switch the race HUD (C-right) |
+| SELECT | camera near or far (C-up) |
 | START | pause |
-| MENU | the game menu (resume, save/load state, exit) |
+| MENU | the game menu (resume, save/load state, controls, exit) |
 
 In the menu: up and down pick an entry, left and right change the slot, A or START selects, and
 B backs out of a confirmation or closes the menu (so does MENU).
@@ -114,9 +113,9 @@ Environment variables for testing (set them in `launch.sh`):
 
 ## Building
 
-`docker/Dockerfile` installs the union Miyoo Mini toolchain (the one Onion and MiniUI build with:
-GCC 8.3, glibc 2.28, and the device's SDL 1.2 in the sysroot) at `/opt/miyoomini-toolchain`.
-Build the image once, then:
+`docker/Dockerfile` installs the union Miyoo Mini toolchain (the one Onion and MinUI build with: GCC
+8.3, glibc 2.28, and the device's SDL 1.2 in the sysroot) at `/opt/miyoomini-toolchain`. Build the
+image once, then:
 
     ./dev.sh 'cd /work/base-psp && make -f Makefile.handheld PLAT=miyoo -j8'
     ./dev.sh 'sh /work/build_miyoo.sh'          # MarioKart64-miyoo.zip + the release gates
@@ -145,9 +144,8 @@ no libc variables in the save-state region, the ROM leak scan, no host paths, an
 
 - `base-psp/src/port/sdl/miyoo_video.c/.h`: the 320x240 surface, and the 2x scale to the
   32 bpp panel, turned 180 degrees.
-- `base-psp/src/port/sdl/miyoo_menu.c`, `miyoo_font.h`: the menu, the resume prompt and the
-  notices, ported from GoldenEye's so every Miyoo port has the same menu. `handheld_menu.c` is
-  not used by the Miyoo build.
+- `base-psp/src/port/sdl/miyoo_menu.c`, `miyoo_font.h`: the menu, the resume prompt and the notices,
+  ported from GoldenEye's so every Miyoo port has the same menu.
 - `base-psp/src/port/sdl/miyoo_worker.c/.h`: the second core (the shared Miyoo kit, the same
   file in every port): one worker thread on core 1, the game thread on core 0, a handoff that
   spins briefly before sleeping.
@@ -180,12 +178,12 @@ the game thread had to sleep waiting for the worker. `threads=1` (or `MK64_THREA
 
 ## Speed
 
-- **The CPU clock.** The game runs the CPU at 1500 MHz on the Mini and 1800 MHz on the Mini Plus
-  (the stock clock is 1200 MHz; Onion's own ceilings for its heaviest cores are 1600 and 1900), by
-  the same PLL sequence as Onion's `cpuclock`, and puts the clock and governor back when it quits
-  (also after a crash). `console.log` says `clock: 1200 -> 1500 MHz (model 283; ...)`. `cpuclock=`
-  in the settings file picks another clock, `cpuclock=0` leaves it alone. A game killed outright
-  (not quit) leaves the clock up until the OS sets it again.
+- **The CPU clock.** The game runs the CPU at 1500 MHz on the Mini and the Mini Flip, and 1800 MHz
+  on the Mini Plus (the stock clock is 1200 MHz; Onion's own ceilings for its heaviest cores are
+  1600 and 1900), by the same PLL sequence as Onion's `cpuclock`, and puts the clock and governor
+  back when it quits (also after a crash). `console.log` says `clock: 1200 -> 1500 MHz (model 283;
+  ...)`. `cpuclock=` in the settings file picks another clock, `cpuclock=0` leaves it alone. A game
+  killed outright (not quit) leaves the clock up until the OS sets it again.
 - **Frame rate: 30 fps, as on the console.** MK64 draws a frame for every two 60 Hz logic ticks
   (`gTickSpeed = 2` in one-player races, 2 to 4 in split screen), and much of what moves between
   frames (animations, the camera, the HUD, effects) steps once per drawn frame, not per tick. Drawing
@@ -193,7 +191,7 @@ the game thread had to sleep waiting for the worker. `threads=1` (or `MK64_THREA
   or interpolated frames (as the PC port SpaghettiKart does). Interpolation was tried (2026-10-10) and
   taken out again: the blended pictures ghost the image. An `fps=` line left in the settings file is
   ignored (one log line says so).
-- **Both cores** draw the 3D (see "The second core" below).
+- **Both cores** draw the 3D (see "The second core" above).
 - **The speed round** (`fastrows=`, `spanvec=`, `shadepx=`, `zskip=`, `wraprr=`, the
   same pixels either way, all on) runs on both cores' rows. On the Mini it is unmeasured. `speedbench=1` in the settings file cycles them per PERF
   window (AB lines in console.log) for a device A/B; a race drifts, so read many windows.
@@ -208,6 +206,13 @@ the game thread had to sleep waiting for the worker. `threads=1` (or `MK64_THREA
 - **After a load the renderer starts clean** (`MK64_LOADSYNC=0`: as before), and at boot its depth flags
   match its cache (`MK64_BOOTSYNC=0`). **RESUME GAME shows no boot frames** before the state loads
   (`MK64_LOADPIC=0`: as before).
+
+## The panel's clock
+
+The game waits for the panel, not for the CPU's clock: each picture stays up for two refreshes, an even 30, and the
+buttons are read just before the frame is played, not one frame earlier. `MK64_PANEL=0`: the CPU's clock, each picture
+as soon as it is drawn, for more or fewer refreshes by turns, as before. The PERF block's `SHOWN refreshes` line in
+console.log counts for how many refreshes the pictures stayed up.
 
 ## If it freezes
 

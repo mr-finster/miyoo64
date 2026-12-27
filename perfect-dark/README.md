@@ -6,11 +6,13 @@ A native port of Perfect Dark, built from [fgsfdsfgs/perfect_dark](https://githu
 
 Download `PerfectDark-miyoo.zip` from https://miyoo-n64.pages.dev, and install it as the [top-level README](../README.md#install) says.
 
+The European (PAL) version, by SunnyBoon, is its own download, `PerfectDarkPAL-miyoo.zip` (`App/PerfectDarkPAL/`), and needs Perfect Dark (Europe), SHA-1 `a663d3f4eee0b198471132db92e9639a9edd1985`. See [README_PAL_M0.1.md](README_PAL_M0.1.md) and [README_PAL_M7.md](README_PAL_M7.md).
+
 ## Your ROM
 
 - **Perfect Dark (USA), Rev 1 (version 1.1)**
 - SHA-1 `af8788ac4d1a57260eae9c53ffe851fcf2a3319b`
-- Any byte order (.z64, .v64 or .n64), under any file name, anywhere on the card down to two folders deep (the root, `Roms/`, `Roms/N64/`, ...), or as `App/PerfectDark/rom.z64`.
+- Any byte order (.z64, .v64 or .n64), under any file name, anywhere on the card down to two folders deep (the root, `Roms/`, `Roms/N64/`, ...), or as `App/PerfectDark/rom.z64` (there it must be in the .z64 byte order).
 - On the first start the game finds it, checks its SHA-1 and saves a .z64 copy as `App/PerfectDark/data/perfectdark.z64` (a `rom.z64` in the game's folder is used where it is, checked once). The screen shows the progress, and says why a dump is refused: the PAL or Japanese version, the USA 1.0 (Rev 0), damaged or modified, or no ROM found.
 - The game reads the ROM while it runs, so keep that copy (or the `rom.z64`) on the card. To look for your ROM again, put a file named `rebuild` in `App/PerfectDark/data/`.
 
@@ -21,15 +23,15 @@ Download `PerfectDark-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 | D-pad | Walk and turn |
 | A | Action, reload. Hold: switch fire mode (or A + B) |
 | B | Fire |
-| X | Next weapon (hold: wheel) |
+| X | Next weapon (hold: wheel; with B: previous weapon; with A: detonate remote mines) |
 | Y (hold) | Aim: the D-pad moves the crosshair |
-| L1 / R1 | Strafe |
-| L2 / R2 | Look down / up (aiming: crouch / stand) |
-| SELECT + D-pad | N64 D-pad |
+| L1 / R1 | Strafe (lean while aiming) |
+| L2 / R2 | Look down / up (aiming: crouch / stand, or zoom out / in with a scope) |
+| SELECT + D-pad | N64 D-pad: look and strafe, as L2, R2, L1 and R1 |
 | START | Pause |
-| MENU | Game menu: save, load, exit |
+| MENU | Game menu: resume, save state, load state, controls, exit |
 
-In the menu, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out (also with the menu open); the next start offers RESUME GAME or NEW GAME. A POWER press to sleep, or 50 s with no button, writes the auto save first, so RESUME GAME brings you back even if the Mini then powers itself off while asleep (`PD_SLEEPSAVE=0` in launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)). Your game save (`eeprom.bin`) is written safely: a power-off during a save can't empty it.
+In the game's own menus, A selects and B goes back. In the MENU overlay, up and down pick an entry, left and right change the save slot, A or START selects, and B or MENU closes it. The power button saves the auto save on the way out (also with the menu open); the next start offers RESUME GAME or NEW GAME. A POWER press to sleep, or 50 s with no button, writes the auto save first, so RESUME GAME brings you back even if the Mini then powers itself off while asleep (`PD_SLEEPSAVE=0` in launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)). Your game save (`eeprom.bin`) is written safely: a power-off during a save can't empty it.
 
 ## Settings
 
@@ -49,7 +51,7 @@ Switches for `App/PerfectDark/launch.sh`, as `export <switch>` lines before the 
 |---|---|
 | `PD_FLIPFILL=0` | Mini v4 / Mini Flip: the picture at 640x480 with a border, not full screen |
 | `PD_ROTATE=0` | the picture unturned, for an SDL that turns the panel itself |
-| `PD_STEALROWS=0` | the two cores share the 3D rows cut once at an estimate, as before 1.0.10 (default `4`: they take the rows from both ends until they meet, so the core that is ahead draws more; the picture is the same). `PD_STEALROWS=ab PD_ABFRAME=1`: off and on in turn, frame by frame, with an ABF line in the log giving each one's 3D time (for measuring) |
+| `GE_PQ=0` | the two cores share each batch of triangles as it comes, as before 1.0.11 (default: the whole picture's 3D is kept as a list and both cores draw rows of it as they go) |
 | `PD_OUTFREQ=<Hz>` | the sound's output rate (default 48000, the OS mixer's own, so the game's 22 kHz is resampled once, in the game; `32000`: as before 1.0.9) |
 
 ## Known issues

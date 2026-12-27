@@ -4,7 +4,7 @@ A native port of Harvest Moon 64, built from the [harvestwhisperer/hm64-decomp](
 decompilation, with the handheld layer of this repository's Paper Mario port (the other nusys game: its nusys and
 libultra layer, renderer and Miyoo kit). It runs on the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip).
 
-**Version 1.0.6** (this source; the released zip is 1.0.5). The whole game plays; it was compared scene by scene against two N64 renderers (angrylion and
+**Version 1.0.7**. The whole game plays; it was compared scene by scene against two N64 renderers (angrylion and
 rice) and played through four in-game days under test, with the diary saves, save states and the auto save.
 
 **No game data is included**, here or in the zip. You need your own ROM.
@@ -25,7 +25,7 @@ Download `HarvestMoon64-miyoo.zip` from https://miyoo-n64.pages.dev, and install
 
 | Miyoo | N64 | In the game |
 |---|---|---|
-| D-pad | Stick | walk (run is the stick's full tilt) |
+| D-pad | Stick | run (the d-pad is the stick's full tilt, so there is no slow walk) |
 | A | A | talk, pick up, throw, check, confirm |
 | B | B | use the tool, cancel |
 | X | Z | show the held item's name |
@@ -35,11 +35,11 @@ Download `HarvestMoon64-miyoo.zip` from https://miyoo-n64.pages.dev, and install
 | L2 | C-up | put the held item in the rucksack |
 | R2 / SELECT | R / L | turn the camera on the farm |
 | START | START | the pause screen |
-| MENU | | Game menu: resume, save state, load state, exit |
+| MENU | | Game menu: resume, save state, load state, controls, exit |
 
 ## Known issues
 
-- Textures are drawn sharp: the N64 smooths them (bilinear filtering), so the picture is crisper than on a TV.
+- The picture is a little sharper than on a TV: the N64's video filter is not copied.
 - Diary saves from N64 emulators don't load (the port keeps the battery save in the Mini's byte order).
 - Only played on the original Mini so far. The Mini Plus, Mini v4 and Mini Flip, and Onion's Ports list, MinUI,
   Allium and spruce still need a first run.

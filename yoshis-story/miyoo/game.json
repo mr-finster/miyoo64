@@ -1,0 +1,13 @@
+{
+  "id": "ys",
+  "title": "Yoshi's Story",
+  "folder": "YoshisStory",
+  "exe": "yoshistory",
+  "files": ["yoshistory"],
+  "icon": "icon.png",
+  "env": "YS",
+  "data": "data",
+  "rom": {"name": "Yoshi's Story (USA)", "sha1": "b13072fef6c6df48c07d8822c01e5bc59036f6da", "size": 16777216},
+  "system": "YOSHISSTORY",
+  "minui_tag": "YS"
+}

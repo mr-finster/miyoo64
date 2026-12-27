@@ -102,6 +102,18 @@ s32 port_vi_fields(s32 minFields) {
         sVirtualUs += (u64) minFields * FIELD_US;
         return minFields;
     }
+#if defined(MIYOO)
+    { /* DKR_PANEL: the panel's refreshes (sdl/gfx_sdl12.c) */
+        extern int gfx_wm_wait_fields(int min, int field_us);
+        const u32 t0 = port_time_us();
+        n = gfx_wm_wait_fields(minFields, FIELD_US);
+        if (n > 0) {
+            PORT_PROF_ADD(PROF_SLEEP, port_time_us() - t0);
+            sFieldClock = now_us();
+            return n;
+        }
+    }
+#endif
     if (sFieldClock == 0) sFieldClock = t;
     if (t < sFieldClock + (u64) minFields * FIELD_US) {
         u64 wake = sFieldClock + (u64) minFields * FIELD_US;
@@ -242,7 +254,20 @@ static u32 ai_cushion_samples(void) {
     if (sFixedMs > 0) aim_us = (u64) sFixedMs * 1000u;
     return (u32) (aim_us * sAiFreq / 1000000u);
 }
+/* port_music_tail()'s fade: from now on the output goes down to silence within that many samples; 0: as it is again. */
+static u32 sAiFade, sAiFadeAt;
+void port_ai_fade(u32 samples) { sAiFade = samples; sAiFadeAt = 0; }
 s32 osAiSetNextBuffer(void *buf, u32 size) {
+    if (sAiFade) {
+        s16 *s = (s16 *) buf;
+        u32 i;
+        for (i = 0; i < size / 4; i++) {
+            const s32 g = sAiFadeAt < sAiFade ? (s32) ((sAiFade - sAiFadeAt) * 256u / sAiFade) : 0;
+            if (sAiFadeAt < sAiFade) sAiFadeAt++;
+            s[2 * i] = (s16) (s[2 * i] * g / 256);
+            s[2 * i + 1] = (s16) (s[2 * i + 1] * g / 256);
+        }
+    }
     port_audio_out_push((const s16 *) buf, size);
     if (!fast_mode()) {
         const u64 now = now_us(), gap = sAiMarkUs ? now - sAiMarkUs : 0;

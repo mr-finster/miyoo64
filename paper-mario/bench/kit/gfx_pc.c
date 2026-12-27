@@ -295,6 +295,7 @@ static struct RenderingState {
     bool alpha_blend;
     bool edge_opaque; // TEX_EDGE without FORCE_BL: the soft backend writes it unblended (X12)
     bool edge_full_coverage;
+    int edge_soft;    // PM64_EDGESOFT: blended below this alpha << 8 | depth written from this alpha, 0 = off
     bool own_edges;   // PM64_FILLRULE: blended / alpha-tested without AA_EN, each pixel to one triangle of an edge
     bool tex_add; // backend texture function is ADD (texel + vertex colour)
 } rendering_state __attribute__((aligned(16)));
@@ -2942,6 +2943,27 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
             rendering_state.edge_opaque = eo;
         }
     }
+    {   /* PM64_EDGESOFT: a texture edge without FORCE_BL (leaves, trunks, grass, fences, the paper characters). Blending the
+         * whole soft edge and writing its depth kept a line of whatever was drawn before it (the sky) between it and
+         * what is drawn after it and behind (the house, the trunk): light outlines round Mario's house's trees. The RDP
+         * writes the texel's own colour; the VI softens the edge afterwards. So a pixel of the edge writes its depth only from
+         * alpha 224 on: the whole edge stays blended (soft) over what is there already, and what comes behind it later covers
+         * it. IA textures, whose alpha may be more than an edge: solid from half coverage, the faint half blended without
+         * depth. PM64_EDGESOFT=1: that for every texture (harder edges); 2 to 255: the alpha from which depth is written;
+         * 0: as before (PM64_EDGEOPAQUE and the PAL edge). */
+        static int sEdgeSo = -1;
+        extern void gfx_soft_set_edge_soft(int blend, int depth);
+        if (sEdgeSo < 0) { const char *e = getenv("PM64_EDGESOFT"); const int n = e != NULL && e[0] != 0 ? atoi(e) : 224; sEdgeSo = n < 0 || n > 255 ? 224 : n; }
+        /* an intensity texture (G_IM_FMT_I: Boo's Mansion's lamp pillars): its alpha is its brightness, not an edge:
+         * solid from 32 on, or the dark stone is see-through. The PAL build's own edge (pm_m41_edge) stays as it is */
+        const int es = !sEdgeSo || !texture_edge || (rdp.other_mode_l & FORCE_BL) || pm_m41_edge(rdp.other_mode_h, rdp.other_mode_l) ? 0 :
+            rdp.texture_tile.fmt == G_IM_FMT_I ? 32 << 8 | 32 : sEdgeSo == 1 || rdp.texture_tile.fmt == G_IM_FMT_IA ? 128 << 8 | 128 : 255 << 8 | sEdgeSo;
+        if (es != rendering_state.edge_soft) {
+            gfx_flush();
+            gfx_soft_set_edge_soft(es >> 8, es & 255);
+            rendering_state.edge_soft = es;
+        }
+    }
     {   /* PM64_FILLRULE (gfx_soft.c own_edge; ocarina-of-time a7c4909): a blended or alpha-tested draw without AA_EN --
          * the RDP writes such a pixel only when one fixed sample of it is covered, so each pixel along an edge two
          * triangles share is drawn once (the inclusive row solve blended it twice: a bright one-pixel line along
@@ -3517,6 +3539,15 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
     struct LoadedVertex *v1 = &rsp.loaded_vertices[vtx1_idx];
     struct LoadedVertex *v2 = &rsp.loaded_vertices[vtx2_idx];
     struct LoadedVertex *v3 = &rsp.loaded_vertices[vtx3_idx];
+#ifdef PM64
+    /* G_SHADING_SMOOTH clear: the RSP gives the whole triangle its first vertex's colour (the alpha stays per vertex).
+     * Blended over the three, the white wall behind the castle's beams went grey at the top. */
+    struct LoadedVertex flat2, flat3;
+    if (!(rsp.geometry_mode & 0x200000)) {
+        if (memcmp(&v2->color, &v1->color, 3) != 0) { flat2 = *v2; memcpy(&flat2.color, &v1->color, 3); v2 = &flat2; }
+        if (memcmp(&v3->color, &v1->color, 3) != 0) { flat3 = *v3; memcpy(&flat3.color, &v1->color, 3); v3 = &flat3; }
+    }
+#endif
     struct LoadedVertex *v_arr[3] = {v1, v2, v3};
 
     if (v1->clip_rej & v2->clip_rej & v3->clip_rej & ~gfx_reject_keep) {
@@ -4499,6 +4530,8 @@ static void gfx_dp_set_tile(uint8_t fmt, uint32_t siz, uint32_t line, uint32_t t
 static void gfx_dp_set_tile_size(uint8_t tile, uint16_t uls, uint16_t ult, uint16_t lrs, uint16_t lrt) {
 #ifdef PM64
     pm_tiles[tile & 7].uls = uls; pm_tiles[tile & 7].ult = ult; pm_tiles[tile & 7].lrs = lrs; pm_tiles[tile & 7].lrt = lrt;
+    /* TEXEL1's tile alone moved (the sun's rays scroll theirs ray by ray): the state is stale too */
+    if ((tile & 7) == ((pm_prim_tile + 1) & 7)) { tri_state.valid = false; rdp.textures_changed[1] = true; }
 #endif
     if (tile == G_TX_RENDERTILE) {
         tri_state.valid = false;

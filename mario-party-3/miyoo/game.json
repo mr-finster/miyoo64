@@ -1,0 +1,13 @@
+{
+  "id": "mp3",
+  "title": "Mario Party 3",
+  "folder": "MarioParty3",
+  "exe": "marioparty3",
+  "files": ["marioparty3"],
+  "icon": "icon.png",
+  "env": "MP3",
+  "data": "data",
+  "rom": {"name": "Mario Party 3 (USA)", "sha1": "6beb80ff822b96bcf85dcdb512e8b2b7969d8259", "size": 33554432},
+  "system": "MARIOPARTY3",
+  "minui_tag": "MP3"
+}

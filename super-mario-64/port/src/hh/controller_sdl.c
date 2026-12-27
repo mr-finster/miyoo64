@@ -54,11 +54,12 @@ const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_Z, MB_X, 0, 0, "CROUCH, POUND" },
     { MR_R, MB_Y, 0, 0, "CAMERA MODE" },
     { MR_START, MB_START, 0, 0, "PAUSE" },
-    { MR_CUP, MB_L2, MB_SELECT, 0, "CAMERA" },
-    { MR_CDOWN, MB_R2, 0, 0, "CAMERA" },
-    { MR_CLEFT, MB_L1, 0, 0, "CAMERA" },
-    { MR_CRIGHT, MB_R1, 0, 0, "CAMERA" },
+    { MR_CUP, MB_L2, 0, 0, "LOOK AROUND" },
+    { MR_CDOWN, MB_R2, 0, 0, "CAMERA BACK" },
+    { MR_CLEFT, MB_L1, 0, 0, "CAMERA LEFT" },
+    { MR_CRIGHT, MB_R1, 0, 0, "CAMERA RIGHT" },
     { MR_L, MB_NONE, 0, 0, NULL },
+    { MR_TEXT, MB_SELECT, 0, 0, "HOLD: WALK" },
     { MR_STICK, MB_DPAD, 0, 0, "MOVE" },
     { MR_DPAD, MB_NONE, 0, 0, NULL },
 };
@@ -95,7 +96,7 @@ static void read_pad(OSContPad *pad) {
 #if defined(MIYOO)
     /* Miyoo Mini (its SDL's keys, kit miyoo_panel.h): A jump, B punch, X = Z (crouch, ground pound), Y = R (camera
      * mode), L1/R1 turn the camera (C-left/C-right), L2 = C-up (look around), R2 = C-down (camera back),
-     * SELECT = C-up too. MENU (Escape) opens the menu in gfx_sdl12.c and never reaches here. */
+     * SELECT held = the stick at part tilt (a slow walk). MENU (Escape) opens the menu in gfx_sdl12.c and never reaches here. */
     if (sKeys[MIYOO_KEY_A])      b |= A_BUTTON;
     if (sKeys[MIYOO_KEY_B])      b |= B_BUTTON;
     if (sKeys[MIYOO_KEY_START])  b |= START_BUTTON;
@@ -103,12 +104,17 @@ static void read_pad(OSContPad *pad) {
     if (sKeys[MIYOO_KEY_Y])      b |= R_TRIG;
     if (sKeys[MIYOO_KEY_L1])     b |= L_CBUTTONS;
     if (sKeys[MIYOO_KEY_R1])     b |= R_CBUTTONS;
-    if (sKeys[MIYOO_KEY_L2] || sKeys[MIYOO_KEY_SELECT]) b |= U_CBUTTONS;
+    if (sKeys[MIYOO_KEY_L2])     b |= U_CBUTTONS;
     if (sKeys[MIYOO_KEY_R2])     b |= D_CBUTTONS;
     if (sKeys[MIYOO_KEY_UP])    sy =  80;
     if (sKeys[MIYOO_KEY_DOWN])  sy = -80;
     if (sKeys[MIYOO_KEY_LEFT])  sx = -80;
     if (sKeys[MIYOO_KEY_RIGHT]) sx =  80;
+    if (sKeys[MIYOO_KEY_SELECT]) { /* a slow walk, about 7 (a run is 32; a sleeping Piranha Plant wakes above 10), the same on a diagonal */
+        const int part = sx != 0 && sy != 0 ? 27 : 36;
+        sx = sx > 0 ? part : sx < 0 ? -part : 0;
+        sy = sy > 0 ? part : sy < 0 ? -part : 0;
+    }
 #elif defined(TARGET_PC)
     if (sKeys[SDL_SCANCODE_X] || sKeys[SDL_SCANCODE_SPACE]) b |= A_BUTTON;
     if (sKeys[SDL_SCANCODE_Z])      b |= B_BUTTON;

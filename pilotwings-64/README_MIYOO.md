@@ -4,7 +4,7 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), built on 
 [n64decomp/pw64](https://github.com/n64decomp/pw64) decompilation. It uses a software renderer and has save states.
 **There is no game data in it.** It reads everything from your own USA ROM.
 
-**Status:** version 1.0.3, a beta (this source; the released zip is 1.0.2). Known issues: [README.md](README.md#known-issues).
+**Status:** version 1.0.4, a beta. Known issues: [README.md](README.md#known-issues).
 
 ## How it plays
 
@@ -23,8 +23,9 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), built on 
 1. Unzip `Pilotwings64-miyoo.zip` onto the SD card's root, letting it merge with the folders there.
 2. Put your ROM in `App/Pilotwings64/` as `rom.z64`, or in `Roms/N64/` under any name. It must be **Pilotwings 64
    (USA)**, SHA-1 `ec771aedf54ee1b214c25404fb4ec51cfd43191a` (the .z64 byte order), 8 MB. Any byte order works.
-3. Start **Pilotwings 64**. The first start finds and checks the ROM and keeps a copy in
-   `App/Pilotwings64/data/pw64.z64`, once, with a bar on the screen.
+3. Start **Pilotwings 64**. The first start finds and checks the ROM, once, with a bar on the screen. A `rom.z64` in
+   `App/Pilotwings64/` is used where it is, so leave it there. A ROM from anywhere else is copied to
+   `App/Pilotwings64/data/pw64.z64`.
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
@@ -35,7 +36,7 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), built on 
 
 Everything the game writes stays in `App/Pilotwings64/data/`: the ROM copy, the game's saves (`eeprom.bin`), the save
 states and the auto save, the button layout from MENU > CONTROLS (`controls.cfg`), `console.log` from the last
-session (its first line names the build, `SESSION pw64 Pilotwings 64 1.0.3 version <commit> ...`) and `launch.log`.
+session (its first line names the build, `SESSION pw64 Pilotwings 64 1.0.4 version <commit> ...`) and `launch.log`.
 
 **Updating:** unzip the new zip over the old one. The game's saves carry over. Save states and the auto save belong to
 the build that made them.
@@ -51,6 +52,8 @@ In `App/Pilotwings64/data/debug.cfg`, one `PW64_NAME=value` per line (or in `lau
 
 | Setting | Default | What |
 |---|---|---|
+| `PW64_STEADY` | 1 | A flight that can't hold 60 pictures a second holds an even 30 until there is room again. `0`: as many as it can, one and two refreshes by turns |
+| `PW64_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for as many as the game gives it (two is an even 30, one is 60); it goes up at most one refresh (17 ms) later |
 | `PW64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's 22 kHz is resampled once, in the game; `32000`: as before 1.0.1 |
 
 ## Credits and licence

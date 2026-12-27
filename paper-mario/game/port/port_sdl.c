@@ -5,7 +5,7 @@
  * N64's 4:3, no squeeze), doubled and turned onto the 640x480 panel by a present thread (kit miyoo_panel.c), so
  * the game thread never waits on a flip. Buttons: the d-pad is the stick (+-80, running speed); A, B and START are the
  * N64's; X is C-down (the partner's ability), Y is Z (spin dash), L1 is C-left (partners), R1 is C-right (items),
- * SELECT / R2 = C-up (the status bar) and L2 = N64 R; MENU (Escape) opens the Miyoo menu (miyoo_menu.c: RESUME, SAVE
+ * R2 = C-up (the status bar), SELECT held = a slow walk and L2 = N64 R; MENU (Escape) opens the Miyoo menu (miyoo_menu.c: RESUME, SAVE
  * STATE, LOAD STATE, EXIT GAME); the OS's SIGTERM (power off, any kill) takes EXIT GAME's path: the auto save, then
  * quit (port_hh.c). */
 #ifdef PM64_SDL12
@@ -13,6 +13,7 @@
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
@@ -41,6 +42,26 @@ int port_hh_take_power(void);
 extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
 
 static SDL_Surface *sScreen;
+
+unsigned long long hh_host_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (unsigned long long) ts.tv_sec * 1000000000ull + (unsigned long long) ts.tv_nsec;
+}
+#ifndef HH_ENV
+#define HH_ENV(name) "PM64_" name
+#endif
+#include "hh_lead.h" /* PM64_PANEL: each picture at its own refresh of the panel */
+/* the main loop, where it waits for the next game frame (port_host.c): 1: waited for the frame's time on the panel's clock
+ * (*us longer), 0: not held to the panel, the loop's own clock */
+int port_video_lead(uint32_t *us) {
+    const uint32_t t0 = port_time_us();
+    const int64_t late = lead_late();
+    if (late == LEAD_OLD) return 0;
+    if (late < 0) { lead_wait(); *us += port_time_us() - t0; }
+    lead_begin(2); /* the game steps every second retrace */
+    return 1;
+}
 
 /* SDL_TRIPLEBUF pans /dev/fb0 across three pages; a crash must put the console back on page 0 */
 static void fb_unpan(void) {
@@ -221,6 +242,7 @@ static int present_thread(void *arg) {
     SDL_mutexP(sPresLock);
     for (;;) {
         while (!sPresPending) SDL_CondWait(sPresCond, sPresLock);
+        lead_take();
         if (!pinned && miyoo_worker_ready()) { pinned = 1; miyoo_worker_pin_self(1); } /* core 1, beside the worker */
         stage_present();
         panel_dump(sStageFrame);
@@ -228,7 +250,9 @@ static int present_thread(void *arg) {
         sPresFlipping = 1;
         SDL_CondBroadcast(sPresCond);
         SDL_mutexV(sPresLock); /* the flip may wait for the panel: never under the lock */
+        lead_hold(); /* until the picture's refresh is the next */
         miyoo_panel_flip();
+        lead_up();
         SDL_mutexP(sPresLock);
         sPresFlipping = 0;
         SDL_CondBroadcast(sPresCond);
@@ -300,11 +324,14 @@ void port_video_present(void) {
         return;
     }
     port_loop_stage = PORT_STAGE_FLIP; /* waiting for the present thread to take the last frame */
+    lead_ready();
     SDL_mutexP(sPresLock);
     while (sPresPending) SDL_CondWait(sPresCond, sPresLock);
+    lead_taken();
     memcpy(sStage32, fb, sizeof sStage32);
     sStageFrame = port_frame;
     fill_rect_for_frame(sStageRect); /* the game's state for this frame, read here on the game thread */
+    lead_due();
     sPresPending = 1;
     SDL_CondBroadcast(sPresCond);
     SDL_mutexV(sPresLock);
@@ -319,7 +346,7 @@ static uint8_t sKey[128];
 void port_script_poll(void);
 void port_script_read(uint16_t *button, int8_t *stick_x, int8_t *stick_y);
 
-/* The Mini's keys (miyoo_panel.h) as letters: SELECT and R2 = C-up ('c', the status bar), L2 = N64 R ('o', page down,
+/* The Mini's keys (miyoo_panel.h) as letters: SELECT = the stick at part tilt, a walk ('e'), R2 = C-up ('c', the status bar), L2 = N64 R ('o', page down,
  * the pause menu's next tab). -1: not a game key. */
 #if defined(MIYOO)
 /* MENU > CONTROLS (kit miyoo_remap.c): the layout below, in play, as the screen shows it; a remap moves the
@@ -327,14 +354,15 @@ void port_script_read(uint16_t *button, int8_t *stick_x, int8_t *stick_y);
 const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_A, MB_A, 0, 0, "JUMP, TALK" },
     { MR_B, MB_B, 0, 0, "HAMMER" },
-    { MR_Z, MB_Y, 0, 0, "PARTNER" },
+    { MR_Z, MB_Y, 0, 0, "SPIN DASH" },
     { MR_R, MB_L2, 0, 0, "PAGE, TABS" },
     { MR_START, MB_START, 0, 0, "PAUSE" },
-    { MR_CUP, MB_R2, MB_SELECT, 0, "STATUS BAR" },
-    { MR_CDOWN, MB_X, 0, 0, "ABILITY" },
-    { MR_CLEFT, MB_L1, 0, 0, "MENU" },
-    { MR_CRIGHT, MB_R1, 0, 0, "MENU" },
+    { MR_CUP, MB_R2, 0, 0, "STATUS BAR" },
+    { MR_CDOWN, MB_X, 0, 0, "PARTNER ABILITY" },
+    { MR_CLEFT, MB_L1, 0, 0, "ITEMS" },
+    { MR_CRIGHT, MB_R1, 0, 0, "PARTNERS" },
     { MR_L, MB_NONE, 0, 0, NULL },
+    { MR_TEXT, MB_SELECT, 0, 0, "HOLD: WALK" },
     { MR_STICK, MB_DPAD, 0, 0, "MOVE" },
     { MR_DPAD, MB_NONE, 0, 0, NULL },
 };
@@ -357,7 +385,8 @@ static int miyoo_key(int sym) {
     case MIYOO_KEY_L1: return 'm';
     case MIYOO_KEY_R1: return 'n';
     case MIYOO_KEY_L2: return 'o';
-    case MIYOO_KEY_R2: case MIYOO_KEY_SELECT: return 'c';
+    case MIYOO_KEY_R2: return 'c';
+    case MIYOO_KEY_SELECT: return 'e';
     case MIYOO_KEY_START: return 's';
     default: return -1;
     }
@@ -404,13 +433,16 @@ void port_input_read(uint16_t *button, int8_t *stick_x, int8_t *stick_y) {
     if (sKey['n']) b |= B_CR;
     if (sKey['o']) b |= B_R; /* L2 (menus page down, the pause menu's tabs) */
 #if defined(MIYOO)
-    if (sKey['c']) b |= B_CU; /* SELECT or R2 */
+    if (sKey['c']) b |= B_CU; /* R2 */
 #endif
     uint16_t sb;
     int8_t sx, sy;
     port_script_read(&sb, &sx, &sy);
     *button = b | sb;
-    *stick_x = (int8_t) (sKey['l'] ? -80 : sKey['r'] ? 80 : sx);
-    *stick_y = (int8_t) (sKey['u'] ? 80 : sKey['d'] ? -80 : sy);
+    /* SELECT held: part tilt, so Mario walks (the game runs above 55) */
+    const int diag = (sKey['l'] || sKey['r']) && (sKey['u'] || sKey['d']);
+    const int tilt = !sKey['e'] ? 80 : diag ? 27 : 36;
+    *stick_x = (int8_t) (sKey['l'] ? -tilt : sKey['r'] ? tilt : sx);
+    *stick_y = (int8_t) (sKey['u'] ? tilt : sKey['d'] ? -tilt : sy);
 }
 #endif /* PM64_SDL12 */

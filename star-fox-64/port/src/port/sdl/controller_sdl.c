@@ -3,7 +3,7 @@
  * libultra controller shim calls controller_psp_init/read once per game frame.
  *
  * Miyoo Mini (MIYOO, the device's SDL keysyms, miyoo_panel.h): d-pad stick, A fire, B bomb, L1 Z, R1 R, X C-left (boost), Y C-down (brake), START,
- * SELECT C-right (answer ROB, radio branches; held while held), L2 C-up (the camera), R2 L (menus only).
+ * SELECT C-right (answer ROB, radio branches; held while held), L2 C-up (the camera), R2 L (not used by the game).
  * MENU (Escape) opens the port menu in gfx_sdl12.c and never reaches here.
  *
  * Desktop: arrows = stick, X/Space = A, Z = B, LShift = Z, W = R, Q = L,
@@ -137,7 +137,7 @@ const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_CDOWN, MB_Y, 0, 0, "BRAKE" },
     { MR_CLEFT, MB_X, 0, 0, "BOOST" },
     { MR_CRIGHT, MB_SELECT, 0, 0, "ANSWER ROB" },
-    { MR_L, MB_R2, 0, 0, "MENUS" },
+    { MR_L, MB_R2, 0, 0, "NOT USED" },
     { MR_STICK, MB_DPAD, 0, 0, "STEER" },
     { MR_DPAD, MB_NONE, 0, 0, NULL },
 };
@@ -186,7 +186,7 @@ void controller_psp_read(OSContPad *pad) {
     if (sKeys[MIYOO_KEY_Y])      b |= CONT_D;   /* C-down: brake */
     if (sKeys[MIYOO_KEY_SELECT]) b |= CONT_F;   /* C-right: answer ROB / radio branches */
     if (sKeys[MIYOO_KEY_L2])     b |= CONT_E;   /* C-up: the camera */
-    if (sKeys[MIYOO_KEY_R2])     b |= CONT_L;   /* L: menus only */
+    if (sKeys[MIYOO_KEY_R2])     b |= CONT_L;   /* L: the game has no use for it */
     if (sKeys[MIYOO_KEY_UP])    dy += 1;
     if (sKeys[MIYOO_KEY_DOWN])  dy -= 1;
     if (sKeys[MIYOO_KEY_LEFT])  dx -= 1;

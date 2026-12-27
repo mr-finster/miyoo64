@@ -5,7 +5,7 @@ A native port of Banjo-Kazooie, built from the [banjo-kazooie decompilation](htt
 threads with the N64's priorities, the software renderer, the Miyoo kit) and Harvest Moon 64's audio mixer. It runs on
 the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip).
 
-**Version 1.0.6, a beta:** the whole game runs. The intro and the title were compared against an N64 renderer
+**Version 1.0.7, a beta:** the whole game runs. The intro and the title were compared against an N64 renderer
 (angrylion) scene by scene, and every world was entered and checked, but it has had little play on real devices yet.
 Please report what you find.
 
@@ -21,9 +21,9 @@ Download `BanjoKazooie-miyoo.zip` from https://miyoo-n64.pages.dev, and install 
 - .z64, .v64 or .n64, under any name: in `App/BanjoKazooie/` (as `rom.z64` it is used where it is), in `Roms/N64/`,
   or anywhere on the card down to two folders deep
 - The USA version 1.1 (Rev A), the European and the Japanese versions are refused; the screen says which one it found.
-- The first start checks the ROM and keeps a copy in the game's own byte order, `App/BanjoKazooie/data/banjo.z64`
-  (16 MB). The game reads its levels, models and sounds from that copy while it runs. After that the ROM you put on the
-  card is not read again.
+- The first start checks the ROM. A ROM that is not `App/BanjoKazooie/rom.z64` is copied, in the N64's own byte order,
+  to `App/BanjoKazooie/data/banjo.z64` (16 MB). The game reads its levels, models and sounds from that copy, or from
+  `rom.z64`, while it runs, so keep that file on the card.
 
 ## Controls
 
@@ -34,9 +34,9 @@ Download `BanjoKazooie-miyoo.zip` from https://miyoo-n64.pages.dev, and install 
 | A | A | Jump |
 | B | B | Attack |
 | L1 | Z | Crouch; with A or B the Z moves (Beak Barge, Beak Buster, Flap Flip ...) |
-| R1 | R | Camera behind Banjo |
+| R1 | R | Camera behind Banjo; flying and swimming: turn tighter |
 | X | C-up | First person (with Z: eggs forward) |
-| Y | C-down | Eggs backward, camera zoom |
+| Y | C-down | Camera zoom (with Z: eggs backward) |
 | L2 / R2 | C-left / C-right | Turn the camera (with Z: Talon Trot, Wonderwing) |
 | START | START | Pause |
 | MENU | | Game menu: resume, save state, load state, controls, exit |
@@ -49,7 +49,7 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
   measured on a device). The other seasons and worlds are lighter.
 - The molehills' shadow (Bottles' hills in Spiral Mountain and the worlds) is drawn darker than on the N64.
 - Over the intro, the port's frame pacing drifts from the N64's by about 100 frames; scenes and music still match.
-- Not yet played on a real Mini with this build's renderer: speed numbers are from the emulator.
+- Not yet played on a real Mini with this build's renderer.
 
 ## More
 

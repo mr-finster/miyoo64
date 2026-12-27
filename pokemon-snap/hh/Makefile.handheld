@@ -1,0 +1,196 @@
+# Pokemon Snap (USA) -> Miyoo Mini build, from the decomp tree (ethteck/pokemonsnap) + decomp.patch + this hh/ directory.
+#
+#   make -f hh/Makefile.handheld PLAT=miyoo -j2     # Miyoo Mini (ARM, SDL 1.2)
+#   make -f hh/Makefile.handheld PLAT=pc -j2        # 32-bit x86 proxy (headless): same memory layout, fast tests
+#
+# The decomp tree must have been extracted and built once for the N64 with the player's ROM (tools/setup.sh: splat
+# and ninja): the game's C includes the assets splat wrote (vertices, display lists, textures, animation scripts), and
+# hh/tools/relink.py reads the matching build's map and ELF for the data the decomp still keeps as N64 bytes.
+#
+# Game code: the decomp's src/ compiled natively (src/os, src/entry and src/rsp left out), with libultra's OS replaced
+# by hh/ (coroutine threads with the N64's priorities, RSP tasks run by the renderer (Fast3D) and the al* mixer, the
+# cartridge read from the player's ROM, the Flash RAM a file). The binary is linked at 0x40000000 and 8 MB of N64
+# DRAM are mapped at 0x80000000 (hh_boot.c).
+#
+# Two links: build/hh-$(PLAT)/snap.full carries the game's data as the build made it (for the tests on this machine);
+# build/hh-$(PLAT)/snap is the same binary with every byte that came from the ROM zeroed out and recorded in
+# build/hh-$(PLAT)/snap.rcp as "copy ROM offset X to address Y in this byte order" (hh/tools/recipes.py). The game
+# reads the player's ROM and puts that data back before anything runs (hh_recipes.c). snap and snap.rcp ship.
+
+PLAT    ?= miyoo
+HH_RELEASE ?= 1.0.0
+HH_VERSION ?= $(shell git -C hh rev-parse --short HEAD 2>/dev/null || echo dev)
+SNAP_ROM ?= pokemonsnap.z64
+.DEFAULT_GOAL := all
+SHELL := /bin/bash
+BUILD_DIR := build/hh-$(PLAT)
+ELF       := $(BUILD_DIR)/snap
+OVL_DIR   := $(BUILD_DIR)/ovl
+PYTHON    ?= python3
+
+VERBOSE ?= 0
+ifeq ($(VERBOSE),0)
+  V := @
+endif
+
+ifeq ($(PLAT),miyoo)
+  MIYOO_TOOLCHAIN ?= /opt/miyoomini-toolchain
+  MM_SYSROOT := $(MIYOO_TOOLCHAIN)/usr/arm-linux-gnueabihf/sysroot
+  CROSS   := $(MIYOO_TOOLCHAIN)/usr/bin/arm-linux-gnueabihf-
+  MARCH   := -march=armv7ve+neon-vfpv4 -mtune=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard
+  OPT     := -O2
+  SDL_CFLAGS := -I$(MM_SYSROOT)/usr/include -I$(MM_SYSROOT)/usr/include/SDL -D_REENTRANT
+  SDL_LIBS   := -L$(MM_SYSROOT)/usr/lib -Wl,-rpath-link,$(MM_SYSROOT)/usr/lib -lSDL -lrt
+  PLAT_DEFS  := -DTARGET_HANDHELD=1 -DHANDHELD=1 -DTARGET_MIYOO=1 -DMIYOO=1 -D_FILE_OFFSET_BITS=64
+  LDR     :=
+else
+  CROSS   :=
+  MARCH   := -m32 -msse2 -mfpmath=sse -malign-data=abi
+  OPT     := -O1
+  SDL_CFLAGS :=
+  SDL_LIBS   := -lrt
+  PLAT_DEFS  := -DTARGET_HANDHELD=1 -DTARGET_PC=1 -DHH_NO_SDL=1
+  LDR     := -m elf_i386
+endif
+CC := $(CROSS)gcc
+LD := $(CROSS)ld
+OBJCOPY := $(CROSS)objcopy
+GCCINC := $(shell $(CC) -print-file-name=include)
+
+GAME_C    := $(sort $(shell find src -name '*.c' -not -path 'src/rsp/*' -not -path 'src/entry/*' -not -path 'src/os/*'))
+# the libultra C the cartridge carries (splat.yaml), minus the OS, the I/O, the libc the host has, and the debugger
+ULTRA_AUDIO := $(addprefix ultralib/src/audio/,auxbus.c cents2ratio.c copy.c cseq.c cspplay.c csplayer.c \
+             cspsetbank.c cspsetchlvol.c cspsetfxmix.c cspsetpriority.c cspsetseq.c cspsettempo.c cspsetvol.c \
+             cspstop.c cspgettempo.c drvrnew.c env.c event.c filter.c load.c mainbus.c resample.c reverb.c save.c seq.c \
+             seqplayer.c sl.c sndpallocate.c sndpdeallocate.c sndpgetstate.c sndplayer.c sndpplay.c sndpsetfxmix.c \
+             sndpsetpan.c sndpsetpitch.c sndpsetpriority.c sndpsetsound.c sndpsetvol.c sndpstop.c synaddplayer.c \
+             synallocfx.c synallocvoice.c syndelete.c synfreevoice.c synsetfxmix.c synsetpan.c synsetpitch.c \
+             synsetpriority.c synsetvol.c synstartvoice.c synstartvoiceparam.c synstopvoice.c synthesizer.c)
+ULTRA_C   := $(ULTRA_AUDIO) $(addprefix ultralib/src/,gu/cosf.c gu/sinf.c gu/mtxcatf.c gu/mtxcatl.c gu/mtxutil.c \
+             gu/normalize.c sp/clearattribute.c sp/color.c sp/hide.c sp/setattribute.c sp/show.c sp/spscale.c \
+             vimodes/vimodempallan1.c vimodes/vimodentsclan1.c vimodes/vimodepallan1.c)
+HH_C      := $(sort $(wildcard hh/*.c))
+GFX_C     := hh/gfx/gfx_pc.c hh/gfx/gfx_cc.c hh/gfx/gfx_soft.c \
+             $(if $(filter miyoo,$(PLAT)),hh/gfx/gfx_sdl12.c,hh/gfx/gfx_null.c)
+AUDIO_C   := hh/audio/hh_aspclassic.c $(if $(filter miyoo,$(PLAT)),hh/audio/hh_audio_sdl.c,hh/audio/hh_audio_null.c)
+HH_SS     := hh/hh_ctx.S
+KIT_C     := $(if $(filter miyoo,$(PLAT)),hh/kit/platform/miyoo_menu.c hh/kit/platform/miyoo_worker.c \
+             hh/kit/platform/miyoo_clock.c hh/kit/platform/miyoo_sleepsave.c hh/kit/platform/miyoo_remap.c,) \
+             hh/kit/platform/savestate.c hh/kit/platform/hh_priority.c
+
+GAME_O    := $(patsubst %.c,$(BUILD_DIR)/%.o,$(GAME_C) $(ULTRA_C))
+PORT_O    := $(patsubst %.c,$(BUILD_DIR)/%.o,$(HH_C) $(GFX_C) $(AUDIO_C) $(KIT_C)) $(patsubst %.S,$(BUILD_DIR)/%.o,$(HH_SS))
+O_FILES   := $(GAME_O) $(PORT_O)
+DEP_FILES := $(O_FILES:.o=.d)
+
+GAME_DEFS := -D_FINALROM -DNDEBUG -DF3DEX_GBI_2 -DBUILD_VERSION=VERSION_I -DNON_MATCHING -DAVOID_UB -D_LANGUAGE_C \
+             -D_MIPS_SZLONG=32 -D_MIPS_SZINT=32 -DPORT=1 -DSNAP_PORT=1 -DHANDHELD_PORT=1 $(PLAT_DEFS)
+# Game code sees the decomp's own libc and libultra headers only (as IDO did), and hh/include first.
+# Its strings and character constants are EUC-JP, as the N64 build's asm-processor and iconv make them from the UTF-8
+# sources: the game's text code reads two-byte EUC-JP characters (the name entry's letters and kana, the full-width
+# space, the e of Pokemon).
+# DWARF 4: relink.py reads the types from it (a host gcc's default DWARF 5 lost a thousand of them on PLAT=pc).
+GAME_INCS := -I hh/include -I hh/kit/platform -I include -I src -I ultralib/include -I ultralib/include/PR -I ultralib/src \
+             -I build/include -I build -I . -nostdinc -I ultralib/include/ido -isystem $(GCCINC) -include stddef.h
+CFLAGS    := -std=gnu11 $(MARCH) $(OPT) -g -gdwarf-4 -funsigned-char -fno-common -fwrapv -fno-strict-aliasing -fno-pie \
+             -ffp-contract=off -fno-math-errno -fno-builtin -fno-aggressive-loop-optimizations -fno-stack-protector \
+             $(GAME_DEFS) $(GAME_INCS) -MMD -MP -include hh/include/hh_game.h -w -finput-charset=UTF-8 -fexec-charset=EUC-JP \
+             -Werror=implicit-function-declaration -Werror=return-type $(EXTRA_CFLAGS)
+GFX_CFLAGS := -std=gnu11 $(MARCH) -O2 -g -fsigned-char -fno-strict-aliasing -fwrapv -fno-common \
+              -ffp-contract=off -fno-pie -D_LANGUAGE_C -DHH_PORT_LAYER=1 -DPORT_GE_RAWCC=1 -DPORT=1 -DSNAP=1 \
+              -DF3DEX_GBI_2 -DBUILD_VERSION=VERSION_I -DPORT_REAL_PTR_MIN=0x40000000u $(PLAT_DEFS) \
+              -I hh/include -I hh/gfx -I hh/audio -I hh/kit/platform -I . -idirafter ultralib/include \
+              -idirafter ultralib/include/PR $(SDL_CFLAGS) -MMD -MP -w $(EXTRA_CFLAGS)
+PORT_INCLUDES := -I hh/include -I hh/kit/platform -I hh -I . -idirafter ultralib/include -idirafter ultralib/include/PR \
+             -idirafter include -idirafter src -idirafter build/include
+PORT_CFLAGS := -std=gnu11 $(MARCH) $(OPT) -g -funsigned-char -fno-common -fwrapv -fno-strict-aliasing -fno-pie \
+             -ffp-contract=off -fno-math-errno -D_FINALROM -DNDEBUG -DF3DEX_GBI_2 -DBUILD_VERSION=VERSION_I -D_LANGUAGE_C \
+             -DPORT=1 -DSNAP_PORT=1 -DPORT_REAL_PTR_MIN=0x40000000u $(PLAT_DEFS) -DHH_PORT_LAYER=1 -D_GNU_SOURCE \
+             $(PORT_INCLUDES) $(SDL_CFLAGS) -MMD -MP -include hh/include/hh_game.h -w $(EXTRA_CFLAGS)
+LDFLAGS   := $(MARCH) -no-pie -Wl,-Ttext-segment=0x40000000 -Wl,-Map,$(BUILD_DIR)/snap.map \
+             -Wl,--defsym=_ftext=__executable_start -Wl,--defsym=_fbss=__bss_start
+LIBS      := $(SDL_LIBS) -lm -lpthread
+
+all: $(ELF) $(ELF).rcp
+
+STAMP_C := $(BUILD_DIR)/build_stamp.c
+$(STAMP_C): $(O_FILES) FORCE
+	@mkdir -p $(dir $@)
+	$(V)printf '#include <stdint.h>\nconst uint32_t port_build_stamp = 0x%s;\nconst char port_build_version[] = "%s";\nconst char port_build_release[] = "Pokemon Snap %s";\n' \
+	  "$$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n' | sed 's/^./8/')" "$(HH_VERSION)" "$(HH_RELEASE)" > $@
+$(STAMP_C:.c=.o): $(STAMP_C)
+	$(V)$(CC) -c $(GFX_CFLAGS) -o $@ $<
+
+# The data the decomp still keeps as N64 bytes (asm/data .s files, .bin pieces of code segments), re-emitted in host
+# byte order from the types the C code declares, and the symbols the decomp's linker script fixed (hh/tools/relink.py).
+GEN := $(BUILD_DIR)/gen
+$(GEN)/data.o $(GEN)/syms.ld &: $(GAME_O) $(PORT_O) hh/tools/relink.py hh/tools/n64map.py hh/tools/ovl.py build/pokemonsnap.elf
+	@mkdir -p $(GEN)
+	@echo $(GAME_O) $(PORT_O) > $(GEN)/objs.txt
+	@echo "RELINK"
+	$(V)$(PYTHON) hh/tools/relink.py . $(GEN) $(GEN)/objs.txt 2> $(GEN)/relink.log || { tail -20 $(GEN)/relink.log; exit 1; }
+	@tail -1 $(GEN)/relink.log
+	$(V)xargs -P 2 -I{} $(CC) $(MARCH) -c -x assembler {} -o {}.o < $(GEN)/data.list
+	$(V)sed 's/$$/.o/' $(GEN)/data.list > $(GEN)/data.objs
+	$(V)$(LD) $(LDR) -r -o $(GEN)/data.o @$(GEN)/data.objs
+
+# snap.full: the game's data as compiled (tests on the build machine only; never shipped)
+$(ELF).full: $(O_FILES) $(STAMP_C:.c=.o) $(GEN)/data.o $(GEN)/syms.ld $(OVL_DIR)/ovl.ld $(OVL_DIR)/ovl_table.o
+	@echo "LD  $@"
+	$(V)$(CC) $(LDFLAGS) -o $@ $(O_FILES) $(GEN)/data.o $(OVL_DIR)/ovl_table.o $(STAMP_C:.c=.o) -Wl,$(GEN)/syms.ld \
+	  -Wl,-T,$(OVL_DIR)/ovl.ld $(LIBS)
+
+# The overlays the game loads again and again (hh/tools/ovl.py): their C objects' .data and .bss renamed after
+# compiling, relink.py's blobs of them likewise, gathered by ovl.ld, and put back at each load (hh/hh_snap.c)
+$(OVL_DIR)/ovl.mk $(OVL_DIR)/ovl.ld $(OVL_DIR)/ovl_table.c &: build/pokemonsnap.map hh/tools/ovl.py hh/tools/n64map.py
+	@mkdir -p $(OVL_DIR)
+	$(V)$(PYTHON) hh/tools/ovl.py . $(BUILD_DIR) $(OVL_DIR)
+$(OVL_DIR)/ovl_table.o: $(OVL_DIR)/ovl_table.c
+	$(V)$(CC) $(PORT_CFLAGS) -c -o $@ $<
+-include $(OVL_DIR)/ovl.mk
+
+# snap + snap.rcp: the ROM's bytes out of the binary, their recipe beside it (hh/tools/recipes.py)
+$(ELF) $(ELF).rcp &: $(ELF).full hh/tools/recipes.py $(SNAP_ROM)
+	@echo "RECIPES $@"
+	$(V)$(PYTHON) hh/tools/recipes.py $(ELF).full $(SNAP_ROM) $(ELF) $(ELF).rcp --map $(BUILD_DIR)/snap.map 2> $(BUILD_DIR)/recipes.log || \
+	  { tail -20 $(BUILD_DIR)/recipes.log; exit 1; }
+	@tail -2 $(BUILD_DIR)/recipes.log
+
+# The animation scripts (anim_script.h): a script is its lines in a row, one static each; IDO keeps them in the order
+# written, GCC only with -fno-toplevel-reorder (and the script names as aliases of their first lines, anim_script.h),
+# and with -fno-zero-initialized-in-bss: a line that is all zeros (asEnd) went to .bss, away from its script (the
+# Volcano intro ran past its end into the next file's data and hung).
+ANIM_C := $(shell grep -rlE 'anim\.inc\.c|anim_script\.h' src --include=*.c)
+$(patsubst %.c,$(BUILD_DIR)/%.o,$(ANIM_C)): CFLAGS += -fno-toplevel-reorder -fno-zero-initialized-in-bss
+
+$(BUILD_DIR)/src/%.o: src/%.c | $(OVL_DIR)/ovl.mk
+	@mkdir -p $(dir $@)
+	$(V)$(CC) $(CFLAGS) -c -o $@ $<
+	$(V)$(if $(OVLSEG_$@),$(OBJCOPY) --rename-section .data=.hhovl_$(OVLSEG_$@)_data \
+	  --rename-section .bss=.hhovl_$(OVLSEG_$@)_bss $@)
+$(BUILD_DIR)/ultralib/%.o: ultralib/%.c
+	@mkdir -p $(dir $@)
+	$(V)$(CC) $(CFLAGS) -c -o $@ $<
+$(BUILD_DIR)/hh/gfx/%.o: hh/gfx/%.c
+	@mkdir -p $(dir $@)
+	$(V)$(CC) $(GFX_CFLAGS) -c -o $@ $<
+$(BUILD_DIR)/hh/kit/%.o: hh/kit/%.c
+	@mkdir -p $(dir $@)
+	$(V)$(CC) $(GFX_CFLAGS) -c -o $@ $<
+$(BUILD_DIR)/hh/audio/%.o: hh/audio/%.c
+	@mkdir -p $(dir $@)
+	$(V)$(CC) $(GFX_CFLAGS) -c -o $@ $<
+$(BUILD_DIR)/hh/%.o: hh/%.c
+	@mkdir -p $(dir $@)
+	$(V)$(CC) $(PORT_CFLAGS) -c -o $@ $<
+$(BUILD_DIR)/hh/%.o: hh/%.S
+	@mkdir -p $(dir $@)
+	$(V)$(CC) $(MARCH) -c -o $@ $<
+
+game-objs: $(GAME_O)
+port-objs: $(PORT_O)
+clean:
+	rm -rf $(BUILD_DIR)
+FORCE:
+.PHONY: all clean FORCE game-objs port-objs
+-include $(DEP_FILES)

@@ -84,13 +84,13 @@ const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_A, MB_A, 0, 0, "JUMP" },
     { MR_B, MB_B, 0, 0, "ATTACK" },
     { MR_Z, MB_L1, 0, 0, "CROUCH, Z MOVES" },
-    { MR_R, MB_R1, 0, 0, "CAMERA BEHIND" },
-    { MR_CUP, MB_X, 0, 0, "FIRST PERSON" },
-    { MR_CDOWN, MB_Y, 0, 0, "EGGS, ZOOM" },
+    { MR_R, MB_R1, 0, 0, "CAMERA BEHIND, TURN" },
+    { MR_CUP, MB_X, 0, 0, "FIRST PERSON, EGGS" },
+    { MR_CDOWN, MB_Y, 0, 0, "ZOOM, EGGS BACK" },
     { MR_CLEFT, MB_L2, 0, 0, "CAMERA LEFT" },
     { MR_CRIGHT, MB_R2, 0, 0, "CAMERA RIGHT" },
     { MR_START, MB_START, 0, 0, "PAUSE" },
-    { MR_TEXT, MB_SELECT, 0, 0, "WALK (HOLD)" },
+    { MR_TEXT, MB_SELECT, 0, 0, "HOLD: WALK" },
     { MR_STICK, MB_DPAD, 0, 0, "MOVE" },
 };
 const int miyoo_remap_nrows = (int)(sizeof(miyoo_remap_rows) / sizeof(miyoo_remap_rows[0]));

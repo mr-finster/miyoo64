@@ -310,7 +310,7 @@ extern int port_fi_enabled; /* hh_interp.c */
 extern void gfx_sdl12_next_hold(int vsyncs);
 extern int gfx_sdl12_hold_ok(void);
 static FiRepl* sFiRepl;
-static int sFiNextA = 1, sFiStepN = 1, sFiStepB = 1, sFiSteps = -1;
+static int sFiNextA = 1, sFiStepN = 1, sFiStepB = 1, sFiSteps = -1, sFiStall;
 static float sFiDrawMs = 15.0f, sFiLastMs = 15.0f;
 /* MM_FIDIAG=1 (diagnostic, cacuracaptors, MIT): FISTEP lines when the step changes (the average draw P and the last
  * one), FISTAT every 300 pictures (draws over 30 / 33 ms, the longest, pictures shown at a step). */
@@ -334,8 +334,15 @@ static void SchedPsp_FiDraw(OSScTask* task, const FiRepl* repl, int hold) {
     /* the draw's own time: the wait for the screen to take the last picture left out */
     ms = ((s32)(sceKernelGetSystemTimeLow() - t0) - (s32)gfx_sdl12_present_wait_us()) / 1000.0f;
     if (ms < 500.0f) {
-        sFiLastMs = ms;
-        sFiDrawMs = sFiDrawMs * 0.75f + ms * 0.25f;
+        /* as in Ocarina: one stall (a room's new textures, the card) is not the usual draw and is left out; slow again
+         * next time: counted, a step at a time */
+        const int out = ms > 2.0f * sFiDrawMs + 8.0f;
+
+        if (!out || sFiStall) {
+            sFiLastMs = out ? 2.0f * sFiDrawMs + 8.0f : ms;
+            sFiDrawMs = sFiDrawMs * 0.75f + sFiLastMs * 0.25f;
+        }
+        sFiStall = out;
     }
     if (sFiDiag > 0) {
         extern void port_log_always(const char* fmt, ...);

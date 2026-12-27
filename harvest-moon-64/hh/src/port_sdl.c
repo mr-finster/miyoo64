@@ -13,6 +13,7 @@
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
@@ -42,6 +43,39 @@ int port_hh_take_power(void);
 extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
 
 static SDL_Surface *sScreen;
+
+unsigned long long hh_host_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (unsigned long long) ts.tv_sec * 1000000000ull + (unsigned long long) ts.tv_nsec;
+}
+#ifndef HH_ENV
+#define HH_ENV(name) "HM64_" name
+#endif
+#include "hh_lead.h" /* HM64_PANEL: each picture at its own refresh of the panel */
+static void input_events(void);
+/* the retrace, where it waits for the step's time (hh_host.c), step_us: 1: waited on the panel's clock, and the buttons are
+ * as they are then; 0: not held to the panel, the caller's own clock */
+int port_video_lead(uint32_t step_us) {
+    const int vis = (int) ((step_us + 8333) / 16667);
+    if (vis < 1 || abs((int) step_us - vis * 16667) > 200) return 0;
+    const int64_t late = lead_late();
+    if (late == LEAD_OLD) return 0;
+    if (late < 0) lead_wait();
+    lead_begin(vis);
+    input_events();
+    return 1;
+}
+
+int port_video_led(void) { return sLeadT != 0; } /* this step's picture has a refresh of its own */
+/* the step's in-between pictures (hh_gfx.c): the first has the step's refresh, the others the ones after it */
+static void between_slot(void) {
+    extern int hh_smooth_i, hh_smooth_n;
+    static uint64_t sFirst;
+    if (hh_smooth_i == 1) { sFirst = sLeadSlot; return; }
+    sLeadT = 0; /* (sLead is about the first alone) */
+    sLeadSlot = sFirst ? sFirst + (uint64_t) ((hh_smooth_n == 2 ? 2 : hh_smooth_i - 1) * sLeadP) : 0;
+}
 
 /* SDL_TRIPLEBUF pans /dev/fb0 across three pages; a crash must put the console back on page 0 */
 static void fb_unpan(void) {
@@ -222,6 +256,7 @@ static int present_thread(void *arg) {
     SDL_mutexP(sPresLock);
     for (;;) {
         while (!sPresPending) SDL_CondWait(sPresCond, sPresLock);
+        lead_take();
         if (!pinned && miyoo_worker_ready()) { pinned = 1; miyoo_worker_pin_self(1); } /* core 1, beside the worker */
         stage_present();
         panel_dump(sStageFrame);
@@ -229,7 +264,9 @@ static int present_thread(void *arg) {
         sPresFlipping = 1;
         SDL_CondBroadcast(sPresCond);
         SDL_mutexV(sPresLock); /* the flip may wait for the panel: never under the lock */
+        lead_hold(); /* until the picture's refresh is the next */
         miyoo_panel_flip();
+        lead_up();
         SDL_mutexP(sPresLock);
         sPresFlipping = 0;
         SDL_CondBroadcast(sPresCond);
@@ -301,11 +338,15 @@ void port_video_present(void) {
         return;
     }
     port_loop_stage = PORT_STAGE_FLIP; /* waiting for the present thread to take the last frame */
+    between_slot();
+    lead_ready();
     SDL_mutexP(sPresLock);
     while (sPresPending) SDL_CondWait(sPresCond, sPresLock);
+    lead_taken();
     memcpy(sStage32, fb, sizeof sStage32);
     sStageFrame = port_frame;
     fill_rect_for_frame(sStageRect); /* the game's state for this frame, read here on the game thread */
+    lead_due();
     sPresPending = 1;
     SDL_CondBroadcast(sPresCond);
     SDL_mutexV(sPresLock);
@@ -326,16 +367,16 @@ void port_script_read(uint16_t *button, int8_t *stick_x, int8_t *stick_y);
 /* MENU > CONTROLS (kit miyoo_remap.c): the layout below, in play, as the screen shows it; a remap moves the
  * pressed buttons, so every mode and chord here follows. */
 const struct miyoo_remap_row miyoo_remap_rows[] = {
-    { MR_A, MB_A, 0, 0, NULL },
-    { MR_B, MB_B, 0, 0, NULL },
-    { MR_Z, MB_X, 0, 0, NULL },
-    { MR_R, MB_R2, 0, 0, NULL },
-    { MR_START, MB_START, 0, 0, NULL },
-    { MR_CUP, MB_L2, 0, 0, NULL },
-    { MR_CDOWN, MB_Y, 0, 0, NULL },
-    { MR_CLEFT, MB_L1, 0, 0, NULL },
-    { MR_CRIGHT, MB_R1, 0, 0, NULL },
-    { MR_L, MB_SELECT, 0, 0, NULL },
+    { MR_A, MB_A, 0, 0, "TALK, PICK UP, OK" },
+    { MR_B, MB_B, 0, 0, "USE TOOL, CANCEL" },
+    { MR_Z, MB_X, 0, 0, "ITEM INFO" },
+    { MR_R, MB_R2, 0, 0, "TURN CAMERA (FARM)" },
+    { MR_START, MB_START, 0, 0, "PAUSE" },
+    { MR_CUP, MB_L2, 0, 0, "PUT IN RUCKSACK" },
+    { MR_CDOWN, MB_Y, 0, 0, "EAT HELD ITEM" },
+    { MR_CLEFT, MB_L1, 0, 0, "WHISTLE: HORSE" },
+    { MR_CRIGHT, MB_R1, 0, 0, "WHISTLE: DOG" },
+    { MR_L, MB_SELECT, 0, 0, "TURN CAMERA (FARM)" },
     { MR_STICK, MB_DPAD, 0, 0, "MOVE" },
     { MR_DPAD, MB_NONE, 0, 0, NULL },
 };
@@ -396,6 +437,9 @@ static void sdlkeys_script(void) {
 void port_input_poll(void) {
     port_script_poll();
     sdlkeys_script(); /* PM64_KEYS, as on the desktop proxy (tests under qemu-arm) */
+    input_events();
+}
+static void input_events(void) {
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT) port_quit = 1;

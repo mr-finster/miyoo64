@@ -5,7 +5,7 @@ A native port of Pilotwings 64, built from the [Pilotwings 64 decompilation](htt
 priorities, the software renderer, the Miyoo kit), with the classic libultra audio mixer written for this port. It
 runs on the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip).
 
-**Version 1.0.3, a beta** (this source; the released zip is 1.0.2): the hang glider, rocket belt, gyrocopter and the bonus games all run, and the sound was
+**Version 1.0.4, a beta**: the hang glider, rocket belt, gyrocopter and the bonus games all run, and the sound was
 checked against a real N64's output. It has had little play on real devices yet. Please report what you find.
 
 **No game data is included**, here or in the zip. You need your own ROM.
@@ -20,8 +20,9 @@ Download `Pilotwings64-miyoo.zip` from https://miyoo-n64.pages.dev, and install 
 - .z64, .v64 or .n64, under any name: in `App/Pilotwings64/` (as `rom.z64` it is used where it is), in `Roms/N64/`,
   or anywhere on the card down to two folders deep
 - The European and Japanese versions are refused; the screen says which one it found.
-- The first start checks the ROM and keeps a copy in the game's own byte order, `App/Pilotwings64/data/pw64.z64`
-  (8 MB). The game reads its levels, models and sounds from that copy while it runs.
+- The first start checks the ROM. A ROM that is not `App/Pilotwings64/rom.z64` is copied, in the N64's own byte order,
+  to `App/Pilotwings64/data/pw64.z64` (8 MB). The game reads its levels, models and sounds from that copy, or from
+  `rom.z64`, while it runs, so keep that file on the card.
 
 ## Controls
 
@@ -30,11 +31,11 @@ Download `Pilotwings64-miyoo.zip` from https://miyoo-n64.pages.dev, and install 
 | D-pad | Stick | Fly |
 | SELECT (hold) | | The stick at half tilt, for gentle moves |
 | A | A | Thrust, OK |
-| B | B | Brake, back |
-| L1 | Z | Photo, fire |
-| R1 | R | R button |
-| X / Y | C-up / C-down | Camera view |
-| L2 / R2 | C-left / C-right | Camera left and right |
+| B | B | Less thrust (rocket belt: the weak jet; skydiving: opens the parachute; Birdman: brake), back |
+| L1 | Z | Photo (hang glider, Birdman), missiles (gyrocopter), air brake (rocket belt); on the map, held with the D-pad: turn and tilt it |
+| R1 | R | Change the view |
+| X / Y | C-up / C-down | Look down and look up; zoom on the map |
+| L2 / R2 | C-left / C-right | Camera left and right; page through the photos |
 | START | START | Pause |
 | MENU | | Game menu: resume, save state, load state, controls, exit |
 
@@ -45,7 +46,7 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 - The rain curtains in Class B are fainter than on the N64.
 - In the Class B rocket belt test, thin dark streaks can show on a far snowy mountain.
 - The rocket belt pilot's shoes get a little of his shadow (on the N64 they stay lit).
-- Not yet played much on a real Mini with this build: speed numbers are from the emulator.
+- Not yet played much on a real Mini with this build.
 
 ## More
 

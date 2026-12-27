@@ -4,45 +4,46 @@ Super Mario 64 for the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), 
 renderer, save states and the decompiled game code. **There is no game data in it.** The first time you run it, it builds what it needs from
 your own US ROM.
 
-**Status:** built and checked under qemu (2026-10-11); not yet run on a device. The
+**Status:** version 1.1.10; what changed in each version is in the [changelog](../CHANGELOG.md). The
 platform code follows the other Miyoo ports (Mario Kart 64, Diddy Kong Racing, Ocarina of Time,
-GoldenEye: their folders in this repository) with the shared kit modules from the shared Miyoo kit.
+GoldenEye: their folders in this repository) with the modules of the shared Miyoo kit.
 
 ## How it plays
 
-- **Screen:** the game draws the N64's own 320x240, and each frame is doubled to fill the 640x480 panel. On a bigger panel (752x560 on the
-  Mini v4) the picture sits in the middle with black borders. The HUD, text and menus are where the
-  N64 puts them.
-- **Frame rate:** 30 fps, the game's own rate on the N64. Each frame is shown as soon as it is
-  drawn; nothing is blended or interpolated. A frame that takes longer plays a little slower, as on
-  the console.
+- **Screen:** the game draws the N64's own 320x240, and each frame is doubled to fill the 640x480
+  panel. On a bigger panel (752x560 on the Mini v4 and the Flip) the picture is scaled up to fill
+  the screen; `SM64_FLIPFILL=0` in `launch.sh` shows it at 640x480 with black borders. The HUD, text
+  and menus are where the N64 puts them.
+- **Frame rate:** 30 fps, the game's own rate on the N64. Each picture that is ready in time stays
+  up for two refreshes of the screen, an even 30 a second; nothing is blended or interpolated. A
+  frame that takes longer plays a little slower, as on the console.
 - **Power:** when the OS shuts the game down (the power button, or any
   kill), the game writes the auto save and quits, and the next start asks RESUME GAME or NEW GAME,
   the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or 50 s with no button, writes the auto save first, so RESUME
   GAME brings you back even if the Mini then powers itself off while asleep (`SM64_SLEEPSAVE=0` in
   launch.sh turns it off; [Sleep and wake](../docs/SLEEP-AND-WAKE.md)).
-- **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE, EXIT GAME, in a
-  built-in 8x8 font. Volume and brightness are left to the OS. Notices like SAVED SLOT 1 show in the
-  top-left corner for two seconds.
-- **Camera:** L2 or SELECT is C-up (look around) and R2 is C-down, plain buttons.
+- **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE, CONTROLS, EXIT
+  GAME, in a built-in 8x8 font. Volume and brightness are left to the OS. Notices like SAVED SLOT 1
+  show in the top-left corner for two seconds.
+- **Camera:** L2 is C-up (look around) and R2 is C-down, plain buttons.
 - **Two cores:** the Mini has two Cortex-A7s. The game runs on the first. The
   second draws half of every big 3D triangle (its odd rows) while the first draws the other half,
   scans half the screen for the mesh cracks, makes the frame's sound while the first draws, and copies,
   doubles and shows the finished frame and clears the next one's depth while the first runs the next
   frame's game logic. The picture and the sound are the same either way; `threads=1` goes back to one
   core.
-- **The CPU clock:** 1500 MHz on the Mini and 1800 MHz on the Mini Plus while the game runs (the
-  stock clock is 1200), put back when it quits.
+- **The CPU clock:** 1500 MHz on the Mini and the Mini Flip, and 1800 MHz on the Mini Plus, while
+  the game runs (the stock clock is 1200), put back when it quits.
 
 ## Install
 
 1. Unzip `SuperMario64-miyoo.zip` onto the SD card's root (let it merge with the folders there).
 2. Put your ROM in `Roms/N64/`. It must be **Super Mario 64 (USA)**, SHA-1
-   `9bef1128717f958171a4afac3ed78ee2bb4e86ce`, 8,388,608 bytes, as `.z64`, `.v64` or `.n64`
-   (`.rom`, `.bin`, `.u64`, `.usa` and `.u1` also work), with any file name. The European, Japanese
-   and Shindou versions are refused. The game also takes `App/SuperMario64/rom.z64` (looked at
-   first), and looks anywhere on the card down to two folders deep.
+   `9bef1128717f958171a4afac3ed78ee2bb4e86ce`, 8,388,608 bytes, as `.z64`, `.v64` or `.n64` (`.rom`,
+   `.bin` and `.u64` also work), with any file name. The European, Japanese and Shindou versions are
+   refused. The game also takes `App/SuperMario64/rom.z64` (looked at first), and looks anywhere on
+   the card down to two folders deep.
 3. Start **Super Mario 64**. The first start builds the game data from the ROM
    (`App/SuperMario64/data/assets.bin`, about 10 MB). Later starts skip that step, and the ROM isn't
    read again. To redo it, put an empty file named `rebuild` in `App/SuperMario64/data/`.
@@ -74,9 +75,10 @@ Builds before 2026-10-12 also put a Games entry on Onion (`Emu/SUPERMARIO64/`,
 two folders when you update, or the game is listed twice.
 The first Ports entry (also 2026-10-12) sat in `Roms/PORTS/Shortcuts/_N64/`: delete that folder too.
 
-**Updating:** unzip the new zip over the old one. Game saves carry over. Save states only load in the
-build that made them: an old auto save is removed on start, and old slots are refused. An update may
-rebuild the game data from the ROM, so keep the ROM on the card.
+**Updating:** unzip the new zip over the old one. Game saves carry over. Save states only load in
+the build that made them: an auto save from another version is not loaded and is kept as
+`state_quick.sav.rejected`, and old slots are refused. An update may rebuild the game data from the
+ROM, so keep the ROM on the card.
 
 ## Controls
 
@@ -87,10 +89,11 @@ rebuild the game data from the ROM, so keep the ROM on the card.
 | X | Z | crouch, ground pound |
 | Y | R | camera mode |
 | L1 / R1 | C-left / C-right | turn the camera |
-| L2 or SELECT | C-up | look around |
+| L2 | C-up | look around |
+| SELECT (held) | part of the stick's tilt | walk slowly, tiptoe |
 | R2 | C-down | camera back |
 | START | START | pause |
-| MENU | | the game menu (resume, save/load state, exit) |
+| MENU | | the game menu (resume, save/load state, controls, exit) |
 
 In the menu: up and down pick an entry, left and right change the slot (LOAD also has the auto save,
 one step left of slot 1), A or START selects, and B backs out of a confirmation or closes the menu (so
@@ -114,6 +117,9 @@ how many pixels differ); `SM64_HWBLIT=0|1|2` (or `MIYOO_HWBLIT`, the same for ev
 overrides `hwblit=`; `SM64_PANEL_TIME=1` logs the present's average time every 300 frames (`CPU`, or
 `2D engine`: the time to hand the frame over, the engine finishing on its own before the flip); `SM64_SPLIT=<px>` is the smallest triangle (in pixels of area) shared with the
 second core (default 64, with at least 4 rows); `SM64_LOG=0` keeps the output on the terminal;
+`SM64_PANEL=0` paces the game by the CPU's clock and shows a picture as soon as it is drawn, for more or fewer
+refreshes of the panel by turns (on, the default, each stays up for two refreshes, an even 30; in the European game,
+25 pictures a second, two and three by turns; and the buttons are read just before the frame is played);
 `SM64_OUTFREQ=<Hz>` is the sound's output rate (default 48000, the OS mixer's own rate, so the game's
 32 kHz mix is resampled once, in the game; `32000` hands it to the OS as before).
 
@@ -157,8 +163,8 @@ zip's own listing. The PERSONAL zip holds your ROM as `App/SuperMario64/rom.z64`
 ## Where the code is
 
 - `port/kit/platform/miyoo_panel.c/.h`, `miyoo_menu.c`, `miyoo_font.h`, `miyoo_worker.c/.h`,
-  `miyoo_clock.c/.h`: the shared kit modules (the shared Miyoo kit, as they are): the panel and
-  paths, the menu, the second core, the CPU clock.
+  `miyoo_clock.c/.h`: the modules of the shared Miyoo kit, as they are: the panel and paths, the
+  menu, the second core, the CPU clock.
 - `MIYOO` blocks in the platform files:
   - `src/hh/gfx_soft.c`: the second core's row split (`raster_tri`'s NEON rows, `tri_rows`) and the
     PERF line's `mt` counts

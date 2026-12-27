@@ -1,28 +1,29 @@
-# Diddy Kong Racing PAL 1.1 alpha
+# Diddy Kong Racing PAL 1.1
 
-The PAL alpha supports **Diddy Kong Racing (Europe) (En,Fr,De) (Rev 1)**,
-commonly called European PAL 1.1, with English, French and German. It requires
-your own canonical big-endian `.z64` ROM (12,582,912 bytes), SHA-1
-`b7f628073237b3d211d40406aa0884ff8fdd70d5`. No ROM or game data is included.
+This is the European (PAL) version, beside the US one. It supports **Diddy Kong Racing (Europe) (En,Fr,De) (Rev 1)**,
+commonly called European PAL 1.1, with English, French and German. It requires your own ROM as `.z64`, `.v64` or `.n64`
+(12,582,912 bytes), SHA-1 `b7f628073237b3d211d40406aa0884ff8fdd70d5` (the .z64 byte order). No ROM or game data is
+included.
 
-## Install the tested alpha package
+## Install
 
-1. Download the M0.7b hardware-test ZIP from the
-   [v0.1.0-alpha prerelease](https://github.com/SunnyBoon/miyoo64/releases/tag/dkr-pal-v0.1.0-alpha).
-   Its M0.7b name identifies the tested build; this is the alpha release asset.
-2. Extract it at the root of the SD card. Place your exact ROM at
-   `App/DiddyKongRacingPALM07b/rom.z64` and launch **Diddy Kong Racing PAL
-   M07b** from Apps or Onion Ports.
-3. Its settings, asset cache and saves are under
-   `App/DiddyKongRacingPALM07b/data/pal-v80-m07b`. Keep these separate from
-   US, M0.6 and M0.7a data; save states are specific to the binary that made
-   them. The PAL loader validates the normalized ROM on first import. On subsequent starts it checks the cache size; set `DKR_VERIFY=1` to check its full SHA-1.
+1. Unzip `DiddyKongRacingPAL-miyoo.zip` onto the SD card's root.
+2. Put your ROM in `Roms/N64/`, or at `App/DiddyKongRacingPAL/rom.z64`.
+3. Start **Diddy Kong Racing PAL**. Its settings, game data and saves are in `App/DiddyKongRacingPAL/data/pal-v80`,
+   apart from the US game's. Save states are specific to the build that made them.
 
-The alpha was tested on a Miyoo Mini Plus: startup, title, options, racing,
-HUD, minimap, right-edge correction and smooth performance were confirmed.
-This is not a complete playthrough; split-screen and special views have not
-been comprehensively validated. The viewport correction may also shift HUD
-triangles or special views that share its exact viewport.
+The PAL loader validates the normalized ROM on first import. On subsequent starts it checks the cache size; set
+`DKR_VERIFY=1` to check its full SHA-1.
+
+MENU > LANGUAGE sets the Mini's menu to AUTO, English, German or French (AUTO follows the game). RESET GAME restarts the
+game, after a warning that unsaved progress is lost.
+
+## Testing
+
+An earlier build of this version was tested on a real Miyoo Mini Plus: startup, language selection, racing, HUD, audio,
+saving, loading and return to Onion OS. It was merged in [PR #44](https://github.com/mr-finster/miyoo64/pull/44). That
+was not a complete playthrough; split-screen and special views have not been comprehensively validated. The viewport
+correction (below) may also shift HUD triangles or special views that share its exact viewport.
 
 ## PAL implementation and build
 
@@ -30,14 +31,6 @@ The PAL version uses the 50 Hz game path, PAL-specific ROM and asset-region
 validation, and a 320x264 render target. Its output retains 4:3 display
 proportions. The full-screen PAL viewport adjustment moves the
 matching 3D viewport four source pixels right without changing its width.
-
-The published asset is the hardware-tested M0.7b binary from local source
-commit `94736a0e07a30364763767d230dc3ea028f19b2a`; its embedded revision
-string is `unknown+` because its build container did not see Git metadata.
-The release asset bytes are unchanged. The integrated PAL build was subsequently validated on a real Miyoo Mini
-Plus, including startup, language selection, racing, HUD, audio, saving,
-loading and return to Onion OS. It was merged upstream in PR #44.
-The original alpha release asset remains unchanged.
 
 With the toolchain described in [README.md](README.md#building-the-miyoo-zip),
 build the current PAL configuration with:

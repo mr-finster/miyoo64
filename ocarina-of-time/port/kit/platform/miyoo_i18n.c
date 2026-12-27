@@ -119,11 +119,11 @@ const char *miyoo_option_text(const char *text) {
         {"* RESTART TO APPLY   B: BACK","* NEUSTART NOETIG   B: ZURUECK","* REDEMARRER   B: RETOUR"},
         {"APPLIES AFTER A RESTART   B: BACK","NACH NEUSTART AKTIV   B: ZURUECK","ACTIF APRES REDEMARRAGE   B: RETOUR"},
         {"LEFT/RIGHT: CHANGE   B: BACK","LINKS/RECHTS: AENDERN   B: ZURUECK","GAUCHE/DROITE: MODIFIER   B: RETOUR"},
-        {"ACTION","AKTION","ACTION"}, {"SWORD","SCHWERT","EPEE"}, {"Z-TARGET","ZIELEN","CIBLAGE"},
-        {"SHIELD","SCHILD","BOUCLIER"}, {"PAUSE (ON RELEASE)","PAUSE (LOSLASSEN)","PAUSE (RELACHER)"},
+        {"ACTION","AKTION","ACTION"}, {"SWORD","SCHWERT","ÉPÉE"}, {"Z-TARGET","ZIELEN","CIBLAGE"},
+        {"SHIELD","SCHILD","BOUCLIER"}, {"PAUSE (ON RELEASE)","PAUSE (LOSLASSEN)","PAUSE (RELÂCHER)"},
         {"FIRST PERSON, NAVI","EGOSICHT, NAVI","VUE SUBJECTIVE, NAVI"}, {"ITEM","OBJEKT","OBJET"},
         {"ITEM (MODERN: JUMP)","OBJEKT (MODERN: SPRUNG)","OBJET (MODERNE : SAUT)"},
-        {"MAP","KARTE","CARTE"}, {"MOVE","BEWEGEN","BOUGER"}, {"OCARINA: D-PAD","OKARINA: STEUERKREUZ","OCARINA : CROIX"},
+        {"MAP","KARTE","CARTE"}, {"MOVE, OCARINA NOTES","BEWEGEN, OKARINA","BOUGER, OCARINA"},
     };
     if (!text) return "";
     for (size_t i=0;i<sizeof rows/sizeof rows[0];i++) if (!strcmp(text,rows[i][0])) return rows[i][miyoo_i18n_language()];

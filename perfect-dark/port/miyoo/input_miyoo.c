@@ -53,9 +53,9 @@ const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_CDOWN, MB_L2, 0, 0, "LOOK DOWN" },
     { MR_CLEFT, MB_L1, 0, 0, "STRAFE LEFT" },
     { MR_CRIGHT, MB_R1, 0, 0, "STRAFE RIGHT" },
-    { MR_L, MB_NONE, 0, 0, "MENUS: L1" },
+    { MR_L, MB_NONE, 0, 0, NULL },
     { MR_STICK, MB_DPAD, 0, 0, "WALK, TURN" },
-    { MR_DPAD, MB_DPAD, 0, MB_SELECT, NULL },
+    { MR_DPAD, MB_DPAD, 0, MB_SELECT, "LOOK, STRAFE" },
 };
 const int miyoo_remap_nrows = (int)(sizeof(miyoo_remap_rows) / sizeof(miyoo_remap_rows[0]));
 #endif

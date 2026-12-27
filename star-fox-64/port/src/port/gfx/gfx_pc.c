@@ -373,6 +373,9 @@ static unsigned long get_time(void) {
  * to the clipper, which cuts it there (R33, below). One bit for all four sides, so three vertices
  * sharing it may be on opposite sides of the screen: it never joins the shared-flag reject. */
 #define GB_OUT (0x1000)
+/* In front of the near plane, z < -w, but before the eye: the triangle goes to the clipper as it did (cut at the screen's
+ * edges, as the RSP cuts it), but it is visible (gfx_nearclip, below), so it never joins the shared-flag reject. */
+#define Z_FRONT (0x2000)
 
 // Which frustum planes trigger the software clipper.  Default clips every
 // plane (guard-banded below, so few triangles qualify) -- needed because a
@@ -584,6 +587,11 @@ static uint32_t clipToNearW( struct LoadedVertex *dest, const struct LoadedVerte
  * off; 0 no side planes. */
 static int gfx_clipedges SAVESTATE_EXCLUDE = 1;
 
+/* Star Fox 64's microcode is F3DEX.NoN: it does not clip at the near plane, it draws what is nearer at depth 0. So
+ * the cut at z = -w opened the Arwing's nose and belly in the opening's hangar, where the N64 draws them whole. Only
+ * what is behind the eye (w < W_MIN) is cut now. SF64_NEARCLIP=1: the cut at the near plane, as before. */
+static int gfx_nearclip SAVESTATE_EXCLUDE = 0;
+
 /* The polygon starts in v0; each pass writes the other buffer. Returns the vertex count and sets
  * *res to the buffer holding the result (DKR's form: the number of passes no longer matters). */
 static uint32_t clip_to_frustum( struct LoadedVertex * v0, struct LoadedVertex * v1, uint32_t vIn, struct LoadedVertex **res )
@@ -603,7 +611,10 @@ static uint32_t clip_to_frustum( struct LoadedVertex * v0, struct LoadedVertex *
 		CLIP_PASS( clipToHyperPlane( dst, src, vOut, side[3] ) );	// y <=  r w
 	}
 	CLIP_PASS( clipToHyperPlane( dst, src, vOut, NDCPlane[0] ) );	// the far plane, z <= w (labelled "near")
-	CLIP_PASS( clipToHyperPlane( dst, src, vOut, NDCPlane[5] ) );	// the near plane, z >= -w
+	// the near plane, z >= -w; or only w >= 0, which cuts nothing here but keeps the pass: each one turns the polygon by a
+	// corner, and with it the fan it is drawn as and its shading
+	static const float eye[4] = { 0.f, 0.f, 0.f, -1.f };
+	CLIP_PASS( clipToHyperPlane( dst, src, vOut, gfx_nearclip ? NDCPlane[5] : eye ) );
 #undef CLIP_PASS
 	*res = src;
 	return vOut;
@@ -2239,7 +2250,8 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
             // was w < W_NEAR (24) -- a clip hint, but the shared-bit reject
             // treated it as "outside", deleting every triangle within 24 units
             // of the camera (MK64 device report after v29).
-            if (z < -w) rej |= Z_POS;
+            // SF64_NEARCLIP=0 (gfx_nearclip above): only behind the eye.
+            if (z < -w) rej |= gfx_nearclip || w < W_MIN ? Z_POS : Z_FRONT;
             // Beyond the far plane (the RSP clips there). Was z > 2|w|, which a
             // standard perspective never reaches (z/w < (f+n)/(f-n) ~ 1.002 here),
             // so the far reject never fired (super-mario-64 5cd6699, B3). z > w is
@@ -3754,7 +3766,8 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
     struct LoadedVertex *v_arr[3] = {v1, v2, v3};
 
     gfx_tri_in++;
-    if (v1->clip_rej & v2->clip_rej & v3->clip_rej & ~(XY_OUT | GB_OUT)) {
+    const uint32_t rej_all = v1->clip_rej & v2->clip_rej & v3->clip_rej;
+    if ((rej_all & ~(XY_OUT | GB_OUT | Z_FRONT)) || ((rej_all & Z_FRONT) && (rej_all & XY_OUT))) { /* (the second: as before) */
         // The whole triangle lies outside the guard band (the exact side
         // planes reject below, after the phase bookkeeping; GB_OUT is one bit
         // for all four sides, so it never rejects)
@@ -3876,7 +3889,7 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
             // so a triangle 2..10 units from the camera drew at depth 0 over
             // everything instead of being cut away (super-mario-64 5cd6699, B4).
             // A vertex beyond the guard band too (R33, gfx_clipedges).
-            if ((v1->clip_rej | v2->clip_rej | v3->clip_rej) & (Z_POS | Z_NEG | (gfx_clipedges == 2 ? GB_OUT : 0))) {
+            if ((v1->clip_rej | v2->clip_rej | v3->clip_rej) & (Z_POS | Z_FRONT | Z_NEG | (gfx_clipedges == 2 ? GB_OUT : 0))) {
                 span_clip = true;
             }
         }
@@ -5575,6 +5588,7 @@ void gfx_init(struct GfxWindowManagerAPI *wapi, struct GfxRenderingAPI *rapi, co
             gfx_rapi->set_use_alpha(rendering_state.alpha_blend);
         }
     }
+    { const char *e = getenv("SF64_NEARCLIP"); gfx_nearclip = e && e[0] == '1'; }
     { const char *e = getenv("SF64_CLIPEDGES"); if (e && e[0] >= '0' && e[0] <= '2') gfx_clipedges = e[0] - '0'; }
     { /* SF64_DRAWDIST=<clip.w units>: far cull, desktop tuning, off by default.
        * Validated: non-numeric, trailing junk, <= 0 or absurd stays OFF -- the

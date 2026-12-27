@@ -337,12 +337,18 @@ static int row_out(const struct miyoo_remap_row *r) {
 }
 
 static const char *row_name(const struct miyoo_remap_row *r) {
-    return r->n64 < MR_TEXT ? kN64Name[r->n64] : (r->what ? r->what : "?");
+    return r->n64 < MR_TEXT ? kN64Name[r->n64] : (r->what ? MIYOO_REMAP_TRANSLATE(r->what) : "?");
 }
 
 /* the pressed buttons that give the row now (a logical button b is given by map_inv(b); 0: none) */
 static int shown(int logical) {
     return (logical >= MB_A && logical <= MB_SELECT) || OUT_IS_FREE(logical) ? map_inv(logical) : logical;
+}
+
+/* the row's name in the swap question: a port action (no N64 button) goes by the Miyoo button it is on now */
+static const char *swap_name(const struct miyoo_remap_row *r) {
+    const int b = r->n64 < MR_TEXT ? 0 : shown(row_out(r));
+    return r->n64 < MR_TEXT ? kN64Name[r->n64] : b > 0 && b < MB_COUNT ? kName[b] : "-";
 }
 
 /* the first row (other than skip) that `logical` gives, or -1 */
@@ -410,9 +416,9 @@ static void compose(SDL_Surface *draw, SDL_Surface *backdrop, int cur, int top, 
         const char *action = map_inv(row_out(&miyoo_remap_rows[cur])) ? "SWAP WITH" : "TAKE FROM";
 #ifdef MIYOO_REMAP_UTF8
         snprintf(buf, sizeof(buf), "%s %.10s? %s", MIYOO_REMAP_TRANSLATE(action),
-                 row_name(&miyoo_remap_rows[pend >> 8]), MIYOO_REMAP_TRANSLATE("A: YES  B: NO"));
+                 swap_name(&miyoo_remap_rows[pend >> 8]), MIYOO_REMAP_TRANSLATE("A: YES  B: NO"));
 #else
-        snprintf(buf, sizeof(buf), "%s %.10s? A: YES  B: NO", action, row_name(&miyoo_remap_rows[pend >> 8]));
+        snprintf(buf, sizeof(buf), "%s %.10s? A: YES  B: NO", action, swap_name(&miyoo_remap_rows[pend >> 8]));
 #endif
         text_c(px + pw / 2, fy, 2, buf, C_SEL);
     } else if (mode == M_RESET) {

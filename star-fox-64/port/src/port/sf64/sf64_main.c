@@ -92,6 +92,16 @@ void port_game_loop_one_iteration(void) {
                  (int) gNextGameStateTimer);
         sLastTitle = gTitleState;
     }
+#if defined(MIYOO)
+    { /* SF64_PANEL: the frame waits for its time before it reads the pad (gfx_sdl12.c); the audio backstop may mix meanwhile */
+        extern void port_gfx_lead_frame(int vis);
+        port_audio_render(1);
+        PORT_LOOP_STAGE(PORT_STAGE_EVENTS);
+        port_gfx_lead_frame(gVIsPerFrame);
+        PORT_LOOP_STAGE(PORT_STAGE_TIMERS);
+        port_audio_render(0);
+    }
+#endif
     gSysFrameCount++;
     { /* the timer thread (Timer_ThreadEntry): run every task whose timer fired */
         extern int port_timers_poll(void);

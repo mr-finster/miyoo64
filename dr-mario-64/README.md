@@ -10,8 +10,8 @@ classic audio microcode in C, the Miyoo kit).
 uses none of it: the game's functions are found by our own analysis of the ROM (`tools/drmrecomp`), and the
 libultra calls the runtime replaces were identified by us from the code's call graph and hardware accesses.
 
-**Version 1.0.1, a beta:** the title, every single-player mode (Classic, Story, Vs. Computer, Flash, Marathon, Score
-Attack), 2P and the 4-player game with computer players, the game's saves and save states. The pictures were compared
+**Version 1.0.2, a beta:** the title, every single-player mode (Classic, Story, Vs. Computer, Flash, Marathon, Score
+Attack) and the 4-player game with computer players, the game's saves and save states. The pictures were compared
 against an N64 renderer (angrylion) and the sound against the game's real audio microcode, run in an emulator. It has
 had little play on real devices yet. Please report what you find.
 
@@ -30,8 +30,9 @@ Download `DrMario64-miyoo.zip` from https://miyoo-n64.pages.dev, and install it 
 - .z64, .v64 or .n64, under any name: in `App/DrMario64/` (as `rom.z64` it is used where it is), in `Roms/N64/`,
   or anywhere on the card down to two folders deep
 - Other dumps are refused; the screen says why.
-- The first start checks the ROM and keeps a copy in the game's own byte order, `App/DrMario64/data/drm.z64`
-  (4 MB). The game reads its pictures, sounds and other data from that copy while it runs.
+- The first start checks the ROM. A ROM that is not `App/DrMario64/rom.z64` is copied, in the N64's own byte order, to
+  `App/DrMario64/data/drm.z64` (4 MB). The game reads its pictures, sounds and other data from that copy, or from
+  `rom.z64`, while it runs, so keep that file on the card.
 
 ## Controls
 
@@ -42,8 +43,8 @@ Download `DrMario64-miyoo.zip` from https://miyoo-n64.pages.dev, and install it 
 | A | A | Rotate, OK |
 | B | B | Rotate the other way, back |
 | X / Y / R2 | C-up / C-down / C-right | Landing guide on and off |
-| L1 / R1 | L / R | Marathon: bring the next viruses up at once |
-| L2 | Z | Held with L, R and left at a game's end: the game's password |
+| L1 / R1 | L / R | Marathon: bring the next viruses up at once. Against the computer, L1 held + A or B on the character select: a stronger computer. Ranking: turn the pages |
+| L2 | Z | Story, on HARD: S-HARD on and off. Held with L, R and left at a game's end: the game's password |
 | START | START | Pause |
 | MENU | | Game menu: resume, save state, load state, controls, exit |
 
@@ -52,7 +53,8 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 ## Known issues
 
 - The title and the menus may run at 30 fps on the Mini (play runs at 60).
-- 2P is for two people (the game has no computer player there); the 4-player game takes computer players.
+- 2P cannot be played: it needs a second controller, and the Mini is one controller (the game has no computer player
+  there). The 4-player game takes computer players.
 - Only the USA ROM: the replaced libultra calls are a list of its addresses.
 
 ## More

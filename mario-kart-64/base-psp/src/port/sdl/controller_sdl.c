@@ -44,9 +44,9 @@ const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_Z, MB_L1, MB_Y, 0, "USE ITEM" },
     { MR_R, MB_R1, MB_X, 0, "HOP, DRIFT" },
     { MR_START, MB_START, 0, 0, "PAUSE" },
-    { MR_L, MB_L2, 0, 0, NULL },
-    { MR_CRIGHT, MB_R2, MB_SELECT, 0, "THE HUD" },
-    { MR_CUP, MB_NONE, 0, 0, NULL },
+    { MR_L, MB_L2, 0, 0, "MUSIC VOLUME, OPTION" },
+    { MR_CRIGHT, MB_R2, 0, 0, "THE HUD" },
+    { MR_CUP, MB_SELECT, 0, 0, "CAMERA NEAR/FAR" },
     { MR_CDOWN, MB_NONE, 0, 0, NULL },
     { MR_CLEFT, MB_NONE, 0, 0, NULL },
     { MR_STICK, MB_DPAD, 0, 0, "STEER" },
@@ -73,7 +73,7 @@ void controller_psp_read(OSContPad *pad) {
 #if defined(MIYOO)
     /* Miyoo Mini (the device's SDL keysyms, see miyoo_video.h): the handheld layout, with the
      * Miyoo's extra buttons. A accel, B brake, R1/X hop-drift, L1/Y item (Z), L2 = N64 L,
-     * R2 or SELECT = C-right, the HUD switch. MENU (ESCAPE) opens
+     * R2 = C-right, the HUD switch, SELECT = C-up, the camera. MENU (ESCAPE) opens
      * the menu in gfx_sdl12.c and never reaches here. */
     if (sKeys[SDLK_SPACE])  b |= CONT_A;
     if (sKeys[SDLK_LCTRL])  b |= CONT_B;
@@ -81,7 +81,8 @@ void controller_psp_read(OSContPad *pad) {
     if (sKeys[SDLK_t] || sKeys[SDLK_LSHIFT]) b |= CONT_R;
     if (sKeys[SDLK_e] || sKeys[SDLK_LALT])   b |= CONT_G;
     if (sKeys[SDLK_TAB]) b |= CONT_L;
-    if (sKeys[SDLK_BACKSPACE] || sKeys[SDLK_RCTRL]) b |= CONT_F;
+    if (sKeys[SDLK_BACKSPACE]) b |= CONT_F; /* R2: the HUD */
+    if (sKeys[SDLK_RCTRL]) b |= CONT_E;     /* SELECT: the camera, near or far */
     if (sKeys[SDLK_UP])    sy =  80;
     if (sKeys[SDLK_DOWN])  sy = -80;
     if (sKeys[SDLK_LEFT])  sx = -80;

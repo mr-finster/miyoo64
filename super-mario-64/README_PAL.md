@@ -1,18 +1,19 @@
-# Super Mario 64 PAL for Miyoo Mini Plus
+# Super Mario 64 PAL for the Miyoo Mini
 
-This experimental port adds native European PAL support alongside the existing
-US port. It uses the European game's English, German and French text, a separate
-PAL asset recipe, and a separate `SuperMario64PAL` Onion application and data
-directory. PAL and US save states are build-specific and must not be exchanged.
+This is the European (PAL) version, beside the US one. It uses the European
+game's English, German and French text, a separate PAL asset recipe, and a
+separate `SuperMario64PAL` application and data directory. PAL and US save
+states are build-specific and must not be exchanged.
 
 ## Installation
 
-Unzip `SuperMario64PAL-onion.zip` to the root of the Onion SD card. Supply your
-own Super Mario 64 (Europe) ROM on the card. The ROM must have SHA-1
-`4ac5721683d0e0b6bbb561b58a71740845dceea9` in canonical big-endian order.
-The game finds and verifies the ROM, reconstructs its assets on first launch,
-and stores the generated cache and saves locally. The package contains no ROM
-or extracted game assets. Start **Super Mario 64 PAL** from Apps.
+Unzip `SuperMario64PAL-miyoo.zip` to the root of the SD card. Supply your own
+Super Mario 64 (Europe) ROM on the card, as .z64, .v64 or .n64. Its SHA-1 in the
+.z64 byte order must be `4ac5721683d0e0b6bbb561b58a71740845dceea9`. The game
+finds and verifies the ROM, reconstructs its assets on first launch, and stores
+the generated cache and saves locally. The package contains no ROM or extracted
+game assets. Start **Super Mario 64 PAL** from Apps (Onion, stock OS, spruce,
+Allium), from Onion's Ports list or from MinUI's home screen.
 
 ## Implementation and validation
 
@@ -28,18 +29,18 @@ recognition and asset reconstruction worked. Asset and leak checks passed.
 One QEMU run reported 66 audio underruns and 98 backstop mixes in its first
 750 iterations; this observation does not establish their effect on hardware.
 
-Longer gameplay and a complete playthrough, hardware save states, long-term
-audio stability and a full US build regression remain unconfirmed. Changed
-handheld objects were compiled with US defines, but a complete US build and run
-was not performed. See [README_MIYOO.md](README_MIYOO.md) for general build
-and asset handling information. Never distribute the ROM or generated cache.
+Longer gameplay and a complete playthrough, save states on a real Mini and
+long-term audio stability remain unconfirmed. See
+[README_MIYOO.md](README_MIYOO.md) for general build and asset handling
+information. Never distribute the ROM or generated cache.
 
 ## Miyoo menu language
 
 The PAL Miyoo menu offers AUTO, English, Deutsch and Français. AUTO follows the
-original game's current language once the game has initialized; earlier startup
-screens use English. A manual selection affects only the Miyoo interface and is
-stored in `data/menu-language.cfg`, separately from saves and controls.
+game's current language; the startup screens use the language saved in the game.
+A manual selection affects only the Miyoo interface and is stored in
+`data/menu-language.cfg`, separately from saves and controls. RESET GAME in the
+same menu restarts the game, after a warning that unsaved progress is lost.
 
 Save states are tied to the exact executable that created them. Test a new build
 in a separate app directory: this keeps an existing installation and its states

@@ -485,19 +485,59 @@ static int sMagKey[2] SAVESTATE_EXCLUDE;
 /* the columns are the same for every row of a draw: wrapped texel pair and fraction per pixel */
 static int16_t sMagU0[MAGROW_MAX] SAVESTATE_EXCLUDE, sMagU1[MAGROW_MAX] SAVESTATE_EXCLUDE;
 static uint8_t sMagFu[MAGROW_MAX] SAVESTATE_EXCLUDE;
+/* SSB64_MAGNEON (default 1): a magnified draw's u-lerp four pixels at a time on NEON (every stage's backdrop goes through
+ * here: 31 instructions a pixel before, 10 now), and the rows whose texel is the pixel and that don't blend (those
+ * backdrops) lerped straight into the picture. The same integers: a texel is B G R A bytes, its even bytes and its odd
+ * bytes in two vectors of u16 lanes, x * (256 - f) + y * f <= 255 * 256 in each, as lerp2's two halves. sMagPair: a
+ * group of four whose texel pairs are neighbours, read as pairs. 0: as before. */
+int gfx_soft_magneon SAVESTATE_EXCLUDE = 1;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+static uint32_t sMagF2[MAGROW_MAX] SAVESTATE_EXCLUDE; /* the fraction in both u16 lanes */
+static uint8_t sMagPair[MAGROW_MAX / 4 + 1] SAVESTATE_EXCLUDE;
+#endif
 static void mag_cols(int w, int ws, int mu, int32_t uf, int32_t duf, int n) {
     for (int x = 0; x < n; x++, uf += duf) {
         const int32_t su = uf - 0x8000;
         sMagU0[x] = (int16_t)wrapf(su >> 16, w, ws, mu); sMagU1[x] = (int16_t)wrapf((su >> 16) + 1, w, ws, mu);
         sMagFu[x] = (uint8_t)((su >> 8) & 0xff);
     }
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    for (int x = 0; x < n; x++) sMagF2[x] = sMagFu[x] * 0x10001u;
+    for (int x = 0; x + 4 <= n; x += 4) {
+        int k = 1;
+        for (int i = x; i < x + 4; i++) k &= sMagU1[i] == sMagU0[i] + 1;
+        sMagPair[x >> 2] = (uint8_t)k;
+    }
+#endif
 }
 static int sMagRowOn SAVESTATE_EXCLUDE = -1;
 static void mag_row_build(int slot, const void *px, bool i16, int w, int ws, int mu, int r, int32_t uf, int32_t duf, int n) {
     const int b = r * w;
     uint32_t *const E = sMagE[slot], *const O = sMagO[slot];
     (void)ws; (void)mu; (void)uf; (void)duf;
-    for (int x = 0; x < n; x++) {
+    int x = 0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    if (gfx_soft_magneon) {
+        const uint32_t *const px32 = (const uint32_t *)px + b;
+        for (; x + 4 <= n; x += 4) {
+            uint32x4x2_t t; /* { the left texels, the right texels } */
+            if (!i16 && sMagPair[x >> 2]) {
+                t = vuzpq_u32(vcombine_u32(vld1_u32(px32 + sMagU0[x]), vld1_u32(px32 + sMagU0[x + 1])),
+                              vcombine_u32(vld1_u32(px32 + sMagU0[x + 2]), vld1_u32(px32 + sMagU0[x + 3])));
+            } else {
+                uint32_t l[4], r4[4];
+                for (int i = 0; i < 4; i++) { l[i] = texel_at(px, i16, b + sMagU0[x + i]); r4[i] = texel_at(px, i16, b + sMagU1[x + i]); }
+                t.val[0] = vld1q_u32(l); t.val[1] = vld1q_u32(r4);
+            }
+            const uint16x8_t f = vreinterpretq_u16_u32(vld1q_u32(sMagF2 + x)), g = vsubq_u16(vdupq_n_u16(256), f);
+            const uint16x8_t L = vreinterpretq_u16_u32(t.val[0]), R = vreinterpretq_u16_u32(t.val[1]);
+            const uint16x8_t m = vdupq_n_u16(0xFF);
+            vst1q_u32(E + x, vreinterpretq_u32_u16(vshrq_n_u16(vmlaq_u16(vmulq_u16(vandq_u16(L, m), g), vandq_u16(R, m), f), 8)));
+            vst1q_u32(O + x, vreinterpretq_u32_u16(vshrq_n_u16(vmlaq_u16(vmulq_u16(vshrq_n_u16(L, 8), g), vshrq_n_u16(R, 8), f), 8)));
+        }
+    }
+#endif
+    for (; x < n; x++) {
         const int fu = sMagFu[x];
         const uint32_t a = texel_at(px, i16, b + sMagU0[x]), c = texel_at(px, i16, b + sMagU1[x]);
         E[x] = lerp2(a & 0x00FF00FFu, c & 0x00FF00FFu, fu);
@@ -736,7 +776,32 @@ static inline uint16x4_t cm_div255(uint16x4_t m) {
         const uint16x8_t Y = vmovl_u8(vreinterpret_u8_u32(vcreate_u32(((uint64_t)d << 32) | b)));       \
         const uint16x8_t H = vshrq_n_u16(vmlaq_lane_u16(vmulq_lane_u16(X, wts, 0), Y, wts, 1), 8);        \
         Tx = vshr_n_u16(vmla_lane_u16(vmul_lane_u16(vget_low_u16(H), wts, 2), vget_high_u16(H), wts, 3), 8);
+/* The same for 32-bit texels, half the instructions (2026-12-25): taps inside the texture (any wrap mode leaves them as they
+ * are) are read as two pairs, a b and c d, and turned to a c and b d; the lerps are x * 256 + y * f - x * f in u16 lanes,
+ * which is x * (256 - f) + y * f there (the steps in between wrap around mod 65536, the result is <= 255 * 256), so the
+ * weights are bytes. The four 32-bit registers a pixel's taps and weights took each went through a 64-bit pair and the
+ * stack before. */
+#define CM_BILIN32(WU, WV)                                                                              \
+        const int32_t su = uf - 0x8000, sv = vf - 0x8000;                                               \
+        const int ru = su >> 16, rv = sv >> 16;                                                         \
+        uint32x2_t l0, l1;                                                                              \
+        if ((uint32_t)ru < (uint32_t)(tw - 1) && (uint32_t)rv < (uint32_t)(th - 1)) {                   \
+            const uint32_t *const p = px32 + rv * tw + ru;                                              \
+            l0 = vld1_u32(p); l1 = vld1_u32(p + tw);                                                    \
+        } else {                                                                                        \
+            const int iu0 = WU(ru), iu1 = WU(ru + 1);                                                   \
+            const uint32_t *const p0 = px32 + WV(rv) * tw, *const p1 = px32 + WV(rv + 1) * tw;          \
+            l0 = vld1_lane_u32(p0 + iu1, vld1_dup_u32(p0 + iu0), 1);                                    \
+            l1 = vld1_lane_u32(p1 + iu1, vld1_dup_u32(p1 + iu0), 1);                                    \
+        }                                                                                               \
+        const uint32x2x2_t ac_bd = vtrn_u32(l0, l1);                                                    \
+        const uint8x8_t X = vreinterpret_u8_u32(ac_bd.val[0]), Y = vreinterpret_u8_u32(ac_bd.val[1]);   \
+        const uint8x8_t fu = vdup_n_u8((uint8_t)(su >> 8)), fv = vdup_n_u8((uint8_t)(sv >> 8));         \
+        const uint8x8_t H = vshrn_n_u16(vmlsl_u8(vmlal_u8(vshll_n_u8(X, 8), Y, fu), X, fu), 8);         \
+        const uint8x8_t H1 = vreinterpret_u8_u32(vdup_lane_u32(vreinterpret_u32_u8(H), 1));             \
+        Tx = vshr_n_u16(vget_low_u16(vmlsl_u8(vmlal_u8(vshll_n_u8(H, 8), H1, fv), H, fv)), 8);
 /* FETCH_NEAREST */
+#define CM_NEAR32(WU, WV) CM_NEAR(CM_TAP32, WU, WV)
 #define CM_NEAR(TAP, WU, WV)                                                                            \
         const uint32_t t1 = TAP(WV(vf >> 16) * tw + WU(uf >> 16));                                      \
         Tx = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vdup_n_u32(t1))));
@@ -832,9 +897,9 @@ cm_row_neon(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
     (void)th; (void)ws; (void)wt; (void)px32;
 #define CM_VARIANTS(KIND, MODE, ALPHA, TINT)                                                            \
     if (rr) { if (T->t16) { CM_ROW(MODE, ALPHA, TINT, KIND(CM_TAP16, CM_WRAP_RRU, CM_WRAP_RRV)) }      \
-              else        { CM_ROW(MODE, ALPHA, TINT, KIND(CM_TAP32, CM_WRAP_RRU, CM_WRAP_RRV)) } }    \
+              else        { CM_ROW(MODE, ALPHA, TINT, KIND##32(CM_WRAP_RRU, CM_WRAP_RRV)) } }          \
     else    { if (T->t16) { CM_ROW(MODE, ALPHA, TINT, KIND(CM_TAP16, CM_WRAP_GU, CM_WRAP_GV)) }        \
-              else        { CM_ROW(MODE, ALPHA, TINT, KIND(CM_TAP32, CM_WRAP_GU, CM_WRAP_GV)) } }
+              else        { CM_ROW(MODE, ALPHA, TINT, KIND##32(CM_WRAP_GU, CM_WRAP_GV)) } }
 #define CM_DISPATCH                                                                                     \
     if (T->texonly) { if (T->bilin) { CM_VARIANTS(CM_BILIN, 1, 0, 0) } else { CM_VARIANTS(CM_NEAR, 1, 0, 0) } } \
     else if (T->tint) { /* bilinear only (cm_rows) */                                                   \
@@ -925,6 +990,8 @@ cm_row_neon_v(CmTri *T, uint32_t *fb, uint16_t *zp, int n, float32x4_t A, float3
 #undef CM_PIXELS
 #undef CM_BILIN
 #undef CM_NEAR
+#undef CM_BILIN32
+#undef CM_NEAR32
 #undef CM_TAP32
 #undef CM_TAP16
 #undef CM_WRAP_RRU
@@ -1892,6 +1959,20 @@ static void draw_2d_sprites(const Vtx2D *q, size_t num_sprites) {
                 const int s1 = mag_row_slot(iv1, s0, texpx, t16, tw, ws2, mu, uf_row, duf, n);
                 const uint32_t *E0 = sMagE[s0], *O0 = sMagO[s0], *E1 = sMagE[s1], *O1 = sMagO[s1];
                 int x = 0;
+                if (gfx_soft_magneon && texel_is_pixel && !use_alpha) { /* the lerped texel is the pixel */
+                    uint32_t *const out = row + cx0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+                    const uint16x8_t g = vdupq_n_u16((uint16_t)(256 - fv)), f = vdupq_n_u16((uint16_t)fv);
+                    const uint8x16_t k = vreinterpretq_u8_u32(vdupq_n_u32(0xFF000000u));
+                    for (; x + 4 <= n; x += 4) { /* O's sum >> 8 << 8: its high bytes in place, E's put into the low ones */
+                        const uint16x8_t e = vmlaq_u16(vmulq_u16(vld1q_u16((const uint16_t *)(E0 + x)), g), vld1q_u16((const uint16_t *)(E1 + x)), f);
+                        const uint16x8_t o = vmlaq_u16(vmulq_u16(vld1q_u16((const uint16_t *)(O0 + x)), g), vld1q_u16((const uint16_t *)(O1 + x)), f);
+                        vst1q_u8((uint8_t *)(out + x), vorrq_u8(vreinterpretq_u8_u16(vsriq_n_u16(o, e, 8)), k));
+                    }
+#endif
+                    for (; x < n; x++) out[x] = lerp2(E0[x], E1[x], fv) | (lerp2(O0[x], O1[x], fv) << 8) | 0xFF000000u;
+                    continue;
+                }
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
                 { /* lerp2 four pixels at a time: the same u32 lane arithmetic (no carries, see lerp2) */
                     const uint32x4_t m = vdupq_n_u32(0x00FF00FFu);
@@ -2261,6 +2342,7 @@ static void gfx_soft_init(void) {
       /* the 2026-10-07 speed round's switches (bench.cfg fastrows= spanvec= zskip=); the bench's A/B flips them */
       if (hh_cfg_switch("SSB64_FASTROWS", "fastrows", 1) == 0) gfx_soft_fastrows = 0;
       if (hh_cfg_switch("SSB64_SPANVEC", "spanvec", 1) == 0) gfx_soft_spanvec = 0;
+      if (hh_cfg_switch("SSB64_MAGNEON", "magneon", 1) == 0) gfx_soft_magneon = 0;
       if (hh_cfg_switch("SSB64_ZSKIP", "zskip", 1) == 0) gfx_soft_zskip = 0; }
     if (!sTexArena) {
         sTexArena = aligned_alloc(16, TEXARENA_SZ);

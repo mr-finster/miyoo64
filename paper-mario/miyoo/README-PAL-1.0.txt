@@ -1,6 +1,7 @@
 Paper Mario PAL 1.0.0
 =====================
-Unofficial native port for Miyoo Mini Plus with Onion OS.
+Unofficial native port for the Miyoo Mini family (Mini, Mini Plus, Mini v4,
+Mini Flip).
 The European PAL game supports English, German, French and Spanish.
 
 ROM
@@ -15,11 +16,15 @@ The ROM is not included. The game checks its identity on first discovery.
 
 INSTALL AND START
 -----------------
-Back up your saves first. Extract the ZIP to the root of the Onion SD card,
+Back up your saves first. Extract the ZIP to the root of the SD card,
 then place your own ROM on the card as above. Start Paper Mario PAL in Apps or
 Ports on Onion, from the home screen on MinUI, or in Apps on Allium. All of
 them launch the same App/PaperMarioPAL installation and save data.
 The first launch builds an asset cache from the ROM and can take longer.
+
+MENU in the game has RESUME, SAVE STATE, LOAD STATE, CONTROLS (to move any
+button), LANGUAGE (the menu's own language), RESET GAME (which warns before
+unsaved progress is lost) and EXIT GAME.
 
 UPDATING AND SAVES
 ------------------
