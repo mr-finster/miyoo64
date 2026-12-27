@@ -446,6 +446,12 @@ void hh_gfx_run_task(OSTask *task)
     if (dl == NULL)
         return;
     { extern int hh_vi_black_game; hh_frame_black = hh_vi_black_game; }
+    {   /* the races, and the pause over one: no crack filling (it closed the sky between the Golden Gate's cables, and
+         * its marks cost 5% of the frame) */
+        extern int gfx_soft_tj_off;
+        const uint32_t fn = hh_rd32(0x8014C6C0u); /* the game's per-frame function */
+        gfx_soft_tj_off = fn == 0x8002F7DCu || fn == 0x8002ED04u;
+    }
     t0 = port_time_us();
     gfx_start_frame();
     gfx_run(dl);
