@@ -3608,8 +3608,8 @@ static int gfx_seamfix(void) { /* the scissor and texrect edge rules; BK_SEAMFIX
  * zbufferenabled = 0) -- so on the N64 it is always on top, while here it was depth-tested
  * against the world and went behind walls when walking into them (device round 10; more often
  * once the near plane stopped clipping close walls, which now reach depth 0 as on the RDP).
- * Writes stay Z_UPD under a passed test (the rasterizer writes only where it tests; GoldenEye
- * sets no Z_UPD without Z_CMP -- BK_TILECENSUS counts it). BK_ZCMP=0: the old rule (A/B). */
+ * The rasterizer writes depth only where it tests; Z_UPD without Z_CMP is gfx_set_zalways's
+ * (BK_TILECENSUS counts it). BK_ZCMP=0: the old rule (A/B). */
 static int gfx_zcmp SAVESTATE_EXCLUDE = -1;
 static inline bool gfx_depth_test_on(void) {
     if (gfx_zcmp < 0) { const char *e = getenv("CUSA_ZCMP"); gfx_zcmp = !(e && e[0] == '0'); }
@@ -3621,6 +3621,20 @@ static inline bool gfx_depth_test_on(void) {
         return !gfx_zcmp;
     }
     return true;
+}
+
+/* Z_UPD without Z_CMP on a draw with depth: written, never compared (gfx_soft.c sZAlways). CUSA_ZALWAYS=0: not written. */
+static bool gfx_zalways_now;
+static void gfx_set_zalways(void) {
+    extern void gfx_soft_set_zalways(bool a);
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("CUSA_ZALWAYS"); on = !(e && e[0] == '0'); }
+    const bool a = on && (rsp.geometry_mode & G_ZBUFFER) == G_ZBUFFER && (rdp.other_mode_l & (Z_CMP | Z_UPD)) == Z_UPD;
+    if (a != gfx_zalways_now) {
+        gfx_flush();
+        gfx_soft_set_zalways(a);
+        gfx_zalways_now = a;
+    }
 }
 
 /* Set by the game each task (hh_gfx.c): this frame is a front-end screen of 2D-like images on
@@ -3660,6 +3674,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         gfx_rapi->set_depth_mask(z_upd);
         rendering_state.depth_mask = z_upd;
     }
+    gfx_set_zalways();
     bool zmode_decal = (rdp.other_mode_l & ZMODE_DEC) == ZMODE_DEC;
     if (zmode_decal != rendering_state.decal_mode) {
         gfx_flush();
@@ -4929,6 +4944,7 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
         gfx_rapi->set_depth_mask(z_upd);
         rendering_state.depth_mask = z_upd;
     }
+    gfx_set_zalways();
     
     bool zmode_decal = (rdp.other_mode_l & ZMODE_DEC) == ZMODE_DEC;
     if (zmode_decal != rendering_state.decal_mode) {
@@ -6887,6 +6903,7 @@ void gfx_overlay_state_dirty(void) {
     rendering_state.shader_program = NULL;
     rendering_state.depth_test = false;
     rendering_state.depth_mask = false;
+    { extern void gfx_soft_set_zalways(bool a); gfx_soft_set_zalways(false); gfx_zalways_now = false; }
     rendering_state.decal_mode = false;
     gfx_rapi->set_depth_test(false); /* the backend must match the cache: only changes are sent */
     gfx_rapi->set_depth_mask(false);

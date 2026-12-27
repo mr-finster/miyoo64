@@ -974,6 +974,12 @@ static inline __attribute__((always_inline)) void n64_lod_tiles_lean(int32_t lod
 }
 
 static void gfx_soft_set_depth_test(bool d) { if (d != sDepthTest) PEND_FLUSH(); sDepthTest = d; }
+/* Z_UPD without Z_CMP on a draw with depth: the RDP writes the depth of every pixel it draws and compares none. The
+ * loops here write depth only where they test it, so this is a state of its own (gfx_pc.c sets it). Cruis'n USA draws its
+ * whole scenery so, back to front, and then the cars against it: without the writes the cars show through the hills. */
+static bool sZAlways;
+#define Z_ALWAYS_BIAS 0x10000 /* a test that always passes, for the draws that skip pixels (alpha) */
+void gfx_soft_set_zalways(bool a) { if (a != sZAlways) PEND_FLUSH(); sZAlways = a; }
 static void gfx_soft_set_depth_mask(bool m) { if (m != sDepthMask) PEND_FLUSH(); sDepthMask = m; }
 static void gfx_soft_set_zmode_decal(bool d) { PEND_FLUSH(); sZDecal = d; }
 /* The decal depth window (16-bit depth units). 4 suits most ports; Pilotwings 64's runway markings are separate meshes
@@ -1820,6 +1826,27 @@ vk_mip_blend_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t
 #endif
 
 #define PERSP_SPAN 16
+/* sZAlways, an opaque draw: a row's depths, each 16-pixel span set up as the span loops set theirs, so a pixel's value is
+ * the one a tested draw would leave there */
+static void __attribute__((noinline)) zfill_row(uint16_t *zp, int n, float zf, float zdx, int32_t zdq) {
+    while (n > 0) {
+        const int span = n > PERSP_SPAN ? PERSP_SPAN : n;
+        int32_t zq = span_z_out(zf) ? span_zq_far(zf, zdx, span, zdq)
+                                    : (int32_t)((zf < -1.0f ? -1.0f : zf > 2.0f ? 2.0f : zf) * (65535.0f * 256.0f));
+        int i = 0;
+#if defined(__ARM_NEON)
+        if (span >= 4) {
+            int32x4_t q = { zq, zq + zdq, zq + 2 * zdq, zq + 3 * zdq };
+            const int32x4_t dq = vdupq_n_s32(4 * zdq);
+            for (; i + 4 <= span; i += 4) { vst1_u16(zp + i, vqshrun_n_s32(q, 8)); q = vaddq_s32(q, dq); }
+            zq += i * zdq;
+        }
+#endif
+        for (; i < span; i++, zq += zdq) zp[i] = (uint16_t)clamp16_sh8(zq);
+        zf += zdx * (float)span;
+        zp += span; n -= span;
+    }
+}
 /* Deferred backgrounds (round 24; see def_record below): raster_tri's per-row hook (declared here for the lean
  * triangle rows; see raster_tri_body). */
 enum { DEF_OP_NONE, DEF_OP_MARK, DEF_OP_COVER, DEF_OP_DIRECT, DEF_OP_RESOLVE };
@@ -3896,7 +3923,8 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
 
     int tmask_u = tex ? pow2mask(tex->w) : -1, tmask_v = tex ? pow2mask(tex->h) : -1; /* per span with mips */
     const bool tex_edge = sUseAlpha && sCurShader && sCurShader->cc.opt_texture_edge;
-    const bool ztest = use_z && sDepthTest;
+    const bool zalways = use_z && sZAlways && !sDepthTest, zfill = zalways && !sUseAlpha; /* zfill: see zfill_row */
+    const bool ztest = use_z && (sDepthTest || (zalways && !zfill));
     /* Magnified-only bilinear (device round 12, fixed round 13): the 4-tap
      * blend only helps when a texel covers >~1 screen pixel (close/magnified
      * surfaces). On minified surfaces (distant road/jungle) the 4 taps scatter
@@ -3996,7 +4024,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     /* Per-pixel loop reloads these globals/fields otherwise (-fno-strict-aliasing
      * forces a reload after every framebuffer store): pin them to locals. */
     uint32_t *const fbuf = sFB; uint16_t *const zb = sZB;
-    const int zbias = sZDecal ? gfx_soft_decal_bias() : 0; const bool dmask = sDepthMask, texadd = sTexAdd;
+    const int zbias = zalways ? Z_ALWAYS_BIAS : sZDecal ? gfx_soft_decal_bias() : 0; const bool dmask = sDepthMask, texadd = sTexAdd;
     const bool texlerp = sTexLerp; const int lkr = sLerpR, lkg = sLerpG, lkb = sLerpB;
     const bool cm_mod = rgb_tex && rgb_in && !texlerp && !texadd && !rgb_texa; /* texture x shade: see SPAN_LOOP_CM */
     int tw = tex ? tex->w : 0, th = tex ? tex->h : 0; /* per span with mips */
@@ -4128,7 +4156,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
 #endif
 #if defined(HH_CM_NEON)
     if (sLeanTri < 0) { const char *e = getenv("CUSA_LEANTRI"); sLeanTri = e && e[0] == '1'; }
-    if (sLeanTri && sLeanRow && (hotrow || hotnoz || hotblend || (hotvk && sLeanVk))) { /* the row loop in hot_tri_lean (BK_LEANTRI) */
+    if (sLeanTri && !zfill && sLeanRow && (hotrow || hotnoz || hotblend || (hotvk && sLeanVk))) { /* the row loop in hot_tri_lean (BK_LEANTRI) */
         const LeanTri lt = { minx, maxx, miny, maxy, ek0, ek1, ek2, sW,
                              inv_area, w0dx, w1dx, w2dx, e0c, e0x, e0y, e1c, e1x, e1y, e2c, e2x, e2y,
                              z0, z1, z2, r0, r1, r2, g0, g1, g2, bl0, bl1, bl2, a0, a1, a2,
@@ -4138,7 +4166,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     }
     const bool spanvec = sSpanVec > 0; /* BK_SPANVEC: the lean rows' _v set-up (set with the HotTri, read with it) */
     if (sFastRows < 0) { const char *e = getenv("CUSA_FASTROWS"); sFastRows = e && e[0] == '1'; } /* default off (2026-10-10) */
-    if (sFastRows > 0 && !eskip && sLeanRow && (hotrow || hotnoz || hotblend || (hotvk && sLeanVk))) { /* BK_FASTROWS */
+    if (sFastRows > 0 && !zfill && !eskip && sLeanRow && (hotrow || hotnoz || hotblend || (hotvk && sLeanVk))) { /* BK_FASTROWS */
         FastRows fr;
         fr.va0 = (float32x4_t){ z0, r0, g0, bl0 }; fr.vb0 = (float32x4_t){ a0, uw0, vw0, iw0 };
         fr.va1 = (float32x4_t){ z1, r1, g1, bl1 }; fr.vb1 = (float32x4_t){ a1, uw1, vw1, iw1 };
@@ -4189,6 +4217,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
         float w2 = b2 + o * w2dx;
 
         float zf = w0*z0 + w1*z1 + w2*z2;
+        if (zfill) zfill_row(sZB + y * sW + xs, xe - xs, zf, zdx, zdq);
         float cr, cg, cb, ca;
         if (flat) { cr = r0; cg = g0; cb = bl0; ca = a0; } /* constant: no barycentric build */
         else { cr = w0*r0 + w1*r1 + w2*r2; cg = w0*g0 + w1*g1 + w2*g2; cb = w0*bl0 + w1*bl1 + w2*bl2; ca = w0*a0 + w1*a1 + w2*a2; }
@@ -4787,7 +4816,7 @@ static void pick_dump_texture(uint32_t id) {
 #define DEF_VTX (3 * 64)        /* vertices kept across them */
 #define DEF_TEXB (256 * 1024)   /* texel bytes kept across them (the sky: 64x64 x 4 + levels, ~22 KB) */
 typedef struct { /* every render-state global raster_tri reads (the rest are fixed knobs) */
-    bool depth_test, depth_mask, zdecal, use_alpha, tex_add, tex_lerp, force_in, ui_mode, n64_filter, tex_lod, own, alpha_opq;
+    bool depth_test, depth_mask, zdecal, use_alpha, tex_add, tex_lerp, force_in, ui_mode, n64_filter, tex_lod, own, alpha_opq, zalways;
     int alpha_cut;
     int vpx, vpy, vpw, vph, scx0, scy0, scx1, scy1, lerp_r, lerp_g, lerp_b;
     int bilinear, magbilin, max_level;
@@ -4796,7 +4825,7 @@ typedef struct { /* every render-state global raster_tri reads (the rest are fix
 } RastState;
 static void rs_save(RastState *r) {
     r->depth_test = sDepthTest; r->depth_mask = sDepthMask; r->zdecal = sZDecal; r->use_alpha = sUseAlpha;
-    r->alpha_cut = sAlphaCut; r->alpha_opq = sAlphaOpq;
+    r->alpha_cut = sAlphaCut; r->alpha_opq = sAlphaOpq; r->zalways = sZAlways;
     r->tex_add = sTexAdd; r->tex_lerp = sTexLerp; r->force_in = sForceIn; r->ui_mode = sUiMode;
     r->n64_filter = sN64Filter; r->tex_lod = sTexLod; r->own = sOwnTri; r->max_level = sMaxLevel;
     r->vpx = sVpX; r->vpy = sVpY; r->vpw = sVpW; r->vph = sVpH;
@@ -4807,7 +4836,7 @@ static void rs_save(RastState *r) {
 }
 static void rs_load(const RastState *r) {
     sDepthTest = r->depth_test; sDepthMask = r->depth_mask; sZDecal = r->zdecal; sUseAlpha = r->use_alpha;
-    sAlphaCut = r->alpha_cut; sAlphaOpq = r->alpha_opq;
+    sAlphaCut = r->alpha_cut; sAlphaOpq = r->alpha_opq; sZAlways = r->zalways;
     sTexAdd = r->tex_add; sTexLerp = r->tex_lerp; sForceIn = r->force_in; sUiMode = r->ui_mode;
     sN64Filter = r->n64_filter; sTexLod = r->tex_lod; sOwnTri = r->own; sMaxLevel = r->max_level;
     sVpX = r->vpx; sVpY = r->vpy; sVpW = r->vpw; sVpH = r->vph;
@@ -5296,8 +5325,8 @@ static uint32_t sPollWork SAVESTATE_EXCLUDE;
  * under them takes its neighbours' colour, which carries the same overlay. */
 static void __attribute__((noinline)) tj_mark_batch(const SoftVtx *v, size_t num_tris) {
     if (!sTjMask || !sPhase3D || sSkyPass) return;
-    const bool cover = !sUseAlpha && !sDepthTest && !gfx_soft_depth_written; /* tj_fill_cover's */
-    if (!cover && !(sDepthTest ? (sUseAlpha && sDepthMask) : gfx_soft_depth_written)) return;
+    const bool cover = !sUseAlpha && !sDepthTest && !sZAlways && !gfx_soft_depth_written; /* tj_fill_cover's */
+    if (!cover && !(sDepthTest || sZAlways ? (sUseAlpha && sDepthMask) : gfx_soft_depth_written)) return;
     if (sTjMaskW != sW || sTjMaskH != sH) return;
     if (cover) sTjCover = true;
     const float fw = (float)sW;
@@ -5465,7 +5494,7 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
     }
     if (gfx_soft_defer < 0) { const char *e = getenv("CUSA_DEFER"); gfx_soft_defer = !(e && e[0] == '0'); }
     bool cover = false;
-    const bool writes_depth = sDepthTest && sDepthMask; /* raster_tri writes depth only under its test */
+    const bool writes_depth = (sDepthTest || sZAlways) && sDepthMask; /* raster_tri writes depth only so */
     tj_mark_batch(v, num_tris); /* BK_TJFILL (before def_record, which may keep the batch for later) */
     if (gfx_soft_defer && sPhase3D && !sSkyPass && sPickX < 0) {
         if (!sUseAlpha && !sDepthTest && !sDepthMask && def_record(v, num_tris)) { PROF_END(PROF_R3D); return; }
