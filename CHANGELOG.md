@@ -3,6 +3,17 @@
 Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own
 fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
+## 1.7.0, updated 2026-12-28 (Pokemon Snap 1.0.1)
+
+One fix for Pokemon Snap, swapped into the 1.7.0 release (`PokemonSnap-miyoo.zip`, and the All Game Pack
+`Miyoo64-all-miyoo.zip`, which holds it). Every other zip is unchanged.
+
+- Pokemon Snap 1.0.1 (beta). An apple or a Pester Ball thrown into the sea on the Beach can bring out Magikarp, and the
+  game crashed when it did. The decompilation names Magikarp's model there by its address in the main menu's memory. On
+  the N64 the Beach has loaded the model at that address, and the port took the menu's. It now takes the model. Every other name that one part
+  of the game uses from another was checked, and this was the only wrong one. Save states from 1.0.0 do not load. The
+  game's own save does.
+
 ## 1.7.0 (2026-12-27: eight new games, and speed and fixes for the older ones)
 
 New: Doom 64, Kirby 64, Mario Party 3, Mega Man 64, Pokemon Snap, Quest 64, Wave Race 64 and Yoshi's Story, all first

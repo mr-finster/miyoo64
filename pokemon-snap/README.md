@@ -5,7 +5,7 @@ A native port of Pokemon Snap, built from the [pokemonsnap decompilation](https:
 the N64's priorities, the software renderer, the classic audio microcode in C, the Miyoo kit). It is meant for the
 Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip).
 
-**Version 1.0.0, a beta:** the seven courses, the camera check, Professor Oak's scoring, the PKMN Report, the album and
+**Version 1.0.1, a beta:** the seven courses, the camera check, Professor Oak's scoring, the PKMN Report, the album and
 the gallery, the game's own save, and save states. The courses, the photo screens and the sound were compared against the
 N64 game in an emulator with an exact renderer (angrylion); the same photo gets the same score. Earlier test builds were
 played on a Miyoo Mini. Please report what you find.

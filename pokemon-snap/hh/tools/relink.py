@@ -28,6 +28,9 @@ OBJS = open(OBJLIST).read().split()
 secs, chunks = n64map.parse(os.path.join(D, 'build/pokemonsnap.map'))
 LINKER = re.compile(r'_(ROM_START|ROM_END|VRAM|VRAM_END|TEXT_START|TEXT_END|DATA_START|DATA_END|RODATA_START|RODATA_END|BSS_START|BSS_END)$')
 RAM_LO, RAM_HI = 0x80000000, 0x80800000   # the N64 DRAM window (hh_boot.c)
+# asm data that names the right address by a symbol of the wrong overlay there: the Beach's Magikarp (an apple or a
+# Pester Ball thrown into the sea can bring one out) is pokemon_common/magikarp/model.c's, not the main menu's
+WRONG_OVERLAY = {'D_8034FAD8_main_menu_vpk0 + 0x3E0': 'magikarp_model'}
 RESET_SEGS = ovl.reset_segs(D)             # the overlays the game reloads: their blobs go to sections of their own (ovl.py)
 
 # ---------------------------------------------------------------- matching ELF symbols
@@ -314,6 +317,7 @@ def load_asm(b):
                 else:
                     # the word the ROM has there (spimdisasm's comment), for 'n' members that keep it as a number
                     w = int(m[3], 16) if m and m[3] and len(arg.split(',')) == 1 else 0
+                    v = WRONG_OVERLAY.get(v, v)
                     b.relocs[len(data)] = v; data += struct.pack('>I', w)
         elif op == '.byte':
             for v in arg.split(','):
