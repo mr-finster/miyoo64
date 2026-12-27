@@ -4,6 +4,7 @@
  *   - NAME must be a PM64_ switch: PM64_ then capitals, digits and '_'. Anything else is ignored, with a log line.
  *   - '#' starts a comment line; blank lines are skipped; spaces around the name and the value and a trailing
  *     " # note" are dropped; a value in double quotes loses them; CRLF line ends are fine.
+ *   - fps=30 is PM64_BETWEEN=0 and fps=60 is PM64_BETWEEN=1.
  *   - PM64_DATA is ignored (the file lives in that folder). An empty value is ignored.
  *   - A switch already set in the environment keeps its value (tests and the desktop proxy set them that way; the
  *     relaunch inherits the first start's, the same values, so it logs nothing).
@@ -55,6 +56,10 @@ static int debug_cfg_load(const char *path, DebugCfgLog log) {
         end = v + strlen(v);
         while (end > v && (end[-1] == ' ' || end[-1] == '\t')) *--end = 0;
         if (end - v >= 2 && v[0] == '"' && end[-1] == '"') { end[-1] = 0; v++; }
+        if (!strcmp(s, "fps")) { /* fps=30: one picture a frame (as in the other ports' settings files); fps=60: two */
+            if (strcmp(v, "30") && strcmp(v, "60")) { log("debug.cfg: line %d ignored (fps is 30 or 60)\n", no); continue; }
+            s = "PM64_BETWEEN"; v = strcmp(v, "30") ? "1" : "0";
+        }
         if (!debug_cfg_name_ok(s)) { log("debug.cfg: line %d ignored (not a PM64_ switch): %s\n", no, s); continue; }
         if (!strcmp(s, "PM64_DATA")) { log("debug.cfg: line %d ignored (PM64_DATA cannot be set here)\n", no); continue; }
         if (!*v) { log("debug.cfg: line %d ignored (no value): %s\n", no, s); continue; }

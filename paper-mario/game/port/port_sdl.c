@@ -52,14 +52,73 @@ unsigned long long hh_host_ns(void) {
 #define HH_ENV(name) "PM64_" name
 #endif
 #include "hh_lead.h" /* PM64_PANEL: each picture at its own refresh of the panel */
+
+/* Two pictures a frame (between.h): the one halfway from the frame before, then the frame's own, a refresh apart: 60 a second,
+ * with the game at its 30. Only while both fit: a frame that would take more than the two refreshes it has is drawn once, for
+ * both; the third such frame within a second, and they are all drawn once until there has been room for a while: 20 frames, and
+ * twice as long each time it didn't last 10 seconds, up to 160 (an even 30 a second looks better than one that jumps between the
+ * two). PM64_BETWEEN=0 or fps=30 in debug.cfg: one picture a frame; PM64_BETWEEN=2 (tests): always two. */
+extern unsigned gPortTwo[4];
+int port_between_mode(void);
+static int sTwoOn = 1, sTwoRoom, sTwoNeed = 20, sTwoLasted = 1000;
+static float sTwoMiss;
+static uint32_t sDrawT0, sDrawUs, sDrawAvg; /* what one picture takes to draw: the most lately, and about */
+static int sTwoWas; /* the last frame drawn had two (the longest lead, below) */
+static uint32_t sAudioT0, sAudioUs; /* port_perf_audio_us when the frame began, and what the last frame's sound took */
+static uint32_t audio_since(void) { return port_perf_audio_us >= sAudioT0 ? port_perf_audio_us - sAudioT0 : port_perf_audio_us; }
+int port_video_two(int ready) {
+    int two = 0;
+    sTwoWas = 0;
+    sDrawT0 = port_time_us();
+    if (!ready || savestate_boot_load_pending()) return 0; /* (not shown) */
+    if (port_between_mode() == 2) two = 1;
+    else if (__atomic_load_n(&sLeadBehind, __ATOMIC_RELAXED) >= 2) two = 0; /* every picture a refresh late: a frame with one catches up */
+    else if (sLeadT2) {
+        const uint32_t room = (uint32_t) (2.0 * sLeadP / 1000.0) - 1200, /* 1.2 ms for what isn't counted */
+                       done = audio_since(), sound = sAudioUs > done ? sAudioUs - done : 0,
+                       rest = (uint32_t) ((hh_host_ns() - sLeadT2) / 1000u) + sound, need = rest + 2 * sDrawUs;
+        sTwoMiss *= 0.97f;
+        if (sTwoOn) {
+            two = need <= room;
+            if (sTwoLasted < 1000) sTwoLasted++;
+            if (!two && (sTwoMiss += 1.0f) > 2.5f) {
+                sTwoOn = 0; sTwoRoom = 0;
+                sTwoNeed = sTwoLasted >= 300 ? 20 : sTwoNeed < 160 ? sTwoNeed * 2 : 160;
+            }
+        } else {
+            sTwoRoom += rest + 2 * sDrawAvg + 2500 <= room ? 1 : sTwoRoom > 4 ? -4 : -sTwoRoom;
+            if (sTwoRoom >= sTwoNeed) { sTwoOn = 1; sTwoMiss = 0.0f; sTwoLasted = 0; }
+        }
+    }
+    gPortTwo[two ? 0 : sTwoOn ? 2 : 3]++;
+    sTwoWas = two;
+    return two;
+}
+void port_video_first_done(void) {
+    lead_again();
+    sDrawT0 = port_time_us();
+}
+/* a picture is drawn (before it waits for the screen) */
+static void draw_timed(void) {
+    const uint32_t us = port_time_us() - sDrawT0 + 600; /* and the copy */
+    if (!sDrawT0 || us >= 60000) return; /* (a load) */
+    /* (one slow picture counts for a millisecond) */
+    sDrawUs = us <= sDrawUs ? sDrawUs - (sDrawUs - us) / 8 : sDrawUs && us > sDrawUs + 1000 ? sDrawUs + 1000 : us;
+    sDrawAvg = sDrawAvg ? (uint32_t) ((int32_t) sDrawAvg + ((int32_t) us - (int32_t) sDrawAvg) / 8) : us;
+}
 /* the main loop, where it waits for the next game frame (port_host.c): 1: waited for the frame's time on the panel's clock
  * (*us longer), 0: not held to the panel, the loop's own clock */
 int port_video_lead(uint32_t *us) {
     const uint32_t t0 = port_time_us();
     const int64_t late = lead_late();
+    sAudioUs = audio_since();
+    sAudioT0 = port_perf_audio_us;
     if (late == LEAD_OLD) return 0;
     if (late < 0) { lead_wait(); *us += port_time_us() - t0; }
-    lead_begin(2); /* the game steps every second retrace */
+    /* the game steps every second retrace; with two pictures a frame, one a refresh, the first can't be begun more than 1.85
+     * refreshes ahead */
+    if (sTwoWas) lead_begin_step(2, 1.85, (int64_t) sLeadP);
+    else lead_begin(2);
     return 1;
 }
 
@@ -85,6 +144,7 @@ static SDL_cond *sPresCond;
 static SDL_Thread *sPresThread;
 static int sPresPending, sPresFlipping;
 static uint32_t sStageFrame; /* the game frame in sStage32 */
+static int sStageFirst;      /* 1: the picture between it and the one before */
 
 /* ---- the fill (PM64_STRETCH, the handheld's stretch on the 4:3 panel; the user's device report of 2026-10-12: inset
  * black borders in the field and in battles)
@@ -101,12 +161,13 @@ static uint32_t sStageFrame; /* the game frame in sStage32 */
  * touched: the stretch is the present's only. PM64_STRETCH=0 (debug.cfg too): the bordered picture, as before. */
 static float sStageRect[4] = { 0, 0, MW, MH };  /* the stage's source rectangle (x, y, w, h) */
 static float sFillT = -1;                         /* 0 = the whole frame, 1 = the box (the 8-frame zoom) */
-static void fill_rect_for_frame(float r[4]) {
-    const float target = port_letterbox_standard() ? 1.0f : 0.0f;
+static void fill_rect_for_frame(float r[4], int first) {
+    const float target = port_letterbox_standard() ? 1.0f : 0.0f, was = sFillT;
     if (sFillT < 0) sFillT = target;
     else if (sFillT < target) sFillT = sFillT + 0.125f > target ? target : sFillT + 0.125f;
     else if (sFillT > target) sFillT = sFillT - 0.125f < target ? target : sFillT - 0.125f;
-    const float t = sFillT;
+    const float t = first && was >= 0 ? (sFillT + was) / 2 : sFillT;
+    if (first) sFillT = was; /* (the picture between two frames: the zoom halfway, and it goes on with the frame's own) */
     r[0] = 12 * t; r[1] = 20 * t; r[2] = MW - 24 * t; r[3] = MH - 40 * t;
 }
 static uint16_t sFxL[2048], sFyT[2048]; /* per panel column / row: the left / upper source pixel */
@@ -135,15 +196,96 @@ static inline uint32_t lerp_px(uint32_t a, uint32_t b, uint32_t w) {
     const uint32_t g = (((a & 0xFF00u) * nw + (b & 0xFF00u) * w + 0x4000u) >> 7) & 0xFF00u;
     return rb | g;
 }
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#define FILL_NEON 1
+/* The same sums with NEON (the present runs twice as often with two pictures a frame, on the second core the drawing shares).
+ * Only the bytes the panel shows are the same: where the panel has no alpha, the scalar loops leave another value in it. */
+static uint16_t sFnAt[MW + 4], sFnMix[MW + 4]; /* across: a source pixel's first column, and the blended one after it */
+static uint8_t sFnW[MW + 4][4], sFnV[MW + 4][4]; /* that one's weights: the pixel on its right, the pixel itself */
+static int sFn0, sFn1;                           /* the source pixels across: first and last; -1: not of this shape */
+static void fill_columns(int n) {
+    int end = 0, was = -1; /* the columns done; the last source pixel */
+    sFn0 = sFn1 = -1;
+    while (end < n) {
+        const int i = sFxL[end] + (sFxW[end] == 128), from = end;
+        if (sFxW[end] > 0 && sFxW[end] < 128) return;
+        if (i >= MW || (was >= 0 && i != was + 1)) return;
+        if (was < 0) sFn0 = i;
+        was = i;
+        while (end < n && ((sFxL[end] == i && sFxW[end] == 0) || (sFxL[end] + 1 == i && sFxW[end] == 128))) end++;
+        if (end - from > 4) { sFn0 = -1; return; }
+        sFnAt[i] = (uint16_t) from;
+        sFnMix[i] = (uint16_t) from; /* none: the pixel itself again */
+        int w = 0;
+        if (end < n && sFxL[end] == i && sFxW[end] > 0 && sFxW[end] < 128) { w = sFxW[end]; sFnMix[i] = (uint16_t) end++; }
+        memset(sFnW[i], w, 4);
+        memset(sFnV[i], 128 - w, 4);
+    }
+    sFn1 = was;
+}
+static void fill_across_neon(uint32_t *d, const uint32_t *s) {
+    int i;
+    for (i = sFn0; i <= sFn1; i++) vst1q_u32(d + sFnAt[i], vld1q_dup_u32(s + i)); /* (the next pixel covers what is too much) */
+    for (i = sFn0; i + 4 <= sFn1; i += 4) {
+        const uint8x16_t p = vld1q_u8((const uint8_t *) (s + i)), q = vld1q_u8((const uint8_t *) (s + i + 1));
+        const uint8x16_t w = vld1q_u8(sFnW[i]), v = vld1q_u8(sFnV[i]);
+        const uint32x2_t lo = vreinterpret_u32_u8(vrshrn_n_u16(vmlal_u8(vmull_u8(vget_low_u8(p), vget_low_u8(v)), vget_low_u8(q), vget_low_u8(w)), 7));
+        const uint32x2_t hi = vreinterpret_u32_u8(vrshrn_n_u16(vmlal_u8(vmull_u8(vget_high_u8(p), vget_high_u8(v)), vget_high_u8(q), vget_high_u8(w)), 7));
+        vst1_lane_u32(d + sFnMix[i], lo, 0);
+        vst1_lane_u32(d + sFnMix[i + 1], lo, 1);
+        vst1_lane_u32(d + sFnMix[i + 2], hi, 0);
+        vst1_lane_u32(d + sFnMix[i + 3], hi, 1);
+    }
+    for (; i < sFn1; i++) d[sFnMix[i]] = lerp_px(s[i], s[i + 1], sFnW[i][0]);
+}
+/* a panel row from two rows across (lerp_px of each pixel, | a), forwards or turned; returns how many pixels it did */
+static int fill_row_neon(uint32_t *d, const uint32_t *p, const uint32_t *q, uint32_t w, int n, int rot, uint32_t a) {
+    const uint32x4_t va = vdupq_n_u32(a);
+    const uint8x8_t vw = vdup_n_u8((uint8_t) w), vn = vdup_n_u8((uint8_t) (128 - w));
+    int x = 0;
+    if (w == 128) { p = q; w = 0; }
+    for (; x + 8 <= n; x += 8) {
+        uint32x4_t lo = vld1q_u32(p + x), hi = vld1q_u32(p + x + 4);
+        if (w) {
+            const uint8x16_t l = vreinterpretq_u8_u32(lo), h = vreinterpretq_u8_u32(hi);
+            const uint8x16_t l2 = vld1q_u8((const uint8_t *) (q + x)), h2 = vld1q_u8((const uint8_t *) (q + x + 4));
+            lo = vreinterpretq_u32_u8(vcombine_u8(vrshrn_n_u16(vmlal_u8(vmull_u8(vget_low_u8(l), vn), vget_low_u8(l2), vw), 7),
+                                                  vrshrn_n_u16(vmlal_u8(vmull_u8(vget_high_u8(l), vn), vget_high_u8(l2), vw), 7)));
+            hi = vreinterpretq_u32_u8(vcombine_u8(vrshrn_n_u16(vmlal_u8(vmull_u8(vget_low_u8(h), vn), vget_low_u8(h2), vw), 7),
+                                                  vrshrn_n_u16(vmlal_u8(vmull_u8(vget_high_u8(h), vn), vget_high_u8(h2), vw), 7)));
+        }
+        lo = vorrq_u32(lo, va);
+        hi = vorrq_u32(hi, va);
+        if (rot) {
+            lo = vrev64q_u32(lo);
+            hi = vrev64q_u32(hi);
+            vst1q_u32(d - x - 3, vcombine_u32(vget_high_u32(lo), vget_low_u32(lo)));
+            vst1q_u32(d - x - 7, vcombine_u32(vget_high_u32(hi), vget_low_u32(hi)));
+        } else {
+            vst1q_u32(d + x, lo);
+            vst1q_u32(d + x + 4, hi);
+        }
+    }
+    return x;
+}
+#endif
 /* the stage's rectangle r over the panel's picture area (the kit's 2x area, centred), turned like the kit's present:
  * onto pix (dw x dh, pitch bytes; the panel, or the menu's backdrop with rot 0, miyoo_port_backdrop) */
 static void fill_draw(uint8_t *pix, int pitch, int dw, int dh, int rot, uint32_t a, const uint32_t *src, const float r[4]) {
     int ox, oy, tw, th; /* the kit's picture area: 2x on a Mini, the full-height fill on a Mini v4 / Flip */
     miyoo_panel_area(MW, MH, &ox, &oy, &tw, &th);
     if (tw > 2048 || th > 2048) return;
+#ifdef FILL_NEON
+    if (sFxKey[0] != r[0] || sFxKey[1] != r[2] || sFxKey[2] != (float) tw) {
+        sharp_axis(sFxL, sFxW, tw, r[0], r[2], MW, sFxKey);
+        fill_columns(tw);
+    }
+#else
     sharp_axis(sFxL, sFxW, tw, r[0], r[2], MW, sFxKey);
+#endif
     sharp_axis(sFyT, sFyW, th, r[1], r[3], MH, sFyKey);
-    static uint32_t rowbuf[2][2048];
+    static uint32_t rowbuf[2][2048 + 4];
     int rowsrc[2] = { -1, -1 };
     if (ox > 0) /* the sides of a filled Mini v4 / Flip panel: black (the menu or an earlier mode may have drawn there) */
         for (int y = 0; y < dh; y++) {
@@ -156,6 +298,10 @@ static void fill_draw(uint8_t *pix, int pitch, int dw, int dh, int rot, uint32_t
             const int sr = sFyT[y] + (q && sFyT[y] < MH - 1 ? 1 : 0), slot = sr & 1;
             if (rowsrc[slot] != sr) {
                 const uint32_t *srow = src + (size_t) sr * MW;
+#ifdef FILL_NEON
+                if (sFn1 >= 0) fill_across_neon(rowbuf[slot], srow);
+                else
+#endif
                 for (int x = 0; x < tw; x++) rowbuf[slot][x] = lerp_px(srow[sFxL[x]], srow[sFxL[x] + (sFxL[x] < MW - 1)], sFxW[x]);
                 rowsrc[slot] = sr;
             }
@@ -163,13 +309,13 @@ static void fill_draw(uint8_t *pix, int pitch, int dw, int dh, int rot, uint32_t
         }
         const uint32_t w = sFyW[y];
         uint8_t *const drow = pix + (size_t) (rot ? dh - 1 - (oy + y) : oy + y) * pitch;
-        if (rot) {
-            uint32_t *d = (uint32_t *) drow + (dw - 1 - ox);
-            for (int x = 0; x < tw; x++) d[-x] = lerp_px(h2[0][x], h2[1][x], w) | a;
-        } else {
-            uint32_t *d = (uint32_t *) drow + ox;
-            for (int x = 0; x < tw; x++) d[x] = lerp_px(h2[0][x], h2[1][x], w) | a;
-        }
+        uint32_t *const d = (uint32_t *) drow + (rot ? dw - 1 - ox : ox);
+        int x = 0;
+#ifdef FILL_NEON
+        x = fill_row_neon(d, h2[0], h2[1], w, tw, rot, a);
+#endif
+        if (rot) for (; x < tw; x++) d[-x] = lerp_px(h2[0][x], h2[1][x], w) | a;
+        else for (; x < tw; x++) d[x] = lerp_px(h2[0][x], h2[1][x], w) | a;
     }
 }
 static void fill_present(uint32_t *src, const float r[4]) {
@@ -207,7 +353,7 @@ int miyoo_port_backdrop(uint32_t *dst, int w, int h, int pitch) {
 }
 /* PM64_PANEL_DUMP=<dir> [PM64_PANEL_DUMP_EVERY=n] (test): the panel as the player sees it (the turn undone), every nth
  * presented frame, as PPM (panel_<game frame>.ppm), after the present and before the flip. */
-static void panel_dump(uint32_t frame) {
+static void panel_dump(uint32_t frame, int first) {
     static const char *dir;
     static int every = -1;
     if (every < 0) {
@@ -217,7 +363,7 @@ static void panel_dump(uint32_t frame) {
     }
     if (!dir || !dir[0] || frame % (uint32_t) every || !sScreen || sScreen->format->BitsPerPixel != 32) return;
     char path[512];
-    snprintf(path, sizeof path, "%s/panel_%05u.ppm", dir, (unsigned) frame);
+    snprintf(path, sizeof path, "%s/%s_%05u.ppm", dir, first ? "pbetween" : "panel", (unsigned) frame);
     FILE *f = fopen(path, "wb");
     if (!f) return;
     const int w = sScreen->w, h = sScreen->h, rot = miyoo_panel_rotated();
@@ -245,7 +391,7 @@ static int present_thread(void *arg) {
         lead_take();
         if (!pinned && miyoo_worker_ready()) { pinned = 1; miyoo_worker_pin_self(1); } /* core 1, beside the worker */
         stage_present();
-        panel_dump(sStageFrame);
+        panel_dump(sStageFrame, sStageFirst);
         sPresPending = 0;
         sPresFlipping = 1;
         SDL_CondBroadcast(sPresCond);
@@ -301,8 +447,9 @@ int port_video_shutdown(void) {
     return 1;
 }
 
-void port_video_present(void) {
+void port_video_present(int first) {
     int w, h;
+    draw_timed();
     const uint32_t *fb = gfx_soft_get_framebuffer(&w, &h);
     if (!sScreen || !fb || w != MW || h != MH) return;
     { /* PM64_LOADPIC (the ports' round of 2026-10-10, as DKR and MK64 on the Mini): a start that resumes the
@@ -315,9 +462,9 @@ void port_video_present(void) {
     }
     if (!sPresThread) { /* no thread: here, then the flip */
         memcpy(sStage32, fb, sizeof sStage32);
-        fill_rect_for_frame(sStageRect);
+        fill_rect_for_frame(sStageRect, first);
         stage_present();
-        panel_dump(port_frame);
+        panel_dump(port_frame, first);
         port_loop_stage = PORT_STAGE_FLIP;
         miyoo_panel_flip();
         port_loop_stage = PORT_STAGE_GAME;
@@ -330,7 +477,8 @@ void port_video_present(void) {
     lead_taken();
     memcpy(sStage32, fb, sizeof sStage32);
     sStageFrame = port_frame;
-    fill_rect_for_frame(sStageRect); /* the game's state for this frame, read here on the game thread */
+    sStageFirst = first;
+    fill_rect_for_frame(sStageRect, first); /* the game's state for this frame, read here on the game thread */
     lead_due();
     sPresPending = 1;
     SDL_CondBroadcast(sPresCond);

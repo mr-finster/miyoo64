@@ -26,6 +26,11 @@ void port_letterbox_set(s32 x0, s32 y0, s32 x1, s32 y1);
 void port_letterbox_keep(void);
 s32 port_hud_shift(s32 px);
 
+/* two pictures a frame: whose the commands that follow are, for the one halfway from the frame before (between.h) */
+void between_task(const void *draw, const void *arg);
+void between_sprite(const void *parent, const void *image);
+void between_born(const void *arg);
+
 /* the sound files (port_fix_audio.c) */
 void port_fix_audio_words(void *data, u32 bytes);
 void port_fix_audio_halves(void *data, u32 bytes);

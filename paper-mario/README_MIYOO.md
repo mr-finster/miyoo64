@@ -16,8 +16,12 @@ download, `PaperMarioPAL-miyoo.zip` (Paper Mario PAL 1.0.0, `App/PaperMarioPAL/`
   scaling keeps every pixel sharp: only the one panel pixel where two game pixels meet is blended, so text and the HUD
   stay crisp. `PM64_STRETCH=0` in `debug.cfg` gives the bordered picture. On a Mini v4 or Mini Flip (752x560) it fills
   that panel too; `PM64_FLIPFILL=0` in `launch.sh` brings back the 640x480 picture with a border.
-- **Speed:** the game runs at its own 30 fps, as on the N64. Each picture that is ready in time stays up for two
-  refreshes of the panel, an even 30 (`PM64_PANEL` below). There are no in-between frames. The renderer splits each big
+- **Speed:** the game runs at its own 30 fps, as on the N64. In lighter scenes the Mini shows 60 pictures a second: each
+  frame is drawn twice, first with the camera, Mario and everything else in the scene halfway from the frame before, then
+  as the game made it. Nothing is blended, so nothing ghosts. Text, menus, the status bar, the poses of the characters
+  and the story's sliding pictures still change 30 times a second. Many scenes leave no time for a second picture: there
+  each picture stays up for two refreshes of the panel, an even 30 (`PM64_PANEL` below), and the game goes back to 60
+  when there has been room for a while. `fps=30` in `debug.cfg` keeps it at 30 everywhere. The renderer splits each big
   triangle between the Mini's two cores (same pixels either way), and the CPU runs at 1500 MHz on the Mini and the Mini
   Flip, and 1800 MHz on the Mini Plus, while the game is up (the stock clock is 1200).
 - **Power:** when the OS shuts the game down (the power button, or any kill), the game writes
@@ -113,7 +117,8 @@ the Mini:
 | `PM64_STRETCH` | 1 | `0` keeps the N64's black frame around the field and battle scenes (the bordered picture of the first Miyoo build) |
 | `PM64_FLIPFILL` | 1 | `0`: on a Mini v4 or Mini Flip, the 640x480 picture with a border |
 | `PM64_FIRECHEAP` | 1 | `0`: Bowser's fire breath with all its flames, as on the N64 (slower) |
-| `PM64_PANEL` | 1 | `0`: the game goes by the CPU's clock and a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for two (an even 30) |
+| `fps` | 60 | `fps=30`: one picture for each frame of the game, as on the N64 (`PM64_BETWEEN=0` is the same). At `60` there are two where there is time for both |
+| `PM64_PANEL` | 1 | `0`: the game goes by the CPU's clock and a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` a frame's two pictures stay up for one refresh each, or a single one for two (an even 30) |
 | `PM64_LOADPIC` | 1 | `0` shows the game's boot frames before a resumed auto save loads, as before |
 | `PM64_SPLIT` | 64 | the smallest triangle (in pixels) that both cores share |
 | `PM64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's 32 kHz is resampled once, in the game; `32000`: as before 1.1.7 |
@@ -128,4 +133,5 @@ Environment variables for testing (set them in `launch.sh`):
 
 On the Mini, each `PERF` line in `console.log` (one every 300 frames) ends with
 `mt on split <split>/<triangles> tris <n>% px, jobs <n>, sleeps <n>`, so you can see how much of the 3D the second core
-shared. A frame's work over 33.3 ms counts as `late`.
+shared. A frame's work over 33.3 ms counts as `late`. The `TWO pictures` line after it counts the frames that
+were drawn twice and those drawn once, and why.

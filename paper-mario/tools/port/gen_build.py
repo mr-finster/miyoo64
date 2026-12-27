@@ -496,7 +496,7 @@ def write_asset_ld(out_dir, ovl_groups):
 # files: the OS threads, nusys, the audio manager) and never the screen, the sound ring, the renderer, the save file,
 # the asset loader or the kit's own files. port_state.c is not here: its staged pages are state (it tags the rest).
 DONTSAVE_OBJS = ('port/port_host.o', 'port/port_rom.o', 'port/port_gfx.o', 'port/port_input.o', 'port/port_segments.o',
-                 'port/port_sdl.o', 'port/port_assets_hh.o', 'port/port_mixer.o', 'port/port_audio_out.o', 'port/port_hh.o',
+                 'port/port_sdl.o', 'port/between.o', 'port/port_assets_hh.o', 'port/port_mixer.o', 'port/port_audio_out.o', 'port/port_hh.o',
                  'port/build_stamp.o', 'port/port_segtab.o', 'kit/*.o', 'hhkit/*.o')
 
 def write_dontsave_ld(out_dir):

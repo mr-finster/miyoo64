@@ -14,11 +14,13 @@
 #include "gfx_rendering_api.h"
 #include "port.h"
 #include "savestate.h"
+#include "between.h"
 
 #define PANEL 240
 
 extern struct GfxRenderingAPI gfx_soft_api;
 extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
+extern void gfx_between_picture(int on);
 extern uint16_t gFrameBuf0[], gFrameBuf1[], gFrameBuf2[];
 
 float identity_matrix[4][4] = { { 1, 0, 0, 0 }, { 0, 1, 0, 0 }, { 0, 0, 1, 0 }, { 0, 0, 0, 1 } };
@@ -205,7 +207,7 @@ void port_panel_565(uint16_t *dst, int stride) {
 
 static const char *sShotDir;
 static uint32_t sShot, sShotEvery = 1; /* PM64_SHOTS_EVERY=<n>: every nth frame only (the map sweep) */
-static void save_ppm(void) {
+static void save_ppm(int first) { /* first: the picture between this frame and the last (between.h) */
     char path[600];
     int w, h;
     /* PM64_SHOTS_GAMEFRAME=1: named and picked (every nth) by the game frame (port_frame), not by the shown frame: the
@@ -213,16 +215,16 @@ static void save_ppm(void) {
     static int byGame = -1;
     if (byGame < 0) { const char *e = getenv("PM64_SHOTS_GAMEFRAME"); byGame = e && e[0] == '1'; }
     const uint32_t n = byGame ? port_frame : sShot;
-    sShot++;
+    if (!first) sShot++;
     if (n % sShotEvery != 0) return;
     const uint32_t *fb = gfx_soft_get_framebuffer(&w, &h);
-    snprintf(path, sizeof path, "%s/frame_%05u.ppm", sShotDir, n);
+    snprintf(path, sizeof path, "%s/%s_%05u.ppm", sShotDir, first ? "between" : "frame", n);
     FILE *f = fopen(path, "wb");
     if (!f) { port_log("gfx: cannot write %s\n", path); return; }
     static int raw = -1; /* PM64_SHOTS_RAW=1: the renderer's own frame (320x240), before the panel's squeeze */
     if (raw < 0) { const char *e = getenv("PM64_SHOTS_RAW"); raw = e && e[0] == '1'; }
-    const int ow = raw ? w : PANEL;
-    port_panel_begin(fb, w, h);
+    const int ow = raw || first ? w : PANEL;
+    if (!first) port_panel_begin(fb, w, h);
     fprintf(f, "P6\n%d %d\n255\n", ow, h);
     uint32_t row[640];
     for (int y = 0; y < h; y++) {
@@ -277,6 +279,38 @@ static void depth_query_resolve(void) {
     sDqN = 0;
 }
 
+static void draw_list(const void *list) {
+    gfx_start_frame();
+    gfx_run((Gfx *) list);
+    gfx_end_frame();
+}
+/* A frame is two lists, the background's and the rest. With two pictures a frame (between.h) the background's waits for the
+ * rest, for the picture between needs both. */
+static const void *sBackground SAVESTATE_EXCLUDE;
+static void draw_background(void) {
+    const void *list = sBackground;
+    sBackground = NULL;
+    if (list) draw_list(list);
+}
+void port_gfx_reset(void) { sBackground = NULL; } /* (a save state is loaded: the list is another now) */
+unsigned gPortTwo[4] SAVESTATE_EXCLUDE; /* the log: frames with two pictures, with one: a cut, a menu or a start, no room, held at 30 */
+int port_between_mode(void) { /* 0: off, 1: while there is time, 2: always (tests, and the desktop's) */
+    static int mode SAVESTATE_EXCLUDE = -1;
+    if (mode < 0) {
+        const char *e = getenv("PM64_BETWEEN");
+        mode = e && e[0] >= '0' && e[0] <= '2' ? e[0] - '0' : 1;
+#ifndef PM64_SDL12
+        if (mode) mode = 2;
+#endif
+        port_log("between: %s\n", mode ? "two pictures a frame while there is time (fps=30: one)" : "one picture a frame");
+    }
+    return mode;
+}
+#ifdef PM64_SDL12
+int port_video_two(int ready); /* port_sdl.c: is there time for two? */
+void port_video_first_done(void);
+#endif
+
 void port_gfx_task(void *gfx_list, int swap) {
     /* PM64_TRACE_AT=<frame>[,<tasks>]: the renderer's command trace (PM64_TRILOG=1 adds every triangle) for that
      * frame's tasks, frames counted as the shots are (the file select's window flip, M2) */
@@ -301,22 +335,51 @@ void port_gfx_task(void *gfx_list, int swap) {
     }
     if (swap) sFrame++;
     const uint32_t perfT0 = port_time_us();
-    gfx_start_frame();
-    gfx_run((Gfx *) gfx_list);
-    gfx_end_frame();
+    if (!port_between_mode()) {
+        draw_list(gfx_list);
+    } else {
+        if (!swap) {
+            draw_background(); /* (one whose frame had no other list) */
+            sBackground = gfx_list;
+            return;
+        }
+        between_frame(gfx_list);
+        int two = between_ready();
+        if (!two) gPortTwo[1]++;
+#ifdef PM64_SDL12
+        if (!port_video_two(two)) two = 0;
+#else
+        if (two) gPortTwo[0]++;
+#endif
+        if (two) {
+            gfx_between_picture(1);
+            if (sBackground) draw_list(between_background(sBackground));
+            draw_list(gfx_list);
+            gfx_between_picture(0);
+#ifdef PM64_SDL12
+            port_video_present(1);
+            port_video_first_done();
+#endif
+            if (sShotDir) save_ppm(1);
+        }
+        draw_background();
+        draw_list(gfx_list);
+        between_done();
+    }
     if (!swap) { port_perf_gfx_us += port_time_us() - perfT0; return; }
 #ifdef PM64_SDL12
-    port_video_present();
+    port_video_present(0);
 #endif
     port_perf_gfx_us += port_time_us() - perfT0;
     depth_query_resolve();
-    if (sShotDir) save_ppm();
+    if (sShotDir) save_ppm(0);
 }
 
 /* The last frame as the game's RGBA16 framebuffer holds it (big-endian 5551, 320x240): the pause menu's backdrop
  * (background_gfx.c, BACKGROUND_RENDER_STATE_FILTER_PAUSED). */
 void port_capture_frame_rgba16(uint16_t *dst) {
     int w, h;
+    draw_background();
     const uint32_t *fb = gfx_soft_get_framebuffer(&w, &h);
     if (!fb || w <= 0 || h <= 0) return;
     for (int y = 0; y < 240; y++)

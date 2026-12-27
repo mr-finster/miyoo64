@@ -162,6 +162,9 @@ struct TextureHashmapNode {
     uint16_t import_width, import_height;
     bool linear_filter;
     uint8_t mirror; // texels imported doubled with the mirrored copy: bit 0 along S, bit 1 along T
+#ifdef PM64
+    bool between; // a picture drawn as a texture, from the picture between two frames (game/port/between.h): not the frame's own
+#endif
 } __attribute__((packed, aligned(4)));
 static struct {
     struct TextureHashmapNode *hashmap[1024];
@@ -1059,6 +1062,9 @@ static void gfx_texture_cache_reset(bool midframe) {
 
 static uint32_t tex_bytes_per_row(uint32_t width, uint32_t siz);
 
+/* (turned at each step: a multiplication carries upwards only, and two pixels one green step apart, in the top bits of
+ * their words, came out as no change) */
+#define HASH_STEP(h, w) ((((h) >> 15 | (h) << 17) ^ (w)) * 16777619u)
 static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
     // FNV-1a style over words.  Larger blocks are sampled (every 4th word plus
     // the last one): the buffers the game rewrites change broadly, and this
@@ -1068,23 +1074,33 @@ static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
         uint32_t nw = n >> 2;
         if (nw > 64) {
             const uint32_t *end = w + nw;
-            h = (h ^ end[-1]) * 16777619u;
+            h = HASH_STEP(h, end[-1]);
             for (; w < end; w += 4) {
-                h = (h ^ *w) * 16777619u;
+                h = HASH_STEP(h, *w);
             }
             return h;
         }
         while (nw--) {
-            h = (h ^ *w++) * 16777619u;
+            h = HASH_STEP(h, *w++);
         }
         p = (const uint8_t *) w;
         n &= 3;
     }
     while (n--) {
-        h = (h ^ *p++) * 16777619u;
+        h = HASH_STEP(h, *p++);
     }
     return h;
 }
+
+#if defined(PM64) && !defined(PM64_REPLAY)
+#include "between.h" /* the picture between two frames: matrices, vertices and texture scroll halfway */
+#else
+enum { gBetweenOn = 0 };
+static int between_matrix(const void *addr, float out[4][4]) { (void) addr; (void) out; return 0; }
+static const void *between_vertices(const void *v, int n) { (void) n; return v; }
+static void between_tile(const void *cmd, unsigned int *w0, unsigned int *w1) { (void) cmd; (void) w0; (void) w1; }
+static void between_reset(void) {}
+#endif
 
 /* Hash the texels the render tile will read (plus the palette for CI
  * formats).  The game reuses buffers (menu textures, kart sprites, player
@@ -1517,10 +1533,18 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
     uint32_t content_hash = gfx_texture_content_hash(tile, fmt, siz);
     uint32_t upload_bytes = gfx_texture_upload_bytes(tile, fmt, siz, mirror);
     struct TextureHashmapNode *stale = NULL;
+#ifdef PM64
+    /* the content hash samples: what the picture between two frames drew there can have the same one */
+    extern bool gfx_soft_first_wrote(const uint8_t *mem);
+    const bool between = gBetweenOn && gfx_soft_first_wrote(orig_addr);
+#endif
     hash = (hash >> 5) & 0x3ff;
     struct TextureHashmapNode **node = &gfx_texture_cache.hashmap[hash];
     while (*node != NULL && *node - gfx_texture_cache.pool < (int)gfx_texture_cache.pool_pos) {
         if ((*node)->texture_addr == orig_addr && (*node)->fmt == fmt && (*node)->siz == siz && (*node)->mirror == mirror &&
+#ifdef PM64
+            (*node)->between == between &&
+#endif
             (*node)->import_width == width && (*node)->import_height == height) {
             if ((*node)->content_hash == content_hash) {
                 gfx_rapi->select_texture(tile, (*node)->texture_id);
@@ -1587,6 +1611,9 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
     (*node)->fmt = fmt;
     (*node)->siz = siz;
     (*node)->mirror = mirror;
+#ifdef PM64
+    (*node)->between = between;
+#endif
     (*node)->content_hash = content_hash;
     (*node)->import_width = width;
     (*node)->import_height = height;
@@ -2007,6 +2034,7 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
     float matrix[4][4] __attribute__((aligned(16)));
     if (gfx_debug_frame) port_log("  mtx params %02X addr %p stack %d\n", parameters, addr, (int) rsp.modelview_matrix_stack_size);
 #ifndef GBI_FLOATS
+    if (!gBetweenOn || !between_matrix(addr, matrix))
     // Original GBI where fixed point matrices are used
     for (int i = 0; i < 4; i++) {
         for (int j = 0; j < 4; j += 2) {
@@ -2109,6 +2137,7 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
     /* A load that runs past the vertex buffer keeps the vertices that fit (F3DEX2's v0 - n can also wrap below 0):
      * the RSP would write past its buffer into DMEM, this wrote past loaded_vertices over the rest of rsp. */
     if (dest_index >= MAX_VERTICES) return;
+    if (gBetweenOn) vertices = between_vertices(vertices, (int) n_vertices);
     if (n_vertices > MAX_VERTICES - dest_index) n_vertices = MAX_VERTICES - dest_index;
 #ifdef PORT_EXP_NOVTX
     return;
@@ -5399,6 +5428,12 @@ static void gfx_run_dl(Gfx* cmd) {
                 gfx_dp_set_tile(C0(21, 3), C0(19, 2), C0(9, 9), C0(0, 9), C1(24, 3), C1(20, 4), C1(18, 2), C1(14, 4), C1(10, 4), C1(8, 2), C1(4, 4), C1(0, 4));
                 break;
             case G_SETTILESIZE:
+                if (gBetweenOn) {
+                    unsigned int w0 = cmd->words.w0, w1 = cmd->words.w1;
+                    between_tile(cmd, &w0, &w1);
+                    gfx_dp_set_tile_size(w1 >> 24 & 7, w0 >> 12 & 0xFFF, w0 & 0xFFF, w1 >> 12 & 0xFFF, w1 & 0xFFF);
+                    break;
+                }
                 gfx_dp_set_tile_size(C1(24, 3), C0(12, 12), C0(0, 12), C1(12, 12), C1(0, 12));
                 break;
             case G_LOADTLUT:
@@ -5660,9 +5695,44 @@ void gfx_renderer_soft_reset(void) {
 }
 
 void gfx_savestate_fixup(void) {
+    between_reset(); /* the frame before the load is no partner for the ones after it */
+    { extern void port_gfx_reset(void) __attribute__((weak)); if (port_gfx_reset) port_gfx_reset(); }
     { extern void port_state_loaded(void) __attribute__((weak)); if (port_state_loaded) port_state_loaded(); } /* PM64: the asset region's pages */
     gfx_renderer_soft_reset();
 }
+
+#if defined(PM64) && !defined(PM64_REPLAY)
+/* The picture between two frames begins (1) and is drawn (0; game/port/between.h): the frame's own picture then finds everything
+ * a task leaves for the next one as if there had been no other. */
+void gfx_between_picture(int on) {
+#define BETWEEN_KEPT(X) X(rsp) X(rdp) X(pm_tlut) X(pm_tiles) X(pm_tmem_hi) X(pm_prim_tile) X(pm_prim_depth) X(pm_cfb) \
+    X(pm64_zimg_pending) X(pm64_zimg_width) X(pm64_zimg_size) X(gfx_raw_vp) X(gfx_raw_vp_valid) X(gfx_raw_sc) X(gfx_raw_sc_valid) \
+    X(gfx_clip_ratio) X(gfx_pm64_main_cimg) X(sRdpHalf1) X(gfx_trace_frames) X(gfx_debug_frame) X(gfx_soft_last_frame_had_3d)
+    extern void gfx_soft_first_picture(int on);
+    extern int gfx_soft_last_frame_had_3d;
+#define X(v) static __typeof__(v) k_##v SAVESTATE_EXCLUDE;
+    BETWEEN_KEPT(X)
+#undef X
+    if (on) {
+#define X(v) memcpy(&k_##v, &v, sizeof(v));
+        BETWEEN_KEPT(X)
+#undef X
+        gfx_trace_frames = gfx_debug_frame = 0; /* (PM64_TRACE_AT: the frame's own picture) */
+        gfx_soft_first_picture(1);
+        gBetweenOn = 1;
+        return;
+    }
+    gBetweenOn = 0;
+    gfx_soft_first_picture(0);
+#define X(v) memcpy(&v, &k_##v, sizeof(v));
+    BETWEEN_KEPT(X)
+#undef X
+    tri_state.valid = false;
+    rdp.textures_changed[0] = rdp.textures_changed[1] = true;
+    pm_frame_gen++; /* (that memory is another again) */
+#undef BETWEEN_KEPT
+}
+#endif
 
 void gfx_start_frame(void) {
     gfx_frame_counter++;

@@ -2892,7 +2892,45 @@ static uint16_t *sRtZB SAVESTATE_EXCLUDE;
 static int sRtW SAVESTATE_EXCLUDE, sRtH SAVESTATE_EXCLUDE, sRtRows SAVESTATE_EXCLUDE, sRtSiz SAVESTATE_EXCLUDE;
 static uint8_t *sRtMem SAVESTATE_EXCLUDE;
 static int sRtX0 SAVESTATE_EXCLUDE, sRtY0 SAVESTATE_EXCLUDE, sRtX1 SAVESTATE_EXCLUDE, sRtY1 SAVESTATE_EXCLUDE; /* loaded rect, empty if x0>=x1 */
+/* The picture between two frames (game/port/between.h) leaves nothing behind: what it writes into the game's memory (the
+ * targets drawn as textures, the frame read back) is noted first and put back when it is done. */
+static bool sFirstPic SAVESTATE_EXCLUDE;
+static uint8_t *sUndo SAVESTATE_EXCLUDE;
+static size_t sUndoN SAVESTATE_EXCLUDE, sUndoCap SAVESTATE_EXCLUDE;
+static const uint8_t *sUndoLo SAVESTATE_EXCLUDE, *sUndoHi SAVESTATE_EXCLUDE; /* from the first to the last byte noted */
+bool gfx_soft_first_wrote(const uint8_t *mem) { return sFirstPic && mem >= sUndoLo && mem < sUndoHi; }
+static void undo_note(uint8_t *mem, size_t n) {
+    const size_t need = sUndoN + sizeof(uint8_t *) + sizeof(size_t) + ((n + 7) & ~(size_t) 7);
+    if (!sFirstPic || !n) return;
+    if (!sUndoHi || mem < sUndoLo) sUndoLo = mem;
+    if (mem + n > sUndoHi) sUndoHi = mem + n;
+    if (need > sUndoCap) {
+        uint8_t *p = realloc(sUndo, need * 2);
+        if (!p) return;
+        sUndo = p; sUndoCap = need * 2;
+    }
+    memcpy(sUndo + sUndoN, mem, n); /* the bytes, then where and how many: read from the end */
+    sUndoN = need;
+    memcpy(sUndo + need - sizeof(size_t), &n, sizeof(size_t));
+    memcpy(sUndo + need - sizeof(size_t) - sizeof(uint8_t *), &mem, sizeof(uint8_t *));
+}
+void gfx_soft_first_picture(int on) { /* 1: the picture between comes, 0: it is drawn */
+    sFirstPic = on != 0;
+    if (on) { sUndoN = 0; sUndoLo = sUndoHi = NULL; return; }
+    while (sUndoN) {
+        size_t n;
+        uint8_t *mem;
+        memcpy(&n, sUndo + sUndoN - sizeof(size_t), sizeof(size_t));
+        memcpy(&mem, sUndo + sUndoN - sizeof(size_t) - sizeof(uint8_t *), sizeof(uint8_t *));
+        sUndoN -= sizeof(uint8_t *) + sizeof(size_t) + ((n + 7) & ~(size_t) 7);
+        memcpy(mem, sUndo + sUndoN, n);
+    }
+}
 static void rt_xfer(bool load) {
+    if (!load && sFirstPic) {
+        const int b = sRtSiz == 1 ? 1 : sRtSiz == 2 ? 2 : 4;
+        for (int y = sRtY0; y < sRtY1; y++) undo_note(sRtMem + (size_t) (y * sRtW + sRtX0) * b, (size_t) (sRtX1 - sRtX0) * b);
+    }
     for (int y = sRtY0; y < sRtY1; y++) {
         for (int x = sRtX0; x < sRtX1; x++) {
             uint32_t *px = &sRtFB[y * sRtW + x];
@@ -3122,7 +3160,10 @@ static void gfx_soft_start_frame(void) {
 }
 static void gfx_soft_end_frame(void) {
     if (!sUnified && sIntDirty) composite_internal();
-    gfx_soft_last_frame_had_3d = sHad3D;
+    gfx_soft_last_frame_had_3d = sHad3D; /* (put back after a picture between two frames: gfx_between_picture) */
+#ifdef PM64
+    if (!sFirstPic)
+#endif
     gfx_soft_frames_rendered++;
     select_target(false); /* leave native current for present/menu/dumps */
 }
@@ -3196,6 +3237,7 @@ int gfx_soft_frame_rows(uint8_t *fb, int y0, int y1) {
     if (y1 > 239) y1 = 239;
     const bool in3d = !sUnified && sIntDirty && sIntFB && sNatW <= MAP_MAX && sNatH <= MAP_MAX;
     int changed = 0;
+    if (y1 >= y0) undo_note(fb + (size_t) y0 * 640, (size_t) (y1 - y0 + 1) * 640);
     for (int y = y0; y <= y1; y++) {
         const int fy = y * sNatH / 240;
         const uint32_t *nat = sNatFB + (size_t) fy * sNatW;

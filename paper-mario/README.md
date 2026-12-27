@@ -49,6 +49,7 @@ Optional: a text file `App/PaperMario/data/debug.cfg`, one `key=value` per line.
 
 | Setting | Effect |
 |---|---|
+| `fps=30` | one picture for each of the game's 30 frames a second (by default two where there is time, so 60 in lighter scenes) |
 | `PM64_STRETCH=0` | keep the N64's black frame around the field and battle scenes |
 | `PM64_THREADS=1` | draw on one core only (default `2`) |
 | `PM64_CPUCLOCK=<MHz>` | the CPU clock while the game runs (default 1500 on the Mini and the Mini Flip, 1800 on the Mini Plus; `0` leaves it alone) |

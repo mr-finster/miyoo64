@@ -937,6 +937,30 @@ index 481d03230..07548ec83 100644
  
          map->hitAssetCollisionOffset = uncompressedData->collisionOffset;
  
+diff --git a/src/effects.c b/src/effects.c
+index d42d6c2e3..33ded32c4 100644
+--- a/src/effects.c
++++ b/src/effects.c
+@@ -1,6 +1,9 @@
+ #include "common.h"
+ #include "effects.h"
+ #include "ld_addrs.h"
++#ifdef PM64_PORT
++#include "port_fix.h"
++#endif
+ 
+ typedef s8 TlbEntry[0x1000];
+ typedef TlbEntry TlbMappablePage[15];
+@@ -208,6 +211,9 @@ EffectInstance* create_effect_instance(EffectBlueprint* effectBp) {
+     // Allocate space for the new instance
+     gEffectInstances[i] = newEffectInst = general_heap_malloc(sizeof(*newEffectInst));
+     ASSERT(newEffectInst != nullptr);
++#ifdef PM64_PORT
++    between_born(newEffectInst); // not the effect that was at this address (game/port/between.h)
++#endif
+ 
+     sharedData = &gEffectSharedData[0];
+     newEffectInst->effectID = effectBp->effectID;
 diff --git a/src/effects/gfx/quizmo_stage.c b/src/effects/gfx/quizmo_stage.c
 index 1877d07d9..b41ae2587 100644
 --- a/src/effects/gfx/quizmo_stage.c
@@ -1442,7 +1466,7 @@ index 072e36068..991b88269 100644
      if (data != ASCII_TO_U32('I', 'S', '6', '4')) {
          return (char*) 1;
 diff --git a/src/model.c b/src/model.c
-index a68a06b44..5f05fff6b 100644
+index a68a06b44..207654da7 100644
 --- a/src/model.c
 +++ b/src/model.c
 @@ -1,4 +1,5 @@
@@ -1546,6 +1570,41 @@ index a68a06b44..5f05fff6b 100644
  
          // The following code will use last frame's depth value, since the copy that was just written won't be executed until the current frame is drawn.
  
+@@ -4656,6 +4686,11 @@ void execute_render_tasks(void) {
+ 
+     gLastRenderTaskCount = taskCount;
+     taskList = RenderTaskLists[RenderTaskListIdx];
++#ifdef PM64_PORT // whose the commands are, for the picture between two frames (game/port/between.h)
++#define PORT_TASK_DRAW(draw, arg) (between_task((void*) (draw), arg), (draw)(arg))
++#else
++#define PORT_TASK_DRAW(draw, arg) (draw)(arg)
++#endif
+     if (gOverrideFlags & GLOBAL_OVERRIDES_ENABLE_FLOOR_REFLECTION) {
+         Mtx* dispMtx;
+         Gfx* savedGfxPos = nullptr;
+@@ -4671,7 +4706,7 @@ void execute_render_tasks(void) {
+                 savedGfxPos = gMainGfxPos++;
+             }
+ 
+-            appendGfx(task->appendGfxArg);
++            PORT_TASK_DRAW(appendGfx, task->appendGfxArg);
+ 
+             if (task->renderMode & RENDER_TASK_FLAG_REFLECT_FLOOR) {
+                 gSPEndDisplayList(gMainGfxPos++);
+@@ -4686,9 +4721,12 @@ void execute_render_tasks(void) {
+         for (i = 0; i < taskCount; i++) {
+             task = &taskList[sorted[i]];
+             appendGfx = task->appendGfx;
+-            appendGfx(task->appendGfxArg);
++            PORT_TASK_DRAW(appendGfx, task->appendGfxArg);
+         }
+     }
++#ifdef PM64_PORT
++    between_task(nullptr, nullptr);
++#endif
+ 
+     RenderTaskListIdx++;
+     if (RenderTaskListIdx > ARRAY_COUNT(RenderTaskLists) - 1) {
 diff --git a/src/msg.c b/src/msg.c
 index ba82fe8be..e7fe9b520 100644
 --- a/src/msg.c
@@ -1687,10 +1746,29 @@ index 106932bca..e04ae7c08 100644
      gDPSetCycleType(gMainGfxPos++, G_CYC_1CYCLE);
      gDPSetCombineMode(gMainGfxPos++, PM_CC_10, PM_CC_10);
 diff --git a/src/sprite.c b/src/sprite.c
-index 5e0cae21e..596e23a6a 100644
+index 5e0cae21e..ad556176d 100644
 --- a/src/sprite.c
 +++ b/src/sprite.c
-@@ -1270,7 +1270,11 @@ s32 spr_get_comp_position(s32 spriteIdx, s32 compListIdx, s32* outX, s32* outY,
+@@ -1,5 +1,8 @@
+ #include "sprite.h"
+ #include "sprite/player.h"
++#ifdef PM64_PORT
++#include "port_fix.h"
++#endif
+ 
+ #define MAX_SPRITE_ID 0xEA // todo generate this
+ 
+@@ -355,6 +358,9 @@ void spr_appendGfx_component(
+     }
+ 
+     guMtxF2L(mtxTransform, &gDisplayContext->matrixStack[gMatrixListPos]);
++#ifdef PM64_PORT // for the picture between two frames (game/port/between.h)
++    between_sprite(mtx, cache->image);
++#endif
+     gSPMatrix(gMainGfxPos++, VIRTUAL_TO_PHYSICAL(&gDisplayContext->matrixStack[gMatrixListPos++]),
+               G_MTX_PUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+ 
+@@ -1270,7 +1276,11 @@ s32 spr_get_comp_position(s32 spriteIdx, s32 compListIdx, s32* outX, s32* outY,
      u32* spriteData;
  
      if (sprite->componentList == nullptr) {
@@ -1702,7 +1780,7 @@ index 5e0cae21e..596e23a6a 100644
      }
  
      animID = sprite->curAnimID;
-@@ -1298,7 +1302,11 @@ s32 spr_get_comp_position(s32 spriteIdx, s32 compListIdx, s32* outX, s32* outY,
+@@ -1298,7 +1308,11 @@ s32 spr_get_comp_position(s32 spriteIdx, s32 compListIdx, s32* outX, s32* outY,
              }
          }
      } else {

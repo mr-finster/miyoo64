@@ -522,6 +522,14 @@ int main(int argc, char **argv) {
                 port_log("SHOWN refreshes 1: %u, 2: %u, 3: %u, more: %u\n", hh_shown[0] - sh[0], hh_shown[1] - sh[1],
                          hh_shown[2] - sh[2], hh_shown[3] - sh[3]);
                 memcpy(sh, hh_shown, sizeof sh);
+                extern int port_between_mode(void);
+                if (port_between_mode()) { /* two pictures a frame (between.h) */
+                    extern unsigned gPortTwo[4];
+                    static unsigned tw[4];
+                    port_log("TWO pictures a frame: %u, one: %u (a cut or a menu), %u (no room), %u (held at 30)\n",
+                             gPortTwo[0] - tw[0], gPortTwo[1] - tw[1], gPortTwo[2] - tw[2], gPortTwo[3] - tw[3]);
+                    memcpy(tw, gPortTwo, sizeof tw);
+                }
             }
 #endif
             port_audio_out_underruns = 0;

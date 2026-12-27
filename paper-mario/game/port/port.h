@@ -26,7 +26,7 @@ void port_flash_erase(uint32_t offset, uint32_t len);
 
 /* the device's screen and buttons (port_sdl.c; the desktop proxy has port_input.c's pad script) */
 void port_video_init(void);
-void port_video_present(void);
+void port_video_present(int first); /* first: the picture between this frame and the last (between.h) */
 void port_video_crash(void);
 int port_video_shutdown(void); /* the way out: SDL_Quit (port_host.c); 1 once SDL is down */
 /* the panel's picture (port_gfx.c): the frame squeezed 4 -> 3; during the intro logos the middle 240 columns 1:1
