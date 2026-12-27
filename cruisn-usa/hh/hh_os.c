@@ -1304,6 +1304,12 @@ void osSpTaskYield(void)
         const char *e = getenv("CUSA_SPYIELD");
         on = !(e && e[0] == '0');
     }
+    /* Two audio tasks waiting (a frame that took long): the game asks again when the first is done, before it has let the
+     * paused frame go on, and waits for the answer. It is paused already: say so, or nothing goes on any more. */
+    if (on && g_rsp_held != NULL && g_rsp_cur == NULL && g_rsp_task == NULL) {
+        hh_os_post_event(OS_EVENT_SP);
+        return;
+    }
     if (!on || g_rsp_cur == NULL || g_rsp_held != NULL)
         return;
     g_rsp_held = g_rsp_cur;
