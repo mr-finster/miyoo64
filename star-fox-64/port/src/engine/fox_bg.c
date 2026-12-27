@@ -24,6 +24,11 @@
 #include "prevent_bss_reordering2.h"
 // #include "prevent_bss_reordering3.h"
 
+/* The sky is a backdrop 7280 wide drawn twice, side by side. Set exactly edge to edge, a pixel column whose centres fell on
+ * the join belonged to neither copy and stood as a line of the clear colour for a frame (Katina's and Corneria's intros;
+ * the N64 has none). The second copy overlaps the first by about a fifth of a pixel. */
+#define BG_COPY_X 7276.0f
+
 f32 gWarpZoneBgAlpha;
 u8 gDrawAquasSurfaceWater;
 f32 D_bg_8015F968; // heat shimmer effect for SO and TI?
@@ -315,7 +320,7 @@ void Background_DrawBackdrop(void) {
                             gSPDisplayList(gMasterDisp++, aVe2BackdropDL);
                             break;
                     }
-                    Matrix_Translate(gGfxMatrix, 7280.0f, 0.0f, 0.0f, MTXF_APPLY);
+                    Matrix_Translate(gGfxMatrix, BG_COPY_X, 0.0f, 0.0f, MTXF_APPLY);
                     Matrix_SetGfxMtx(&gMasterDisp);
 
                     switch (gCurrentLevel) {
@@ -358,7 +363,7 @@ void Background_DrawBackdrop(void) {
                             break;
                     }
 
-                    Matrix_Translate(gGfxMatrix, 7280.0f, 0.0f, 0.0f, MTXF_APPLY);
+                    Matrix_Translate(gGfxMatrix, BG_COPY_X, 0.0f, 0.0f, MTXF_APPLY);
                     Matrix_SetGfxMtx(&gMasterDisp);
 
                     switch (gCurrentLevel) {
@@ -402,7 +407,7 @@ void Background_DrawBackdrop(void) {
                             Matrix_Translate(gGfxMatrix, 0.0f, -2500.0f, 0.0f, MTXF_APPLY);
                             Matrix_SetGfxMtx(&gMasterDisp);
                             gSPDisplayList(gMasterDisp++, aVe2AndBrainBackdropDL);
-                            Matrix_Translate(gGfxMatrix, 7280.0f, 0.0f, 0.0f, MTXF_APPLY);
+                            Matrix_Translate(gGfxMatrix, BG_COPY_X, 0.0f, 0.0f, MTXF_APPLY);
                             Matrix_SetGfxMtx(&gMasterDisp);
                             gSPDisplayList(gMasterDisp++, aVe2AndBrainBackdropDL);
                         } else {
@@ -459,7 +464,7 @@ void Background_DrawBackdrop(void) {
                         } else {
                             bgXpos2 = -1.0f;
                         }
-                        Matrix_Translate(gGfxMatrix, 7280.0f * bgXpos2, 0.0f, 0.0f, MTXF_APPLY);
+                        Matrix_Translate(gGfxMatrix, BG_COPY_X * bgXpos2, 0.0f, 0.0f, MTXF_APPLY);
                         Matrix_SetGfxMtx(&gMasterDisp);
                         if (gPlayer[0].state == PLAYERSTATE_LEVEL_INTRO) {
                             gSPDisplayList(gMasterDisp++, aAqBackdropIntroDL);
@@ -521,7 +526,7 @@ void Background_DrawBackdrop(void) {
                         bgXpos2 = -1.0f;
                     }
 
-                    Matrix_Translate(gGfxMatrix, 7280.0f * bgXpos2, 0.0f, 0.0f, MTXF_APPLY);
+                    Matrix_Translate(gGfxMatrix, BG_COPY_X * bgXpos2, 0.0f, 0.0f, MTXF_APPLY);
                     Matrix_SetGfxMtx(&gMasterDisp);
 
                     if (gCurrentLevel == LEVEL_TITANIA) {

@@ -105,7 +105,8 @@ The older games:
 - Harvest Moon 64 1.0.7: walking, the camera and the title's scroll move at up to 60 pictures a second. The game's own
   speed is the N64's 20 steps a second, as before. Even pictures too, and letters and window edges keep every row of
   pixels.
-- Star Fox 64 1.1.9: the Arwing's nose and wings stay whole close to the camera, as on the N64.
+- Star Fox 64 1.1.9: the Arwing's nose and wings stay whole close to the camera, as on the N64. No thin line flashes
+  through the sky in Katina's and Corneria's intros.
 - F-Zero X 1.1.8: the 3D takes about a third less work to draw in a race, and Super Smash Bros. 1.1.11 about a fifth less
   in a four-player fight. The pixels are the same. Counted in an emulator, not measured on a Mini yet.
 - GoldenEye 1.1.11 and Perfect Dark 1.0.11: the two cores share the drawing as they go, as in Banjo-Kazooie. About a
