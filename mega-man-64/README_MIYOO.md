@@ -10,7 +10,11 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 - **Screen:** the game draws its 320x240 N64 picture and the Mini scales it to the panel, nearest-neighbour. On a Mini
   v4 or Mini Flip it fills the panel's full height.
-- **Speed:** the game runs at the N64's pace; busy places (Apple Market, the title's opening) are the heaviest.
+- **Speed:** the game runs at the N64's own pace. It makes 30 frames a second, and the Mini shows 60 pictures: each frame is
+  drawn twice, first with the camera and everything in it halfway from the frame before, then as the game made it. Nothing is
+  blended, so nothing ghosts. Moving textures, faces and the text still change 30 times a second. When there isn't time for both
+  pictures, the game goes back to an even 30 until there is: busy places (Apple Market, the title's opening) are the heaviest.
+  `fps=30` turns it off (below).
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
   quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or a while with no button, writes the auto save first. A sleep save cut off by a
@@ -51,13 +55,14 @@ START selects; B or MENU backs out.
 
 ## Settings
 
-In `App/MegaMan64/data/debug.cfg`, one `MM64_NAME=value` per line (or in `launch.sh`):
+In `App/MegaMan64/data/debug.cfg`, one `name=value` per line (the `MM64_` ones also in `launch.sh`):
 
 | Setting | Default | What |
 |---|---|---|
 | `MM64_FLIPFILL` | 1 | Mini v4 / Flip: `0` gives the 640x480 picture with a border |
 | `MM64_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for as many as the game gives it (two is an even 30, one is 60); it goes up at most one refresh (17 ms) later |
 | `MM64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's rate is resampled once, in the game |
+| `fps=30` | | 30 pictures a second, as on the N64; without it 60, when there is time for them |
 | `MM64_CPUCLOCK` | | the CPU clock in MHz, instead of the model's default; `0` leaves it alone |
 
 ## Credits and licence

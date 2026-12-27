@@ -33,6 +33,9 @@
 #include "handheld_menu.h"
 #include "savestate.h"
 #include "port.h"
+#if defined(HH_BETWEEN)
+#include "hh_between.h"
+#endif
 
 /* Mirror of gfx_pc.h's GfxDimensions (that header drags in Gfx/ultra types).
  * gfx_pc reads it only at init; the res ladder pokes it directly. */
@@ -1218,6 +1221,10 @@ static void present(void) {
     }
     uint32_t *fb = gfx_soft_get_framebuffer(&rw, &rh);
     if (!fb || rw <= 0 || rh <= 0) return;
+#if defined(HH_BETWEEN)
+    /* the picture halfway, too late for its own refresh: left out, or the frame's own would be late too */
+    if (hh_between_drawing && !panel_in_time(even_halfway(), 4000000)) { hh_between_late(); return; }
+#endif
     { /* the game thread only copies the frame out (~0.3 ms); the scale and the flip run on the
        * present thread, on the Mini's second core */
         const uint32_t t0 = port_time_us();
@@ -1300,6 +1307,10 @@ static void present(void) {
 #endif
         sPresentDirect = 0;
 #if defined(HH_EVEN)
+#if defined(HH_BETWEEN)
+        if (hh_between_drawing) sPresSlot = even_halfway(); /* (the game's clock follows the panel by the frames' own pictures) */
+        else
+#endif
         even_due();
 #endif
         sPresentPending = 1;
@@ -1363,6 +1374,9 @@ static void gfx_sdl12_swap_buffers_begin(void) {
        * Counts rendered frames -- dropped frames never reach the swap. */
         extern void gfx_soft_dump_ppm(const char *path);
         static const char *sDumpDir SAVESTATE_EXCLUDE; static long sEvery SAVESTATE_EXCLUDE = -1; static long sFrame SAVESTATE_EXCLUDE;
+#if defined(HH_BETWEEN)
+        if (hh_between_drawing) return; /* (the pictures halfway: the PC build's POPDUMP, gfx_null.c) */
+#endif
         if (sEvery < 0) {
             sDumpDir = getenv(HH_ENV("DUMP"));
             const char *e = getenv(HH_ENV("DUMP_EVERY"));

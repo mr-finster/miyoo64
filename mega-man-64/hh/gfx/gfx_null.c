@@ -22,9 +22,24 @@ extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
 extern unsigned int hh_vicount;
 /* BK_DUMP=<dir>: every BK_DUMP_EVERY'th frame (default 60) from BK_DUMP_FROM, as <dir>/f<frame>_v<vi>.ppm;
  * BK_DUMP_AT=<frame>,<frame>,...: just those */
+#if defined(HH_BETWEEN)
+void hh_even_two(void) {}
+void hh_even_begin(void) {}
+#endif
 static void n_swap_begin(void)
 {
     { extern void hh_gfx_vi_black_apply(void); hh_gfx_vi_black_apply(); }
+#if defined(HH_BETWEEN)
+    { /* <GAME>_POPDUMP=<dir> (tests): every picture from <GAME>_DUMP_FROM on, frame_<n>.ppm, and those halfway, between_<n>.ppm */
+        extern int hh_between_drawing; extern void gfx_soft_dump_ppm(const char *path);
+        static const char *pd SAVESTATE_EXCLUDE = (const char *)1; static long pn SAVESTATE_EXCLUDE, pf SAVESTATE_EXCLUDE;
+        if (pd == (const char *)1) { pd = getenv(HH_ENV("POPDUMP")); pf = getenv(HH_ENV("DUMP_FROM")) ? atol(getenv(HH_ENV("DUMP_FROM"))) : 0; }
+        if (pd && pn >= pf) { char p[512]; snprintf(p, sizeof p, "%s/%s_%06ld.ppm", pd, hh_between_drawing ? "between" : "frame", pn); gfx_soft_dump_ppm(p); }
+        if (hh_between_drawing) return;
+        pn++;
+        if (pd) return;
+    }
+#endif
 #if defined(DRM)
     static long n, every = -1, from;
     static const char *dir, *at;

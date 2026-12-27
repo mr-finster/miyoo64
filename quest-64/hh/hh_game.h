@@ -11,6 +11,7 @@
 #define HH_SS_SPARSE 1                /* states skip all-zero 4 KB pages */
 #define HH_DEFAULT_3D_PCT 100
 #define HH_EVEN 1                    /* a picture goes up a fixed number of refreshes after its retrace (gfx/hh_even.h; Q64_PANEL=0: off) */
+#define HH_BETWEEN 1                 /* 60 pictures a second where the game makes 30: gfx/hh_between.h (Q64_BETWEEN=0: off) */
 #define HH_TITLE_CAPS "QUEST 64"   /* the menu's and the ROM screen's title */
 
 /* per-game defaults of shared renderer rules (each still has its <PFX>_ env switch) */

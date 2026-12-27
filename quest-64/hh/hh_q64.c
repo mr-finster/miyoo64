@@ -18,6 +18,9 @@
 #include "hh_xram.h"
 #include "savestate.h"
 #include "handheld_menu.h" /* handheld_menu_notify */
+#if defined(HH_BETWEEN)
+#include "gfx/hh_between.h"
+#endif
 
 const char *hh_plat_save_dir(void);
 
@@ -352,3 +355,27 @@ void hh_game_vi(unsigned vicount)
     if (sPakDirty && vicount - sPakLastWrite >= sPakWait)
         pak_flush();
 }
+
+#if defined(HH_BETWEEN)
+/* ---- the picture halfway between two frames (gfx/hh_between.h) ------------------------------------------------- */
+/* hh_gfx.c: one before this frame's own? Where the game made the frame two retraces after the last. since: how long ago the
+ * retrace it was begun at is, < 0: unpaced (tests) */
+int hh_between_due(long *since_us, long *period_us)
+{
+    extern int hh_vi_black_game;
+    extern uint64_t hh_vi_host_ns(unsigned v);
+    extern unsigned long long hh_host_ns(void);
+    static unsigned last SAVESTATE_EXCLUDE;
+    const unsigned step = hh_vicount - last;
+    uint64_t at, now;
+    last = hh_vicount;
+    if (step != 2 || hh_vi_black_game) return 0;
+    *period_us = 33333; *since_us = -1;
+    if ((at = hh_vi_host_ns(hh_vicount)) == 0) return 1;
+    now = hh_host_ns();
+    if (now < at || now - at > 30000000u) return 0;
+    *since_us = (long)((now - at) / 1000u);
+    return 1;
+}
+struct hh_between_game hh_between_game = { .vert = 20.0f, .far = 30.0f, .near = 10.0f, .cut_far = 25.0f, .cut_turn = 0.85f, .body = 40.0f };
+#endif

@@ -57,6 +57,9 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 - A few blue specks on one block of ice under water, a thin line down a tree when the camera faces it squarely, a few
   dots in a dark hedge, a dotted line across a plaza's paving, and a wire fence with a coarser mesh, which the N64 does
   not show or shows less of.
+- The game runs at the N64's 30 frames a second and shows 60 pictures, one of them halfway between two frames, when the Mini
+  has time for both (`fps=30` in [`debug.cfg`](README_MIYOO.md#settings): one a frame). The busiest places stay at 30. Moving
+  textures, faces and the text still change 30 times a second.
 - Only the USA ROM: the replaced libultra calls are a list of its addresses.
 
 ## More

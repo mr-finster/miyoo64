@@ -40,10 +40,11 @@ struct node {
     int16_t m;                         /* its number in mat[], out[] */
     int16_t end;                       /* K_CALL: the node after the call's; K_VTX: how many */
     int16_t vtx;                       /* the first of the vertices the game made for it (K_VTX, the others by next) */
-    uint8_t kind, load, own, persp, drawn, used, act, jointed;
+    uint8_t kind, load, own, persp, drawn, used, act;
     int8_t cam;                        /* the camera in it or in what it hangs from (frame.cam), -1: not known */
     float went;                        /* how far it went from the frame before, -1: it was new */
     int16_t body;                      /* the first part of the figure it belongs to, -1: none (hh_between_game.body) */
+    int16_t lo[3], hi[3];              /* (with body) the corners of what is drawn with it, lo[0] > hi[0]: nothing */
 };
 /* a texture rectangle with a depth of its own: a particle the game has put on the screen itself. The depth tells where it is
  * in the world, so it is seen by the camera halfway like the rest. */
@@ -185,7 +186,7 @@ static struct node *add(int kind, const void *cmd)
     n = &R.f->node[R.f->n++];
     memset(n, 0, sizeof *n);
     n->cmd = cmd; n->kind = (uint8_t)kind;
-    n->parent = n->first = n->last = n->next = n->pair = n->m = n->vtx = n->body = -1; n->cam = -1; n->went = -1.0f;
+    n->parent = n->first = n->last = n->next = n->pair = n->m = n->vtx = n->body = -1; n->cam = -1; n->went = -1.0f; n->lo[0] = 1; n->hi[0] = 0;
     return n;
 }
 
@@ -338,6 +339,24 @@ static void log_vertices(uint32_t v, uint32_t w0)
 }
 static int fresh(uint32_t a) { return hh_between_game.fresh && hh_between_game.fresh(a); }
 
+/* (hh_between_game.body) where a part's vertices are */
+static void read_corners(uint32_t v, int n)
+{
+    struct node *y = R.top[R.sp] >= 0 ? &R.f->node[R.top[R.sp]] : NULL;
+    int i, k;
+    if (!y || v < PORT_REAL_PTR_MIN) return;
+    for (i = 0; i < n; i++) for (k = 0; k < 3; k++) {
+#if defined(HH_XRAM)
+        const int16_t p = *(const int16_t *)(((uintptr_t)v + (uintptr_t)(i * 16 + k * 2)) ^ 2); /* (32-bit words in the host's order) */
+#else
+        const int16_t p = ((const int16_t *)(uintptr_t)v)[i * 8 + k];
+#endif
+        if (k == 0 && y->lo[0] > y->hi[0]) { y->lo[0] = y->hi[0] = p; y->lo[1] = y->lo[2] = 32767; y->hi[1] = y->hi[2] = -32768; }
+        if (p < y->lo[k]) y->lo[k] = p;
+        if (p > y->hi[k]) y->hi[k] = p;
+    }
+}
+
 static void read_list(const uint32_t *c, int depth, int s2d)
 {
     uint32_t half1 = 0;
@@ -395,6 +414,7 @@ static void read_list(const uint32_t *c, int depth, int s2d)
                 const uint32_t v = (uint32_t)(uintptr_t)gfx_between_addr(w1);
                 if (sLog & 64) log_vertices(v, w0);
                 if (R.screen && !R.aside) { R.bad = 2; return; }
+                if (hh_between_game.body > 0.0f && !s2d) read_corners(v, OP_VTX_N(w0));
                 if (hh_between_game.computed && !s2d && hh_between_game.computed(v)) {
                     read_vertices(c, v, OP_VTX_N(w0));
                     if (R.bad) return;
@@ -581,90 +601,69 @@ static void find_bodies(struct frame *f)
         n->body = (int16_t)at_;
     }
 }
-/* A figure of which a part turned that much: its parts would come off each other, each going halfway for itself on a straight
- * line. The game knows how they hang together, here it is found again: a part turns about its own origin, and that stays
- * where it is on the part it hangs from. From the part that turned least on, the next is always the one that kept its place
- * best on one already there, or that one on it, and it goes halfway as seen from there. Then the whole of it is put where its
- * origins are halfway. mv, bk: the camera is in the matrices (its move, and from the newer to the one halfway). */
-#define MAX_PARTS 40
-static void halfway_figure(struct frame *a, struct frame *b, int o, const Mat *mv, const Mat *bk)
+/* the middle of what is drawn with y, by m */
+static void middle(float c[3], const struct node *y, const Mat m)
 {
-    static float off[MAX_PARTS][MAX_PARTS] SAVESTATE_EXCLUDE;
-    static Mat m0[MAX_PARTS] SAVESTATE_EXCLUDE, i0[MAX_PARTS] SAVESTATE_EXCLUDE, i1[MAX_PARTS] SAVESTATE_EXCLUDE, out[MAX_PARTS] SAVESTATE_EXCLUDE;
-    struct node *part[MAX_PARTS];
-    int on[MAX_PARTS], n = 0, i, j, k, l, root = 0, turn = 0;
-    float d[MAX_PARTS], least = -2.0f, err[3] = { 0.0f, 0.0f, 0.0f };
-    const int ao = b->node[o].pair >= 0 ? a->node[b->node[o].pair].body : -1;
-    Mat t, u, h;
-    if (ao < 0) return;
-    for (i = o; i >= 0 && n < MAX_PARTS; i = b->node[i].next) {
-        struct node *y = &b->node[i];
-        const float *q = b->mat[y->m][0], *p = m0[n][0];
-        float c = 1.0f;
-        if (y->body != o) { if (y->src) break; continue; }
-        if (y->pair < 0 || y->vtx >= 0 || a->node[y->pair].body != ao) continue;
-        if (mv) mat_mul(m0[n], a->mat[a->node[y->pair].m], *mv); else memcpy(m0[n], a->mat[a->node[y->pair].m], sizeof(Mat));
-        if (!aff_inv(i0[n], m0[n]) || !aff_inv(i1[n], b->mat[y->m])) continue;
-        for (k = 0; k < 12; k += 4) {
-            const float e = (p[k] * q[k] + p[k + 1] * q[k + 1] + p[k + 2] * q[k + 2]) / sqrtf((p[k] * p[k] + p[k + 1] * p[k + 1] + p[k + 2] * p[k + 2]) * (q[k] * q[k] + q[k + 1] * q[k + 1] + q[k + 2] * q[k + 2]));
-            if (e < c) c = e;
-        }
-        turn |= c < 0.9f;
-        if (c > least) { least = c; root = n; }
-        part[n++] = y;
+    float p[3];
+    int k;
+    for (k = 0; k < 3; k++) p[k] = y->lo[0] > y->hi[0] ? 0.0f : 0.5f * ((float)y->lo[k] + (float)y->hi[k]);
+    for (k = 0; k < 3; k++) c[k] = p[0] * m[0][k] + p[1] * m[1][k] + p[2] * m[2][k] + m[3][k];
+}
+/* A part of such a figure. Its matrix turns it about a point that may lie far from it, so halfway between the two places alone
+ * put it beside the rest of the figure: it is its middle that goes halfway, and it turns by half the angle, however wide. */
+static void halfway_part(Mat d, const Mat a, const Mat b, const struct node *y)
+{
+    float ca[3], cb[3], c[3], la[3], lb[3], q[3][3], w, x, u, z, l;
+    int i, j, k, like = 1;
+    halfway(d, a, b);
+    for (i = 0; i < 3; i++) {
+        la[i] = sqrtf(a[i][0] * a[i][0] + a[i][1] * a[i][1] + a[i][2] * a[i][2]); lb[i] = sqrtf(b[i][0] * b[i][0] + b[i][1] * b[i][1] + b[i][2] * b[i][2]);
+        if (la[i] < 1e-9f || lb[i] < 1e-9f || la[i] > 2.0f * lb[i] || lb[i] > 2.0f * la[i]) like = 0;
     }
-    if (!turn || n < 2) return;
-    for (i = 0; i < n; i++) for (j = 0; j < n; j++) { /* how far part i's origin went as seen from part j */
-        const float *p = m0[i][3], *q = b->mat[part[i]->m][3], *z = b->mat[part[j]->m][0];
-        const float size = z[0] * z[0] + z[1] * z[1] + z[2] * z[2];
-        off[i][j] = 0.0f;
-        for (k = 0; k < 3; k++) off[i][j] += 0.1f * (b->mat[part[i]->m][3][k] - b->mat[part[j]->m][3][k]) * (b->mat[part[i]->m][3][k] - b->mat[part[j]->m][3][k]); /* (of two alike the nearer) */
-        for (k = 0; k < 3; k++) {
-            const float e = p[0] * i0[j][0][k] + p[1] * i0[j][1][k] + p[2] * i0[j][2][k] + i0[j][3][k] - (q[0] * i1[j][0][k] + q[1] * i1[j][1][k] + q[2] * i1[j][2][k] + i1[j][3][k]);
-            off[i][j] += e * e * size;
+    if (like) { /* the turn from a to b, as a quaternion, and half of it (its axes at right angles, or it is left as it was) */
+        for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) for (q[i][j] = 0.0f, k = 0; k < 3; k++) q[i][j] += a[k][i] * b[k][j] / (la[k] * lb[k]);
+        w = 1.0f + q[0][0] + q[1][1] + q[2][2]; x = q[1][2] - q[2][1]; u = q[2][0] - q[0][2]; z = q[0][1] - q[1][0];
+        l = sqrtf(w * w + x * x + u * u + z * z);
+        if (w > 0.05f && fabsf(l * l - 4.0f * w) < 0.1f * w) {
+            w = w / l + 1.0f; x /= l; u /= l; z /= l;
+            l = sqrtf(w * w + x * x + u * u + z * z); w /= l; x /= l; u /= l; z /= l;
+            const float h[3][3] = { { 1 - 2 * (u * u + z * z), 2 * (x * u + w * z), 2 * (x * z - w * u) }, { 2 * (x * u - w * z), 1 - 2 * (x * x + z * z), 2 * (u * z + w * x) }, { 2 * (x * z + w * u), 2 * (u * z - w * x), 1 - 2 * (x * x + u * u) } };
+            for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) d[i][j] = 0.5f * (la[i] + lb[i]) / la[i] * (a[i][0] * h[0][j] + a[i][1] * h[1][j] + a[i][2] * h[2][j]);
         }
     }
-#define OFF(i, j) (off[i][j] < off[j][i] ? off[i][j] : off[j][i])
-    halfway(out[root], m0[root], b->mat[part[root]->m]);
-    for (i = 0; i < n; i++) { d[i] = i == root ? -1.0f : OFF(i, root); on[i] = root; }
-    for (l = 1; l < n; l++) {
-        int m = -1;
-        for (i = 0; i < n; i++) if (d[i] >= 0.0f && (m < 0 || d[i] < d[m])) m = i;
-        if (m < 0) return; /* (not numbers) */
-        j = on[m];
-        if (off[m][j] <= off[j][m]) {
-            mat_mul(t, m0[m], i0[j]); mat_mul(u, b->mat[part[m]->m], i1[j]);
-            halfway(h, t, u);
-        } else { /* the one there hangs from it */
-            mat_mul(t, m0[j], i0[m]); mat_mul(u, b->mat[part[j]->m], i1[m]);
-            halfway(h, t, u);
-            memcpy(t, h, sizeof t);
-            if (!aff_inv(h, t)) return;
-        }
-        mat_mul(out[m], h, out[j]);
-        d[m] = -1.0f;
-        for (i = 0; i < n; i++) if (d[i] >= 0.0f && OFF(i, m) < d[i]) { d[i] = OFF(i, m); on[i] = m; }
+    middle(ca, y, a); middle(cb, y, b); middle(c, y, d);
+    for (k = 0; k < 3; k++) d[3][k] += 0.5f * (ca[k] + cb[k]) - c[k];
+}
+/* A figure put somewhere else: most of its parts are too far from where they were. Then none of it goes halfway, or an arm that went
+ * far before (a longer way allowed) takes the rest along. */
+static void figure_moved(struct frame *b, int o)
+{
+    int i, far = 0, ok = 0;
+    for (i = o; i >= 0; i = b->node[i].next) {
+        if (b->node[i].body != o) { if (b->node[i].src) break; continue; }
+        if (b->node[i].pair >= 0) ok++; else if (b->node[i].used == 2) far++;
     }
-    for (i = 0; i < n; i++) for (k = 0; k < 3; k++) err[k] += 0.5f * (m0[i][3][k] + b->mat[part[i]->m][3][k]) - out[i][3][k];
-    for (i = 0; i < n; i++) {
-        for (k = 0; k < 3; k++) out[i][3][k] += err[k] / (float)n;
-        if (bk) mat_mul(sOut[part[i]->m], out[i], *bk); else memcpy(sOut[part[i]->m], out[i], sizeof(Mat));
-        part[i]->jointed = 1;
+    if (far <= ok) return;
+    for (i = o; i >= 0; i = b->node[i].next) {
+        if (b->node[i].body != o) { if (b->node[i].src) break; continue; }
+        b->node[i].pair = -1; b->node[i].used = 2; b->node[i].went = 0.0f; /* (and not far in the next frame) */
     }
 }
 /* a part a figure did not have before (another picture of its hand): on the part next to it, as in the newer frame */
 static void halfway_new_part(const struct frame *b, struct node *y)
 {
     const struct node *near_ = NULL;
-    float best = 0.0f;
+    float best = 0.0f, c[3], cz[3];
     Mat t;
     int i, k;
+    middle(c, y, b->mat[y->m]);
     for (i = y->body; i >= 0; i = b->node[i].next) {
         const struct node *z = &b->node[i];
         float d = 0.0f;
         if (z->body != y->body) { if (z->src) break; continue; }
         if (z->pair < 0) continue;
-        for (k = 0; k < 3; k++) d += (z->load ? (b->mat[z->m][3][k] - b->mat[y->m][3][k]) * (b->mat[z->m][3][k] - b->mat[y->m][3][k]) : 0.0f);
+        middle(cz, z, b->mat[z->m]);
+        for (k = 0; k < 3; k++) d += (cz[k] - c[k]) * (cz[k] - c[k]);
         if (!near_ || d < best) { near_ = z; best = d; }
     }
     if (!near_ || !near_->act || !aff_inv(t, b->mat[near_->m])) return;
@@ -897,12 +896,7 @@ int hh_between_frame(const void *dl, int s2d)
             mv_view = 1;
         }
     }
-    for (i = b->head[0]; i >= 0; i = b->node[i].next) if (b->node[i].body == i && b->node[i].drawn) {
-        const struct node *y = &b->node[i];
-        if (y->cam >= 0) halfway_figure(a, b, i, (const Mat *)&sCamMove[y->cam], (const Mat *)&sCamBack[y->cam]);
-        else if (mv_view) halfway_figure(a, b, i, (const Mat *)&move, (const Mat *)&back);
-        else halfway_figure(a, b, i, NULL, NULL);
-    }
+    for (i = b->head[0]; i >= 0; i = b->node[i].next) if (b->node[i].body == i && b->node[i].drawn) figure_moved(b, i);
     for (i = 0; i < b->n; i++) if (b->node[i].kind == K_MODEL) {
         struct node *y = &b->node[i];
         const float (*m0)[4], (*m1)[4] = b->mat[y->m];
@@ -935,14 +929,14 @@ int hh_between_frame(const void *dl, int s2d)
         y->went = sqrtf(apart(a, &a->node[y->pair], b, y, mv_view ? (const Mat *)&move : NULL));
         if (sLog & 4) { const float d = y->went; if (d > (hh_between_game.near < 60.0f ? 0.1f : 1.0f)) port_log_always("between: vi %u matrix %08X source %08X went %.1f\n", hh_vicount, y->place, y->src, d); }
         if (!(root && y->persp)) {
-            if (!went && !y->jointed && memcmp(m0, m1, sizeof(Mat)) == 0) continue; /* stands still */
+            if (!went && memcmp(m0, m1, sizeof(Mat)) == 0) continue; /* stands still */
             if (!is_affine(m0) || !is_affine(m1)) continue;
-            if (!y->jointed) halfway(sOut[y->m], m0, m1);
-        } else if (!y->jointed) {
+            if (y->body >= 0) halfway_part(sOut[y->m], m0, m1, y); else halfway(sOut[y->m], m0, m1);
+        } else {
             Mat t;
             if (!is_affine(m0) || !is_affine(m1)) continue;
             mat_mul(t, m0, *mv);
-            halfway(sOut[y->m], t, m1);
+            if (y->body >= 0) halfway_part(sOut[y->m], t, m1, y); else halfway(sOut[y->m], t, m1);
             mat_mul(sOut[y->m], sOut[y->m], *bk);
         }
         if (went) for (k = 0; k < 3; k++) sOut[y->m][3][k] += rest[0] * sOut[y->m][0][k] + rest[1] * sOut[y->m][1][k] + rest[2] * sOut[y->m][2][k];

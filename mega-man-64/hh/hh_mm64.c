@@ -21,6 +21,9 @@
 #include "hh_xram.h"
 #include "savestate.h"
 #include "handheld_menu.h" /* handheld_menu_notify */
+#if defined(HH_BETWEEN)
+#include "gfx/hh_between.h"
+#endif
 
 const char *hh_plat_save_dir(void);
 
@@ -513,3 +516,67 @@ void hh_mm64_hook_gfxwait(uint8_t *rdram, recomp_context *ctx)
     if (ctx->r2 != 0 && !spin)
         hhSpinWaitHold();
 }
+
+#if defined(HH_BETWEEN)
+/* ---- the picture halfway between two frames (gfx/hh_between.h) ------------------------------------------------- */
+/* hh_gfx.c: one before this frame's own? Where the game made the frame two retraces after the last. since: how long ago the
+ * retrace it was begun at is, < 0: unpaced (tests) */
+int hh_between_due(long *since_us, long *period_us)
+{
+    extern int hh_vi_black_game;
+    extern uint64_t hh_vi_host_ns(unsigned v);
+    extern unsigned long long hh_host_ns(void);
+    static unsigned last SAVESTATE_EXCLUDE;
+    const unsigned step = hh_vicount - last;
+    uint64_t at, now;
+    last = hh_vicount;
+    if (step != 2 || hh_vi_black_game) return 0;
+    *period_us = 33333; *since_us = -1;
+    if ((at = hh_vi_host_ns(hh_vicount)) == 0) return 1;
+    now = hh_host_ns();
+    if (now < at || now - at > 30000000u) return 0;
+    *since_us = (long)((now - at) / 1000u);
+    return 1;
+}
+/* The camera (the world into its space) is in every matrix of the world. The game keeps it at 801D4760 as the PlayStation did:
+ * nine numbers of 4.12, then its place, three words. */
+#define VIEW 0x801D4760u
+static const float *between_view(uint32_t addr, uint32_t *key)
+{
+    static float m[4][4] SAVESTATE_EXCLUDE;
+    static uint32_t was[8] SAVESTATE_EXCLUDE;
+    uint32_t w[8];
+    int i, j, ch = 0;
+    (void)addr;
+    for (i = 0; i < 8; i++) { w[i] = hh_rd32(VIEW + (uint32_t)i * 4); ch |= w[i] != was[i]; }
+    *key = VIEW;
+    if (!ch) return m[0];
+    memcpy(was, w, sizeof was);
+    for (i = 0; i < 3; i++) {
+        for (j = 0; j < 3; j++) { const int k = i * 3 + j; m[j][i] = (float)(int16_t)(w[k >> 1] >> (k & 1 ? 0 : 16)) / 4096.0f; }
+        m[3][i] = (float)(int32_t)w[5 + i]; m[i][3] = 0.0f;
+    }
+    m[3][3] = 1.0f;
+    return m[0];
+}
+/* No name for what is drawn: the two buffers of lists and vertices written anew each frame, the shadows' corners (two sets in
+ * turn), and the program's short lists that only set how something is drawn. */
+static int between_shadow(uint32_t a) { return a >= 0x80180B80u && a < 0x80183000u; }
+static int between_buffer(uint32_t a) { return a >= 0x800D4000u && a < 0x80130000u; }
+static int between_fresh(uint32_t a)
+{
+    int i;
+    if (between_buffer(a) || between_shadow(a)) return 1;
+    if (a < 0x800B0000u || a >= 0x800D0000u) return 0;
+    for (i = 0; i < 16; i++) {
+        const uint32_t op = hh_rd32(a + (uint32_t)i * 8) >> 24;
+        if (op == 0xDFu) return 1;
+        if (op < 0xD7u || op == 0xDAu || op == 0xDEu) return 0;
+    }
+    return 0;
+}
+static int between_computed(uint32_t a) { return between_buffer(a) || between_shadow(a); }
+/* A tile of the ground is 512 wide; he runs about 40 a frame, the camera with him. */
+struct hh_between_game hh_between_game = { .view = between_view, .fresh = between_fresh, .computed = between_computed,
+    .vert = 100.0f, .far = 300.0f, .near = 100.0f, .cut_far = 300.0f, .cut_turn = 0.85f };
+#endif

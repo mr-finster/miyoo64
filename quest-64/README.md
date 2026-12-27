@@ -56,6 +56,9 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 - Not checked: the other bosses, shops, talking to every townsperson, and most of the spells.
 - On one test the card took about 20 seconds to take EXIT GAME's save. The screen now says SAVING... PLEASE WAIT while it
   writes, but a long wait can still happen.
+- Walking, talking and battles run at the N64's 30 frames a second and show 60 pictures, one of them halfway between two
+  frames, when the Mini has time for both (`fps=30` in [`debug.cfg`](README_MIYOO.md#settings): one a frame). Villages, big
+  fields and battles mostly stay at 30. Moving textures still change 30 times a second.
 - Only the USA ROM: the replaced libultra calls are a list of its addresses.
 
 ## More

@@ -66,6 +66,19 @@ static uint64_t even_slot(void) {
     }
     return hh_vi_host_ns(sFrom + (unsigned)sAfter);
 }
+#if defined(HH_BETWEEN)
+/* two pictures of a frame (hh_between.h): the one halfway goes up a refresh before the frame's own, and that no sooner than two
+ * after the frame was begun. 0: at once */
+static uint64_t even_halfway(void) { return sPresEven ? hh_vi_host_ns(sFrom + (unsigned)sAfter - 1) : 0; }
+void hh_even_two(void) { if (sAfter < 2) { sAfter = 2; sEarly = sGood = sLate = 0; } sEarly = 0; }
+/* the retrace the frame was begun at and how many after the one before */
+unsigned hh_even_from(unsigned *step) {
+    static unsigned from SAVESTATE_EXCLUDE, before SAVESTATE_EXCLUDE;
+    if (sFrom != from) { before = from; from = sFrom; }
+    *step = from - before;
+    return sFrom;
+}
+#endif
 #elif HH_EVEN == 2
 static uint64_t even_slot(void) {
     const uint64_t now = hh_host_ns(), next = hh_vi_host_ns(hh_vicount + 1), r = 1000000000u / 60u;
