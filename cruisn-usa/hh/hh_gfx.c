@@ -344,7 +344,12 @@ static void hh_perf_frame(uint32_t render_us)
         extern void miyoo_worker_stats(unsigned *jobs, unsigned *sleeps, unsigned long long *spins);
         extern int miyoo_worker_ready(void);
         extern unsigned gfx_soft_split_tris, gfx_soft_batch_splits;
-        extern uint32_t gfx_soft_split_wpx;
+        extern uint32_t gfx_soft_split_wpx, gfx_soft_queue_wpx, gfx_soft_t_wait;
+        extern unsigned gfx_soft_queue_draws, gfx_soft_queue_syncs;
+        const float q_draws = (float)gfx_soft_queue_draws, q_syncs = (float)gfx_soft_queue_syncs;
+        const float q_kpx = (float)gfx_soft_queue_wpx / 1000.0f, q_wait = (float)gfx_soft_t_wait / 1000.0f;
+        gfx_soft_queue_draws = gfx_soft_queue_syncs = 0;
+        gfx_soft_queue_wpx = gfx_soft_t_wait = 0;
         unsigned wk_jobs = 0, wk_sleeps = 0;
         miyoo_worker_stats(&wk_jobs, &wk_sleeps, NULL);
         const float wk_split = (float)gfx_soft_split_tris, wk_kpx = (float)gfx_soft_split_wpx / 1000.0f;
@@ -359,7 +364,7 @@ static void hh_perf_frame(uint32_t render_us)
         const int ms_now = 1;
         port_log_always("PERF stage %d 3d %dx%d | fps %.1f iv %.1f max %.1f | render %.1f max %.1f | r3d %.1f r2d %.1f "
                         "tex %.1f clr %.1f pres %.1f gfx %.1f | sleep %.1f | tris %u kpx %.1f | aud dry %u over %u drop %u fill %u yield %u"
-                        " | wk %s batch %.1f split %.1f kpx %.1f jobs %.1f sleeps %.2f | cpu %d MHz uncap %s aud %.1f"
+                        " | wk %s batch %.1f split %.1f kpx %.1f jobs %.1f sleeps %.2f queue %.1f qkpx %.1f sync %.1f wait %.1f | cpu %d MHz uncap %s aud %.1f"
                         " | minstep %d step %.2f\n",
                         (int)hh_bk_map(), w, h, iv > 0.0f ? 1000.0f / iv : 0.0f, iv, sPerfMaxIntervalUs / 1000.0f,
                         sPerfRenderUs / n / 1000.0f, sPerfMaxRenderUs / 1000.0f, sPerfBuckets[PROF_R3D] / n / 1000.0f,
@@ -370,6 +375,7 @@ static void hh_perf_frame(uint32_t render_us)
                         (unsigned)hh_audio_underruns, (unsigned)hh_audio_overruns, (unsigned)hh_ai_drops,
                         (unsigned)hh_audio_fill_ms(), (unsigned)(hh_rsp_yields - sPerfYields),
                         miyoo_worker_ready() ? "on" : "off", wk_batch / n, wk_split / n, wk_kpx / n, wk_jobs / n, wk_sleeps / n,
+                        q_draws / n, q_kpx / n, q_syncs / n, q_wait / n,
                         miyoo_clock_mhz(), hh_uncap() ? "on" : "off", sPerfBuckets[PROF_AUDIO] / n / 1000.0f,
                         ms_now, sPerfSteps / n);
 #else
