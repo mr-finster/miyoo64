@@ -1,0 +1,112 @@
+# Pokemon Stadium (USA): the functions the runtime replaces (name vram), found in the ROM by masked-signature
+# matches against the same libultra functions of our other games' lists (Kirby 64, Cruis'n USA), and the rest by the
+# registers and structures they touch and their callers.
+hle_osCreateMesgQueue 8005E3A0
+hle_osSendMesg 800568C0
+hle_osJamMesg 8005E640
+hle_osRecvMesg 80056AD0
+hle_osSetEventMesg 8005CDF0
+hle_osCreateThread 80058CC0
+hle_osStartThread 80065370
+hle_osStopThread 80056A10
+hle_osDestroyThread 80057300
+hle_osSetThreadPri 8005E790
+hle_osGetThreadPri 8005E870
+hle_osYieldThread 800637C0
+hle_osGetTime 8005F150
+hle_osSetTime 800632B0
+hle_osSetTimer 80063F70
+hle_osGetCount 8005BD00
+hle_osSetIntMask 80056C10
+hle___osDisableInt 80062A90
+hle___osRestoreInt 80062B00
+hle_osInitialize 800591A0
+hle_osGetMemSize 8005C150
+hle_osVirtualToPhysical 80059090
+hle_osInvalDCache 8005E2F0
+hle_osInvalICache 8005E3D0
+hle_osWritebackDCache 80059120
+hle_osWritebackDCacheAll 800652E0
+hle_osUnmapTLBAll 8005E0A0
+hle_osAfterPreNMI 8005CEC0
+hle_osCreateViManager 80064FC0
+hle_osViSetMode 8005B1C0
+hle_osViSetEvent 800632E0
+hle_osViSwapBuffer 8005E9F0
+hle_osViBlack 8005A9E0
+hle_osViRepeatLine 8005B230
+hle_osViSetXScale 800654C0
+hle_osViSetYScale 800655F0
+hle_osViSetSpecialFeatures 80063150
+hle_osViGetCurrentFramebuffer 80065ED0
+hle_osSpTaskLoad 8005712C
+hle_osSpTaskStartGo 800572BC
+hle_osSpTaskYield 8005AAA0
+hle_osSpTaskYielded 8005EC20
+hle_osDpGetCounters 800623C0
+hle_osDpSetStatus 800624D0
+hle_osAiGetStatus 800624C0
+hle_osAiGetLength 80063700
+hle_osAiSetFrequency 80062270
+hle_osAiSetNextBuffer 80065BA0
+hle_osCartRomInit 80063510
+hle_osCreatePiManager 8005B6A0
+hle_osEPiStartDma 8005E0F0
+hle_osEPiReadIo 80063100
+hle_osEPiWriteIo 80063710
+hle_osEPiRawReadIo 8005E890
+hle_osEPiRawWriteIo 80063E10
+hle_osEPiRawStartDma 8005EA40
+hle___osSiCreateAccessQueue 80058BA0
+hle___osSiGetAccess 80058BF0
+hle___osSiRelAccess 80058C34
+hle_osContInit 80058860
+hle_osContStartReadData 80058E10
+hle_osContGetReadData 80058E94
+hle_osEepromProbe 8005BD10
+# the Controller Pak's port: no pak, no Transfer Pak
+hle_osPfsIsPlug 8005B2A0
+hle___osPfsGetStatus 80059730
+hle___osContRamWrite 80063810
+hle___osContRamRead 80063A60
+hle_osGbpakInit 80059500
+hle_osGbpakCheckConnector 800582C0
+hle_osGbpakPower 80058750
+hle_osGbpakGetStatus 8005DEA0
+hle_osGbpakReadId 80063350
+hle_osGbpakReadWrite 80065910
+# the 64DD: no drive
+hle_LeoCJCreateLeoManager 80055BB0
+# where a fragment is loaded, and that it is gone (hh_frag.c)
+hle_pks_frag_set 800020B0
+hle_pks_frag_clear 8000218C
+# the 13-bit voice codec of the announcer (GSM 06.10 style; hand-written assembly with its tables in the code)
+hle_pks_voice_pulses 80048590
+hle_pks_voice_pitch 80048684
+hle_pks_voice_filter 80048904
+# a COP0 watchpoint: nothing
+hle_pks_set_watch 8000B7D0
+# turns the console off and starts another program (its code is scrambled in the ROM): not on this port
+hle_pks_boot_other 8000B8B0
+# the compiler's 64-bit conversions
+hle_d_to_ll 80065650
+hle_f_to_ll 8006566C
+hle_d_to_ull 80065688
+hle_f_to_ull 80065728
+hle_ll_to_d 800657C4
+hle_ll_to_f 800657DC
+hle_ull_to_d 800657F4
+hle_ull_to_f 80065828
+# hooks: "hook <C function> <function vram> <before vram>": the call <C function>(rdram, ctx) goes into the recompiled
+# function before that instruction (the runtime's game file provides it)
+# the sound thread's frame reads AI_LEN (0xA4500004) itself
+hook hh_pks_ai_len 8003CADC 8003CB28
+# loops that wait for the clock or for another thread: on the N64 the interrupts cut in, here the waiter sleeps to the
+# next event each turn
+# the start: a second for the logos, read from osGetTime
+hook hh_pks_wait 820002F0 8200030C
+# the title and the menus load a bank of 790 KB of samples and then play from RAM. The voices were told to stop just
+# before; on the N64 they end while the cartridge is read, here that takes no time
+hook hh_pks_bank_wait 8004FE00 8004FE14
+# waits until no sound plays, at most a million turns (some 20 retraces); then it stops them itself
+hook hh_pks_quiet_wait 8000D2B4 8000D310
