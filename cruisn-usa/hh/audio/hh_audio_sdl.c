@@ -11,12 +11,15 @@
  * than clicking through every gap (the user: "sound crackles", round 18). A full ring drops
  * the oldest frames. BK_AUDIOCUSHION=<ms> overrides the cushion.
  * The card is opened at OUT_FREQ (32 kHz, as DKR's port on the same hardware; 48 kHz on the Miyoo,
- * CUSA_OUTFREQ) and the AI's rate
+ * Q64_OUTFREQ) and the AI's rate
  * resampled here, linear and stateful across buffers: SDL 1.2's own conversion of 22,047 Hz is
  * crude (round 18).
  * BK_AUDIO=0: no device (the frames are mixed and dropped). BK_WAVOUT=<file>: every frame the
  * game hands the AI, as raw s16 stereo (tests: the proxy runs headless).
  */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE 1 /* the cores in the SND line */
+#endif
 #include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
@@ -30,10 +33,10 @@
 
 #define CUSHION_MS 150
 #if defined(MIYOO)
-/* CUSA_OUTFREQ (default 48000): the rate handed to /dev/dsp. Onion's audioserver mixes at 48 kHz and
+/* Q64_OUTFREQ (default 48000): the rate handed to /dev/dsp. Onion's audioserver mixes at 48 kHz and
  * resamples any other rate itself, audibly: loud, smooth sounds crackled (issue 10; Super Mario 64's
  * fix, PR 11). The game's AI rate is resampled to 48 kHz once, here (the linear resampler below).
- * CUSA_OUTFREQ=32000: as before. The card's obtained rate wins if it differs. */
+ * Q64_OUTFREQ=32000: as before. The card's obtained rate wins if it differs. */
 static uint32_t sOutFreq SAVESTATE_EXCLUDE = 48000;
 #define OUT_FREQ sOutFreq
 #define RING_FRAMES 32768 /* 683 ms at 48 kHz: the cushion (150 ms) plus bursts after a slow frame */
@@ -52,6 +55,7 @@ static uint32_t sRate SAVESTATE_EXCLUDE;
 volatile uint32_t hh_audio_underruns SAVESTATE_EXCLUDE, hh_audio_overruns SAVESTATE_EXCLUDE;
 uint32_t hh_audio_fill_ms(void) { return sState == 1 ? (sWrite - sRead) * 1000u / OUT_FREQ : 0; }
 
+extern int hh_panel_ppm __attribute__((weak)); /* gfx/hh_panel.h: the game's clock follows the panel, that much off 60 Hz */
 static volatile int sMuted SAVESTATE_EXCLUDE; /* the kit's EXIT GAME: silence through the exit save */
 
 /* the port kit hooks (port/kit/platform: the menu and save states). The game's mixer runs in its own
@@ -89,11 +93,128 @@ static void ring_copy(int16_t *out, uint32_t n)
     sRead += n;
 }
 
+#if defined(MIYOO)
+/* What reaches the card, for the log's SND line (hh_audio_snd_line): "aud dry" counts a ring that ran short and nothing else. The
+ * callback comes back when the card's side has room, so a block is due every 10.7 ms (512 frames at 48 kHz) and about 32 ms are
+ * under way: a gap between callbacks over that was heard. */
+#include <errno.h>
+#include <sched.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <time.h>
+#include <unistd.h>
+#include <dirent.h>
+static volatile uint32_t sCbN SAVESTATE_EXCLUDE, sCbGap[4] SAVESTATE_EXCLUDE, sCbMax SAVESTATE_EXCLUDE, sCbSilent SAVESTATE_EXCLUDE, sCbLow SAVESTATE_EXCLUDE = 0xFFFFFFFFu;
+static volatile uint64_t sCbLast SAVESTATE_EXCLUDE;
+static volatile int sCbTid SAVESTATE_EXCLUDE;
+static uint32_t sStale SAVESTATE_EXCLUDE, sReopened SAVESTATE_EXCLUDE;
+static uint64_t snd_ns(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec; }
+static void cb_seen(uint32_t want, uint32_t have, int plays)
+{
+    const uint64_t now = snd_ns();
+    if (!sCbTid) { /* this thread's first call. It was made by the game thread and has its pin: core 0, where the game draws, at the
+                    * game's own priority. Both cores, and before the game: it works for some 0.1 ms every 10.7.
+                    * <GAME>_SNDCORE=0: as it was made. */
+        extern void miyoo_worker_free_self(void);
+        const char *e = getenv(HH_ENV("SNDCORE"));
+        const int tid = (int)syscall(SYS_gettid);
+        if (!(e && e[0] == '0')) {
+            miyoo_worker_free_self();
+            if (setpriority(PRIO_PROCESS, (id_t)tid, -15) != 0) fprintf(stderr, "[audio] nice -15 refused (%s)\n", strerror(errno));
+        }
+        sCbTid = tid;
+    }
+    if (sCbLast) {
+        const uint32_t us = (uint32_t)((now - sCbLast) / 1000u);
+        sCbGap[us <= 16000 ? 0 : us <= 24000 ? 1 : us <= 32000 ? 2 : 3]++;
+        if (us > sCbMax) sCbMax = us;
+    }
+    sCbLast = now;
+    sCbN += want;
+    if (!plays) sCbSilent++;
+    else if (have < sCbLow) sCbLow = have;
+}
+/* ms the thread was ready to run and waited for a core, since it began (the kernel's schedstat; -1 none) */
+static double ready_ms(int pid, int tid)
+{
+    char p[64], b[96]; unsigned long long run = 0, wait = 0; FILE *f; int ok = 0;
+    snprintf(p, sizeof p, "/proc/%d/task/%d/schedstat", pid, tid);
+    if ((f = fopen(p, "r")) == NULL) return -1.0;
+    if (fgets(b, sizeof b, f)) ok = sscanf(b, "%llu %llu", &run, &wait) == 2;
+    fclose(f);
+    return ok ? wait / 1e6 : -1.0;
+}
+/* the OS's mixer between /dev/dsp and the card (Onion's audioserver): its process, 0 none */
+static int server_pid(void)
+{
+    static int pid SAVESTATE_EXCLUDE = -1;
+    DIR *d; struct dirent *e;
+    if (pid >= 0) return pid;
+    pid = 0;
+    if ((d = opendir("/proc")) == NULL) return 0;
+    while (!pid && (e = readdir(d)) != NULL) {
+        char p[300], b[32] = ""; FILE *f;
+        if (e->d_name[0] < '1' || e->d_name[0] > '9') continue;
+        snprintf(p, sizeof p, "/proc/%s/comm", e->d_name);
+        if ((f = fopen(p, "r")) == NULL) continue;
+        if (fgets(b, sizeof b, f) && !strncmp(b, "audioserver", 11)) pid = atoi(e->d_name);
+        fclose(f);
+    }
+    closedir(d);
+    if (pid) {
+        cpu_set_t c; CPU_ZERO(&c); sched_getaffinity(pid, sizeof c, &c);
+        fprintf(stderr, "[audio] the OS's audioserver: pid %d nice %d policy %d cores %d%d\n", pid, getpriority(PRIO_PROCESS, (id_t)pid),
+                sched_getscheduler(pid), !!CPU_ISSET(0, &c), !!CPU_ISSET(1, &c));
+    }
+    return pid;
+}
+/* A line a PERF window: blocks by the time since the last one (10.7 ms due), the longest, the frames a second the card took (48000:
+ * all of them; less: gaps), blocks of silence written, the ring's lowest, buffers the game handed over a second time unmixed (Wave
+ * Race 64: one in three until TEST3), device opened again; ms this thread and the mixer's were ready to run and had no core. */
+void hh_audio_snd_line(void)
+{
+    extern void port_log_always(const char *fmt, ...);
+    static uint32_t n0 SAVESTATE_EXCLUDE; static uint64_t t0 SAVESTATE_EXCLUDE; static double w0 SAVESTATE_EXCLUDE, s0 SAVESTATE_EXCLUDE;
+    double w = -1.0, sv = -1.0, hz = 0.0;
+    uint32_t n = sCbN; const uint64_t t = sCbLast; const int srv = server_pid();
+    if (sState != 1 || !sCbTid) return;
+    w = ready_ms((int)getpid(), sCbTid);
+    if (srv) {
+        char p[64]; DIR *d; struct dirent *e;
+        snprintf(p, sizeof p, "/proc/%d/task", srv);
+        if ((d = opendir(p)) != NULL) {
+            while ((e = readdir(d)) != NULL) if (e->d_name[0] != '.') { const double x = ready_ms(srv, atoi(e->d_name)); if (x >= 0) sv = (sv < 0 ? 0 : sv) + x; }
+            closedir(d);
+        }
+    }
+    if (t0 && t > t0) hz = (double)(n - n0) * 1e9 / (double)(t - t0);
+    port_log_always("SND blocks <=16 ms %u <=24 %u <=32 %u longer %u longest %.1f | card took %.0f/s | silent %u low %u ms | stale %u reopened %u | no core for %.1f ms, mixer %.1f\n",
+                    sCbGap[0], sCbGap[1], sCbGap[2], sCbGap[3], sCbMax / 1000.0, hz, sCbSilent,
+                    sCbLow == 0xFFFFFFFFu ? 0u : (unsigned)(sCbLow * 1000u / OUT_FREQ), sStale, sReopened, t0 && w >= 0 ? w - w0 : -1.0, t0 && sv >= 0 ? sv - s0 : -1.0);
+    n0 = n; t0 = t; w0 = w; s0 = sv;
+    sCbGap[0] = sCbGap[1] = sCbGap[2] = sCbGap[3] = sCbMax = sCbSilent = sStale = 0; sCbLow = 0xFFFFFFFFu;
+}
+/* a buffer the game hands over: the sound it held the last time (silence apart) means that its list had not been mixed */
+static void stale_check(const void *pcm, uint32_t n)
+{
+    static uint32_t h[8] SAVESTATE_EXCLUDE; static unsigned at SAVESTATE_EXCLUDE;
+    const uint32_t *w = (const uint32_t *)pcm;
+    uint32_t x = 0, any = 0, k, i;
+    if (n < 64) return;
+    for (i = 0; i < 64; i++) { x = x * 31u + w[i]; any |= w[i]; }
+    for (k = 0; k < 8; k++) if (any && h[k] == x) { sStale++; break; }
+    h[at++ & 7] = x;
+}
+#endif
+
 static void callback(void *user, Uint8 *stream, int len)
 {
     int16_t *out = (int16_t *)stream;
     uint32_t want = (uint32_t)len / 4, have = sWrite - sRead, n;
     (void)user;
+#if defined(MIYOO)
+    cb_seen(want, have, sDeclick ? sDk.primed && !sMuted : 1);
+#endif
     if (sDeclick) {
         const int silent = sMuted || sDk.hold;
         if (!hhd_ready(&sDk, have, want)) { /* after a gap: wait for the cushion */
@@ -156,7 +277,7 @@ void port_audio_out_gap(int begin)
 static void open_device(uint32_t rate)
 {
     SDL_AudioSpec want;
-    const char *e = getenv("CUSA_AUDIO");
+    const char *e = getenv(HH_ENV("AUDIO"));
     if (e && e[0] == '0') {
         sState = -1;
         return;
@@ -174,7 +295,7 @@ static void open_device(uint32_t rate)
     want.callback = callback;
 #if defined(MIYOO)
     {
-        const char *f = getenv("CUSA_OUTFREQ");
+        const char *f = getenv(HH_ENV("OUTFREQ"));
         const int hz = f && f[0] ? atoi(f) : 48000;
         sOutFreq = hz >= 8000 && hz <= 48000 ? (uint32_t)hz : 48000;
         want.freq = (int)sOutFreq;
@@ -207,14 +328,14 @@ static void open_device(uint32_t rate)
 #endif
     sRate = rate;
     {
-        const char *c = getenv("CUSA_AUDIOCUSHION");
+        const char *c = getenv(HH_ENV("AUDIOCUSHION"));
         const uint32_t ms = (c && atoi(c) > 0) ? (uint32_t)atoi(c) : CUSHION_MS;
         sCushion = OUT_FREQ * ms / 1000;
         if (sCushion > RING_FRAMES / 2)
             sCushion = RING_FRAMES / 2;
     }
     {
-        const char *d = getenv("CUSA_DECLICK");
+        const char *d = getenv(HH_ENV("DECLICK"));
         sDeclick = !(d && d[0] == '0');
         hhd_init(&sDk, OUT_FREQ, sCushion);
         sDk.stall_frames = 0xFFFFFFFFu; /* no stall guard: see sDk */
@@ -223,7 +344,7 @@ static void open_device(uint32_t rate)
     sState = 1;
     SDL_PauseAudio(0);
 #if defined(MIYOO)
-    fprintf(stderr, "[audio] out %u Hz, game %u Hz (CUSA_OUTFREQ)\n", (unsigned)OUT_FREQ, (unsigned)rate);
+    fprintf(stderr, "[audio] out %u Hz, game %u Hz (" HH_ENV("OUTFREQ") ")\n", (unsigned)OUT_FREQ, (unsigned)rate);
 #else
     fprintf(stderr, "[audio] %u Hz in, %d Hz out\n", (unsigned)rate, OUT_FREQ);
 #endif
@@ -236,16 +357,29 @@ void hh_audio_push(const void *pcm, uint32_t bytes, uint32_t rate)
     {
         static FILE *wav SAVESTATE_EXCLUDE;
         static int tried SAVESTATE_EXCLUDE;
-        if (!tried) { const char *w = getenv("CUSA_WAVOUT"); tried = 1; if (w) wav = fopen(w, "wb"); }
+        if (!tried) { const char *w = getenv(HH_ENV("WAVOUT")); tried = 1; if (w) wav = fopen(w, "wb"); }
         if (wav && s) { fwrite(s, 4, n, wav); fflush(wav); }
     }
     if (sState == 0)
         open_device(rate);
     if (sState != 1 || s == NULL)
         return;
+#if defined(MIYOO)
+    stale_check(pcm, n);
+    if (rate != sRate && rate >= 8000 && rate <= 48000) {
+        /* The game changed its rate (32006 Hz in the menus, 26896 in a race). The card stays at 48 kHz whatever it is, so only the
+         * step changes; the device was closed and opened, the queue dropped and 150 ms of silence played. <GAME>_SNDREOPEN=1: as before. */
+        static int re SAVESTATE_EXCLUDE = -1;
+        if (re < 0) { const char *e = getenv(HH_ENV("SNDREOPEN")); re = e && e[0] == '1'; }
+        if (!re) sRate = rate; else sReopened++;
+    }
+#endif
     if (rate != sRate && rate >= 8000 && rate <= 48000) { /* the game changed the AI rate */
         SDL_CloseAudio();
         sRead = sWrite = 0;
+#if defined(MIYOO)
+        sCbTid = 0; sCbLast = 0; /* another thread */
+#endif
         open_device(rate);
         if (sState != 1)
             return;
@@ -258,6 +392,8 @@ void hh_audio_push(const void *pcm, uint32_t bytes, uint32_t rate)
         static int sRateCtl SAVESTATE_EXCLUDE = -1;
         uint32_t step = (uint32_t)(((uint64_t)sRate << 16) / OUT_FREQ);
         uint32_t out = 0, room, fill;
+        if (&hh_panel_ppm != NULL && hh_panel_ppm != 0) /* as much more output from each input frame, or the ring would settle low */
+            step = (uint32_t)((int64_t)step * (1000000 + hh_panel_ppm) / 1000000);
         SDL_LockAudio();
         fill = sWrite - sRead;
         room = RING_FRAMES - fill;
@@ -268,7 +404,7 @@ void hh_audio_push(const void *pcm, uint32_t bytes, uint32_t rate)
          * control delta, inaudible)
          * toward holding the ring at the cushion: below it each input frame makes slightly
          * more output. BK_AUDIORATECTL=0: a fixed step. */
-        if (sRateCtl < 0) { const char *e = getenv("CUSA_AUDIORATECTL"); sRateCtl = !(e && e[0] == '0'); }
+        if (sRateCtl < 0) { const char *e = getenv(HH_ENV("AUDIORATECTL")); sRateCtl = !(e && e[0] == '0'); }
         if (sRateCtl && primed()) {
             const int32_t err = (int32_t)fill - (int32_t)sCushion;       /* frames above the target */
             int32_t ppm = (int32_t)((int64_t)err * 5000 / (int32_t)sCushion); /* +-100% of the cushion = +-0.5% */
@@ -282,7 +418,7 @@ void hh_audio_push(const void *pcm, uint32_t bytes, uint32_t rate)
              * instead of cutting out. BK_AUDIOSTRETCH=0: +-0.5% only. */
             {
                 static int sStretch SAVESTATE_EXCLUDE = -1;
-                if (sStretch < 0) { const char *e = getenv("CUSA_AUDIOSTRETCH"); sStretch = !(e && e[0] == '0'); }
+                if (sStretch < 0) { const char *e = getenv(HH_ENV("AUDIOSTRETCH")); sStretch = !(e && e[0] == '0'); }
                 const int32_t half = (int32_t)sCushion / 2;
                 if (sStretch && err < -half && half > 0) {
                     int32_t deep = -err - half; /* 0 .. half */
@@ -309,11 +445,11 @@ void hh_audio_push(const void *pcm, uint32_t bytes, uint32_t rate)
             if (out >= RING_FRAMES)
                 break;
         }
-        { /* CUSA_OUTDUMP=<file> (tests): the converted frames as they enter the ring, raw s16 stereo at the out rate */
+        { /* Q64_OUTDUMP=<file> (tests): the converted frames as they enter the ring, raw s16 stereo at the out rate */
             static FILE *od SAVESTATE_EXCLUDE;
             static int otried SAVESTATE_EXCLUDE;
             uint32_t j;
-            if (!otried) { const char *w = getenv("CUSA_OUTDUMP"); otried = 1; if (w) od = fopen(w, "wb"); }
+            if (!otried) { const char *w = getenv(HH_ENV("OUTDUMP")); otried = 1; if (w) od = fopen(w, "wb"); }
             if (od) {
                 for (j = 0; j < out; j++)
                     fwrite(&sRing[((sWrite + j) % RING_FRAMES) * 2], 4, 1, od);

@@ -25,6 +25,15 @@
 #include <unistd.h>
 
 /* The A/B switch's name: the port's own prefix (-DMIYOO_WORKER_ENV='"MK64_THREADS"'), else HH_ENV's. */
+#if defined(Q64)
+#ifndef MIYOO_NOPIN_ENV
+#ifdef HH_ENV
+#define MIYOO_NOPIN_ENV HH_ENV("NOPIN")
+#else
+#define MIYOO_NOPIN_ENV "MIYOO_NOPIN"
+#endif
+#endif
+#endif
 #ifndef MIYOO_WORKER_ENV
 #if defined(HH_ENV)
 #define MIYOO_WORKER_ENV HH_ENV("THREADS")
@@ -78,10 +87,28 @@ static unsigned spin_while_eq(volatile int *p, int v, long long ns) {
     return n;
 }
 
+static int nopin_on(void) {
+    static int nopin = -1; /* <prefix>_NOPIN=1 (tests under qemu-arm, which hands the pin to the host): no pinning */
+#if defined(MIYOO_NOPIN_ENV)
+    if (nopin < 0) { const char *e = getenv(MIYOO_NOPIN_ENV); nopin = e && e[0] == '1'; }
+#endif
+    return nopin > 0;
+}
 void miyoo_worker_pin_self(int cpu) {
+    if (nopin_on()) return;
     cpu_set_t set;
     CPU_ZERO(&set);
     CPU_SET(cpu, &set);
+    sched_setaffinity(0, sizeof(set), &set);
+}
+
+/* A thread made after miyoo_worker_start has the game thread's pin (core 0): it may use both cores again. */
+void miyoo_worker_free_self(void) {
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    CPU_SET(0, &set);
+    CPU_SET(1, &set);
+    if (nopin_on()) return;
     sched_setaffinity(0, sizeof(set), &set);
 }
 
@@ -90,7 +117,13 @@ static void *worker_main(void *unused) {
     miyoo_worker_pin_self(1);
     int seen = 0;
     for (;;) {
-        spin_while_eq(&sSeq, seen, WORKER_SPIN_NS);
+        { /* the same wait, but another thread that wants this core gets it (the present thread, at a picture's end) */
+            const long long end = now_ns() + WORKER_SPIN_NS;
+            while (ld(&sSeq) == seen && now_ns() < end) {
+                for (int i = 0; i < 256 && ld(&sSeq) == seen; i++) cpu_relax();
+                sched_yield();
+            }
+        }
         while (ld(&sSeq) == seen) {   /* idle: sleep until the next run (Dekker with run's store) */
             st(&sWorkerAsleep, 1);
             if (ld(&sSeq) == seen) fwait(&sSeq, seen);

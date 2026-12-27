@@ -203,6 +203,113 @@ static const int ss_sparse = 1;
 static const int ss_sparse = 0;
 #endif
 
+#if defined(HH_SS_LEAN)
+/* Lean states (HH_SS_LEAN, Pokemon Snap 2026-12-22): 13.5 MB of its 64 MB state was not zero, and 8 MB of that is the
+ * game's data from the ROM, still as the start put it. Written with the rest it went past the kernel's limit for
+ * unwritten file pages on a 64 MB-free Mini: the idle save's write waited for the card (932 ms with the game stopped,
+ * "dirty 3004k" of 13.5 MB left at its end), and so did the game's next line in the log (456 ms). A 4 MB state is
+ * written in ~40 ms (Doom 64, Mario Party 3, the same card).
+ *  - The port names a range of data it can put back (hh_game_pristine_range: from the ROM, exactly). At the start,
+ *    before the game runs, savestate_pristine_init keeps a 64-bit hash of each of its pages. A page that still has that
+ *    hash at a save is only marked in a second bitmap (SS_LEAN_FLAG in the header's nranges; the hash of all the hashes
+ *    after the header, checked before a load). A load leaves such a page alone if this process has not changed it either,
+ *    else has the port fill it again (hh_game_pristine_fill), and checks it.
+ *  - A page of .bss the game has never touched (the 40 MB of stacks for 256 threads) is known from /proc/self/pagemap:
+ *    reading it to see that it is zero cost a page fault each, 12960 a save.
+ * SNAP_SSLEAN=0 (HH_ENV("SSLEAN")): as before (tests); a state of either kind loads. */
+#define SS_LEAN_FLAG 0x200u
+#include <elf.h>
+#include <link.h>
+#include <sys/auxv.h>
+extern int hh_game_pristine_range(char **lo, char **hi);      /* 0: none */
+extern void hh_game_pristine_fill(char *lo, char *hi);        /* put [lo, hi) back as at the start */
+static uint64_t *sPrHash SAVESTATE_EXCLUDE; /* of range sPrR's pages sPrFrom .. sPrTo - 1 */
+static int sPrR SAVESTATE_EXCLUDE;
+static size_t sPrFrom SAVESTATE_EXCLUDE, sPrTo SAVESTATE_EXCLUDE;
+static uint64_t sPrId SAVESTATE_EXCLUDE;
+static uint64_t ss_hash(const char *p, size_t len) {
+    const uint32_t *w = (const uint32_t *) p;
+    uint32_t a = 0x9E3779B1u, b = 0x85EBCA77u, c = 0xC2B2AE3Du, d = 0x27D4EB2Fu;
+    for (size_t i = 0; i + 3 < len / 4; i += 4) { /* each step is one to one in its word: a changed word changes the lane */
+        a = (a ^ w[i]) * 0x01000193u;     a ^= a >> 15;
+        b = (b ^ w[i + 1]) * 0x5BD1E995u; b ^= b >> 13;
+        c = (c ^ w[i + 2]) * 0x9E3779B1u; c ^= c >> 16;
+        d = (d ^ w[i + 3]) * 0x85EBCA6Bu; d ^= d >> 14;
+    }
+    return ((uint64_t) (a ^ (c * 0x2C1B3C6Du + (c >> 7))) << 32) | (b ^ (d * 0x297A2D39u + (d >> 9)));
+}
+void savestate_pristine_init(void) {
+    SsRange r[SS_MAX_RANGES];
+    const int n = layout(r);
+    char *lo, *hi;
+    const char *e = getenv(HH_ENV("SSLEAN"));
+    if ((e && e[0] == '0') || sPrHash || !hh_game_pristine_range(&lo, &hi)) return;
+    for (int i = 0; i < n; i++) {
+        if (lo < r[i].base || hi > r[i].base + r[i].size) continue;
+        const size_t from = ((size_t) (lo - r[i].base) + SS_PAGE - 1) / SS_PAGE, to = (size_t) (hi - r[i].base) / SS_PAGE;
+        if (to <= from) return;
+        uint64_t *h = (uint64_t *) malloc((to - from) * sizeof(*h));
+        if (!h) return;
+        for (size_t p = from; p < to; p++) h[p - from] = ss_hash(r[i].base + p * SS_PAGE, SS_PAGE);
+        sPrR = i; sPrFrom = from; sPrTo = to;
+        sPrId = ss_hash((const char *) h, (to - from) * sizeof(*h));
+        sPrHash = h;
+        fprintf(stderr, "savestate: %u KB of game data left out of the states where unchanged (id %08X%08X)\n",
+                (unsigned) ((to - from) * (SS_PAGE / 1024)), (unsigned) (sPrId >> 32), (unsigned) sPrId);
+        return;
+    }
+}
+static int ss_page_pristine(const SsRange *r, int i, size_t p) {
+    return sPrHash && i == sPrR && p >= sPrFrom && p < sPrTo &&
+           ss_hash(r[i].base + p * SS_PAGE, SS_PAGE) == sPrHash[p - sPrFrom];
+}
+/* The pages of .bss (private, never a file's) this process has not touched, from /proc/self/pagemap: 1 = never touched.
+ * Only if it is there and shows a page just written as present (under an emulator it speaks of other addresses). */
+static int sPmFd SAVESTATE_EXCLUDE;
+static uintptr_t sPmLo SAVESTATE_EXCLUDE, sPmHi SAVESTATE_EXCLUDE;
+static uint64_t sPmBuf[512] SAVESTATE_EXCLUDE;
+static uintptr_t sPmAt SAVESTATE_EXCLUDE;
+static int pm_read(uintptr_t pg) { /* the block of 512 entries with page number pg */
+    sPmAt = pg & ~(uintptr_t) 511;
+    if (pread(sPmFd, sPmBuf, sizeof(sPmBuf), (off_t) sPmAt * 8) == (ssize_t) sizeof(sPmBuf)) return 1;
+    sPmAt = 1; /* no block */
+    return 0;
+}
+static void pm_begin(void) {
+    const ElfW(Phdr) *ph = (const ElfW(Phdr) *) getauxval(AT_PHDR);
+    const int np = (int) getauxval(AT_PHNUM);
+    uintptr_t file_end = 0;
+    sPmFd = -1; sPmLo = sPmHi = 0; sPmAt = 1;
+    if (!sPrHash || sysconf(_SC_PAGESIZE) != 4096 || !ph) return;
+    for (int i = 0; i < np; i++)
+        if (ph[i].p_type == PT_LOAD && ph[i].p_vaddr + ph[i].p_filesz > file_end) file_end = ph[i].p_vaddr + ph[i].p_filesz;
+    if (file_end < (uintptr_t) __data_start || file_end > (uintptr_t) _end) return; /* not a fixed-address build */
+    sPmFd = open("/proc/self/pagemap", O_RDONLY | O_CLOEXEC);
+    if (sPmFd < 0) return;
+    static volatile char probe[3 * 4096]; /* in .bss: its middle page written now, so present */
+    volatile char *q = (volatile char *) (((uintptr_t) probe + 4095) & ~(uintptr_t) 4095);
+    *q = 1;
+    if (!pm_read((uintptr_t) q >> 12) || !(sPmBuf[((uintptr_t) q >> 12) & 511] >> 63)) { close(sPmFd); sPmFd = -1; *q = 0; return; }
+    *q = 0;
+    sPmAt = 1;
+    sPmLo = (file_end + 4095) & ~(uintptr_t) 4095;
+    sPmHi = (uintptr_t) _end & ~(uintptr_t) 4095;
+}
+static void pm_end(void) { if (sPmFd >= 0) close(sPmFd); sPmFd = -1; sPmLo = sPmHi = 0; }
+static int pm_untouched(const char *b, size_t len) { /* every page [b, b + len) lies on */
+    uintptr_t lo = (uintptr_t) b & ~(uintptr_t) 4095;
+    if (lo < sPmLo || (uintptr_t) b + len > sPmHi) return 0;
+    for (; lo < (uintptr_t) b + len; lo += 4096) {
+        const uintptr_t pg = lo >> 12;
+        if ((pg & ~(uintptr_t) 511) != sPmAt && !pm_read(pg)) return 0;
+        if (sPmBuf[pg & 511] >> 62) return 0; /* present, or swapped out */
+    }
+    return 1;
+}
+#else
+#define SS_LEAN_FLAG 0u
+#endif
+
 /* Excluded from the snapshot so a load never clobbers the request itself. */
 static int sRequest SAVESTATE_EXCLUDE;      /* >0 save slot, <0 load slot, 0 idle */
 static char sProgName[512] SAVESTATE_EXCLUDE;
@@ -226,6 +333,10 @@ void savestate_parse_args(int argc, char **argv) {
     }
 }
 int savestate_boot_load_pending(void) { return sBootPath[0] != 0; }
+#if defined(K64)
+/* a resume or a LOAD STATE is chosen and not done yet: pictures drawn until then are not shown (gfx_sdl12.c present()) */
+int savestate_load_pending(void) { return sBootPath[0] != 0 || sRequest < 0; }
+#endif
 /* Separate from sRequest, so a menu SAVE/LOAD confirmed just before the power
  * switch still runs first. */
 void savestate_request_resume_save(void) { sResumeSave = 1; }
@@ -262,7 +373,7 @@ static int state_check(FILE *f) {
         return ferror(f) ? STATE_UNREADABLE : STATE_MISMATCH;
     }
     const int sparse = (h.nranges & SS_SPARSE_FLAG) != 0;
-    if (h.magic != HH_SS_MAGIC || (h.nranges & ~SS_SPARSE_FLAG) != (uint32_t) n) {
+    if (h.magic != HH_SS_MAGIC || (h.nranges & ~(SS_SPARSE_FLAG | SS_LEAN_FLAG)) != (uint32_t) n) {
         snprintf(sMismatch, sizeof(sMismatch), "not a state of this layout (magic %08X, %u ranges, want %d)",
                  (unsigned) h.magic, (unsigned) (h.nranges & ~SS_SPARSE_FLAG), n);
         return STATE_MISMATCH;
@@ -278,9 +389,22 @@ static int state_check(FILE *f) {
             return STATE_MISMATCH;
         }
     long want = (long) (sizeof(SaveHeader) + layout_bytes(r, n));
+    int bms = 1; /* bitmaps a range: the pages in the file, and (lean) the pages as at the start */
+#if defined(HH_SS_LEAN)
+    if (h.nranges & SS_LEAN_FLAG) {
+        uint64_t id;
+        if (fread(&id, sizeof(id), 1, f) != 1) return ferror(f) ? STATE_UNREADABLE : STATE_MISMATCH;
+        if (!sPrHash || id != sPrId) {
+            snprintf(sMismatch, sizeof(sMismatch), "its game data is not this ROM's (%08X%08X, this is %08X%08X)",
+                     (unsigned) (id >> 32), (unsigned) id, (unsigned) (sPrId >> 32), (unsigned) sPrId);
+            return STATE_MISMATCH;
+        }
+        bms = 2;
+    }
+#endif
     const long pos = ftell(f);
     if (sparse) { /* the bitmaps say how long the file must be */
-        want = (long) sizeof(SaveHeader);
+        want = pos;
         long at = pos;
         for (int i = 0; i < n; i++) {
             const size_t np = ss_pages(r[i].size), nb = (np + 7) / 8;
@@ -289,8 +413,8 @@ static int state_check(FILE *f) {
                 return ferror(f) ? STATE_UNREADABLE : STATE_MISMATCH;
             size_t bytes = 0;
             for (size_t p = 0; p < np; p++) if (bm[p >> 3] & (1u << (p & 7))) bytes += ss_page_len(&r[i], p);
-            want += (long) (nb + bytes);
-            at += (long) (nb + bytes);
+            want += (long) (bms * nb + bytes);
+            at += (long) (bms * nb + bytes);
         }
     }
     if (pos < 0 || fseek(f, 0, SEEK_END) != 0) return STATE_UNREADABLE;
@@ -362,7 +486,14 @@ static int save_write(FILE *f, const SsRange *r, int n) {
     }
     build_id(h.build);
     if (ss_sparse) h.nranges |= SS_SPARSE_FLAG;
+#if defined(HH_SS_LEAN)
+    const int lean = ss_sparse && sPrHash;
+    if (lean) h.nranges |= SS_LEAN_FLAG;
+#endif
     if (fwrite(&h, sizeof(h), 1, f) != 1) return 0;
+#if defined(HH_SS_LEAN)
+    if (lean && fwrite(&sPrId, sizeof(sPrId), 1, f) != 1) return 0;
+#endif
     for (int i = 0; i < n; i++) {
         if (!ss_sparse) {
             if (r[i].size && fwrite(r[i].base, 1, r[i].size, f) != r[i].size) return 0;
@@ -372,9 +503,25 @@ static int save_write(FILE *f, const SsRange *r, int n) {
         unsigned char bm[2048];
         if (nb > sizeof(bm)) return 0;
         memset(bm, 0, nb);
-        for (size_t p = 0; p < np; p++)
-            if (!ss_page_zero(r[i].base + p * SS_PAGE, ss_page_len(&r[i], p))) bm[p >> 3] |= (unsigned char) (1u << (p & 7));
-        if (fwrite(bm, 1, nb, f) != nb) return 0;
+#if defined(HH_SS_LEAN)
+        if (lean) {
+            unsigned char pr[2048];
+            memset(pr, 0, nb);
+            for (size_t p = 0; p < np; p++) {
+                const char *b = r[i].base + p * SS_PAGE;
+                const size_t len = ss_page_len(&r[i], p);
+                if (pm_untouched(b, len)) continue;
+                if (ss_page_pristine(r, i, p)) pr[p >> 3] |= (unsigned char) (1u << (p & 7));
+                else if (!ss_page_zero(b, len)) bm[p >> 3] |= (unsigned char) (1u << (p & 7));
+            }
+            if (fwrite(bm, 1, nb, f) != nb || fwrite(pr, 1, nb, f) != nb) return 0;
+        } else
+#endif
+        {
+            for (size_t p = 0; p < np; p++)
+                if (!ss_page_zero(r[i].base + p * SS_PAGE, ss_page_len(&r[i], p))) bm[p >> 3] |= (unsigned char) (1u << (p & 7));
+            if (fwrite(bm, 1, nb, f) != nb) return 0;
+        }
         for (size_t p = 0; p < np;) { /* runs of present pages, one fwrite each */
             if (!(bm[p >> 3] & (1u << (p & 7)))) { p++; continue; }
             size_t q = p, len = 0;
@@ -408,6 +555,9 @@ static void save_begin(int slot, SaveJob *j) {
      * all leave it as it was. */
     errno = 0;
     j->f = fopen(j->tmp, "wb");
+#if defined(HH_SS_LEAN)
+    pm_begin();
+#endif
     if (!j->f) snprintf(j->why, sizeof(j->why), "open: %s", strerror(errno));
     else if (!save_write(j->f, r, n)) snprintf(j->why, sizeof(j->why), "write: %s", strerror(errno));
     else if (fflush(j->f) != 0) snprintf(j->why, sizeof(j->why), "flush: %s", strerror(errno));
@@ -415,8 +565,14 @@ static void save_begin(int slot, SaveJob *j) {
         j->ok = 1;
         j->written = ftell(j->f);
         j->t_write = ss_ms();
+#if defined(HH_SS_LEAN)
+        pm_end();
+#endif
         return;
     }
+#if defined(HH_SS_LEAN)
+    pm_end();
+#endif
     j->t_write = ss_ms();
     if (j->f) { fclose(j->f); j->f = NULL; }
     remove(j->tmp);
@@ -499,6 +655,34 @@ static int do_load_file(const char *path, int slot) {
     return ok;
 }
 
+/* fread into the program's memory, leaving out the C library's stdin/stdout/stderr pointers where the link put copies of
+ * them inside a range (glibc's R_ARM_COPY: at the start of .bss). The other threads log while a state is read (the present
+ * thread's "fills the panel" line), and for the time from the fread to the end of the load the pointer was the process's that
+ * wrote the state: Mario Party 3 crashed there (vfprintf, 2026-12-22). The bytes are read past, never written. */
+static size_t ss_fread(char *dst, size_t len, FILE *f) {
+    size_t got = 0;
+#ifdef __GLIBC__
+    while (got < len) {
+        char *at = dst + got, *const end = dst + len, *hole = NULL;
+        char *const h[3] = { (char *) &stdin, (char *) &stdout, (char *) &stderr };
+        for (int i = 0; i < 3; i++) if (h[i] >= at && h[i] < end && (!hole || h[i] < hole)) hole = h[i];
+        const size_t run = (size_t) ((hole ? hole : end) - at);
+        if (run && fread(at, 1, run, f) != run) return got;
+        got += run;
+        if (hole) {
+            char skip[sizeof(FILE *)];
+            size_t n = (size_t) (end - hole);
+            if (n > sizeof(skip)) n = sizeof(skip);
+            if (fread(skip, 1, n, f) != n) return got;
+            got += n;
+        }
+    }
+    return got;
+#else
+    return fread(dst, 1, len, f);
+#endif
+}
+
 /* 1 = loaded. 0 = nothing changed (no file, another build, a read error before
  * any game memory was touched) or a short read (game memory is then partly
  * restored; only a card failing mid-read gets there). */
@@ -542,17 +726,42 @@ static int do_load_file_locked(const char *path, int slot) {
         int sparse = 0;
         if (pos >= (long) sizeof(h) && fseek(f, 0, SEEK_SET) == 0 && fread(&h, sizeof(h), 1, f) == 1)
             sparse = (h.nranges & SS_SPARSE_FLAG) != 0;
-        fseek(f, pos, SEEK_SET);
+        fseek(f, pos, SEEK_SET); /* past the lean id too (state_check checked it) */
         for (int i = 0; i < n; i++) {
-            if (!sparse) { if (r[i].size) got += fread(r[i].base, 1, r[i].size, f); continue; }
+            if (!sparse) { if (r[i].size) got += ss_fread(r[i].base, r[i].size, f); continue; }
             const size_t np = ss_pages(r[i].size), nb = (np + 7) / 8;
             unsigned char bm[2048];
             if (nb > sizeof(bm) || fread(bm, 1, nb, f) != nb) break;
+#if defined(HH_SS_LEAN)
+            unsigned char pr[2048];
+            const int lean = (h.nranges & SS_LEAN_FLAG) != 0;
+            if (lean && fread(pr, 1, nb, f) != nb) break;
+#define SS_PR(p) (lean && ((pr[(p) >> 3] >> ((p) & 7)) & 1))
+#else
+#define SS_PR(p) 0
+#endif
             for (size_t p = 0; p < np;) { /* runs: one fread per present run; a zero run is zeroed page by page */
+#if defined(HH_SS_LEAN)
+                if (SS_PR(p)) { /* as at the start: left alone, or put back */
+                    if (!ss_page_pristine(r, i, p)) {
+                        size_t q = p + 1;
+                        while (q < np && SS_PR(q) && !ss_page_pristine(r, i, q)) q++;
+                        hh_game_pristine_fill(r[i].base + p * SS_PAGE, r[i].base + q * SS_PAGE);
+                        for (size_t k = p; k < q; k++) {
+                            if (!ss_page_pristine(r, i, k))
+                                fprintf(stderr, "savestate: slot %d: the game's data at %p did not come back\n", slot,
+                                        (void *) (r[i].base + k * SS_PAGE));
+                            else got += SS_PAGE;
+                        }
+                        p = q;
+                    } else { got += SS_PAGE; p++; }
+                    continue;
+                }
+#endif
                 const int present = (bm[p >> 3] >> (p & 7)) & 1;
                 size_t q = p, len = 0;
-                while (q < np && (int) ((bm[q >> 3] >> (q & 7)) & 1) == present) len += ss_page_len(&r[i], q++);
-                if (present) got += fread(r[i].base + p * SS_PAGE, 1, len, f);
+                while (q < np && !SS_PR(q) && (int) ((bm[q >> 3] >> (q & 7)) & 1) == present) len += ss_page_len(&r[i], q++);
+                if (present) got += ss_fread(r[i].base + p * SS_PAGE, len, f);
                 else {
                     /* k1.7 proposal (the DKR port 2da5231): only a page that isn't zero already is written. A page
                      * this process never touched (the N64 DRAM's free heap, unused thread stacks, on a resume at
@@ -620,7 +829,7 @@ static void resume_quicksave(void) {
         fprintf(stderr, "savestate: power off before the resume loaded; auto save kept\n");
         resume_save_exec();
     } else {
-        handheld_menu_notify("SAVING");
+        handheld_menu_saving();
         if (do_save(QUICKSAVE_SLOT)) resume_save_exec();
     }
     power_off_now(); /* a failed save or exec must still finish the power-off */
@@ -679,7 +888,7 @@ void savestate_check(void) {
 #if defined(HANDHELD) && defined(MIYOO)
     /* A POWER press, or no button for a while: the auto save now, before Onion's sleep freezes the game (and
      * maybe powers off). Not before a resume has loaded, not with a quit's save coming, never two at once. */
-    miyoo_sleepsave_start("CUSA_SLEEPSAVE");
+    miyoo_sleepsave_start(HH_ENV("SLEEPSAVE"));
     if (!sBootPath[0] && !sResumeSave && !sExitSave && !miyoo_sleepsave_busy()) {
         const int k = miyoo_sleepsave_due();
         if (k) sleep_save(k);
@@ -695,11 +904,13 @@ void savestate_check(void) {
          * session -- never an older one that would also roll back the EEPROM
          * copy held in memory. A failed save is shown before the quit.
          * k1.7: SAVING while it writes (the screen otherwise holds the last frame with the
-         * music off for up to a few seconds on a slow card, which reads as a freeze), and the
+         * music off for up to a few seconds on a slow card, which reads as a freeze; Quest 64 once 24 s, and
+         * until 2026-12-22 the notice was only set, for a next frame that never came: now it is drawn and shown
+         * before the write begins), and the
          * failure waits until its banner is up (exit() could beat the detached notify thread). */
         sExitSave = 0;
         if (!sBootPath[0]) {
-            handheld_menu_notify("SAVING");
+            handheld_menu_saving();
             if (!do_save(QUICKSAVE_SLOT)) handheld_menu_notify_wait("SAVE FAILED");
         }
         port_request_exit();

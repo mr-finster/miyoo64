@@ -4,18 +4,20 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), made by s
 with [N64Recomp](https://github.com/N64Recomp/N64Recomp). It uses a software renderer and has save states. **There is no
 game data in it.** It reads the game's data from your own USA V1.2 ROM.
 
-**Status:** version 0.0.2, a beta, played on a Mini v4. Known issues: [README.md](README.md#known-issues).
+**Status:** version 0.0.3, a beta, played on a Mini v4. Known issues: [README.md](README.md#known-issues).
 
 ## How it plays
 
 - **Screen:** the game draws its 320x240 N64 picture and the Mini scales it to the panel.
-- **Speed:** the game runs at the N64's pace, up to 30 pictures a second. On a Mini v4 the menus mostly hold 30
-  and the races run at 25 to 29; the PERF lines of `console.log` have the rate.
+- **Speed:** the game runs at the N64's pace, up to 30 pictures a second. On a Mini v4 the menus and the races run at
+  30, with a single slower picture now and then; the PERF lines of `console.log` have the rate. Each picture stays up
+  for the same number of the screen's refreshes (the SHOWN lines).
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
   quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or a while with no button, writes the auto save first
   ([Sleep and wake](../docs/SLEEP-AND-WAKE.md)).
-- **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE, CONTROLS and EXIT GAME.
+- **Menu:** the same menu as the other Miyoo ports: RESUME, SAVE STATE, LOAD STATE, CONTROLS and EXIT GAME. EXIT GAME
+  shows SAVING... PLEASE WAIT while it writes.
 - **Saves:** the game's own saves (the N64 cartridge's EEPROM) go to `data/eeprom.bin`. In LOAD CRUIS'N GAME go up from
   NO SAVE to a free line and press A: the tour and the unlocked races are then kept, and CRUISE THE USA offers to go on
   from the race you reached. Save states are separate and only load in the build that made them.
@@ -30,8 +32,8 @@ game data in it.** It reads the game's data from your own USA V1.2 ROM.
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/CruisnUSA/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Cruis'n USA.port`, `Roms/PORTS/Imgs/Cruis'n USA.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/CruisnUSA/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Cruis'n USA.port`, `Roms/PORTS/Imgs/Cruis'n USA.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Cruis'n USA (CUSA)/`, `Emus/miyoomini/CUSA.pak/` |
 | Allium | Apps | `Apps/Cruis'n USA.pak/` |
 
@@ -54,6 +56,7 @@ In `App/CruisnUSA/data/debug.cfg`, one `CUSA_NAME=value` per line (or in `launch
 | Setting | Default | What |
 |---|---|---|
 | `CUSA_BILINEAR` | 0 | `1`: smooth (bilinear) texture filtering, as on the N64, instead of sharp; slower |
+| `CUSA_MIPS` | 0 | `1`: smaller textures of the port's own in the distance; calmer, but the road's lines blur together |
 | `CUSA_FLIPFILL` | 1 | Mini v4 / Flip: `0` gives the 640x480 picture with a border |
 | `CUSA_OUTFREQ` | 48000 | the sound's output rate in Hz |
 | `CUSA_CPUCLOCK` | | the CPU clock in MHz, instead of the model's default; `0` leaves it alone |

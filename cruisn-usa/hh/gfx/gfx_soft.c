@@ -297,7 +297,9 @@ static void mip_down(const void *src, int w, int h, bool is16, void *dst) {
 static void build_mips(SoftTex *t) {
     if (gfx_soft_mips < 0) {
         const char *e = getenv("CUSA_MIPS");
-        gfx_soft_mips = !(e && e[0] == '0');
+        /* off by default: the N64 has no smaller textures here either. With them the road's lane lines ran together into
+         * wide pale blocks in the distance, and a picture took 3% more instructions. CUSA_MIPS=1: on */
+        gfx_soft_mips = e && e[0] == '1';
         { const char *t = getenv("CUSA_TRILIN"); sTrilin = !(t && t[0] == '0'); }
         e = getenv("CUSA_MIPBIAS");
         /* in quarter levels (round 22, the user: "could be faster" -- a positive bias takes the smaller
@@ -5565,7 +5567,8 @@ static void queue_begin(QueuedDraw *q) { /* the kept skies under it, as gfx_soft
 static bool queue_step(void) {
     if (q_ld(&sQueueStop) || q_ld(&sQueueHead) >= q_ld(&sQueueTail)) return false;
     q_st(&sQueueBusy, 1);
-    if (q_ld(&sQueueStop)) { q_st(&sQueueBusy, 0); return false; }
+    /* both again: between the look above and here this thread can lose its core for a whole draw_sync, and the queue is empty then */
+    if (q_ld(&sQueueStop) || q_ld(&sQueueHead) >= q_ld(&sQueueTail)) { q_st(&sQueueBusy, 0); return false; }
     QueuedDraw *const q = &sQueue[sQueueHead];
     const SoftVtx *const v = &sQueueVtx[q->vtx0];
     tlState = &q->st;

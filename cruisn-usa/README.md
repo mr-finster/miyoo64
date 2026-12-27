@@ -39,7 +39,7 @@ all. You need your own ROM.
 | R1 / L1 | Gear up / down (manual transmission) | R / L |
 | SELECT | Change the display | Z |
 | START | Pause | START |
-| MENU | Game menu: resume, save state, load state, controls, exit | |
+| MENU | Game menu: resume, save state, load state, controls, exit | The same: resume, save state, load state, controls, exit |
 
 - The pause and the results only take START. A also answers START in the pause.
 - To delete a saved game, hold L2 and R2 on it (the N64's C-left and C-right).
@@ -94,10 +94,13 @@ tests, `<dir>/build/hh-pc/cruisnusa`.
 
 - [N64Recomp](https://github.com/N64Recomp/N64Recomp) by Mr-Wiseguy and contributors (MIT): the static recompiler.
   `hh/recomp/recomp.h` is from it (`hh/recomp/LICENSE.N64Recomp`).
-- The handheld layer comes from this repository's Dr. Mario 64 port and the ports before it, by way of the Kirby 64 port.
+- The handheld layer comes from this repository's Dr. Mario 64 port and the ports before it, by way of the Kirby 64 port,
+  and the renderer from the Super Mario 64 PC port's Fast3D.
 
 ## Licence
 
-The handheld layer (`hh/`, `miyoo/`, `tools/`) is MIT, as the rest of this repository ([LICENSE](../LICENSE)).
+This project's own code (`hh/`, `miyoo/`, `tools/`) is MIT, as the rest of this repository ([LICENSE](../LICENSE)).
+Third-party files in it keep their own notices and terms (the libultra headers in `hh/include/ultra`, the clipping code
+from the Irrlicht Engine in `hh/gfx/gfx_pc.c`).
 
 Cruis'n USA is Nintendo's and Midway's. This is an unofficial port, not connected to Nintendo, Midway or Miyoo.

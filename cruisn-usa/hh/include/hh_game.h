@@ -8,6 +8,8 @@
 #define HH_SS_MAGIC  0x43525553u      /* 'CRUS': save-state header magic */
 #define HH_SS_SPARSE 1                /* states skip all-zero 4 KB pages */
 #define HH_DEFAULT_3D_PCT 100
+#define HH_EVEN 1                    /* a picture goes up a fixed number of refreshes after its retrace (gfx/hh_even.h; CUSA_PANEL=0: off) */
+#define HH_TITLE_CAPS "CRUIS'N USA"  /* the menu's and the ROM screen's title */
 
 #if !defined(__ASSEMBLER__)
 #include <stddef.h>

@@ -182,6 +182,11 @@ static void hh_input_script(void)
     }
 }
 
+/* keys held when the screen changed (the gas at the end of a race, or under START for the pause): off the road they count
+ * again once let go. In the pause A is START, and a held one hid the START key: it did not go on until A was let go. */
+static bool sOld[K_COUNT] SAVESTATE_EXCLUDE;
+static u32 sFrameFunc SAVESTATE_EXCLUDE;
+
 static int sSteer SAVESTATE_EXCLUDE;
 static u32 sSteerVi SAVESTATE_EXCLUDE;
 
@@ -197,9 +202,14 @@ void hh_input_poll(void)
     bool key[K_COUNT];
     for (int k = 0; k < K_COUNT; k++) {
         key[k] = sKey[k] || sTap[k];
+        if (sTap[k] || !sKey[k]) sOld[k] = false;
         sTap[k] = false;
     }
-    if (hh_rd32(ADDR_FRAME_FUNC) == ROAD_FRAME) {
+    const u32 func = hh_rd32(ADDR_FRAME_FUNC);
+    if (func != sFrameFunc && (func == ROAD_FRAME || func == PAUSE_FRAME || sFrameFunc == ROAD_FRAME || sFrameFunc == PAUSE_FRAME))
+        for (int k = 0; k < K_COUNT; k++) sOld[k] = sKey[k];
+    sFrameFunc = func;
+    if (func == ROAD_FRAME) {
         const int want = (key[K_RIGHT] ? STICK_FULL : 0) - (key[K_LEFT] ? STICK_FULL : 0);
         /* the stick takes a moment to get there and back, as a thumb does: a tap is a small correction */
         const u32 gone = hh_vicount - sSteerVi < 8 ? hh_vicount - sSteerVi : 8;
@@ -218,11 +228,13 @@ void hh_input_poll(void)
         if (key[K_SELECT]) btn |= R_CBUTTONS;
     } else {
         sSteer = 0;
+        for (int k = 0; k < K_COUNT; k++)
+            if (k != K_START && sOld[k]) key[k] = false;
         if (key[K_UP]) btn |= U_JPAD;
         if (key[K_DOWN]) btn |= D_JPAD;
         if (key[K_LEFT]) btn |= L_JPAD;
         if (key[K_RIGHT]) btn |= R_JPAD;
-        if (key[K_A]) btn |= hh_rd32(ADDR_FRAME_FUNC) == PAUSE_FRAME ? START_BUTTON : A_BUTTON; /* the pause knows START alone */
+        if (key[K_A]) btn |= func == PAUSE_FRAME ? START_BUTTON : A_BUTTON; /* the pause knows START alone */
         if (key[K_B]) btn |= B_BUTTON;
         if (key[K_X]) btn |= U_CBUTTONS;
         if (key[K_Y]) btn |= D_CBUTTONS;

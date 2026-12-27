@@ -49,6 +49,10 @@ int  savestate_boot_load_pending(void); /* 1 if launched to resume a quicksave *
 void savestate_boot_prompt(void);
 /* 1 while the game loop runs: a power-off is handled by the game (save + quit). */
 int savestate_power_ready(void);
+#if defined(HH_SS_LEAN)
+/* At the start, once the game data is in place and before the game runs (savestate.c, lean states). */
+void savestate_pristine_init(void);
+#endif
 /* EXIT GAME: quicksave (the auto save RESUME GAME offers), then quit. */
 void savestate_request_exit_save(void);
 /* After the game loop. */

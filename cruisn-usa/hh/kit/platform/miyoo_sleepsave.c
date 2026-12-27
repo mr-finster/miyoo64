@@ -275,6 +275,7 @@ static volatile int sMenuHeld SAVESTATE_EXCLUDE;        /* MENU down (MENU+POWER
 static double sIdleBaseMs SAVESTATE_EXCLUDE;            /* idle time counts from max(last input, this) */
 static double sIdleDoneFor SAVESTATE_EXCLUDE = -1;      /* the idle period already saved (its last button's time) */
 static double sPrevBoundaryMs SAVESTATE_EXCLUDE;
+static volatile int sPlayed SAVESTATE_EXCLUDE;          /* a button was pressed since the start */
 static volatile int sMenuClosed SAVESTATE_EXCLUDE;      /* the overlay stepped aside for a press: reopen it */
 static double sDueAtMs SAVESTATE_EXCLUDE;               /* the press, or the idle boundary, of the save in hand */
 static pthread_t sAsync SAVESTATE_EXCLUDE;
@@ -299,6 +300,7 @@ static void *reader_main(void *arg) {
             if (ev[i].type != EV_KEY) continue;
             const double now = miyoo_sleepsave_ms();
             sLastInputMs = now;
+            if (ev[i].value == 1) sPlayed = 1;
             if (ev[i].code == KEY_ESC) sMenuHeld = ev[i].value != 0;
             else if (ev[i].code == KEY_POWER && ev[i].value == 1 && !sMenuHeld) {
                 sPowerAtMs = now;
@@ -380,7 +382,9 @@ int miyoo_sleepsave_due(void) {
         SS_LOG("sleepsave: power press %.0f ms ago (the game was busy or stopped); not saved\n", age);
         if (reopen) reopen_menu();
     }
-    if (sIdleMs > 0 && sLastInputMs != sIdleDoneFor) { /* one save per idle period: until the next button */
+    /* No idle save before the first button of a session: an intro left to run has nothing to keep, and the save fell in
+     * the middle of it (Pokemon Snap, Doom 64, 2026-12-22). A POWER press saves always. */
+    if (sIdleMs > 0 && sPlayed && sLastInputMs != sIdleDoneFor) { /* one save per idle period: until the next button */
         const double start = sLastInputMs > sIdleBaseMs ? sLastInputMs : sIdleBaseMs;
         if (now - start >= sIdleMs) {
             sIdleDoneFor = sLastInputMs;
