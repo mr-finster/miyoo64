@@ -7484,6 +7484,11 @@ static inline bool tj_cover_gap(const uint16_t *zb, int i, int x, int y, int w, 
     }
     return false;
 }
+static inline bool tj_bare8(const uint16_t *zb, const uint8_t *m) { /* eight pixels, none drawn */
+    uint64_t a, b, c;
+    memcpy(&a, zb, 8); memcpy(&b, zb + 4, 8); memcpy(&c, m, 8);
+    return (a & b) == ~0ull && c == 0;
+}
 /* Every such gap that is closed (each undrawn pixel joined to it is one too) takes the mean of its two sides. */
 static void __attribute__((noinline)) tj_fill_cover(void) {
     const int w = sW, h = sH, nw = (w + 63) >> 6;
@@ -7502,6 +7507,9 @@ static void __attribute__((noinline)) tj_fill_cover(void) {
                 if (!((bits[k] >> (x0 & 63)) & 0xFF)) continue;
                 memcpy(&v, m + x0, w - x0 >= 8 ? 8 : (size_t)(w - x0));
                 if (w - x0 >= 8 && !((v - 0x0101010101010101ull) & ~v & 0x8080808080808080ull)) continue;
+                /* none of the eight drawn, nor of the eight above or below them (the black border): in the middle of nothing */
+                if (v == 0 && w - x0 >= 8 && ((bits[k] >> (x0 & 63)) & 0xFF) == 0xFF
+                    && (y == 0 || y == h - 1 || tj_bare8(zb + (size_t)(y - 1) * w + x0, m - w + x0) || tj_bare8(zb + (size_t)(y + 1) * w + x0, m + w + x0))) continue;
                 for (int x = x0; x < x0 + 8 && x < w; x++) {
                     const int i0 = y * w + x;
                     int a, b;
