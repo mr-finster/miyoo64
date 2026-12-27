@@ -6,8 +6,8 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 ## 1.7.0 (2026-12-27: eight new games, and speed and fixes for the older ones)
 
 New: Doom 64, Kirby 64, Mario Party 3, Mega Man 64, Pokemon Snap, Quest 64, Wave Race 64 and Yoshi's Story, all first
-betas at version 1.0.0, which makes twenty-four games. Every older game is rebuilt as well. The All Game Pack
-(`Miyoo64-all-miyoo.zip`) holds the twenty-four US games.
+betas at version 1.0.0, which makes 24 games. Every older game is rebuilt as well. The All Game Pack
+(`Miyoo64-all-miyoo.zip`) holds the 24 US games.
 
 The new ones have what the other games have: nine save states and the auto save, RESUME GAME after EXIT GAME or a
 power-off, the sleep save's seal, MENU > CONTROLS with what each button does in that game, the Mini v4 / Flip full
@@ -161,7 +161,7 @@ download and its own app beside the US game (`StarFox64PAL-miyoo.zip`, `App/Lyla
 Ocarina of Time, Perfect Dark and Paper Mario now start from MinUI and Allium too, as the US games and the other two
 PAL games do. Star Fox 64 (US) is rebuilt with the European code beside it, as 1.1.8; the other fourteen US zips are
 the 1.5.0 ones, unchanged, and so are the Super Mario 64 PAL and Diddy Kong Racing PAL zips, which already had every
-launcher. The All Game Pack (`Miyoo64-all-miyoo.zip`) holds the sixteen US games.
+launcher. The All Game Pack (`Miyoo64-all-miyoo.zip`) holds the 16 US games.
 
 - New: Dr. Mario 64 (USA ROM), version 1.0.0, a beta (`DrMario64-miyoo.zip`, `App/DrMario64`). The first game here
   made without a decompilation: the player's ROM is statically recompiled, as the PC recompilations such as Zelda 64:

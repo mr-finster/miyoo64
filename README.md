@@ -1,6 +1,6 @@
 <h1 align="center">Miyoo64</h1>
 
-<p align="center"><b>Twenty-four N64 games running natively on the Miyoo Mini family, built from the decompilation projects and, for seven, by static recompilation.</b></p>
+<p align="center"><b>24 N64 games running natively on the Miyoo Mini family, built from the decompilation projects and, for seven, by static recompilation.</b></p>
 
 <p align="center">
   <a href="https://github.com/mr-finster/miyoo64/releases/latest"><img src="https://img.shields.io/github/v/release/mr-finster/miyoo64" alt="Latest release"></a>
@@ -23,7 +23,7 @@
 
 ## About
 
-Native ports of twenty-four N64 games to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip). No emulation: each game's C code, rebuilt by its decompilation community (for Dr. Mario 64, Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64 and Yoshi's Story, recompiled from your own ROM by N64Recomp), runs on the Mini's ARM CPU and is drawn by a software renderer that uses both of its cores. Every game has save states (9 slots and an auto save), the same in-game menu (MENU: resume, save, load, controls, exit; a few games add an item of their own), and picks up where you left off after a power-off.
+Native ports of 24 N64 games to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip). No emulation: each game's C code, rebuilt by its decompilation community (for Dr. Mario 64, Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64 and Yoshi's Story, recompiled from your own ROM by N64Recomp), runs on the Mini's ARM CPU and is drawn by a software renderer that uses both of its cores. Every game has save states (9 slots and an auto save), the same in-game menu (MENU: resume, save, load, controls, exit; a few games add an item of their own), and picks up where you left off after a power-off.
 
 Miyoo64 is made together with other people who port N64 games to the Mini. mr-finster started it and made the [website](https://miyoo-n64.pages.dev), and works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project. [cacuracaptors](https://github.com/cacuracaptors) (Kooky), who made the first Mario Kart 64 for the Mini and their own Ocarina of Time port ([oot-miyoomini](https://github.com/cacuracaptors/oot-miyoomini)), brought Ocarina of Time's 30 fps, its modern controls and the two-core drawing ideas the other games now share. SunnyBoon brought all six European versions and many fixes, and ksielick the fix for the sound's crackle in every game. See [Contributors](#contributors); pull requests are welcome.
 
@@ -95,7 +95,7 @@ Each folder is one game and builds on its own.
 
 ## Install
 
-1. Download the game's zip from the [latest release](https://github.com/mr-finster/miyoo64/releases/latest) or https://miyoo-n64.pages.dev, or `Miyoo64-all-miyoo.zip` for all twenty-four US games at once.
+1. Download the game's zip from the [latest release](https://github.com/mr-finster/miyoo64/releases/latest) or https://miyoo-n64.pages.dev, or `Miyoo64-all-miyoo.zip` for all 24 US games at once.
 2. Put your Miyoo's SD card in your computer.
 3. Unzip the download and copy the folders your OS needs to the root of the card, merging them with the folders already there (Onion: `App` and `Roms`; MinUI: `App`, `Emus` and `Roms`; Allium: `App` and `Apps`; stock and spruce: `App`). On Windows, drag them onto the card and choose to replace the files. On a Mac, don't drag folders in Finder (Replace deletes the whole folder on the card); unzip with Terminal instead: `unzip -o <zip> -d /Volumes/<card>`.
 4. Put your ROM in the game's folder as `App/<Game>/rom.z64`. Any .z64, .v64 or .n64 dump works, renamed to rom.z64. The table below has the version each game needs.
@@ -279,7 +279,7 @@ are kept next to it.
 ### Contributors
 
 - **mr-finster** ([mr-finster](https://github.com/mr-finster)): started Miyoo64 and made the
-  [website](https://miyoo-n64.pages.dev): the ports of all twenty-four games, their renderers, the game menu and save
+  [website](https://miyoo-n64.pages.dev): the ports of all 24 games, their renderers, the game menu and save
   states, and the releases; works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project
 - **[cacuracaptors](https://github.com/cacuracaptors)** (Kooky): the first Mario Kart 64 for the Mini
   ([mk64-miyoomini](https://github.com/cacuracaptors/mk64-miyoomini)), then Ocarina of Time's 30 fps frame interpolation, its
