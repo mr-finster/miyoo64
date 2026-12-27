@@ -33,8 +33,8 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/Kirby64/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Kirby 64.port`, `Roms/PORTS/Imgs/Kirby 64.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/Kirby64/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Kirby 64.port`, `Roms/PORTS/Imgs/Kirby 64.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Kirby 64 (K64)/`, `Emus/miyoomini/K64.pak/` |
 | Allium | Apps | `Apps/Kirby 64.pak/` |
 

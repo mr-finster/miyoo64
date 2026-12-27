@@ -41,8 +41,8 @@ entry only starts that folder, so they all share one copy and one save folder:
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/MarioKart64/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Mario Kart 64.port`, `Roms/PORTS/Imgs/Mario Kart 64.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/MarioKart64/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Mario Kart 64.port`, `Roms/PORTS/Imgs/Mario Kart 64.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Mario Kart 64 (MK64)/`, `Emus/miyoomini/MK64.pak/` |
 | Allium | Apps | `Apps/Mario Kart 64.pak/` |
 

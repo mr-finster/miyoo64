@@ -35,8 +35,8 @@ Known issues: [README.md](README.md#known-issues).
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/BanjoKazooie/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Banjo-Kazooie.port`, `Roms/PORTS/Imgs/Banjo-Kazooie.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/BanjoKazooie/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Banjo-Kazooie.port`, `Roms/PORTS/Imgs/Banjo-Kazooie.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Banjo-Kazooie (BK)/`, `Emus/miyoomini/BK.pak/` |
 | Allium | Apps | `Apps/Banjo-Kazooie.pak/` |
 

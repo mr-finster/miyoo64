@@ -33,8 +33,8 @@ states. **There is no game data in it.** It reads everything from your own USA R
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/PokemonSnap/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Pokemon Snap.port`, `Roms/PORTS/Imgs/Pokemon Snap.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/PokemonSnap/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Pokemon Snap.port`, `Roms/PORTS/Imgs/Pokemon Snap.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Pokemon Snap (SNAP)/`, `Emus/miyoomini/SNAP.pak/` |
 | Allium | Apps | `Apps/Pokemon Snap.pak/` |
 

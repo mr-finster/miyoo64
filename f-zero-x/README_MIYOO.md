@@ -54,8 +54,8 @@ starts that folder, so they all share one copy and one save folder:
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/FZeroX/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/F-Zero X.port`, `Roms/PORTS/Imgs/F-Zero X.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/FZeroX/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/F-Zero X.port`, `Roms/PORTS/Imgs/F-Zero X.png` |
 | MinUI, MyMinUI | the home screen | `Roms/F-Zero X (FZX)/`, `Emus/miyoomini/FZX.pak/` |
 | Allium | Apps | `Apps/F-Zero X.pak/` |
 

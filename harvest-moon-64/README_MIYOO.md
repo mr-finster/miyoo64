@@ -44,8 +44,8 @@ Known issues: [README.md](README.md#known-issues).
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/HarvestMoon64/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Harvest Moon 64.port`, `Roms/PORTS/Imgs/Harvest Moon 64.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/HarvestMoon64/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Harvest Moon 64.port`, `Roms/PORTS/Imgs/Harvest Moon 64.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Harvest Moon 64 (HM64)/`, `Emus/miyoomini/HM64.pak/` |
 | Allium | Apps | `Apps/Harvest Moon 64.pak/` |
 

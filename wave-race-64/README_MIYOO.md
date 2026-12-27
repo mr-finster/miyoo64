@@ -34,8 +34,8 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/WaveRace64/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Wave Race 64.port`, `Roms/PORTS/Imgs/Wave Race 64.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/WaveRace64/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Wave Race 64.port`, `Roms/PORTS/Imgs/Wave Race 64.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Wave Race 64 (WR64)/`, `Emus/miyoomini/WR64.pak/` |
 | Allium | Apps | `Apps/Wave Race 64.pak/` |
 

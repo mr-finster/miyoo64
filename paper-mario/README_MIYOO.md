@@ -47,8 +47,8 @@ folder, so they all share one copy and one save folder:
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/PaperMario/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Paper Mario.port`, `Roms/PORTS/Imgs/Paper Mario.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/PaperMario/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Paper Mario.port`, `Roms/PORTS/Imgs/Paper Mario.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Paper Mario (PM64)/`, `Emus/miyoomini/PM64.pak/` |
 | Allium | Apps | `Apps/Paper Mario.pak/` |
 

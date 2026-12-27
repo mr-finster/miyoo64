@@ -31,8 +31,8 @@ data in it.** It makes the game's data from your own USA 1.0 ROM.
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/Doom64/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Doom 64.port`, `Roms/PORTS/Imgs/Doom 64.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/Doom64/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Doom 64.port`, `Roms/PORTS/Imgs/Doom 64.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Doom 64 (D64)/`, `Emus/miyoomini/D64.pak/` |
 | Allium | Apps | `Apps/Doom 64.pak/` |
 

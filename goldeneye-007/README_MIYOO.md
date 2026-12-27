@@ -50,8 +50,8 @@ only starts that folder, so they all share one copy and one save folder:
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/GoldenEye/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/GoldenEye 007.port`, `Roms/PORTS/Imgs/GoldenEye 007.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/GoldenEye/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/GoldenEye 007.port`, `Roms/PORTS/Imgs/GoldenEye 007.png` |
 | MinUI, MyMinUI | the home screen | `Roms/GoldenEye 007 (GE007)/`, `Emus/miyoomini/GE007.pak/` |
 | Allium | Apps | `Apps/GoldenEye 007.pak/` |
 

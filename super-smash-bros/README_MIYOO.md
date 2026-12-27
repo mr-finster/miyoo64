@@ -51,8 +51,8 @@ entry only starts that folder, so they all share one copy and one save folder:
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/SuperSmashBros/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Super Smash Bros.port`, `Roms/PORTS/Imgs/Super Smash Bros.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/SuperSmashBros/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Super Smash Bros.port`, `Roms/PORTS/Imgs/Super Smash Bros.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Super Smash Bros (SSB64)/`, `Emus/miyoomini/SSB64.pak/` |
 | Allium | Apps | `Apps/Super Smash Bros.pak/` |
 

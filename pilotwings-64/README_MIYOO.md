@@ -29,8 +29,8 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), built on 
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/Pilotwings64/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Pilotwings 64.port`, `Roms/PORTS/Imgs/Pilotwings 64.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/Pilotwings64/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Pilotwings 64.port`, `Roms/PORTS/Imgs/Pilotwings 64.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Pilotwings 64 (PW64)/`, `Emus/miyoomini/PW64.pak/` |
 | Allium | Apps | `Apps/Pilotwings 64.pak/` |
 

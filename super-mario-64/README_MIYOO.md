@@ -53,8 +53,8 @@ only starts that folder, so they all share one copy and one save folder:
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/SuperMario64/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Super Mario 64.port`, `Roms/PORTS/Imgs/Super Mario 64.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/SuperMario64/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Super Mario 64.port`, `Roms/PORTS/Imgs/Super Mario 64.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Super Mario 64 (SM64)/`, `Emus/miyoomini/SM64.pak/` |
 | Allium | Apps | `Apps/Super Mario 64.pak/` |
 

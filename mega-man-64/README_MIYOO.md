@@ -32,8 +32,8 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/MegaMan64/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Mega Man 64.port`, `Roms/PORTS/Imgs/Mega Man 64.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/MegaMan64/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Mega Man 64.port`, `Roms/PORTS/Imgs/Mega Man 64.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Mega Man 64 (MM64)/`, `Emus/miyoomini/MM64.pak/` |
 | Allium | Apps | `Apps/Mega Man 64.pak/` |
 

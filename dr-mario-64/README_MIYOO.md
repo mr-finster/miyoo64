@@ -33,8 +33,8 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/DrMario64/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Dr. Mario 64.port`, `Roms/PORTS/Imgs/Dr. Mario 64.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/DrMario64/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Dr. Mario 64.port`, `Roms/PORTS/Imgs/Dr. Mario 64.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Dr. Mario 64 (DRM)/`, `Emus/miyoomini/DRM.pak/` |
 | Allium | Apps | `Apps/Dr. Mario 64.pak/` |
 

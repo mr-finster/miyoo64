@@ -33,8 +33,8 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/Quest64/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Quest 64.port`, `Roms/PORTS/Imgs/Quest 64.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/Quest64/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Quest 64.port`, `Roms/PORTS/Imgs/Quest 64.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Quest 64 (Q64)/`, `Emus/miyoomini/Q64.pak/` |
 | Allium | Apps | `Apps/Quest 64.pak/` |
 

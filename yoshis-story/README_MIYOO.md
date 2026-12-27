@@ -34,8 +34,8 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/YoshisStory/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Yoshi's Story.port`, `Roms/PORTS/Imgs/Yoshi's Story.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/YoshisStory/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Yoshi's Story.port`, `Roms/PORTS/Imgs/Yoshi's Story.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Yoshi's Story (YS)/`, `Emus/miyoomini/YS.pak/` |
 | Allium | Apps | `Apps/Yoshi's Story.pak/` |
 

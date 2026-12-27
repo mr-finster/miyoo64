@@ -47,8 +47,8 @@ other entry only starts that folder, so they all share one copy and one save fol
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/DiddyKongRacing/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Diddy Kong Racing.port`, `Roms/PORTS/Imgs/Diddy Kong Racing.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/DiddyKongRacing/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Diddy Kong Racing.port`, `Roms/PORTS/Imgs/Diddy Kong Racing.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Diddy Kong Racing (DKR)/`, `Emus/miyoomini/DKR.pak/` |
 | Allium | Apps | `Apps/Diddy Kong Racing.pak/` |
 

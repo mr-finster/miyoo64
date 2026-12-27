@@ -9,7 +9,7 @@ labels: bug
 
 **Build:** <!-- the date or version of the zip you installed, if you know it -->
 
-**OS and version:** <!-- e.g. Onion 4.3.1, MinUI 2024.12, spruce 3.x, Allium, stock OS -->
+**OS and version:** <!-- e.g. Onion 4.3.1, Red Onion 4.6.1, MinUI 2024.12, spruce 3.x, Allium, stock OS -->
 
 **Device:** <!-- Miyoo Mini, Mini Plus, Mini v4 or Mini Flip -->
 

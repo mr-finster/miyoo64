@@ -43,8 +43,8 @@ Mini v4, and Onion's Ports list, MinUI, Allium and spruce, still need a first ru
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/MajorasMask/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Majora's Mask.port`, `Roms/PORTS/Imgs/Majora's Mask.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/MajorasMask/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Majora's Mask.port`, `Roms/PORTS/Imgs/Majora's Mask.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Majora's Mask (MM)/`, `Emus/miyoomini/MM.pak/` |
 | Allium | Apps | `Apps/Majora's Mask.pak/` |
 

@@ -52,8 +52,8 @@ starts that folder, so they all share one copy and one save folder:
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/StarFox64/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Star Fox 64.port`, `Roms/PORTS/Imgs/Star Fox 64.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/StarFox64/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Star Fox 64.port`, `Roms/PORTS/Imgs/Star Fox 64.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Star Fox 64 (SF64)/`, `Emus/miyoomini/SF64.pak/` |
 | Allium | Apps | `Apps/Star Fox 64.pak/` |
 

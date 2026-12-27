@@ -33,8 +33,8 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/MarioParty3/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Mario Party 3.port`, `Roms/PORTS/Imgs/Mario Party 3.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/MarioParty3/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Mario Party 3.port`, `Roms/PORTS/Imgs/Mario Party 3.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Mario Party 3 (MP3)/`, `Emus/miyoomini/MP3.pak/` |
 | Allium | Apps | `Apps/Mario Party 3.pak/` |
 

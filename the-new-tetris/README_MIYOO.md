@@ -29,8 +29,8 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), built on 
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/NewTetris/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/The New Tetris.port`, `Roms/PORTS/Imgs/The New Tetris.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/NewTetris/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/The New Tetris.port`, `Roms/PORTS/Imgs/The New Tetris.png` |
 | MinUI, MyMinUI | the home screen | `Roms/The New Tetris (TNT)/`, `Emus/miyoomini/TNT.pak/` |
 | Allium | Apps | `Apps/The New Tetris.pak/` |
 

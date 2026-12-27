@@ -48,8 +48,8 @@ entry only starts that folder, so they all share one copy and one save folder:
 
 | OS | Where it shows up | From the zip |
 |---|---|---|
-| Onion, the stock OS, spruce | Apps | `App/OcarinaOfTime/` |
-| Onion, with its Ports Collection | Ports | `Roms/PORTS/Shortcuts/Ocarina of Time.port`, `Roms/PORTS/Imgs/Ocarina of Time.png` |
+| Onion, Red Onion, the stock OS, spruce | Apps | `App/OcarinaOfTime/` |
+| Onion or Red Onion, with the Ports Collection | Ports | `Roms/PORTS/Shortcuts/Ocarina of Time.port`, `Roms/PORTS/Imgs/Ocarina of Time.png` |
 | MinUI, MyMinUI | the home screen | `Roms/Ocarina of Time (OOT)/`, `Emus/miyoomini/OOT.pak/` |
 | Allium | Apps | `Apps/Ocarina of Time.pak/` |
 

@@ -97,13 +97,13 @@ Each folder is one game and builds on its own.
 
 1. Download the game's zip from the [latest release](https://github.com/mr-finster/miyoo64/releases/latest) or https://miyoo-n64.pages.dev, or `Miyoo64-all-miyoo.zip` for all 24 US games at once.
 2. Put your Miyoo's SD card in your computer.
-3. Unzip the download and copy the folders your OS needs to the root of the card, merging them with the folders already there (Onion: `App` and `Roms`; MinUI: `App`, `Emus` and `Roms`; Allium: `App` and `Apps`; stock and spruce: `App`). On Windows, drag them onto the card and choose to replace the files. On a Mac, don't drag folders in Finder (Replace deletes the whole folder on the card); unzip with Terminal instead: `unzip -o <zip> -d /Volumes/<card>`.
+3. Unzip the download and copy the folders your OS needs to the root of the card, merging them with the folders already there (Onion and Red Onion: `App` and `Roms`; MinUI: `App`, `Emus` and `Roms`; Allium: `App` and `Apps`; stock and spruce: `App`). On Windows, drag them onto the card and choose to replace the files. On a Mac, don't drag folders in Finder (Replace deletes the whole folder on the card); unzip with Terminal instead: `unzip -o <zip> -d /Volumes/<card>`.
 4. Put your ROM in the game's folder as `App/<Game>/rom.z64`. Any .z64, .v64 or .n64 dump works, renamed to rom.z64. The table below has the version each game needs.
 5. Eject the card, put it back in the Miyoo and start the game. The first start takes a minute.
 
 | OS | Where the game shows up |
 |---|---|
-| Onion | Apps, and Ports (with the Ports Collection) |
+| Onion, Red Onion | Apps, and Ports (with the Ports Collection) |
 | Stock OS | Apps |
 | MinUI, MyMinUI | the home screen |
 | spruce | Apps |
