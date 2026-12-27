@@ -273,7 +273,9 @@ static volatile unsigned sPowerSeq SAVESTATE_EXCLUDE;   /* POWER presses seen by
 static unsigned sPowerSeen SAVESTATE_EXCLUDE;           /* ... and handled at a boundary */
 static volatile int sMenuHeld SAVESTATE_EXCLUDE;        /* MENU down (MENU+POWER is Onion's screenshot) */
 static volatile int sPowerHeld SAVESTATE_EXCLUDE;       /* POWER down */
-static volatile int sShot SAVESTATE_EXCLUDE;            /* POWER was down with this press of MENU: a screenshot, not the menu */
+static volatile int sShot SAVESTATE_EXCLUDE;            /* this press of MENU is the OS's (MENU+POWER, or held with another button): not the menu */
+static volatile double sMenuAtMs SAVESTATE_EXCLUDE;     /* MENU's last press */
+#define SS_MENU_COMBO_MS 250.0     /* another button pressed after MENU was down this long: Allium's MENU + d-pad */
 static double sIdleBaseMs SAVESTATE_EXCLUDE;            /* idle time counts from max(last input, this) */
 static double sIdleDoneFor SAVESTATE_EXCLUDE = -1;      /* the idle period already saved (its last button's time) */
 static double sPrevBoundaryMs SAVESTATE_EXCLUDE;
@@ -304,12 +306,12 @@ static void *reader_main(void *arg) {
             sLastInputMs = now;
             if (ev[i].value == 1) sPlayed = 1;
             if (ev[i].code == KEY_ESC) {
-                if (ev[i].value == 1) sShot = sPowerHeld;
+                if (ev[i].value == 1) { sShot = sPowerHeld; sMenuAtMs = now; }
                 sMenuHeld = ev[i].value != 0;
             } else if (ev[i].code == KEY_POWER) {
                 sPowerHeld = ev[i].value != 0;
                 if (ev[i].value == 1 && sMenuHeld) sShot = 1;
-            }
+            } else if (ev[i].value == 1 && sMenuHeld && now - sMenuAtMs > SS_MENU_COMBO_MS) sShot = 1;
             if (ev[i].code == KEY_POWER && ev[i].value == 1 && !sMenuHeld) {
                 sPowerAtMs = now;
                 __sync_synchronize();
