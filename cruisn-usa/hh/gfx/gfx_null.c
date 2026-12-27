@@ -28,14 +28,14 @@ static void n_swap_begin(void)
     char path[512];
     long f = n++;
     { static long t SAVESTATE_EXCLUDE = -2; extern int gfx_trace_frames;
-      if (t == -2) t = getenv("K64_TRACE_AT") ? atol(getenv("K64_TRACE_AT")) : -1;
+      if (t == -2) t = getenv("CUSA_TRACE_AT") ? atol(getenv("CUSA_TRACE_AT")) : -1;
       if (t >= 0 && f + 1 == t) gfx_trace_frames = 1;
       { static long tv SAVESTATE_EXCLUDE = -2, fired SAVESTATE_EXCLUDE; /* BK_TRACE_VI=<vi>: the first frame at or after that VI */
-        if (tv == -2) tv = getenv("K64_TRACE_VI") ? atol(getenv("K64_TRACE_VI")) : -1;
+        if (tv == -2) tv = getenv("CUSA_TRACE_VI") ? atol(getenv("CUSA_TRACE_VI")) : -1;
         if (tv >= 0 && !fired && (long)hh_vicount >= tv) { gfx_trace_frames = 1; fired = 1; } } }
-    { /* K64_MEMDUMP=<vi>:<file> (tests): the 4 MB of N64 RAM (host order where the port swapped data) at that VI */
+    { /* CUSA_MEMDUMP=<vi>:<file> (tests): the 4 MB of N64 RAM (host order where the port swapped data) at that VI */
         static long mv = -2; static const char *mf;
-        if (mv == -2) { const char *e = getenv("K64_MEMDUMP"); mv = -1; if (e && strchr(e, ':')) { mv = atol(e); mf = strchr(e, ':') + 1; } }
+        if (mv == -2) { const char *e = getenv("CUSA_MEMDUMP"); mv = -1; if (e && strchr(e, ':')) { mv = atol(e); mf = strchr(e, ':') + 1; } }
         if (mv >= 0 && (long)hh_vicount >= mv) {
             FILE *o = fopen(mf, "wb");
             if (o) { fwrite((const void *)0x80000000u, 1, 0x400000, o); fclose(o); }
@@ -43,25 +43,25 @@ static void n_swap_begin(void)
         }
     }
     if (every < 0) {
-        dir = getenv("K64_DUMP");
-        at = getenv("K64_DUMP_AT");
-        every = getenv("K64_DUMP_EVERY") ? atol(getenv("K64_DUMP_EVERY")) : 60;
-        from = getenv("K64_DUMP_FROM") ? atol(getenv("K64_DUMP_FROM")) : 0;
+        dir = getenv("CUSA_DUMP");
+        at = getenv("CUSA_DUMP_AT");
+        every = getenv("CUSA_DUMP_EVERY") ? atol(getenv("CUSA_DUMP_EVERY")) : 60;
+        from = getenv("CUSA_DUMP_FROM") ? atol(getenv("CUSA_DUMP_FROM")) : 0;
         if (every <= 0) every = 1;
     }
     { /* BK_DUMP_VI=<first>:<step>: the first frame at or after each VI target, as <dir>/vi<target>.ppm (to pair
        * with mupen64plus --testshots, which counts VIs) */
         static long vnext = -2, vstep;
         if (vnext == -2) {
-            const char *e = getenv("K64_DUMP_VI");
+            const char *e = getenv("CUSA_DUMP_VI");
             vnext = e ? atol(e) : -1;
             vstep = (e && strchr(e, ':')) ? atol(strchr(e, ':') + 1) : 60;
         }
-        if (vnext >= 0 && getenv("K64_DUMP") && (long)hh_vicount >= vnext) {
+        if (vnext >= 0 && getenv("CUSA_DUMP") && (long)hh_vicount >= vnext) {
             int w, h, i;
             uint32_t *fb = gfx_soft_get_framebuffer(&w, &h);
             FILE *o;
-            snprintf(path, sizeof(path), "%s/vi%06ld.ppm", getenv("K64_DUMP"), vnext);
+            snprintf(path, sizeof(path), "%s/vi%06ld.ppm", getenv("CUSA_DUMP"), vnext);
             while ((long)hh_vicount >= vnext) vnext += vstep;
             if (fb != NULL && (o = fopen(path, "wb")) != NULL) {
                 fprintf(o, "P6\n%d %d\n255\n", w, h);

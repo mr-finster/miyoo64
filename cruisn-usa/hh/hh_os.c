@@ -63,7 +63,7 @@ typedef struct HhThread {
     int ctx_ready;
     int state;
     int dead;
-    int idle;               /* OS_PRIORITY_IDLE: the N64 idle loop, never run (the kernel idles) */
+    int idle;               /* a thread never to run (none here) */
     u32 seq;                /* when it became runnable/waiting: FIFO among equal priorities */
     OSMesgQueue *wait_q;    /* blocked in osRecvMesg (wait_send 0) or osSendMesg (1) */
     int wait_send;
@@ -198,7 +198,7 @@ static int hh_clock_trial(u64 *vdso_ns, u64 *sys_ns)
 
 static void hh_clock_pick(void)
 {
-    const char *e = getenv("K64_CLOCK");
+    const char *e = getenv("CUSA_CLOCK");
     u64 v = ~0ull, s = ~0ull, tv, ts;
     int i, same = 1;
     hh_clock_mode = 0;
@@ -249,7 +249,7 @@ static void hh_sleep_ns(u64 ns)
     const u64 t0 = hh_host_ns(), until = t0 + ns;
     u64 now = t0;
     if (spin < 0) {
-        const char *e = getenv("K64_SPINWAIT");
+        const char *e = getenv("CUSA_SPINWAIT");
         spin = !(e && e[0] == '0');
     }
     while (now < until) {
@@ -401,7 +401,7 @@ static void hh_check_threads(HhThread *ran)
 /* Debug bisection from game code (BK_OSCHECK=1): hhDebugCheck("label"). */
 void hhDebugCheck(const char *where)
 {
-    if (getenv("K64_OSCHECK") != NULL && g_cur != NULL) {
+    if (getenv("CUSA_OSCHECK") != NULL && g_cur != NULL) {
         fprintf(stderr, "[hh_os] check %s\n", where);
         hh_check_threads(g_cur);
     }
@@ -544,7 +544,7 @@ static void hh_check_threads(HhThread *ran);
 static void hh_checkpoint(void)
 {
     if (g_oscheck < 0)
-        g_oscheck = getenv("K64_OSCHECK") != NULL;
+        g_oscheck = getenv("CUSA_OSCHECK") != NULL;
     if (g_oscheck && g_cur != NULL)
         hh_check_threads(g_cur);
     if (g_cur == NULL || g_intmask != OS_IM_ALL || !hh_event_due())
@@ -573,6 +573,15 @@ void hh_os_post_event(OSEvent e)
     if (e < HH_MAX_EVENTS && g_events[e].mq != NULL)
         hh_send_nb(g_events[e].mq, g_events[e].msg);
     hh_preempt_check();
+}
+
+/* A serial (controller) transfer: its event comes when the bus is done, a third of a millisecond later, not at once.
+ * Cruis'n USA waits for a read to be under way and then for its end, so a read that ends as it starts is never seen. */
+void hh_os_start_si(void)
+{
+    static OSTimer si;
+    if (g_events[OS_EVENT_SI].mq != NULL)
+        osSetTimer(&si, 15000, 0, g_events[OS_EVENT_SI].mq, g_events[OS_EVENT_SI].msg);
 }
 
 /* The retrace message leaves the last two places of its queue free (round 25, the Cradle save
@@ -701,7 +710,7 @@ uint32_t hh_rsp_yields SAVESTATE_EXCLUDE;          /* running total (PERF) */
 static int hh_rsp_enabled(void)
 {
     if (g_rsp_yield < 0) {
-        const char *e = getenv("K64_RSPYIELD");
+        const char *e = getenv("CUSA_RSPYIELD");
         const int ms = e && e[0] ? atoi(e) : 2; /* ALPHA10: 2 (was 50, BK's): see hh_rsp_first */
         g_rsp_yield = ms > 0;
         g_rsp_after_ns = (u64)(ms > 0 ? ms : 0) * 1000000ull;
@@ -726,7 +735,7 @@ static int hh_rsp_first(void)
 {
     static int on SAVESTATE_EXCLUDE = -1;
     if (on < 0) {
-        const char *e = getenv("K64_RSPFIRST");
+        const char *e = getenv("CUSA_RSPFIRST");
         on = e && e[0] == '1';
     }
     return on;
@@ -735,7 +744,7 @@ static int hh_rsp_first(void)
 /* The coroutine: run the task in flight, report it done, wait for the next. */
 static void hh_rsp_main(void)
 {
-    const char *slow = getenv("K64_SLOWDRAW"); /* tests: every frame takes at least this many ms to draw */
+    const char *slow = getenv("CUSA_SLOWDRAW"); /* tests: every frame takes at least this many ms to draw */
     const u64 slow_ns = slow != NULL ? (u64)atoi(slow) * 1000000ull : 0;
     for (;;) {
         hh_plat_rsp_task(g_rsp_cur);
@@ -811,7 +820,7 @@ static void hh_kernel_service(void)
                  * runnable, as the N64's CPU runs on beside the RSP: the audio thread queues its next frame first.
                  * Run at once (ALPHA9), the frame held the host until the next retrace was due and the scheduler
                  * found no audio task at it: one audio frame per drawn frame, about 2/3 of the sound on the Mini
-                 * ("aud dry" climbing). K64_RSPFIRST=1: run at once, as before. */
+                 * ("aud dry" climbing). CUSA_RSPFIRST=1: run at once, as before. */
                 if (hh_rsp_first())
                     hh_rsp_run();
                 continue;
@@ -824,8 +833,8 @@ static void hh_kernel_service(void)
         }
         if (!g_paced) {
             extern unsigned int hh_vicount;
-            static long pace_from SAVESTATE_EXCLUDE = -2; /* K64_PACE_FROM=<vi> (tests, with K64_NOPACE=1): real time from there */
-            if (pace_from == -2) { const char *e = getenv("K64_PACE_FROM"); pace_from = e ? atol(e) : -1; }
+            static long pace_from SAVESTATE_EXCLUDE = -2; /* CUSA_PACE_FROM=<vi> (tests, with CUSA_NOPACE=1): real time from there */
+            if (pace_from == -2) { const char *e = getenv("CUSA_PACE_FROM"); pace_from = e ? atol(e) : -1; }
             if (pace_from >= 0 && (long)hh_vicount >= pace_from) {
                 pace_from = -1;
                 g_paced = 1;
@@ -874,7 +883,7 @@ int hh_uncap(void)
 {
     static int on SAVESTATE_EXCLUDE = -1;
     if (on < 0) {
-        const char *e = getenv("K64_UNCAP");
+        const char *e = getenv("CUSA_UNCAP");
         on = !(e && e[0] == '0');
         fprintf(stderr, "uncap: %s (debug.cfg uncap=0: frames start at retraces, as on the N64)\n", on ? "on" : "off");
     }
@@ -892,7 +901,7 @@ double hh_os_real_retraces(void)
 void hh_os_init(int paced)
 {
     g_paced = paced;
-    hh_os_trace = getenv("K64_OSTRACE") != NULL;
+    hh_os_trace = getenv("CUSA_OSTRACE") != NULL;
     g_real_base_ns = hh_host_ns();
 }
 
@@ -1079,7 +1088,7 @@ void hh_os_create_thread(OSThread *t, OSId id, u32 entry, u32 arg, u32 sp, OSPri
     f->sp = sp;
     f->ctx_ready = 0;
     f->dead = 0;
-    f->idle = (pri == OS_PRIORITY_IDLE);
+    f->idle = 0; /* the priority 0 thread sets the game up first, then branches to itself (pause_self: hhPauseForever) */
     f->wait_q = NULL;
     f->wake_at = 0;
     t->next = NULL;
@@ -1277,12 +1286,12 @@ void osSpTaskStartGo(OSTask *task)
  * and starts the audio task at the SP's answer. With no answer before the frame's end the sound got one audio task a
  * drawn frame: enough at 30 fps, two thirds of it in the cutscenes, which aim at 60 and draw 40 on the Mini (the
  * user's log: "aud dry 9", the sound in bursts). The frame is paused where hh_rsp_poll left it, the main thread stays
- * parked, and osSpTaskStartGo on the same task resumes it: the same pixels. K64_SPYIELD=0: no answer, as before. */
+ * parked, and osSpTaskStartGo on the same task resumes it: the same pixels. CUSA_SPYIELD=0: no answer, as before. */
 void osSpTaskYield(void)
 {
     static int on SAVESTATE_EXCLUDE = -1;
     if (on < 0) {
-        const char *e = getenv("K64_SPYIELD");
+        const char *e = getenv("CUSA_SPYIELD");
         on = !(e && e[0] == '0');
     }
     if (!on || g_rsp_cur == NULL || g_rsp_held != NULL)

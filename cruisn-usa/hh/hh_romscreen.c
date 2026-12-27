@@ -101,7 +101,7 @@ static void ui_text(int y, const char *s, int k, int gray)
 static void ui_dump(int pct)
 {
     static int sShot;
-    const char *dd = getenv("K64_SPLASH_DUMP");
+    const char *dd = getenv("CUSA_SPLASH_DUMP");
     char path[512];
     FILE *f;
     int x, y;
@@ -177,7 +177,7 @@ static void ui_draw(const char *sub, const char *l1, const char *l2, const char 
     if (sScr == NULL)
         return;
     SDL_FillRect(sDraw, NULL, 0xFF000000u);
-    ui_text(44, "KIRBY 64", 4, 255);
+    ui_text(44, "CRUIS'N USA", 4, 255);
     ui_text(100, sub, 2, 150);
     ui_text(172, l1, 2, 230);
     ui_text(208, l2, 2, 230);
@@ -210,8 +210,8 @@ static void ui_black(void)
 static void ui_wait_button(void)
 {
     SDL_Event ev;
-    if (sScr == NULL || getenv("K64_SPLASH_DUMP") != NULL || getenv("K64_EXIT_AT") != NULL ||
-        getenv("K64_BENCH_CHILD") != NULL)
+    if (sScr == NULL || getenv("CUSA_SPLASH_DUMP") != NULL || getenv("CUSA_EXIT_AT") != NULL ||
+        getenv("CUSA_BENCH_CHILD") != NULL)
         return; /* headless runs never block */
     while (SDL_PollEvent(&ev)) {
     } /* drop anything held from the launch */
@@ -260,7 +260,7 @@ static long now_ms(void)
 /* SDL is left up after the screen unless BK_ROMSCREEN=0 */
 static int keep_sdl(void)
 {
-    const char *e = getenv("K64_ROMSCREEN");
+    const char *e = getenv("CUSA_ROMSCREEN");
     return e == NULL || e[0] != '0';
 }
 
@@ -284,7 +284,7 @@ static void draw(const char *sub, const char *l1, const char *l2, const char *st
 /* The card work: pct 0..HH_CARD_PCT. */
 void hh_romscreen_progress(const char *sub, const char *l1, const char *l2, const char *stage, int pct, const char *foot)
 {
-    if (getenv("K64_BENCH_CHILD") != NULL) /* a bench run: its parent did the first start */
+    if (getenv("CUSA_BENCH_CHILD") != NULL) /* a bench run: its parent did the first start */
         return;
     if (!keep_sdl()) /* the old order: no fill share, the card work fills the bar */
         pct = pct * 100 / HH_CARD_PCT;
@@ -300,7 +300,7 @@ void hh_romscreen_fill_begin(void)
  * from 80 to 99. Not open (a later start): nothing shows unless it has run past HH_LAZY_MS. */
 void hh_romscreen_fill(const char *stage, int p)
 {
-    if (getenv("K64_BENCH_CHILD") != NULL)
+    if (getenv("CUSA_BENCH_CHILD") != NULL)
         return;
     if (p < 0) p = 0;
     if (p > 100) p = 100;
@@ -311,7 +311,7 @@ void hh_romscreen_fill(const char *stage, int p)
         snprintf(l2, sizeof(l2), "%s", sKeepL2);
         snprintf(foot, sizeof(foot), "%s", sKeepFoot);
         draw(sub, l1, l2, stage, HH_CARD_PCT + p * (99 - HH_CARD_PCT) / 100, foot);
-    } else if (keep_sdl() && now_ms() - sFillT0 >= (getenv("K64_LAZY_MS") ? atol(getenv("K64_LAZY_MS")) : HH_LAZY_MS)) {
+    } else if (keep_sdl() && now_ms() - sFillT0 >= (getenv("CUSA_LAZY_MS") ? atol(getenv("CUSA_LAZY_MS")) : HH_LAZY_MS)) {
         draw("", "Building the game data", "from your ROM.", stage, p * 99 / 100, "Just a moment.");
     }
 }
@@ -328,7 +328,7 @@ void hh_romscreen_finish(void)
     snprintf(l2, sizeof(l2), "%s", sKeepL2);
     snprintf(foot, sizeof(foot), "%s", sKeepFoot);
     draw(sub, l1, l2, "Done", 100, foot);
-    if (getenv("K64_SPLASH_DUMP") == NULL && getenv("K64_EXIT_AT") == NULL)
+    if (getenv("CUSA_SPLASH_DUMP") == NULL && getenv("CUSA_EXIT_AT") == NULL)
         usleep(600 * 1000);
     ui_black();
     sOpen = 0;
@@ -340,7 +340,7 @@ void hh_romscreen_fail(const char *sub, const char *l1, const char *l2, const ch
 {
     printf("[card] stopped: %s%s%s%s%s\n", l1, l2 ? " " : "", l2 ? l2 : "", l3 ? " " : "", l3 ? l3 : "");
     fflush(stdout);
-    if (getenv("K64_BENCH_CHILD") == NULL) {
+    if (getenv("CUSA_BENCH_CHILD") == NULL) {
         ui_begin();
         ui_draw(sub, l1, l2, l3, -1, "Press any button to quit.");
         ui_wait_button();

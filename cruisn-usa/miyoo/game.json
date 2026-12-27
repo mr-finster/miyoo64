@@ -1,13 +1,13 @@
 {
-  "id": "k64",
-  "title": "Kirby 64",
-  "folder": "Kirby64",
-  "exe": "kirby64",
-  "files": ["kirby64"],
+  "id": "cusa",
+  "title": "Cruis'n USA",
+  "folder": "CruisnUSA",
+  "exe": "cruisnusa",
+  "files": ["cruisnusa"],
   "icon": "icon.png",
-  "env": "K64",
+  "env": "CUSA",
   "data": "data",
-  "rom": {"name": "Kirby 64 - The Crystal Shards (USA)", "sha1": "6cea2d46b929a3bb347b060a77fccc83526fb855", "size": 33554432},
-  "system": "KIRBY64",
-  "minui_tag": "K64"
+  "rom": {"name": "Cruis'n USA (USA) (Rev 2)", "sha1": "54a875ee0b482036fa401a6bc2b242699f0259f7", "size": 8388608},
+  "system": "CRUISNUSA",
+  "minui_tag": "CUSA"
 }

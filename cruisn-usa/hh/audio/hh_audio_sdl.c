@@ -11,7 +11,7 @@
  * than clicking through every gap (the user: "sound crackles", round 18). A full ring drops
  * the oldest frames. BK_AUDIOCUSHION=<ms> overrides the cushion.
  * The card is opened at OUT_FREQ (32 kHz, as DKR's port on the same hardware; 48 kHz on the Miyoo,
- * K64_OUTFREQ) and the AI's rate
+ * CUSA_OUTFREQ) and the AI's rate
  * resampled here, linear and stateful across buffers: SDL 1.2's own conversion of 22,047 Hz is
  * crude (round 18).
  * BK_AUDIO=0: no device (the frames are mixed and dropped). BK_WAVOUT=<file>: every frame the
@@ -30,10 +30,10 @@
 
 #define CUSHION_MS 150
 #if defined(MIYOO)
-/* K64_OUTFREQ (default 48000): the rate handed to /dev/dsp. Onion's audioserver mixes at 48 kHz and
+/* CUSA_OUTFREQ (default 48000): the rate handed to /dev/dsp. Onion's audioserver mixes at 48 kHz and
  * resamples any other rate itself, audibly: loud, smooth sounds crackled (issue 10; Super Mario 64's
  * fix, PR 11). The game's AI rate is resampled to 48 kHz once, here (the linear resampler below).
- * K64_OUTFREQ=32000: as before. The card's obtained rate wins if it differs. */
+ * CUSA_OUTFREQ=32000: as before. The card's obtained rate wins if it differs. */
 static uint32_t sOutFreq SAVESTATE_EXCLUDE = 48000;
 #define OUT_FREQ sOutFreq
 #define RING_FRAMES 32768 /* 683 ms at 48 kHz: the cushion (150 ms) plus bursts after a slow frame */
@@ -156,7 +156,7 @@ void port_audio_out_gap(int begin)
 static void open_device(uint32_t rate)
 {
     SDL_AudioSpec want;
-    const char *e = getenv("K64_AUDIO");
+    const char *e = getenv("CUSA_AUDIO");
     if (e && e[0] == '0') {
         sState = -1;
         return;
@@ -174,7 +174,7 @@ static void open_device(uint32_t rate)
     want.callback = callback;
 #if defined(MIYOO)
     {
-        const char *f = getenv("K64_OUTFREQ");
+        const char *f = getenv("CUSA_OUTFREQ");
         const int hz = f && f[0] ? atoi(f) : 48000;
         sOutFreq = hz >= 8000 && hz <= 48000 ? (uint32_t)hz : 48000;
         want.freq = (int)sOutFreq;
@@ -207,14 +207,14 @@ static void open_device(uint32_t rate)
 #endif
     sRate = rate;
     {
-        const char *c = getenv("K64_AUDIOCUSHION");
+        const char *c = getenv("CUSA_AUDIOCUSHION");
         const uint32_t ms = (c && atoi(c) > 0) ? (uint32_t)atoi(c) : CUSHION_MS;
         sCushion = OUT_FREQ * ms / 1000;
         if (sCushion > RING_FRAMES / 2)
             sCushion = RING_FRAMES / 2;
     }
     {
-        const char *d = getenv("K64_DECLICK");
+        const char *d = getenv("CUSA_DECLICK");
         sDeclick = !(d && d[0] == '0');
         hhd_init(&sDk, OUT_FREQ, sCushion);
         sDk.stall_frames = 0xFFFFFFFFu; /* no stall guard: see sDk */
@@ -223,7 +223,7 @@ static void open_device(uint32_t rate)
     sState = 1;
     SDL_PauseAudio(0);
 #if defined(MIYOO)
-    fprintf(stderr, "[audio] out %u Hz, game %u Hz (K64_OUTFREQ)\n", (unsigned)OUT_FREQ, (unsigned)rate);
+    fprintf(stderr, "[audio] out %u Hz, game %u Hz (CUSA_OUTFREQ)\n", (unsigned)OUT_FREQ, (unsigned)rate);
 #else
     fprintf(stderr, "[audio] %u Hz in, %d Hz out\n", (unsigned)rate, OUT_FREQ);
 #endif
@@ -236,7 +236,7 @@ void hh_audio_push(const void *pcm, uint32_t bytes, uint32_t rate)
     {
         static FILE *wav SAVESTATE_EXCLUDE;
         static int tried SAVESTATE_EXCLUDE;
-        if (!tried) { const char *w = getenv("K64_WAVOUT"); tried = 1; if (w) wav = fopen(w, "wb"); }
+        if (!tried) { const char *w = getenv("CUSA_WAVOUT"); tried = 1; if (w) wav = fopen(w, "wb"); }
         if (wav && s) { fwrite(s, 4, n, wav); fflush(wav); }
     }
     if (sState == 0)
@@ -268,7 +268,7 @@ void hh_audio_push(const void *pcm, uint32_t bytes, uint32_t rate)
          * control delta, inaudible)
          * toward holding the ring at the cushion: below it each input frame makes slightly
          * more output. BK_AUDIORATECTL=0: a fixed step. */
-        if (sRateCtl < 0) { const char *e = getenv("K64_AUDIORATECTL"); sRateCtl = !(e && e[0] == '0'); }
+        if (sRateCtl < 0) { const char *e = getenv("CUSA_AUDIORATECTL"); sRateCtl = !(e && e[0] == '0'); }
         if (sRateCtl && primed()) {
             const int32_t err = (int32_t)fill - (int32_t)sCushion;       /* frames above the target */
             int32_t ppm = (int32_t)((int64_t)err * 5000 / (int32_t)sCushion); /* +-100% of the cushion = +-0.5% */
@@ -282,7 +282,7 @@ void hh_audio_push(const void *pcm, uint32_t bytes, uint32_t rate)
              * instead of cutting out. BK_AUDIOSTRETCH=0: +-0.5% only. */
             {
                 static int sStretch SAVESTATE_EXCLUDE = -1;
-                if (sStretch < 0) { const char *e = getenv("K64_AUDIOSTRETCH"); sStretch = !(e && e[0] == '0'); }
+                if (sStretch < 0) { const char *e = getenv("CUSA_AUDIOSTRETCH"); sStretch = !(e && e[0] == '0'); }
                 const int32_t half = (int32_t)sCushion / 2;
                 if (sStretch && err < -half && half > 0) {
                     int32_t deep = -err - half; /* 0 .. half */
@@ -309,11 +309,11 @@ void hh_audio_push(const void *pcm, uint32_t bytes, uint32_t rate)
             if (out >= RING_FRAMES)
                 break;
         }
-        { /* K64_OUTDUMP=<file> (tests): the converted frames as they enter the ring, raw s16 stereo at the out rate */
+        { /* CUSA_OUTDUMP=<file> (tests): the converted frames as they enter the ring, raw s16 stereo at the out rate */
             static FILE *od SAVESTATE_EXCLUDE;
             static int otried SAVESTATE_EXCLUDE;
             uint32_t j;
-            if (!otried) { const char *w = getenv("K64_OUTDUMP"); otried = 1; if (w) od = fopen(w, "wb"); }
+            if (!otried) { const char *w = getenv("CUSA_OUTDUMP"); otried = 1; if (w) od = fopen(w, "wb"); }
             if (od) {
                 for (j = 0; j < out; j++)
                     fwrite(&sRing[((sWrite + j) % RING_FRAMES) * 2], 4, 1, od);

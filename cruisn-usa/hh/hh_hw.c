@@ -167,7 +167,7 @@ s32 osPiReadIo(u32 devAddr, u32 *data)
 {
     u8 b[4];
     if (devAddr >= HH_TOKEN_IO && devAddr < HH_TOKEN_IO + HH_TOKEN_IO_LEN) {
-        const char *a = getenv("K64_ARGS");
+        const char *a = getenv("CUSA_ARGS");
         u32 off = devAddr - HH_TOKEN_IO, n = a ? (u32)strlen(a) : 0, k;
         for (k = 0; k < 4; k++)
             b[k] = (off + k < n && off + k + 1 < HH_TOKEN_IO_LEN) ? (u8)a[off + k] : 0;
@@ -487,7 +487,7 @@ static s32 hh_eeprom_flush_timed(u8 address, int nbytes)
     const u64 t0 = hh_host_ns();
     s32 r;
     static int sync = -1;
-    if (sync < 0) sync = getenv("K64_EEPSYNC") != NULL;
+    if (sync < 0) sync = getenv("CUSA_EEPSYNC") != NULL;
     if (!sync && g_eeprom_path[0] != 0 && g_eeprom_keep == 0) {
         pthread_mutex_lock(&sEepMu);
         if (!sEepStarted) {
@@ -643,7 +643,7 @@ s32 osAiSetNextBuffer(void *buf, u32 len)
     u64 now = hh_os_now();
     hh_ai_update(now);
     if (g_ai_depth == 0) {
-        const char *e = getenv("K64_AIFIFO");
+        const char *e = getenv("CUSA_AIFIFO");
         g_ai_depth = e && atoi(e) >= 2 && atoi(e) <= HH_AI_FIFO ? atoi(e) : HH_AI_FIFO;
     }
     if (g_ai_n == g_ai_depth) {
@@ -651,7 +651,7 @@ s32 osAiSetNextBuffer(void *buf, u32 len)
         return -1;
     }
     if (g_ai_catchup < 0)
-        g_ai_catchup = !(getenv("K64_AICATCHUP") && getenv("K64_AICATCHUP")[0] == '0');
+        g_ai_catchup = !(getenv("CUSA_AICATCHUP") && getenv("CUSA_AICATCHUP")[0] == '0');
     g_ai[g_ai_n].len = len;
     if (g_ai_n > 0)
         g_ai[g_ai_n].start = g_ai[g_ai_n - 1].start + hh_ai_duration(g_ai[g_ai_n - 1].len);
@@ -698,6 +698,7 @@ void hh_vi_retrace(u32 vicount)
     int new_frame = g_vi_next_fb != g_vi_cur_fb;
     g_vi_cur_fb = g_vi_next_fb;
     { extern void gfx_vi_cpu_draw(uint32_t fb); if (g_vi_cur_fb) gfx_vi_cpu_draw((uint32_t)(uintptr_t)g_vi_cur_fb); }
+    { extern void hh_test_hold(uint32_t vi); hh_test_hold(vicount); }
     hh_plat_vi(vicount, new_frame);
 }
 
