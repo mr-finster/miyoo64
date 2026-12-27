@@ -896,7 +896,6 @@ static int box_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint32
  * outermost pixel is left out (the rim a fade does not cover; no text or gauge reaches it). Sharp bilinear: a picture's pixel stays solid and only the panel's one pixel over the seam of two is blended, so
  * the text stays crisp and no column or row is wider than its neighbours. A source row is widened once and kept while the
  * panel's rows need it. WR64_FILL=0: the whole frame, x2, with its border. */
-extern int gfx_wr64_view(void);
 static int sPresTall SAVESTATE_EXCLUDE; /* the presented picture's box: two players' */
 static int wr64_fill_on(void) {
     static int on SAVESTATE_EXCLUDE = -1;
@@ -952,8 +951,7 @@ static int wr64_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint3
     static struct { int W, H, rot; uint16_t xi[1280], yi[960]; uint8_t xw[1280][8], yw[960]; } M[2] SAVESTATE_EXCLUDE; /* [tall] */
     static uint32_t line[2][1280] SAVESTATE_EXCLUDE;
     /* one pixel inside the box on every side: the white of a fade ends there, and left a rim of the picture round it */
-    const int view = gfx_wr64_view(); /* gfx_pc.c: rows 6 to 232 drawn, 301x225 shown, 4:3 as the panel is */
-    const int y0 = tall ? 13 : view ? 7 : 21, y1 = tall ? 228 : view ? 232 : 218, x0 = 9, x1 = 310;
+    const int y0 = tall ? 13 : 21, y1 = tall ? 228 : 218, x0 = 9, x1 = 310;
     int have[2] = { -1, -1 };
     if (!wr64_fill_on() || sw != BASE_W || sh != BASE_H || W > 1280 || H > 960) return 0;
     __typeof__(&M[0]) m = &M[tall != 0];

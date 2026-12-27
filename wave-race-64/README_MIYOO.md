@@ -8,8 +8,8 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 ## How it plays
 
-- **Screen:** the N64's picture is wider than a TV's shape, inside a black frame. The Mini draws the same picture at the same scale with a
-  little more of the sky above and the water below, so it fills the whole panel and nothing is stretched.
+- **Screen:** the game draws its picture inside a black frame that a TV hid. The Mini shows the picture without the frame, over
+  the whole panel.
 - **Speed:** races at 30 pictures a second, or an even 20 where 30 do not fit (MENU > FRAME RATE; the choice is kept). The game's own
   pace is the N64's at both.
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
@@ -58,7 +58,6 @@ In `App/WaveRace64/data/debug.cfg`, one `WR64_NAME=value` per line (or in `launc
 
 | Setting | Default | What |
 |---|---|---|
-| `WR64_TALLVIEW` | 1 | `0`: the N64's own part of the picture, stretched to fill the panel as in 1.0.0; with `WR64_FILL=0` too, in its black frame |
 | `WR64_FLIPFILL` | 1 | Mini v4 / Flip: `0` gives the 640x480 picture with a border |
 | `WR64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's rate is resampled once, in the game |
 | `WR64_PANEL` | 1 | `0` shows each picture as soon as it is ready, not at its own refresh of the panel |

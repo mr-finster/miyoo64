@@ -3861,24 +3861,6 @@ static int gfx_seamfix(void) { /* the scissor and texrect edge rules; BK_SEAMFIX
     return s;
 }
 
-#if defined(WR64)
-/* The view as tall as the panel is (issue #76: the full screen was stretched). The game draws one player's picture in rows 20 to 218
- * of its frame, a box of 303x199, and leaves the rest black for a TV's overscan. Filling a 4:3 panel with it made everything 14%
- * taller. Where the game names exactly that box, as its scissor or for a clear or a fade, it becomes rows 6 to 232: the same picture
- * at the same scale with more of the sky above and the water below, 4:3 by itself. The geometry is there: the game's clip ratio is
- * 2, so it sends what lies up to half a picture outside. Texts and gauges keep their places. WR64_TALLVIEW=0: the game's box,
- * which wr64_fill then stretches as before. */
-int gfx_wr64_view(void) {
-    static int on SAVESTATE_EXCLUDE = -1;
-    if (on < 0) { const char *e = getenv(HH_ENV("TALLVIEW")); on = !(e && e[0] == '0'); }
-    return on;
-}
-static void gfx_wr64_view_box(uint32_t *ulx, uint32_t *uly, uint32_t *lrx, uint32_t *lry) {
-    if (*ulx > 8u << 2 || *lrx < 310u << 2 || *uly != 20u << 2 || *lry < 218u << 2 || *lry > 220u << 2 || !gfx_wr64_view()) return;
-    *uly = 6u << 2;
-    *lry += 14u << 2;
-}
-#endif
 #if defined(Q64)
 /* The whole frame (Quest 64 TEST1, the owner's first device run: "not full screen, a border around the picture", as
  * F-Zero X had). The game clips every frame to the TV-safe box x 8..312, y 8..232 of its 320x240 frame: the scissor,
@@ -6350,7 +6332,6 @@ static void gfx_dp_set_scissor(uint32_t mode, uint32_t ulx, uint32_t uly, uint32
     _UNUSED(mode);
 #if defined(WR64)
     if (ulx == 8 << 2 && lrx == 311 << 2) { if (uly == 12 << 2 && lry == 229 << 2) gfx_wr64_tall = 1; else if (uly == 20 << 2 && lry == 219 << 2) gfx_wr64_tall = 0; }
-    gfx_wr64_view_box(&ulx, &uly, &lrx, &lry);
 #endif
 #if defined(Q64)
 #if defined(Q64)
@@ -7278,13 +7259,6 @@ static void gfx_dp_fill_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t
         port_log("FILLRECT %d,%d-%d,%d col %02X%02X%02X%02X cimg %p zimg %p omh %08X\n", ulx, uly, lrx, lry, rdp.fill_color.r,
                  rdp.fill_color.g, rdp.fill_color.b, rdp.fill_color.a, rdp.color_image_address, rdp.z_buf_address,
                  (unsigned) rdp.other_mode_h);
-#endif
-#if defined(WR64)
-    if (ulx >= 0 && uly >= 0 && lrx >= 0 && lry >= 0) {
-        uint32_t x0 = (uint32_t) ulx, y0 = (uint32_t) uly, x1 = (uint32_t) lrx, y1 = (uint32_t) lry;
-        gfx_wr64_view_box(&x0, &y0, &x1, &y1);
-        uly = (int32_t) y0; lry = (int32_t) y1;
-    }
 #endif
     if (rdp.color_image_address == rdp.z_buf_address) {
         // Don't clear Z buffer here since we already did it with glClear
