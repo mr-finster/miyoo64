@@ -627,6 +627,19 @@ void hle_pks_voice_filter(uint8_t *rdram, recomp_context *ctx)
 void hhSpinWait(void);
 void hh_pks_wait(uint8_t *rdram, recomp_context *ctx) { hhSpinWait(); }
 
+/* func_80001C90: 1 if no picture is being drawn (the graphics thread at 0x80083CA0: +0xAA0 it runs, +0xA2C its free
+ * frames). The loader calls it in a tight loop before it hands over a JPEG picture. That thread and the RSP's events only
+ * run when this one lets go: without the wait a picture still in flight hung the game (always done on a PC, not on a
+ * Mini). The threads below stay parked, as on the N64. */
+void hhSpinWaitHold(void);
+void hle_pks_gfx_idle(uint8_t *rdram, recomp_context *ctx)
+{
+    const int idle = hh_rd32(0x80084740u) == 0 || (int32_t)hh_rd32(0x800846CCu) > 0;
+    if (!idle)
+        hhSpinWaitHold();
+    ctx->r2 = (gpr)(int32_t)idle;
+}
+
 static void wait_retraces(unsigned n)
 {
     extern unsigned int hh_vicount;

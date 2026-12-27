@@ -449,7 +449,12 @@ static void hh_set_state(HhThread *f, int state)
 /* BK_RSPYIELD: a graphics task in flight on its own stack (see hh_rsp_run) -- while it is, only threads above the
  * main thread's priority run (the scheduler, the audio thread, the system threads). */
 static OSTask *g_rsp_cur SAVESTATE_EXCLUDE;
-#define HH_RSP_FLOOR 10 /* MAIN_THREAD_PRIORITY (src/thread_config.h): the game's logic and display lists */
+#ifndef HH_RSP_FLOOR /* hh_game.h */
+#define HH_RSP_FLOOR 10 /* the main thread's priority: the game's logic and display lists */
+#endif
+#ifndef HH_RSP_PARKED /* hh_game.h: the threads that wait while a picture is drawn */
+#define HH_RSP_PARKED(pri) ((pri) <= HH_RSP_FLOOR)
+#endif
 /* hhSpinWaitHold: a thread that busy-waits keeps the CPU from every thread below it, as on the N64 (only interrupts and
  * higher threads cut in); here it sleeps to the next event and the threads below it are parked meanwhile. The highest
  * priority of such a waiter, -1 none. */
@@ -464,7 +469,7 @@ static OSPri hh_hold_floor(void)
 }
 static int hh_parked_below(const HhThread *f, OSPri floor)
 {
-    return (g_rsp_cur != NULL && f->t->priority <= HH_RSP_FLOOR) || f->t->priority < floor;
+    return (g_rsp_cur != NULL && HH_RSP_PARKED(f->t->priority)) || f->t->priority < floor;
 }
 static int hh_parked(const HhThread *f) { return hh_parked_below(f, hh_hold_floor()); }
 

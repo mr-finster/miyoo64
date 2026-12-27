@@ -15,6 +15,10 @@
 
 /* per-game defaults of shared renderer rules (each still has its <PFX>_ env switch) */
 #define HH_NEARCLIP_DEFAULT 1        /* clip at the near plane (F3DEX 2.08 does; GoldenEye's F3D does not) */
+/* while a picture is drawn (hh_os.c): the main thread (id 6, priority 20) waits, or it loads the next scene over the
+ * display list in use; the idle thread (0) too. The loader of models and animations (id 7, priority 10) goes on, as beside
+ * the N64's RSP: with a picture always in flight it never ran, and a battle stood still waiting for it */
+#define HH_RSP_PARKED(pri) ((pri) == 20 || (pri) == 0)
 #define HH_DPGRACE_DEFAULT 24       /* ms a retrace waits for a graphics task in flight (PKS_DPGRACE; hh_os.c hh_vi_hold) */
 
 #if !defined(__ASSEMBLER__)

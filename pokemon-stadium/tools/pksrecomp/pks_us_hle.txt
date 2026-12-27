@@ -86,6 +86,8 @@ hle_pks_voice_pitch 80048684
 hle_pks_voice_filter 80048904
 # a COP0 watchpoint: nothing
 hle_pks_set_watch 8000B7D0
+# "is no picture being drawn", which nine places call in a tight loop: it waits for the next event if one is (hh_pks.c)
+hle_pks_gfx_idle 80001C90
 # turns the console off and starts another program (its code is scrambled in the ROM): not on this port
 hle_pks_boot_other 8000B8B0
 # the compiler's 64-bit conversions
@@ -110,3 +112,7 @@ hook hh_pks_wait 820002F0 8200030C
 hook hh_pks_bank_wait 8004FE00 8004FE14
 # waits until no sound plays, at most a million turns (some 20 retraces); then it stops them itself
 hook hh_pks_quiet_wait 8000D2B4 8000D310
+# three loops that wait until no sound plays
+hook hh_pks_wait 86C043C4 86C04480
+hook hh_pks_wait 86E02BB0 86E02C2C
+hook hh_pks_wait 86F02230 86F022EC

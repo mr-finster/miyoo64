@@ -1,13 +1,13 @@
-/* hh_input.c: the handheld keys (the Miyoo Mini's, and Q64_PADSCRIPT's letters) -> controller 1, for Quest 64.
+/* hh_input.c: the handheld keys (the Miyoo Mini's, and PKS_PADSCRIPT's letters) -> controller 1, for Pokemon Stadium.
  *
- * Quest 64 reads the control stick, A, B, Z, L, R, START and all four C buttons (the four spirits in battle), and
- * never the d-pad, so the d-pad drives the stick. Layout:
- *   d-pad   control stick (a full push; diagonals)
- *   A       A (attack, talk, OK)      B       B (cancel)
- *   X       C-up                      Y       C-left
- *   R2      C-down                    SELECT  C-right
- *   L1      L                         R1      R
- *   L2      Z                         START   START (menu)
+ * The game's menus read the N64's d-pad and never the stick; some of the mini-games read the stick. The Mini's d-pad
+ * is sent as both. Layout:
+ *   d-pad   d-pad and control stick (a full push; diagonals)
+ *   A       A                         B       B
+ *   X       C-up                      Y       C-down
+ *   L2      C-left                    R2      C-right
+ *   L1      Z                         R1      R
+ *   SELECT  L                         START   START
  *   MENU    the kit's game menu (the window backend) */
 #include <ultra64.h>
 #include <stdbool.h>
@@ -82,21 +82,19 @@ void controller_handheld_key(int sym, int down)
 }
 
 #if defined(TARGET_MIYOO)
-/* MENU > CONTROLS: the layout above, with what each does in Quest 64 (tried in the field: the C buttons open the
- * spell window of their spirit, fire/earth/water/wind; R the item window; Z a swing of the staff; B turns the camera
- * behind Brian; L does nothing). */
+/* MENU > CONTROLS: the layout above, with what each does */
 const struct miyoo_remap_row miyoo_remap_rows[] = {
-    { MR_A, MB_A, 0, 0, "JUMP, OK" },
-    { MR_B, MB_B, 0, 0, "BUSTER, CANCEL" },
-    { MR_Z, MB_L1, 0, 0, "SLIDE LEFT, +R LOCK ON" },
-    { MR_R, MB_R1, 0, 0, "SLIDE RIGHT, +Z LOCK ON" },
-    { MR_CDOWN, MB_Y, 0, 0, "INVESTIGATE" },
-    { MR_CUP, MB_X, 0, 0, "MAP ON, OFF" },
-    { MR_CLEFT, MB_L2, 0, 0, "KICK, SPECIAL WEAPON" },
-    { MR_CRIGHT, MB_R2, 0, 0, "CLOSE VIEW (HOLD)" },
-    { MR_L, MB_SELECT, 0, 0, "SLIDE LEFT (AS Z)" },
-    { MR_START, MB_START, 0, 0, "PAUSE, SUB-SCREEN" },
-    { MR_STICK, MB_DPAD, 0, 0, "WALK, TURN, MENUS" },
+    { MR_A, MB_A, 0, 0, "OK, BATTLE" },
+    { MR_B, MB_B, 0, 0, "BACK, POKEMON" },
+    { MR_Z, MB_L1, 0, 0, "Z" },
+    { MR_R, MB_R1, 0, 0, "CHECK (HOLD)" },
+    { MR_CDOWN, MB_Y, 0, 0, "MOVE, POKEMON" },
+    { MR_CUP, MB_X, 0, 0, "MOVE, POKEMON" },
+    { MR_CLEFT, MB_L2, 0, 0, "MOVE, POKEMON" },
+    { MR_CRIGHT, MB_R2, 0, 0, "MOVE, POKEMON" },
+    { MR_L, MB_SELECT, 0, 0, "CANCEL" },
+    { MR_START, MB_START, 0, 0, "START, RUN" },
+    { MR_STICK, MB_DPAD, 0, 0, "MENUS, MINI-GAMES" },
 };
 const int miyoo_remap_nrows = (int)(sizeof(miyoo_remap_rows) / sizeof(miyoo_remap_rows[0]));
 #endif
@@ -190,6 +188,10 @@ void hh_input_poll(void)
     if (key[K_RIGHT] && !key[K_LEFT]) sx = full;
     if (key[K_UP] && !key[K_DOWN]) sy = full;
     if (key[K_DOWN] && !key[K_UP]) sy = -full;
+    if (sx < 0) btn |= L_JPAD;
+    if (sx > 0) btn |= R_JPAD;
+    if (sy > 0) btn |= U_JPAD;
+    if (sy < 0) btn |= D_JPAD;
     if (key[K_A]) btn |= A_BUTTON;
     if (key[K_B]) btn |= B_BUTTON;
     if (key[K_L]) btn |= Z_TRIG;

@@ -8,7 +8,7 @@ and compiled for the Mini's ARM CPU. It runs on this repository's handheld layer
 **No decompilation is used.** The game's functions are found by our own analysis of the ROM (`tools/pksrecomp`), and the
 libultra calls the runtime replaces were identified by us from the code's call graph and hardware accesses.
 
-**A prototype, not a release:** it was run on a PC only, not yet on a Miyoo. There the opening, the title, the demos, the
+**A prototype, not a release:** it was played on a PC; on a Miyoo only its menus were seen so far. On the PC the opening, the title, the demos, the
 menus, the rental Pokemon and Poke Cup battles work, and each of the 151 Pokemon was put in a battle and looked at. What
 is not tried yet is under [Known issues](#known-issues).
 
@@ -34,7 +34,7 @@ There is no zip to download yet: [build it](#building-the-miyoo-zip).
 
 | Miyoo | N64 | Does |
 |---|---|---|
-| D-pad | Stick | Menus, mini-games |
+| D-pad | D-pad and stick | Menus, mini-games |
 | A | A | OK; BATTLE; pick a Pokemon |
 | B | B | Back; POKEMON; pick a Pokemon |
 | X, Y, L2, R2 | C-up, C-down, C-left, C-right | The moves; pick a Pokemon |
@@ -48,7 +48,7 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 
 ## Known issues
 
-- Not run on a Miyoo yet: its speed there is not known.
+- On a Miyoo only the menus were seen so far; its speed in a battle is not known.
 - Not tried: a cup to its end, the Gym Leader Castle, the mini-games with a player (their demos run), the Gallery, the
   game's own saves after a restart, the announcer's voice by ear.
 - Not there: the Transfer Pak (and with it the GB Tower and your own Pokemon from a cartridge) and more than one player.
