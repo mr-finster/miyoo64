@@ -891,17 +891,16 @@ static int box_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint32
 
 #if defined(WR64)
 /* FULL SCREEN (TEST2, the owner: "not full screen"). Wave Race draws inside a black frame that a TV's overscan hid: its scissor
- * is x 8..310, y 20..218 (two players' races: y 12..228), in the menus, the races and the intro alike. That box fills the
- * panel here: 640x480 (x2.11 and x2.41: 14% taller than square; two players x2.21, 5%), 752x560 (x2.48, x2.81). Its
+ * is x 8..310, y 20..218 (two players' races: y 12..228), in the menus, the races and the intro alike. The renderer opens
+ * that box to y 6..233, which is 4:3 (gfx_pc.c wr64_open_box), and it fills the panel here at one scale: 640x480 (x2.13),
+ * 752x560 (x2.50, 0.8% flatter). WR64_FILL=2: the box as the N64 has it, over the panel's width at the same scale, black
+ * above and below (640x418, two players' 640x456). The box's
  * outermost pixel is left out (the rim a fade does not cover; no text or gauge reaches it). Sharp bilinear: a picture's pixel stays solid and only the panel's one pixel over the seam of two is blended, so
  * the text stays crisp and no column or row is wider than its neighbours. A source row is widened once and kept while the
  * panel's rows need it. WR64_FILL=0: the whole frame, x2, with its border. */
 static int sPresTall SAVESTATE_EXCLUDE; /* the presented picture's box: two players' */
-static int wr64_fill_on(void) {
-    static int on SAVESTATE_EXCLUDE = -1;
-    if (on < 0) { const char *e = getenv(HH_ENV("FILL")); on = !(e && e[0] == '0'); }
-    return on;
-}
+extern int wr64_fill_mode(void); /* gfx_pc.c */
+static int wr64_fill_on(void) { return wr64_fill_mode() != 0; }
 static void fill_map(uint16_t *idx, uint8_t *wt, int n, int b0, int bn) {
     const double k = (double)bn / n, sc = (double)n / bn;
     for (int o = 0; o < n; o++) {
@@ -951,25 +950,30 @@ static int wr64_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint3
     static struct { int W, H, rot; uint16_t xi[1280], yi[960]; uint8_t xw[1280][8], yw[960]; } M[2] SAVESTATE_EXCLUDE; /* [tall] */
     static uint32_t line[2][1280] SAVESTATE_EXCLUDE;
     /* one pixel inside the box on every side: the white of a fade ends there, and left a rim of the picture round it */
-    const int y0 = tall ? 13 : 21, y1 = tall ? 228 : 218, x0 = 9, x1 = 310;
+    const int open = wr64_fill_mode() == 1, y0 = open ? 7 : tall ? 13 : 21, y1 = open ? 233 : tall ? 228 : 218, x0 = 9, x1 = 310;
     int have[2] = { -1, -1 };
     if (!wr64_fill_on() || sw != BASE_W || sh != BASE_H || W > 1280 || H > 960) return 0;
     __typeof__(&M[0]) m = &M[tall != 0];
+    int ph = (W * (y1 - y0) / (x1 - x0)) & ~1; /* the picture's rows on the panel, centred */
+    if (ph > H) ph = H;
+    const int top = (H - ph) / 2;
     if (m->W != W || m->H != H || m->rot != rot) {
         uint8_t w[1280];
         fill_map(m->xi, w, W, x0, x1 - x0);
-        fill_map(m->yi, m->yw, H, y0, y1 - y0);
+        fill_map(m->yi, m->yw, ph, y0, y1 - y0);
         if (rot) for (int x = 0; x < W / 2; x++) { /* turned: the row's maps the other way round */
             const uint16_t t = m->xi[x]; const uint8_t u = w[x];
             m->xi[x] = m->xi[W - 1 - x]; m->xi[W - 1 - x] = t; w[x] = w[W - 1 - x]; w[W - 1 - x] = u;
         }
         for (int x = 0; x < W; x++) for (int i = 0; i < 8; i++) m->xw[x][i] = (uint8_t)(i < 4 ? 128 - w[x] : w[x]);
         m->W = W; m->H = H; m->rot = rot;
-        fprintf(stderr, "gfx_sdl12: the picture, %dx%d at (%d,%d), fills the %dx%d panel (WR64_FILL=0: off)\n", x1 - x0, y1 - y0, x0, y0, W, H);
+        fprintf(stderr, "gfx_sdl12: the picture, %dx%d at (%d,%d), is %dx%d on the %dx%d panel (WR64_FILL %d)\n", x1 - x0, y1 - y0, x0, y0, W, ph, W, H, wr64_fill_mode());
     }
     for (int y = 0; y < H; y++) {
         uint32_t *d = (uint32_t *)(pix + (rot ? H - 1 - y : y) * pitch);
-        const int w = m->yw[y], a = m->yi[y] + (w == 128), b = m->yi[y] + 1; /* the rows needed: a, and b when mixed */
+        const int r = y - top;
+        if (r < 0 || r >= ph) { for (int x = 0; x < W; x++) d[x] = 0xFF000000u; continue; } /* every time: a menu or a notice may have drawn there */
+        const int w = m->yw[r], a = m->yi[r] + (w == 128), b = m->yi[r] + 1; /* the rows needed: a, and b when mixed */
         if (have[a & 1] != a) { fill_row(line[a & 1], stage + (size_t)a * sw, m->xi, (const uint8_t (*)[8])m->xw, W); have[a & 1] = a; }
         if (w == 0 || w == 128) { memcpy(d, line[a & 1], (size_t)W * 4); continue; }
         if (have[b & 1] != b) { fill_row(line[b & 1], stage + (size_t)b * sw, m->xi, (const uint8_t (*)[8])m->xw, W); have[b & 1] = b; }
