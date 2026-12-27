@@ -45,6 +45,9 @@
 #include "port.h"
 #ifdef TARGET_HANDHELD
 #include "savestate.h" /* SAVESTATE_EXCLUDE for the tuning knobs below */
+#if defined(HH_BETWEEN)
+#include "hh_between.h" /* a picture halfway between two frames */
+#endif
 #else
 #define SAVESTATE_EXCLUDE
 #endif
@@ -2756,6 +2759,9 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
     // For a modified GBI where fixed point values are replaced with floats
     memcpy(matrix, addr, sizeof(matrix));
 #endif
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) hh_between_matrix(matrix);
+#endif
 
     if (parameters & G_MTX_PROJECTION) {
         if (parameters & G_MTX_LOAD) {
@@ -2861,6 +2867,9 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
         }
         vertices = xv;
     }
+#endif
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) vertices = hh_between_vertices(vertices, (int) n_vertices);
 #endif
     gfx_sp_vertex_raw(n_vertices, dest_index, vertices);
 }
@@ -4744,6 +4753,9 @@ static int gfx_half_on(void) {
     return on;
 }
 static void gfx_half_mark(float x0, float y0, float x1, float y1) { /* pixels of the 320x240 frame */
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) return; /* (it is about the frame's own) */
+#endif
     if (sHalfCur == NULL || !sHalfCur->valid || !(x1 > 0.0f && y1 > 0.0f && x0 < 320.0f && y0 < 240.0f)) return;
     const int a = x0 < 1.0f ? 0 : (int) (x0 - 1.0f) >> 3, b = x1 > 318.0f ? 39 : (int) (x1 + 1.0f) >> 3;
     const int c = y0 < 1.0f ? 0 : (int) (y0 - 1.0f) >> 3, d = y1 > 238.0f ? 29 : (int) (y1 + 1.0f) >> 3;
@@ -4761,6 +4773,9 @@ static void gfx_half_cimg(uint32_t fb) { /* a colour image is named: the entry o
 }
 static int gfx_board_kind SAVESTATE_EXCLUDE; /* a duel board (2) has none: the partner follows the player, outside those blocks */
 static void gfx_half_cam(float z, float fx, float fy) { /* a piece of the ground: this picture is a board's */
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) return;
+#endif
     if (sHalfCur == NULL || !gfx_half_on() || gfx_board_kind != 1) return;
     if (!sHalfCur->valid) {
         memset(sHalfCur->mask, 0, sizeof(sHalfCur->mask));
@@ -5687,6 +5702,33 @@ static int gfx_board_rest(float z, float fx, float fy) {
     now[0] = z; now[1] = fx; now[2] = fy;
     return memcmp(last, now, sizeof(last)) == 0 || last[0] != 1.0f || fabsf(fx - last[1]) > 96.0f || fabsf(fy - last[2]) > 96.0f; /* a cut: as at rest */
 }
+#if defined(HH_BETWEEN)
+/* The picture halfway to a frame has the board's camera halfway from the last frame's to this one's (z, fx, fy). 0: the camera
+ * rests, or was put elsewhere: as the frame's own picture has it */
+static struct { uint32_t fb; unsigned vi; int kind; float z, fx, fy; } sBoardCam[2] SAVESTATE_EXCLUDE; /* the last frame's, and this one's */
+static void gfx_board_note(int kind, float z, float fx, float fy) { /* as each piece and viewport of the frame's own picture comes */
+    extern unsigned int hh_vicount;
+    if (sHalfCur == NULL) return;
+    if (sBoardCam[1].fb != sHalfCur->fb) sBoardCam[0] = sBoardCam[1];
+    sBoardCam[1].fb = sHalfCur->fb; sBoardCam[1].vi = hh_vicount; sBoardCam[1].kind = kind; sBoardCam[1].z = z; sBoardCam[1].fx = fx; sBoardCam[1].fy = fy;
+}
+/* the board's camera, as the frame's own picture had it: the game may be at its next frame's by the time of the other one */
+static int gfx_board_cam_now(float *z, float *fx, float *fy) {
+    int kind;
+    if (!hh_between_drawing) { if ((kind = gfx_board_cam(z, fx, fy)) != 0) gfx_board_note(kind, *z, *fx, *fy); return kind; }
+    if (sHalfCur == NULL || sBoardCam[1].fb != sHalfCur->fb) return 0;
+    *z = sBoardCam[1].z; *fx = sBoardCam[1].fx; *fy = sBoardCam[1].fy;
+    return sBoardCam[1].kind;
+}
+#define gfx_board_cam gfx_board_cam_now
+static int gfx_board_halfway(float *z, float *fx, float *fy) {
+    const float z0 = sBoardCam[0].z, dx = sBoardCam[0].fx - *fx, dy = sBoardCam[0].fy - *fy;
+    if (sHalfCur == NULL || sBoardCam[1].fb != sHalfCur->fb || sBoardCam[1].vi - sBoardCam[0].vi > 4 || !(z0 > 0.0f)) return 0;
+    if ((dx == 0.0f && dy == 0.0f && z0 == *z) || fabsf(dx * *z) > 96.0f || fabsf(dy * *z) > 96.0f || fabsf(z0 - *z) > 0.25f) return 0;
+    *z = 0.5f * (*z + z0); *fx += 0.5f * dx; *fy += 0.5f * dy;
+    return 1;
+}
+#endif
 /* an edge the game cut to a quarter pixel, trunc(4z(n + frac)) with n a whole number: n + frac, or -1e9 if it is none */
 static float gfx_board_edge(int32_t edge, float z, float scroll) {
     const float q = scroll / 4.0f, frac = q - (float) (int) q, zf = z * 4.0f;
@@ -5694,12 +5736,20 @@ static float gfx_board_edge(int32_t edge, float z, float scroll) {
     return (int32_t) ((n + frac) * zf + 0.0005f) == edge || (int32_t) ((n + frac) * zf) == edge ? n + frac : -1e9f;
 }
 /* the viewport of the spaces, signs and players: the same scroll, cut to a quarter pixel by the game */
-static void gfx_board_vp(const Vp_t *vp, float *x, float *y) {
+static void gfx_board_vp(const Vp_t *vp, float *x, float *y, float *w, float *h) {
     float z, fx, fy;
+    (void) w; (void) h;
     sHalfVp = 0;
     if (!gfx_board_cam(&z, &fx, &fy)) return;
     if (fabsf(fx * z - (float) vp->vtrans[0]) >= 1.01f || fabsf(fy * z - (float) vp->vtrans[1]) >= 1.01f) return;
     sHalfVp = 1;
+#if defined(HH_BETWEEN)
+    const float z1 = z;
+    if (hh_between_drawing && gfx_board_halfway(&z, &fx, &fy)) { /* (its size is the board's magnification) */
+        const float k = z / z1;
+        *x += (1.0f - k) * *w / 2.0f; *y += (1.0f - k) * *h / 2.0f; *w *= k; *h *= k;
+    } else
+#endif
     if (gfx_board_rest(z, fx, fy)) return;
     *x += (fx * z - (float) vp->vtrans[0]) / 4.0f;
     *y += (fy * z - (float) vp->vtrans[1]) / 4.0f;
@@ -5732,7 +5782,7 @@ static void gfx_calc_and_set_viewport(const Vp_t *viewport) {
     float y = SCREEN_HEIGHT - ((viewport->vtrans[1] / 4.0f) + height / 2.0f);
 #endif
 #if defined(MP3) && defined(HH_XRAM)
-    gfx_board_vp(viewport, &x, &y);
+    gfx_board_vp(viewport, &x, &y, &width, &height);
 #endif
 
     width *= RATIO_X;
@@ -5751,12 +5801,35 @@ static void gfx_calc_and_set_viewport(const Vp_t *viewport) {
     if (viewport != &gfx_raw_vp) { gfx_raw_vp = *viewport; gfx_raw_vp_valid = true; }
 }
 
-static void gfx_sp_movemem(uint8_t index, uint8_t offset, const void* data) {
+#if defined(MP3) && defined(HH_BETWEEN)
+/* What the frame's own picture read with G_MOVEMEM (lights, texgen axes, viewports), command by command, for the picture halfway
+ * that is drawn after it: the game keeps some of it in one place and writes it anew for its next list, while this one is drawn
+ * (the Millennium Star's shine had the next camera's axes) */
+static struct { const void *cmd; uint8_t d[32]; } sMoved[256] SAVESTATE_EXCLUDE;
+static int sMovedN SAVESTATE_EXCLUDE, sMovedAt SAVESTATE_EXCLUDE;
+void gfx_between_moved_new(void) { sMovedN = sMovedAt = 0; }
+static void between_moved(const void *cmd, uint8_t d[32]) {
+    int i, k;
+    if (!hh_between_drawing) {
+        if (sMovedN < 256) { sMoved[sMovedN].cmd = cmd; memcpy(sMoved[sMovedN++].d, d, 32); }
+        return;
+    }
+    for (i = sMovedAt, k = 0; k < sMovedN; k++, i++) {
+        if (i >= sMovedN) i = 0;
+        if (sMoved[i].cmd == cmd) { memcpy(d, sMoved[i].d, 32); sMovedAt = i + 1; return; }
+    }
+}
+#endif
+static void gfx_sp_movemem(uint8_t index, uint8_t offset, const void* data, const void *cmd) {
+    (void) cmd;
 #if defined(HH_XRAM)
     /* N64 order out of the recompiled game's RAM: a viewport's halfwords to host values, a light's bytes as they are */
     uint8_t xm[32] __attribute__((aligned(8)));
     if (data != NULL && (uintptr_t) data >= PORT_REAL_PTR_MIN) {
         hh_xram_get(xm, (uint32_t)(uintptr_t) data, sizeof(xm));
+#if defined(MP3) && defined(HH_BETWEEN)
+        between_moved(cmd, xm);
+#endif
         if (index == G_MV_VIEWPORT) {
             int16_t *h = (int16_t *) xm;
             for (int k = 0; k < 8; k++) h[k] = (int16_t) ((xm[2 * k] << 8) | xm[2 * k + 1]);
@@ -6775,6 +6848,11 @@ static int gfx_board_piece(int32_t *ulx, int32_t *uly, int32_t *lrx, int32_t *lr
     if (x < -1e6f || y < -1e6f) return 0;
     gfx_half_cam(z, fx, fy);
     sHalfPiece = 1;
+#if defined(HH_BETWEEN)
+    const float sx = fx, sy = fy;
+    if (hh_between_drawing && gfx_board_halfway(&z, &fx, &fy)) { x += (fx - sx) / 4.0f; y += (fy - sy) / 4.0f; } /* the camera over the sheet is another */
+    else
+#endif
     if (gfx_board_rest(z, fx, fy)) return 0;
     px = (int) ceilf(x * z - 0.5f); py = (int) ceilf(y * z - 0.5f);
     *lrx = (int32_t) ceilf((x + 64.0f) * z - 0.5f) * 4; *lry = (int32_t) ceilf((y + h) * z - 0.5f) * 4;
@@ -7205,8 +7283,16 @@ static int box_slot(uint32_t fb, int make) {
     sBoxFb[i] = fb; sBoxR[i][0] = -1; sBoxLogo[i] = 0;
     return i;
 }
-static void box_cimg(uint32_t fb) { const int i = box_slot(fb, 1); sBoxR[i][0] = -1; sBoxLogo[i] = 0; }
+static void box_cimg(uint32_t fb) {
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) return; /* (the box is known from the frame's own picture) */
+#endif
+    const int i = box_slot(fb, 1); sBoxR[i][0] = -1; sBoxLogo[i] = 0;
+}
 static void box_scissor(uint32_t ulx, uint32_t uly, uint32_t lrx, uint32_t lry) {
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) return;
+#endif
     if (hh_cimg_addr == 0 || hh_cimg_w != 320) return;
     const int x0 = (int) ulx >> 2, y0 = (int) uly >> 2, x1 = (int) lrx >> 2, y1 = (int) lry >> 2;
     const int w = x1 - x0, h = y1 - y0;
@@ -7286,7 +7372,27 @@ static int gfx_half_plan(uint32_t fb, int new_frame) {
     return half;
 }
 #endif
+#if defined(HH_BETWEEN)
+/* The picture halfway to the frame in hand (hh_gfx.c hh_between_second): it goes up when the VI comes to the frame's buffer, the
+ * frame's own a retrace later (the second buffer's kept picture, as with a board's) */
+const uint32_t *gfx_between_px SAVESTATE_EXCLUDE;
+static uint32_t sBetweenFb SAVESTATE_EXCLUDE; /* the frame it was made for, 0: none */
+void gfx_between_ready(const uint32_t *px, uint32_t fb) {
+    gfx_between_px = px; sBetweenFb = fb;
+#if !defined(MIYOO)
+    extern void gfx_soft_between_show(const uint32_t *px); /* (tests: gfx_null.c POPDUMP) */
+    hh_between_drawing = 1; gfx_soft_between_show(px);
+    gfx_wapi->swap_buffers_begin();
+    gfx_soft_between_show(NULL); hh_between_drawing = 0;
+#endif
+}
+#endif
 void gfx_present_fb(uint32_t fb, int new_frame) {
+#if defined(HH_BETWEEN)
+    extern int hh_gfx_vi_black_on(void);
+    const int between = new_frame && !hh_gfx_vi_black_on() && sBetweenFb != 0 && ((sBetweenFb ^ fb) & 0x1FFFFFFFu) == 0;
+    if (new_frame) sBetweenFb = 0;
+#endif
     extern void gfx_soft_pres_load(uint32_t addr, int width);
     extern void gfx_soft_pres_end(void);
 #if defined(HH_XRAM) && defined(MIYOO)
@@ -7300,7 +7406,11 @@ void gfx_present_fb(uint32_t fb, int new_frame) {
     gfx_drawn_since_present = 0;
     box_present(fb);
 #if defined(HH_XRAM) && defined(MIYOO)
-      own = gfx_half_plan(fb, new_frame); }
+      own = gfx_half_plan(fb, new_frame);
+#if defined(HH_BETWEEN)
+      if (between) { own = 1; gfx_half_req = 4; } /* it has a real one */
+#endif
+    }
 #endif
     if (hh_cimg_dirty && hh_cimg_w == 320 && ((fb ^ hh_cimg_addr) & 0x1FFFFFFFu) == 0) {
         /* the buffer shown is the one the target stands for: store it (the game may read it) and show the target */
@@ -7353,8 +7463,13 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
         if (a != hh_cimg_addr || (int) width + 1 != hh_cimg_w) {
             gfx_flush();
 #if defined(MP3)
+#if defined(HH_BETWEEN)
+            if (!hh_between_drawing) /* that one is never written to the game's memory */
+#endif
+            {
             if (hh_cimg_addr != 0 && (!gfx_present_vi || hh_cimg_dirty)) gfx_soft_cimg_store(hh_cimg_addr, hh_cimg_w);
             hh_cimg_dirty = 0;
+            }
 #else /* Q64 MM64 DRM */
             if (hh_cimg_addr != 0) gfx_soft_cimg_store(hh_cimg_addr, hh_cimg_w);
 #endif
@@ -7617,6 +7732,9 @@ static void gfx_run_dl(Gfx* cmd) {
             // RSP commands:
             case G_MTX:
                 gfx_flush();
+#if defined(HH_BETWEEN)
+                hh_between_at = cmd;
+#endif
 #ifdef F3DEX_GBI_2
                 gfx_sp_matrix(C0(0, 8) ^ G_MTX_PUSH, (const int32_t *) seg_addr(cmd->words.w1));
 #else
@@ -7632,9 +7750,9 @@ static void gfx_run_dl(Gfx* cmd) {
                 break;
             case G_MOVEMEM:
 #ifdef F3DEX_GBI_2
-                gfx_sp_movemem(C0(0, 8), C0(8, 8) * 8, seg_addr(cmd->words.w1));
+                gfx_sp_movemem(C0(0, 8), C0(8, 8) * 8, seg_addr(cmd->words.w1), cmd);
 #else
-                gfx_sp_movemem(C0(16, 8), 0, seg_addr(cmd->words.w1));
+                gfx_sp_movemem(C0(16, 8), 0, seg_addr(cmd->words.w1), cmd);
 #endif
                 break;
             case (uint8_t)G_MOVEWORD:
@@ -7664,6 +7782,9 @@ static void gfx_run_dl(Gfx* cmd) {
 #endif
                 break;
             case G_VTX:
+#if defined(HH_BETWEEN)
+                hh_between_at = cmd;
+#endif
 #ifdef F3DEX_GBI_2
                 gfx_sp_vertex(C0(12, 8), C0(1, 7) - C0(12, 8), seg_addr(cmd->words.w1));
 #elif defined(F3DEX_GBI) || defined(F3DLP_GBI)
@@ -7736,7 +7857,13 @@ static void gfx_run_dl(Gfx* cmd) {
                     // Push return address
                     if (gfx_dl_call_ok(cmd->words.w1)) {
                         gfx_dl_depth++;
+#if defined(HH_BETWEEN)
+                        const int call = hh_between_drawing ? hh_between_call(cmd) : -1;
+#endif
                         gfx_run_dl((Gfx *)seg_addr(cmd->words.w1));
+#if defined(HH_BETWEEN)
+                        if (hh_between_drawing) hh_between_back(call);
+#endif
                         gfx_dl_depth--;
                     }
                 } else {
@@ -8001,6 +8128,9 @@ static void gfx_run_dl(Gfx* cmd) {
                     dsdx = (uint32_t) ds; dtdy = (uint32_t) dt;
                 }
 #endif
+#if defined(HH_BETWEEN)
+                if (hh_between_drawing) { hh_between_at = cmd - 2; hh_between_rect(&ulx, &uly, &lrx, &lry); }
+#endif
                 gfx_dp_texture_rectangle(ulx, uly, lrx, lry, tile, uls, ult, dsdx, dtdy, opcode == G_TEXRECTFLIP);
                 break;
             }
@@ -8231,7 +8361,46 @@ void gfx_overlay_state_dirty(void) {
  * clear the backend arena; textures re-import from the restored course data on
  * the next frame (same coordinated flush the arena-full path uses each frame).
  * Then forget cached GE state so the whole pipeline is re-sent. */
+#if defined(HH_BETWEEN)
+/* hh_between.c reads a display list with the interpreter's own segment table */
+uintptr_t *gfx_between_segments(void) { return rsp_segments; }
+void *gfx_between_addr(uintptr_t a) { return seg_addr(a); }
+#if defined(K64)
+int gfx_between_is_s2d(uint32_t text) { return (text & 0x1FFFFFFF) == 0x3C3B0; } /* as gfx_ucode_set */
+#endif
+/* The RCP as it stood before the picture halfway, and back: the frame's own picture starts from what the frame before left.
+ * (The backend keeps the state it was last given, and rendering_state with it.) */
+void gfx_between_keep(int restore) {
+    static struct RSP rsp0 SAVESTATE_EXCLUDE;
+    static struct RDP rdp0 SAVESTATE_EXCLUDE;
+    static struct { uint8_t rtile, level, blend[3]; float clip; Vp_t vp; bool vp_ok, sc_ok; uint32_t sc[4]; void *main; int nw, nh; uint32_t ci; int ciw; void *half; int kind, halfvp; } o SAVESTATE_EXCLUDE;
+    if (!restore) {
+        rsp0 = rsp; rdp0 = rdp;
+        o.rtile = gfx_rtile; o.level = gfx_tex_level; o.clip = gfx_clip_ratio;
+        memcpy(o.blend, gfx_blend_rgb, 3);
+        o.vp = gfx_raw_vp; o.vp_ok = gfx_raw_vp_valid; o.sc_ok = gfx_raw_sc_valid; memcpy(o.sc, gfx_raw_sc, sizeof o.sc);
+        o.main = gfx_main_color_image; o.nw = gfx_n64_w; o.nh = gfx_n64_h; o.ci = hh_cimg_addr; o.ciw = hh_cimg_w;
+        o.half = sHalfCur; o.kind = gfx_board_kind; o.halfvp = sHalfVp;
+        hh_cimg_addr = 0; /* it starts at the frame's own G_SETCIMG */
+        return;
+    }
+    rsp = rsp0; rdp = rdp0;
+    gfx_rtile = o.rtile; gfx_tex_level = o.level; gfx_clip_ratio = o.clip;
+    memcpy(gfx_blend_rgb, o.blend, 3);
+    gfx_raw_vp = o.vp; gfx_raw_vp_valid = o.vp_ok; gfx_raw_sc_valid = o.sc_ok; memcpy(gfx_raw_sc, o.sc, sizeof o.sc);
+    gfx_main_color_image = o.main; gfx_n64_w = o.nw; gfx_n64_h = o.nh; hh_cimg_addr = o.ci; hh_cimg_w = o.ciw;
+    sHalfCur = o.half; gfx_board_kind = o.kind; sHalfVp = o.halfvp;
+    rdp.textures_changed[0] = rdp.textures_changed[1] = true;
+    rdp.viewport_or_scissor_changed = true;
+    tri_state.valid = false;
+}
+#endif
+
 void gfx_savestate_fixup(void) {
+#if defined(HH_BETWEEN)
+    hh_between_reset();
+    { extern void hh_mp3_frame_forget(void); sBetweenFb = 0; hh_mp3_frame_forget(); }
+#endif
     extern void hh_os_state_loaded(void) __attribute__((weak));
     extern void gfx_soft_state_loaded(void) __attribute__((weak));
     if (gfx_soft_state_loaded != NULL) gfx_soft_state_loaded(); /* the renderer's state, from its copy in the save state */
@@ -8266,6 +8435,9 @@ void gfx_start_frame(void) {
     gfx_midframe_resets = 0;
     //sceIoWrite(1, "----START FRAME!\n", 18);
     total_t0 = sceKernelLibcClock();
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) return; /* (the buttons with the frame's own picture) */
+#endif
     gfx_wapi->handle_events();
 }
 
@@ -8344,6 +8516,9 @@ void gfx_run(Gfx *commands) {
     }
     gfx_rapi->end_frame();
     gfx_in_frame = false;
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) return; /* it goes to the panel when all the frame's tasks are in it (gfx_between_ready) */
+#endif
 #if defined(MP3)
 #if defined(HH_XRAM)
     /* the picture into the colour image it stands for; only a frame that ends on a 320-wide buffer (a frame buffer)

@@ -124,6 +124,7 @@ void hh_pic_retrace(unsigned vicount, int new_frame)
     uint32_t cur, d[HH_ACCT_N];
     int i;
     if (!new_frame) return;
+    { extern void hh_mp3_flip(unsigned vicount); hh_mp3_flip(vicount); }
     cur = hh_rd32(0x800CE200);
     hh_pic_mark(vicount, cur);
     if (log < 0) log = getenv(HH_ENV("PICLOG")) ? atoi(getenv(HH_ENV("PICLOG"))) : 1; /* 0 off, 2 also each picture */
@@ -276,3 +277,78 @@ mg_done:
         printf("\n");
     }
 }
+
+/* ---- 60 pictures a second (gfx/hh_between.h) ----------------------------------------------------------------
+ * The game's graphics thread (0x8000EBEC) begins a frame two retraces (0x800B19A0) after the last, at a retrace R. It takes the
+ * frame's lists one by one from a queue as the game's own thread makes them, and has them drawn, all with the one task structure
+ * at 0x800B1800. The new buffer is on the screen at R + 2, however soon it is ready. The picture halfway is drawn after the last
+ * of the lists and goes up at R + 2, the frame's own at R + 3. */
+#include "hh_between.h"
+#define TASK 0x800B1800u
+#define TASK_FLAGS 0x800B1844u /* 1: the frame's last */
+#define STUB 0x800CC390u       /* what a task is given: the frame buffer's segment, and a branch to the list */
+#define FRAME_STEP 0x800B19A0u
+extern int hh_vi_black_game;
+uint64_t hh_vi_host_ns(unsigned v);
+uint64_t hh_host_ns(void);
+uint32_t hh_mp3_own_us SAVESTATE_EXCLUDE;      /* what the frame's own picture took */
+static unsigned sFlip SAVESTATE_EXCLUDE;       /* the retrace the last frame came to the screen, and this one began */
+static uint32_t sGameUs SAVESTATE_EXCLUDE;     /* what a frame takes beside its drawing, of late */
+static uint32_t sLists[32][2] SAVESTATE_EXCLUDE; /* the frame's lists so far, each with its microcode's data */
+static uint32_t seg0 SAVESTATE_EXCLUDE;          /* their frame buffer */
+static int sListN SAVESTATE_EXCLUDE = -1;      /* -1: not all of them were seen */
+
+int hh_mp3_last(uint32_t task) { return task == TASK && (hh_rd32(TASK_FLAGS) & 1); }
+void hh_mp3_frame_forget(void) { sListN = -1; }
+/* A frame's last task: its lists, and the command that sets the frame buffer's segment. 0: not a frame's last; -1: some are not known */
+int hh_mp3_frame(uint32_t task, const uint32_t (**list)[2], uint32_t *seg)
+{
+    int n;
+    if (task != TASK) return 0;
+    if (sListN >= 32 || (sListN > 0 && hh_rd32(STUB + 4) != seg0)) sListN = -1;
+    if (sListN >= 0) { sLists[sListN][0] = hh_rd32(STUB + 12); sLists[sListN++][1] = hh_rd32(TASK + 0x18); }
+    seg0 = hh_rd32(STUB + 4);
+    if (!hh_mp3_last(task)) return 0;
+    n = sListN; sListN = 0;
+    *list = (const uint32_t (*)[2])sLists; seg[0] = hh_rd32(STUB); seg[1] = seg0;
+    return n;
+}
+/* a new picture on the screen: the next frame's time begins */
+void hh_mp3_flip(unsigned vicount)
+{
+    static uint32_t g0 SAVESTATE_EXCLUDE;
+    uint32_t g = 0, d;
+    int i;
+    for (i = 0; i < 8; i++) g += hh_os_acct_us[i]; /* (the threads; the retraces and the sound mixed while it draws are not in it) */
+    d = g - g0; g0 = g;
+    sFlip = vicount;
+    if (d < 40000) sGameUs = d > sGameUs ? (d > sGameUs + 1000 ? sGameUs + 1000 : d) : sGameUs - (sGameUs - d) / 8;
+}
+int hh_between_due(long *since, long *period)
+{
+    const uint64_t t = hh_vi_host_ns(sFlip);
+    if (hh_rd32(FRAME_STEP) != 2 || hh_vi_black_game) return 0; /* 60 pictures of its own or no even step; a black screen */
+    *since = t ? (long)((int64_t)(hh_host_ns() - t) / 1000) : -1;
+    if (t && *since < (long)(hh_mp3_own_us + sGameUs)) *since = hh_mp3_own_us + sGameUs; /* some of the game's work is still to come */
+    *period = 33366;
+    return 1;
+}
+/* A list in the program's own data that only sets a mode, which many models call first, says nothing of which model it is: what
+ * follows does. (By such a list a big gear was taken for a shadow that had just gone, and stood beside its place for a picture) */
+static int between_fresh(uint32_t a)
+{
+    int i;
+    if (a < 0x80090000u || a >= 0x800D0000u) return 0;
+    for (i = 0; i < 32; i++) {
+        const uint32_t op = hh_rd32(a + (uint32_t)i * 8) >> 24;
+        if (op == 0xDFu) return 1;
+        if (op == 0xDEu && between_fresh(hh_rd32(a + (uint32_t)i * 8 + 4))) continue;
+        if ((op && op < 0xD7u) || op == 0xDAu || op == 0xDEu) return 0;
+    }
+    return 0;
+}
+struct hh_between_game hh_between_game = {
+    .fresh = between_fresh,
+    .far = 400.0f, .near = 60.0f, .deep = 0.25f, .twins = 0x400, .cut_far = 400.0f, .cut_turn = 0.94f,
+    .behind = 0x40, .after = 1,
+};

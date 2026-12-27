@@ -557,6 +557,7 @@ static SDL_Surface *sStageSurf SAVESTATE_EXCLUDE; /* sStage32 as a surface: the 
 static const uint32_t *sPresSrc SAVESTATE_EXCLUDE; /* the frame to double: the renderer's, or NULL = sStage32 */
 #if defined(MP3)
 static uint32_t sHalfKeep[BASE_W * BASE_H], sHalfFB[BASE_W * BASE_H];
+static const uint32_t *sHalfTwo SAVESTATE_EXCLUDE; /* the picture halfway of a frame drawn twice (gfx_pc.c gfx_between_ready) */
 #endif
 static int sPresCopy SAVESTATE_EXCLUDE = -1;
 extern void miyoo_menu_overlay_turned(SDL_Surface *screen, int rot);
@@ -564,7 +565,7 @@ extern void miyoo_menu_overlay_turned(SDL_Surface *screen, int rot);
 /* the picture on its way to the panel is the present thread's own (half_job): the renderer's are free, no wait */
 static int pres_own(void) {
     const uint32_t *const p = __atomic_load_n(&sPresSrc, __ATOMIC_ACQUIRE);
-    return p != NULL && (p == sHalfKeep || p == sHalfFB);
+    return p != NULL && (p == sHalfKeep || p == sHalfFB || p == sHalfTwo);
 }
 #endif
 void gfx_miyoo_present_fence(void) {
@@ -1149,6 +1150,16 @@ static void half_job(void) {
     const int job = sHalfJob;
     sHalfJob = 0;
     if (job == 3) return; /* the kept picture itself */
+#if defined(HH_BETWEEN)
+    if (job == 4) { /* a frame drawn twice (gfx_pc.c gfx_between_ready): the picture halfway now, its own is kept for the next retrace */
+        sHalfKept = 0;
+        if (sStageW != BASE_W || sStageH != BASE_H) return;
+        memcpy(sHalfKeep, sPresSrc ? sPresSrc : sStage32, sizeof(sHalfKeep));
+        sHalfKept = 1;
+        __atomic_store_n(&sPresSrc, sHalfTwo, __ATOMIC_RELEASE);
+        return;
+    }
+#endif
     if (job == 0 || !sPresSrc || sStageW != BASE_W || sStageH != BASE_H) { sHalfKept = 0; return; }
     const uint32_t *const n = sPresSrc;
     const uint32_t *show = sHalfKeep;
@@ -1265,6 +1276,9 @@ static void present(void) {
         { extern int gfx_present_box[5]; memcpy(sPresBox, gfx_present_box, sizeof(sPresBox)); }
         {   extern int gfx_half_req; extern float gfx_half_d[2]; extern uint64_t gfx_half_mask[30];
             sHalfJob = gfx_half_req;
+#if defined(HH_BETWEEN)
+            { extern const uint32_t *gfx_between_px; sHalfTwo = sHalfJob == 4 ? gfx_between_px : NULL; }
+#endif
             if (sHalfJob == 2) { memcpy(sHalfD, gfx_half_d, sizeof(sHalfD)); memcpy(sHalfMask, gfx_half_mask, sizeof(sHalfMask)); } }
 #elif defined(MM64)
         {   /* The title and the intro (stage 0, areas 0 and 1: the word at 0x801ACA5A): a Servbot waits at the right edge of

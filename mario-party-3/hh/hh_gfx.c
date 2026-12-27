@@ -1,3 +1,4 @@
+#include <sched.h>
 #include <time.h>
 /* hh_gfx.c: GoldenEye's glue for the handheld kit renderer (hh/gfx/, copied from
  * the OoT port 0921936: gfx_pc.c display-list interpreter + gfx_soft.c rasterizer +
@@ -20,6 +21,9 @@
 #include "hh_hw.h"
 #include "hh_plat.h"
 #include "savestate.h" /* SAVESTATE_EXCLUDE: host state a state load must not overwrite (port/kit) */
+#if defined(HH_BETWEEN)
+#include "gfx/hh_between.h"
+#endif
 
 extern struct GfxRenderingAPI gfx_soft_api;
 extern struct GfxWindowManagerAPI gfx_sdl; /* gfx_sdl.c (desktop) or gfx_sdl12.c (handheld) */
@@ -409,6 +413,9 @@ static void hh_perf_frame(uint32_t render_us)
 #if defined(MIYOO)
         { extern void hh_audio_snd_line(void); hh_audio_snd_line(); }
 #endif
+#if defined(HH_BETWEEN)
+        hh_between_perf();
+#endif
         sPerfYields = hh_rsp_yields;
 #if defined(MIYOO)
         sPerfSteps = 0;
@@ -482,6 +489,111 @@ void hh_gfx_before_swap(void)
     sBlackDone = 0;
 }
 
+/* <GAME>_NODRAW=<ms>[:<ms>...] (tests): nothing is drawn, each picture takes so long, the times in turn, and goes to the screen:
+ * under qemu, too slow to draw in time, the Mini's own frame timing */
+#if defined(MP3)
+static int frame_begins SAVESTATE_EXCLUDE = 1; /* 1: the next task is a frame's first */
+#endif
+static void draw_picture(Gfx *dl, uint32_t t0)
+{
+    extern double hh_os_real_retraces(void);
+    extern uint32_t hh_rsp_poll(void);
+    extern int sched_yield(void);
+    static const char *no SAVESTATE_EXCLUDE = (const char *)1; static unsigned nn SAVESTATE_EXCLUDE;
+    if (no == (const char *)1) no = getenv(HH_ENV("NODRAW"));
+    gfx_start_frame();
+    if (no) {
+        unsigned cnt = 1, k; const char *q; uint32_t want, s0 = t0;
+#if defined(HH_EVEN) && HH_EVEN == 1
+        { extern void hh_even_begin(void); hh_even_begin(); } /* (gfx_run's part) */
+#endif
+        for (q = no; *q; q++) cnt += *q == ':';
+        for (q = no, k = nn++ % cnt; k; k--) q = strchr(q, ':') + 1;
+        want = (uint32_t)(atof(q) * 1000.0);
+#if defined(MP3)
+        extern int gfx_drawn_since_present; /* a frame's time in its first task */
+        if (!hh_between_drawing && !frame_begins) want = 0, nn--;
+        if (!hh_between_drawing) frame_begins = 0;
+        gfx_drawn_since_present = 1;
+#endif
+        while (hh_os_real_retraces() >= 0 && port_time_us() - s0 < want) { sched_yield(); s0 += hh_rsp_poll(); }
+#if !defined(MP3)
+        gfx_sdl.swap_buffers_begin();
+#endif
+    } else gfx_run(dl);
+    gfx_end_frame();
+}
+
+#if defined(MP3)
+/* which of the game's microcodes: the name string in the task's data */
+static void task_ucode(const char *d)
+{
+    extern int gfx_ucode_rej, gfx_ucode_near, gfx_ucode_line;
+    int i;
+    static const char *last SAVESTATE_EXCLUDE; static int kind SAVESTATE_EXCLUDE;
+    if (d != last) {
+        for (last = d, kind = 0, i = 0; d && i < 0x400 && !kind; i++)
+            if (d[i ^ 3] == 'F' && d[(i + 1) ^ 3] == '3' && d[(i + 2) ^ 3] == 'D' && (d[(i + 5) ^ 3] == ' ' || d[(i + 5) ^ 3] == '.'))
+                kind = d[(i + 5) ^ 3] == ' ' ? 1 : d[(i + 6) ^ 3] == 'R' ? 3 : 2; /* F3DEX, F3DLX.Rej, F3DEX.NoN */
+            else if (d[i ^ 3] == 'L' && d[(i + 1) ^ 3] == '3' && d[(i + 2) ^ 3] == 'D' && d[(i + 3) ^ 3] == 'E')
+                kind = 4; /* L3DEX */
+    }
+    gfx_ucode_line = kind == 4;
+    gfx_ucode_near = kind == 1;
+    gfx_ucode_rej = kind == 3;
+}
+#endif
+#if defined(HH_BETWEEN)
+/* The picture halfway between the last frame and this one, if there is to be one (hh_between.h). The game draws a frame in two to
+ * seven tasks and is still building the later lists as the first is drawn: so the picture halfway comes after the frame's own, in
+ * its last task. The frame's picture does not reach the screen before a retrace that is some way off yet. It goes up then, and the
+ * frame's own a retrace later (gfx_pc.c gfx_between_ready). own_us: what the frame's own picture took. */
+static uint32_t hh_between_second(OSTask *task)
+{
+    extern int hh_between_due(long *since_us, long *period_us);
+    extern int hh_mp3_frame(uint32_t task, const uint32_t (**list)[2], uint32_t *seg);
+    extern int gfx_soft_between(int step);
+    extern const uint32_t *gfx_soft_between_picture(void);
+    extern void gfx_between_ready(const uint32_t *px, uint32_t fb);
+    extern uint32_t hh_rsp_away_us;
+    static uint32_t all[72] SAVESTATE_EXCLUDE, one[4] SAVESTATE_EXCLUDE;
+    const uint32_t (*list)[2];
+    uint32_t seg[2], t0 = port_time_us(), us;
+    const uint32_t start = t0;
+    long since, period;
+    int n, i;
+    if (!hh_between_wanted()) return 0;
+    n = hh_mp3_frame((uint32_t)(uintptr_t)task, &list, seg);
+    if (n == 0) return 0; /* not a frame's last */
+    if (n < 0 || !hh_between_due(&since, &period)) { hh_between_reset(); hh_between_none(); return 0; }
+    if (since >= 0 && hh_between_held()) { hh_between_reset(); hh_between_go(since, period); return 0; }
+    all[0] = seg[0]; all[1] = seg[1]; /* the frame buffer's segment, and the lists as if they were one */
+    for (i = 0; i < n; i++) { all[2 + 2 * i] = 0xDE000000u; all[3 + 2 * i] = list[i][0]; }
+    all[2 + 2 * n] = 0xDF000000u; all[3 + 2 * n] = 0;
+    i = hh_between_frame(all, 0);
+    t0 = port_time_us() - t0; hh_between_read(t0);
+    if (!i) { hh_between_none(); return t0; }
+    if (!hh_between_go(since < 0 ? since : since + (long)t0, period)) return t0;
+    us = hh_fence_us + hh_rsp_away_us; t0 = port_time_us();
+    gfx_between_keep(0);
+    if (gfx_soft_between(1)) {
+        hh_between_begin();
+        for (i = 0; i < n; i++) {
+            task_ucode((const char *)(uintptr_t)list[i][1]);
+            one[0] = seg[0]; one[1] = seg[1]; one[2] = 0xDE010000u; one[3] = list[i][0];
+            if (i == n - 1 || !getenv(HH_ENV("NODRAW"))) draw_picture((Gfx *)one, port_time_us());
+        }
+        hh_between_end();
+        gfx_soft_between(2);
+        gfx_between_ready(gfx_soft_between_picture(), seg[1]);
+    }
+    gfx_between_keep(1);
+    us = port_time_us() - t0 - (hh_fence_us + hh_rsp_away_us - us);
+    hh_between_drawn(us, 1);
+    return port_time_us() - start;
+}
+#endif
+
 /* One gfx task = one frame's display list (rspGfxTaskStart: data_ptr = the first Gfx,
  * a KSEG0 pointer). */
 void hh_gfx_run_task(OSTask *task)
@@ -513,27 +625,10 @@ void hh_gfx_run_task(OSTask *task)
 #endif
     { extern int hh_vi_black_game; hh_frame_black = hh_vi_black_game; }
 #if defined(MP3)
-    { /* which of the game's microcodes: the name string in the task's data */
-        extern int gfx_ucode_rej, gfx_ucode_near, gfx_ucode_line;
-        const char *d = (const char *)(uintptr_t)task->t.ucode_data;
-        int i;
-        static const char *last SAVESTATE_EXCLUDE; static int kind SAVESTATE_EXCLUDE;
-        if (d != last) {
-            for (last = d, kind = 0, i = 0; d && i < 0x400 && !kind; i++)
-                if (d[i ^ 3] == 'F' && d[(i + 1) ^ 3] == '3' && d[(i + 2) ^ 3] == 'D' && (d[(i + 5) ^ 3] == ' ' || d[(i + 5) ^ 3] == '.'))
-                    kind = d[(i + 5) ^ 3] == ' ' ? 1 : d[(i + 6) ^ 3] == 'R' ? 3 : 2; /* F3DEX, F3DLX.Rej, F3DEX.NoN */
-                else if (d[i ^ 3] == 'L' && d[(i + 1) ^ 3] == '3' && d[(i + 2) ^ 3] == 'D' && d[(i + 3) ^ 3] == 'E')
-                    kind = 4; /* L3DEX */
-        }
-        gfx_ucode_line = kind == 4;
-        gfx_ucode_near = kind == 1;
-        gfx_ucode_rej = kind == 3;
-    }
+    task_ucode((const char *)(uintptr_t)task->t.ucode_data);
 #endif
     t0 = port_time_us();
-    gfx_start_frame();
-    gfx_run(dl);
-    gfx_end_frame();
+    draw_picture(dl, t0);
     {   /* Q64_GFXDELAY=<ms> (tests only, off): every frame's draw takes at least this long, as on the Mini's
          * slower scenes (25-40 ms), so a fast host reproduces the device's retrace/audio interleave */
         static int ms SAVESTATE_EXCLUDE = -1;
@@ -557,9 +652,24 @@ void hh_gfx_run_task(OSTask *task)
         const uint32_t held = hh_fence_us - fence0, full = port_time_us() - t0, all = full > held ? full - held : 0;
         fence0 = hh_fence_us;
         PORT_PROF_ADD(PROF_PRES, held);
+#if defined(HH_BETWEEN)
+        { /* the frame's own picture: its tasks together */
+            extern int hh_mp3_last(uint32_t task);
+            extern uint32_t hh_mp3_own_us;
+            static uint32_t sum SAVESTATE_EXCLUDE;
+            sum += all > hh_rsp_away_us ? all - hh_rsp_away_us : 0;
+            if (hh_mp3_last((uint32_t)(uintptr_t)task)) { if (hh_between_wanted()) hh_between_drawn(sum, 0); hh_mp3_own_us = sum; sum = 0; }
+        }
+#endif
         hh_perf_frame(all > hh_rsp_away_us ? all - hh_rsp_away_us : 0);
 #if defined(MP3)
         { extern uint64_t hh_render_us_total; hh_render_us_total += all > hh_rsp_away_us ? all - hh_rsp_away_us : 0; }
+#endif
+#if defined(HH_BETWEEN)
+        {   const uint32_t f = hh_fence_us; extern uint64_t hh_render_us_total;
+            extern int hh_mp3_last(uint32_t task); extern void gfx_between_moved_new(void);
+            hh_render_us_total += hh_between_second(task); fence0 += hh_fence_us - f;
+            if (hh_mp3_last((uint32_t)(uintptr_t)task)) { gfx_between_moved_new(); frame_begins = 1; } }
 #endif
     }
 #if defined(MP3) || defined(MM64) || defined(DRM)

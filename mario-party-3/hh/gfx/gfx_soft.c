@@ -9107,6 +9107,49 @@ void gfx_soft_depth_again(int ulx, int uly, int lrx, int lry, int w, int h) {
     for (int y = y0; y < y1; y++) memset(sZB + (size_t)y * sW + x0, 0xFF, (size_t)(x1 - x0) * 2);
 }
 #endif
+#if defined(HH_BETWEEN)
+/* The picture halfway (hh_between.h) has a colour and a depth buffer of its own. It goes on over several tasks as the frame's own
+ * does, so all the target's state goes in and out with it. Two of them: the last may still be read for the panel. */
+static uint32_t *sTwoFB[2] SAVESTATE_EXCLUDE;
+static int sTwoNow SAVESTATE_EXCLUDE;
+static struct { uint32_t *fb; uint16_t *zb; const uint32_t *lent; uint32_t fill, lazy; int lazyw, age, lo, hi; bool stale, dw; } sTwoT SAVESTATE_EXCLUDE; /* the target not drawn into now */
+/* 1: into the picture halfway, 2: into the frame's own again. 0: there can be none */
+int gfx_soft_between(int step) {
+#define SWAP(T, a, b) do { const T t_ = a; a = b; b = t_; } while (0)
+    PEND_FLUSH();
+    def_resolve_all();
+    if (step == 1) {
+        if (sNatFB == NULL || sNatW != 320 || sNatH != 240 || !sUnified) return 0;
+        sTwoNow ^= 1;
+        if (!sTwoFB[sTwoNow] && (sTwoFB[sTwoNow] = (uint32_t *)malloc(320 * 240 * 4)) == NULL) return 0;
+        if (!sTwoT.zb && (sTwoT.zb = (uint16_t *)malloc(320 * 240 * 2)) == NULL) return 0;
+        sTwoT.fb = sTwoFB[sTwoNow]; sTwoT.lent = NULL; sTwoT.lazy = 0; sTwoT.fill = 0; sTwoT.stale = true;
+        sTwoT.age = 1000; sTwoT.dw = false; sTwoT.lo = 1 << 20; sTwoT.hi = -(1 << 20);
+    } else nat_ready();
+    if (sFB == sNatFB) sFB = sTwoT.fb;
+    if (sZB == sNatZB) sZB = sTwoT.zb;
+    SWAP(uint32_t *, sNatFB, sTwoT.fb); SWAP(uint16_t *, sNatZB, sTwoT.zb); SWAP(const uint32_t *, sLent, sTwoT.lent);
+    SWAP(uint32_t, sNatFill, sTwoT.fill); SWAP(uint32_t, sLazyAddr, sTwoT.lazy); SWAP(int, sLazyW, sTwoT.lazyw);
+    SWAP(int, sZFillAge, sTwoT.age); SWAP(bool, sNatStale, sTwoT.stale); SWAP(bool, gfx_soft_depth_written, sTwoT.dw);
+    SWAP(int, sTjLo, sTwoT.lo); SWAP(int, sTjHi, sTwoT.hi);
+#undef SWAP
+    return 1;
+}
+const uint32_t *gfx_soft_between_picture(void) { return sTwoFB[sTwoNow]; }
+#if !defined(MIYOO)
+/* (tests) the picture that goes to the screen, not the target as gfx_soft_dump_ppm */
+void gfx_soft_between_show(const uint32_t *fb) { sPresFrom = (uint32_t *)fb; sPresOn = fb != NULL; }
+void gfx_soft_dump_shown(const char *path) {
+    int w = 0, h = 0;
+    const uint32_t *p = gfx_soft_get_framebuffer(&w, &h);
+    FILE *f = p ? fopen(path, "wb") : NULL;
+    if (!f) return;
+    fprintf(f, "P6\n%d %d\n255\n", w, h);
+    for (int i = 0; i < w * h; i++) { const uint8_t c[3] = { (uint8_t)(p[i] >> 16), (uint8_t)(p[i] >> 8), (uint8_t)p[i] }; fwrite(c, 1, 3, f); }
+    fclose(f);
+}
+#endif
+#endif
 static void gfx_soft_start_frame(void) {
     if (gfx_soft_zoutint < 0) { const char *e = getenv(HH_ENV("ZOUTINT")); gfx_soft_zoutint = !(e && e[0] == '0'); } PEND_FLUSH();
 #if defined(MIYOO)

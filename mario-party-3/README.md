@@ -54,8 +54,10 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 
 - The Mini is one controller, so the other players are the computer's.
 - Not checked: the Game Guy room, the results screens against the N64, and 22 of the minigames against the N64.
-- The game moves at 30 fps on the boards, as on the N64. The party boards' scrolling is smoothed to an even step at
-  every refresh of the screen. Duel boards and zoom-ins stay at 30 fps.
+- The game runs at the N64's 30 frames a second and shows 60 pictures, one of them halfway between two frames, when the
+  Mini has time for both (`fps=30` in [`debug.cfg`](README_MIYOO.md#settings): one a frame). The busier minigames stay at
+  30; the party boards' scrolling is even at every refresh of the screen either way. Moving textures still change 30 times
+  a second.
 - Only the USA ROM: the replaced libultra calls are a list of its addresses.
 
 ## More
