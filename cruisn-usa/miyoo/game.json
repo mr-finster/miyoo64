@@ -1,0 +1,13 @@
+{
+  "id": "cusa",
+  "title": "Cruis'n USA",
+  "folder": "CruisnUSA",
+  "exe": "cruisnusa",
+  "files": ["cruisnusa"],
+  "icon": "icon.png",
+  "env": "CUSA",
+  "data": "data",
+  "rom": {"name": "Cruis'n USA (USA) (Rev 2)", "sha1": "54a875ee0b482036fa401a6bc2b242699f0259f7", "size": 8388608},
+  "system": "CRUISNUSA",
+  "minui_tag": "CUSA"
+}
