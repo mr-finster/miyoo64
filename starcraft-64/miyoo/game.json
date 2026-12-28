@@ -1,0 +1,13 @@
+{
+  "id": "sc64",
+  "title": "StarCraft 64",
+  "folder": "StarCraft64",
+  "exe": "starcraft64",
+  "files": ["starcraft64"],
+  "icon": "icon.png",
+  "env": "SC64",
+  "data": "data",
+  "rom": {"name": "StarCraft 64 (USA)", "sha1": "a36d91b5aac7bb95df0d7de5f9814f5270e25c2b", "size": 33554432},
+  "system": "STARCRAFT64",
+  "minui_tag": "SC64"
+}
