@@ -13,6 +13,8 @@
 !tools/
 !tools/*.sh
 !tools/*.py
+!tools/test/
+!tools/test/rspcheck.c
 !tools/k64recomp/
 !tools/k64recomp/*.py
 !tools/k64recomp/*.sh
