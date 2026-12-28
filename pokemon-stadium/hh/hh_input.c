@@ -6,8 +6,8 @@
  *   A       A                         B       B
  *   X       C-up                      Y       C-down
  *   L2      C-left                    R2      C-right
- *   L1      Z                         R1      R
- *   SELECT  L                         START   START
+ *   L1      L                         R1      R
+ *   SELECT  Z                         START   START
  *   MENU    the kit's game menu (the window backend) */
 #include <ultra64.h>
 #include <stdbool.h>
@@ -86,13 +86,13 @@ void controller_handheld_key(int sym, int down)
 const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_A, MB_A, 0, 0, "OK, BATTLE" },
     { MR_B, MB_B, 0, 0, "BACK, POKEMON" },
-    { MR_Z, MB_L1, 0, 0, "Z" },
+    { MR_L, MB_L1, 0, 0, "CANCEL" },
     { MR_R, MB_R1, 0, 0, "CHECK (HOLD)" },
     { MR_CDOWN, MB_Y, 0, 0, "MOVE, POKEMON" },
     { MR_CUP, MB_X, 0, 0, "MOVE, POKEMON" },
     { MR_CLEFT, MB_L2, 0, 0, "MOVE, POKEMON" },
     { MR_CRIGHT, MB_R2, 0, 0, "MOVE, POKEMON" },
-    { MR_L, MB_SELECT, 0, 0, "CANCEL" },
+    { MR_Z, MB_SELECT, 0, 0, "Z" },
     { MR_START, MB_START, 0, 0, "START, RUN" },
     { MR_STICK, MB_DPAD, 0, 0, "MENUS, MINI-GAMES" },
 };
@@ -194,13 +194,13 @@ void hh_input_poll(void)
     if (sy < 0) btn |= D_JPAD;
     if (key[K_A]) btn |= A_BUTTON;
     if (key[K_B]) btn |= B_BUTTON;
-    if (key[K_L]) btn |= Z_TRIG;
+    if (key[K_L]) btn |= L_TRIG;
     if (key[K_R]) btn |= R_TRIG;
     if (key[K_Y]) btn |= D_CBUTTONS;
     if (key[K_X]) btn |= U_CBUTTONS;
     if (key[K_L2]) btn |= L_CBUTTONS;
     if (key[K_R2]) btn |= R_CBUTTONS;
-    if (key[K_SELECT]) btn |= L_TRIG;
+    if (key[K_SELECT]) btn |= Z_TRIG;
     if (key[K_START]) btn |= START_BUTTON;
 
     hh_pad_buttons = btn;

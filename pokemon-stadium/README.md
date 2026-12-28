@@ -40,8 +40,8 @@ There is no zip to download yet: [build it](#building-the-miyoo-zip).
 | B | B | Back; POKEMON; pick a Pokemon |
 | X, Y, L2, R2 | C-up, C-down, C-left, C-right | The moves; pick a Pokemon |
 | R1 | R | Check (held) |
-| L1 | Z | |
-| SELECT | L | Cancel |
+| L1 | L | Cancel |
+| SELECT | Z | |
 | START | START | Start; RUN |
 | MENU | | Game menu: resume, save state, load state, controls, exit |
 
@@ -49,7 +49,7 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 
 ## Known issues
 
-- Tried on a Mini v4 only. Its menus, drawn at 640x480, run at 26 to 28 pictures a second, a little under the game's 30.
+- Tried on a Mini v4 only. Its menus, drawn at 640x480, run at 28 to 30 pictures a second (the game's own rate is 30).
 - Not tried: a cup to its end, the Gym Leader Castle, the mini-games with a player (their demos run), the Gallery, the
   game's own saves after a restart, the announcer's voice by ear.
 - Not there: the Transfer Pak (and with it the GB Tower and your own Pokemon from a cartridge) and more than one player.
