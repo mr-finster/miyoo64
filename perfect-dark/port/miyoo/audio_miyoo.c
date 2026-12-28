@@ -225,7 +225,7 @@ static void sleepMs(uint32_t ms) { SDL_Delay(ms); }
 #define AUDSRV_MAX 16
 static struct { pid_t tid; int nice, pol; struct sched_param sp; } sSrv[AUDSRV_MAX] SAVESTATE_EXCLUDE;
 static int sSrvN SAVESTATE_EXCLUDE;
-static void audSrvRestore(void)
+void audSrvRestore(void)
 {
 	for (int i = 0; i < sSrvN; i++) {
 		if (sSrv[i].pol >= 0) sched_setscheduler(sSrv[i].tid, sSrv[i].pol, &sSrv[i].sp);
@@ -260,7 +260,8 @@ static void audSrvBoost(void)
 			errno = 0;
 			const int nv = getpriority(PRIO_PROCESS, (id_t)tid);
 			if (errno) continue;
-			sSrv[sSrvN].tid = tid; sSrv[sSrvN].nice = nv;
+			sSrv[sSrvN].tid = tid;
+			sSrv[sSrvN].nice = nv <= -20 ? 0 : nv; /* -20: left by a game that crashed, not the server's own */
 			sSrv[sSrvN].pol = sched_getscheduler(tid);
 			sched_getparam(tid, &sSrv[sSrvN].sp);
 			sSrvN++;

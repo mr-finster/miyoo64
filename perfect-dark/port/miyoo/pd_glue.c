@@ -20,6 +20,8 @@ void port_reset_now(void) {
     extern int gfx_wm_shutdown(void);
     extern void miyoo_clock_restore(void);
     extern void port_reset_cleanup(void);
+    extern void audSrvRestore(void);
+    audSrvRestore(); /* exec runs no atexit handler */
     savestate_shutdown();
     if (!gfx_wm_shutdown()) { fprintf(stderr, "reset: SDL shutdown failed\n"); exit(1); }
     miyoo_clock_restore();
