@@ -18,6 +18,11 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
   guide to all 36 heart pieces and 100 gold skulltulas in English, German and French, without a network. Each entry gives a
   hint first and the full answer when you ask for it, and what you already have is ticked off by itself from your save. Its
   pictures are made on the Mini from your own ROM, if you want them. The American version has no guide.
+- Paper Mario PAL 1.0.1, from SunnyBoon ([PR #71](https://github.com/mr-finster/miyoo64/pull/71)): two small tables of the
+  game (the sound's filter and the pieces of a breaking light bulb) are built from your ROM at the first start instead of
+  coming with the program, and debug texts the game never shows are gone. A new release check compares every file in the zip with
+  the whole ROM, byte by byte and in every byte order, and stops at anything that isn't on a reviewed list. The game
+  looks and sounds the same. Save states from 1.0.0 do not load. The game's own save does.
 
 ## 1.7.0, updated 2026-12-28 (Wave Race 64 1.0.1)
 
