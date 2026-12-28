@@ -11,15 +11,28 @@
  * The commands (mupen64plus rsp-hle's alist_process_naudio, HM64's hh_aspmain.c): DMEM offsets are the library's. The
  * audio heap's addresses come as K0 or physical addresses, both reached through the RAM mapped at 0x80000000. */
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include "hh_mixer.h"
 
 uint8_t *hh_mixer_dmem(void);
 
+/* The RSP's DMA takes 24 bits of the address, and there is nothing past the 4 MB of RAM. The game does send such addresses:
+ * as the screen changes after a cup's trophy, a codebook at 0x70000A. Those reads find zeros, and those writes go nowhere
+ * (here the first was a crash). */
+#define RAM_END 0x400000u
+static uint8_t sNowhere[0x1000] __attribute__((aligned(16)));
+
 static inline void *ram(uint32_t a)
 {
-    if (a < 0x20000000u) a |= 0x80000000u; /* K0_TO_PHYS'd, or packed into 24 bits: the audio heap */
-    return (void *)(uintptr_t)a;
+    a &= 0xFFFFFFu;
+    if (__builtin_expect(a >= RAM_END, 0)) {
+        static unsigned n;
+        if (n++ < 8) printf("[audio] an address past the RAM: %06x\n", (unsigned)a);
+        memset(sNowhere, 0, sizeof sNowhere);
+        return sNowhere + (a & 0x7FF);
+    }
+    return (void *)(uintptr_t)(a | 0x80000000u);
 }
 static inline int16_t rd16(uint32_t a) { return *(int16_t *)ram(a ^ 2); }
 static inline void wr16(uint32_t a, int16_t v) { *(int16_t *)ram(a ^ 2) = v; }
@@ -64,7 +77,7 @@ void hh_aspnaudio_run(const uint32_t *cmd, int count)
         case 4: { /* LOADBUFF: count, dmem <- dram */
             const uint16_t d = (uint16_t)(w0 & 0xFFF), n = (uint16_t)(((w0 >> 12) & 0xFFF) + 7) & ~7u;
             int16_t *p = (int16_t *)(dmem + d);
-            if ((w1 & 0x1FFFFFFFu) >= 0x400000u - n) { /* past the RAM: nothing there */
+            if ((w1 & 0xFFFFFFu) >= RAM_END - n) { /* past the RAM: nothing there */
                 memset(p, 0, n);
                 break;
             }
