@@ -1858,8 +1858,23 @@ static void __attribute__((noinline)) row2d_neon(uint32_t *d, const uint32_t *t,
     const uint8x8_t vamin = vdup_n_u8(k->amin), v255 = vdup_n_u8(255);
     const uint16x8_t one = vdupq_n_u16(1);
     uint32_t ts[8], ds[8];
+    if (k->rgb_tex && !k->rgb_in && !k->texa && !k->pm && !k->use_alpha) { /* the texels themselves: a copy */
+        const uint32x4_t opq = vdupq_n_u32(0xFF000000u);
+        for (; n >= 8; n -= 8, d += 8, t += 8) {
+            const uint32x4_t a = vld1q_u32(t), b = vld1q_u32(t + 4);
+            vst1q_u32(d, vorrq_u32(a, opq)); vst1q_u32(d + 4, vorrq_u32(b, opq));
+        }
+        for (; n > 0; n--) *d++ = *t++ | 0xFF000000u;
+        return;
+    }
+    const bool clear = k->use_alpha && k->a_tex && k->amin > 0; /* eight texels of alpha 0 change nothing */
     while (n > 0) {
         uint32_t *o = d;
+        if (clear && n >= 8) {
+            const uint32x4_t any = vorrq_u32(vld1q_u32(t), vld1q_u32(t + 4));
+            const uint32x2_t a2 = vorr_u32(vget_low_u32(any), vget_high_u32(any));
+            if (((vget_lane_u32(a2, 0) | vget_lane_u32(a2, 1)) >> 24) == 0) { d += 8; t += 8; n -= 8; continue; }
+        }
         if (n < 8) { memcpy(ts, t, (size_t)n * 4); memset(ts + n, 0, (size_t)(8 - n) * 4); memcpy(ds, d, (size_t)n * 4); memset(ds + n, 0, (size_t)(8 - n) * 4); t = ts; o = ds; }
         const uint8x8x4_t T = vld4_u8((const uint8_t *)t);
         uint8x8_t fb = T.val[0], fg = T.val[1], fr = T.val[2], fa = T.val[3];
@@ -1960,6 +1975,41 @@ static void __attribute__((noinline)) row2d_bilin(uint32_t *out, int n, const ui
         const uint16x8_t T0 = vmlaq_u16(vshlq_n_u16(h0, 8), vsubq_u16(g0, h0), fv), T1 = vmlaq_u16(vshlq_n_u16(h1, 8), vsubq_u16(g1, h1), fv);
         vst1q_u32(out + x, vreinterpretq_u32_u8(vcombine_u8(vshrn_n_u16(T0, 8), vshrn_n_u16(T1, 8))));
     }
+}
+/* MAGCACHE: magnified sprites already filtered. Pokemon Stadium's 640x480 menus lay 300 16x16 tiles at twice their size
+ * under every picture: filtered anew each time, that was most of a menu's drawing. The filtered texels (before the
+ * combiner) of a sprite drawn the same way a second time are kept: the texture, its upload count, the size and the
+ * steps are the key. Full: all dropped. <GAME>_MAGCACHE=0: off. */
+#define MAGC_PX (512u * 1024u)
+#define MAGC_ENTS 1024u
+typedef struct { uint32_t id, gen; int32_t uf, duf; float v, dv; uint16_t w, h; uint8_t ws, wt; bool set; uint32_t *px; } MagEnt;
+static MagEnt sMagc[MAGC_ENTS] SAVESTATE_EXCLUDE;
+static uint32_t *sMagcPx SAVESTATE_EXCLUDE, sMagcUsed SAVESTATE_EXCLUDE;
+static int sMagcOn SAVESTATE_EXCLUDE = -1;
+static const uint32_t *magc_get(uint32_t id, const uint32_t *px, int tw, int th, int ws, int wt, int mu, int mv, int32_t uf, int32_t duf,
+                                float v, float dv, int w, int h, int *pitch) {
+    if (sMagcOn < 0) {
+        const char *e = getenv(HH_ENV("MAGCACHE"));
+        sMagcOn = !(e && e[0] == '0') && (sMagcPx = (uint32_t *)malloc(MAGC_PX * 4u)) != NULL;
+    }
+    const int stride = (w + 3) & ~3; /* row2d_bilin writes four at a time */
+    if (!sMagcOn || w > 128 || h > 128 || id >= MAX_TEXTURES) return NULL;
+    union { float f; uint32_t u; } vb = { v }, db = { dv };
+    uint32_t k = id;
+    k = (k ^ (uint32_t)uf) * 16777619u; k = (k ^ (uint32_t)duf) * 16777619u; k = (k ^ vb.u) * 16777619u; k = (k ^ db.u) * 16777619u;
+    k = (k ^ ((uint32_t)w << 16 | (uint32_t)h)) * 16777619u;
+    MagEnt *e = &sMagc[(k ^ k >> 15) % MAGC_ENTS];
+    const MagEnt want = { id, sTexGen[id], uf, duf, v, dv, (uint16_t)w, (uint16_t)h, (uint8_t)ws, (uint8_t)wt, true, NULL };
+    if (!(e->set && e->id == id && e->gen == want.gen && e->uf == uf && e->duf == duf && e->v == v && e->dv == dv && e->w == want.w &&
+          e->h == want.h && e->ws == want.ws && e->wt == want.wt)) { *e = want; return NULL; } /* the first time: drawn as it is */
+    *pitch = stride;
+    if (e->px != NULL) return e->px;
+    const uint32_t n = (uint32_t)(stride * h);
+    if (sMagcUsed + n > MAGC_PX) { memset(sMagc, 0, sizeof(sMagc)); sMagcUsed = 0; return NULL; }
+    e->px = sMagcPx + sMagcUsed;
+    sMagcUsed += n;
+    for (int y = 0; y < h; y++) row2d_bilin(e->px + y * stride, w, px, tw, th, ws, wt, mu, mv, uf, to_fix16(v + (float)y * dv), duf);
+    return e->px;
 }
 /* cm_bilin_blend_span_neon without the depth test (2026-12-22, found in Doom 64's intro; here the 2D rows and 3D drawn without a depth buffer, all
  * drawn back to front with no depth buffer, took the scalar loop): SPAN_LOOP(1, 0, 1, BILINEAR) with texture x shade.
@@ -7785,6 +7835,10 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
         Row2D rk = { { (uint8_t)cb2, (uint8_t)cg, (uint8_t)cr, (uint8_t)ca }, rgb_tex, rgb_in, a_tex, a_in, sTexAdd, false, rgb_texa, use_alpha, (uint8_t)amin };
         if (texel_is_pixel) rk.rgb_in = rk.a_in = false; /* the texel alone: a white opaque input changes nothing */
         const bool r2dbil = mag2 && !boxc && !boxf && row2d_bil_ok(t16, ws2, wt2, mu, mv);
+        int magpitch = 0; /* the rows' v as the loop below steps it: only where that is a plain sum */
+        const uint32_t *const magpx = r2dbil && step2 && cy0 == y0 && cx1 > cx0 && cy1 > cy0
+            ? magc_get(sBoundTex[0], (const uint32_t *)texpx, tw, th, ws2, wt2, mu, mv, uf_row, duf, gfx_soft_2d_st[1] + 0.5f, gfx_soft_2d_st[3],
+                       cx1 - cx0, cy1 - cy0, &magpitch) : NULL;
         const bool r2d = tex && (boxc || r2dbil || (!mag2 && !boxf)) && !(rgb_tex && rgb_in && sTexLerp && !texel_is_pixel) && row2d_on();
 #endif
         for (int y = cy0; y < cy1; y++) {
@@ -7812,6 +7866,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
             if (r2d) { /* ROW2D: every case below but the bilinear one */
                 if (boxc) { row2d_neon(row + cx0, boxrow, cx1 - cx0, &rk); continue; }
                 uint32_t tmp[64];
+                if (magpx != NULL) { row2d_neon(row + cx0, magpx + (y - cy0) * magpitch, cx1 - cx0, &rk); continue; }
                 if (r2dbil) {
                     for (int x = cx0, m; x < cx1; x += m) {
                         m = cx1 - x < 64 ? cx1 - x : 64;

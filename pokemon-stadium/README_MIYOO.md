@@ -4,13 +4,13 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), made by s
 with [N64Recomp](https://github.com/N64Recomp/N64Recomp). No decompilation is used. It uses a software renderer and
 has save states. **There is no game data in it.** It reads the game's data from your own USA ROM.
 
-**Status:** a prototype; on a Miyoo only its menus were seen so far. Known issues: [README.md](README.md#known-issues).
+**Status:** a prototype; its menus and rental battles were played on a Mini v4. Known issues: [README.md](README.md#known-issues).
 
 ## How it plays
 
-- **Screen:** battles are the N64's 320x240 picture, scaled to the panel nearest-neighbour; the menus are 640x480, as on the N64. On a Mini
-  v4 or Mini Flip it fills the panel's full height.
-- **Speed:** not measured in a battle on a Miyoo yet.
+- **Screen:** battles are the N64's 320x240 picture, scaled to the panel nearest-neighbour; the menus are 640x480, as on the
+  N64. On a Mini v4 or Mini Flip it fills the panel's full height.
+- **Speed:** on a Mini v4 a battle runs at 28 to 30 pictures a second (the game's own rate is 30), the menus at 26 to 28.
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
   quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or a while with no button, writes the auto save first. A sleep save cut off by a

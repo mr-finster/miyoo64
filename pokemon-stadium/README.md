@@ -8,9 +8,10 @@ and compiled for the Mini's ARM CPU. It runs on this repository's handheld layer
 **No decompilation is used.** The game's functions are found by our own analysis of the ROM (`tools/pksrecomp`), and the
 libultra calls the runtime replaces were identified by us from the code's call graph and hardware accesses.
 
-**A prototype, not a release:** it was played on a PC; on a Miyoo only its menus were seen so far. On the PC the opening, the title, the demos, the
-menus, the rental Pokemon and Poke Cup battles work, and each of the 151 Pokemon was put in a battle and looked at. What
-is not tried yet is under [Known issues](#known-issues).
+**A prototype, not a release:** the menus and rental battles were played on a Mini v4, the battles at the game's own 30
+pictures a second. On the PC the opening, the title, the demos, the menus, the rental Pokemon and Poke Cup battles work,
+and each of the 151 Pokemon was put in a battle and looked at. What is not tried yet is under
+[Known issues](#known-issues).
 
 **No game data is included**, here or in the zip. As with the PC recompilations, the executable holds the game's code
 recompiled to ARM, but none of the ROM's data or assets: the pictures, sounds, text and tables are read from your ROM on
@@ -48,7 +49,7 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 
 ## Known issues
 
-- On a Miyoo only the menus were seen so far; its speed in a battle is not known.
+- Tried on a Mini v4 only. Its menus, drawn at 640x480, run at 26 to 28 pictures a second, a little under the game's 30.
 - Not tried: a cup to its end, the Gym Leader Castle, the mini-games with a player (their demos run), the Gallery, the
   game's own saves after a restart, the announcer's voice by ear.
 - Not there: the Transfer Pak (and with it the GB Tower and your own Pokemon from a cartridge) and more than one player.
