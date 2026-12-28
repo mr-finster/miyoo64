@@ -30,7 +30,7 @@ enum { K_MODEL, K_PROJ, K_CALL, K_RECT, K_VTX };
 #define MAX_RECTS 512
 #define MAX_VERTS 2048
 #define STACK 32
-#define MAX_CAMS 8
+#define MAX_CAMS 24
 
 struct node {
     const void *cmd;
@@ -42,6 +42,9 @@ struct node {
     int16_t vtx;                       /* the first of the vertices the game made for it (K_VTX, the others by next) */
     uint8_t kind, load, own, persp, drawn, used, act;
     int8_t cam;                        /* the camera in it or in what it hangs from (frame.cam), -1: not known */
+    float went;                        /* how far it went from the frame before, -1: it was new */
+    int16_t body;                      /* the first part of the figure it belongs to, -1: none (hh_between_game.body) */
+    int16_t lo[3], hi[3];              /* (with body) the corners of what is drawn with it, lo[0] > hi[0]: nothing */
 };
 /* a texture rectangle with a depth of its own: a particle the game has put on the screen itself. The depth tells where it is
  * in the world, so it is seen by the camera halfway like the rest. */
@@ -74,7 +77,7 @@ static Mat sCamMove[MAX_CAMS] SAVESTATE_EXCLUDE, sCamBack[MAX_CAMS] SAVESTATE_EX
 static int16_t sVert[MAX_VERTS][3] SAVESTATE_EXCLUDE; /* the vertices halfway */
 static int sHave SAVESTATE_EXCLUDE;           /* sF[1] is the last frame drawn */
 static int sCursor SAVESTATE_EXCLUDE;
-static uint32_t sImg[4] SAVESTATE_EXCLUDE; static int sImgAt SAVESTATE_EXCLUDE; /* the last frames' colour images */
+static uint32_t sImg[4] SAVESTATE_EXCLUDE; static int sImgAge[4] SAVESTATE_EXCLUDE; /* the last frames' colour images, and how many frames ago */
 static int sLog SAVESTATE_EXCLUDE;
 /* the log: matrices halfway, without a partner, too far; frames cut, frames whose list can't be drawn twice, matrices not found again, frames in which
  * nothing moved, particles halfway */
@@ -108,6 +111,12 @@ static int aff_inv(Mat d, const Mat m)
     return 1;
 }
 static int is_affine(const Mat m) { return fabsf(m[0][3]) + fabsf(m[1][3]) + fabsf(m[2][3]) < 1e-4f && fabsf(m[3][3] - 1.0f) < 1e-3f; }
+static int is_one(const Mat m)
+{
+    int k;
+    for (k = 0; k < 16; k++) if (m[k / 4][k % 4] != (k % 5 == 0 ? 1.0f : 0.0f)) return 0;
+    return 1;
+}
 /* halfway from a to b, each axis turned and stretched for itself; more than 60 degrees, or a size that changed by more than
  * half: b's. The place is the middle of the two. */
 static void halfway(Mat d, const Mat a, const Mat b)
@@ -141,6 +150,8 @@ static struct {
     int left, bad;
     int top[STACK], sp, proj; /* the node whose matrix each level of the stack holds; the projection's */
     uint32_t z, tex;
+    uint32_t projat;  /* (hh_between_game.behind) where the projection just loaded was read from */
+    Mat view; int seen; /* and the camera after it; 1: there is one */
     int aside, screen; /* an image on the side is drawn now; the texture is the frame buffer */
     int depth;        /* G_SETPRIMDEPTH since the last rectangle, -1: none */
     int prim;         /* the depth is that one: G_ZS_PRIM was set, and no render mode since (the HUD's own drawing begins with one) */
@@ -177,7 +188,7 @@ static struct node *add(int kind, const void *cmd)
     n = &R.f->node[R.f->n++];
     memset(n, 0, sizeof *n);
     n->cmd = cmd; n->kind = (uint8_t)kind;
-    n->parent = n->first = n->last = n->next = n->pair = n->m = n->vtx = -1; n->cam = -1;
+    n->parent = n->first = n->last = n->next = n->pair = n->m = n->vtx = n->body = -1; n->cam = -1; n->went = -1.0f; n->lo[0] = 1; n->hi[0] = 0;
     return n;
 }
 
@@ -204,9 +215,15 @@ static void read_matrix(const void *cmd, uint32_t bits, int push, const int32_t 
         f->tail[proj] = i;
         memcpy(f->world[n->m], f->mat[n->m], sizeof(Mat));
     }
-    if (!proj && load && hh_between_game.view) {
-        uint32_t key = 0;
-        const float *v = hh_between_game.view((uint32_t)(uintptr_t)addr, &key);
+    if (hh_between_game.behind) {
+        const uint32_t a = (uint32_t)(uintptr_t)addr;
+        if (proj) { R.projat = load ? a : 0; R.seen = 0; }
+        else if (load && R.projat && a == R.projat + hh_between_game.behind) { memcpy(R.view, f->mat[n->m], sizeof(Mat)); R.seen = 1; }
+        else if (load) R.projat = 0;
+    }
+    if (!proj && load && (hh_between_game.view || R.seen)) {
+        uint32_t key = (uint32_t)R.proj; /* (a camera of behind goes with its projection) */
+        const float *v = R.seen ? &R.view[0][0] : hh_between_game.view((uint32_t)(uintptr_t)addr, &key);
         int c;
         for (c = 0; v && c < f->nc; c++) if (f->cam[c].key == key && memcmp(f->cam[c].m, v, sizeof(Mat)) == 0) break;
         if (v && c == f->nc && c < MAX_CAMS) { f->cam[c].key = key; memcpy(f->cam[c].m, v, sizeof(Mat)); f->nc++; }
@@ -330,6 +347,24 @@ static void log_vertices(uint32_t v, uint32_t w0)
 }
 static int fresh(uint32_t a) { return hh_between_game.fresh && hh_between_game.fresh(a); }
 
+/* (hh_between_game.body) where a part's vertices are */
+static void read_corners(uint32_t v, int n)
+{
+    struct node *y = R.top[R.sp] >= 0 ? &R.f->node[R.top[R.sp]] : NULL;
+    int i, k;
+    if (!y || v < PORT_REAL_PTR_MIN) return;
+    for (i = 0; i < n; i++) for (k = 0; k < 3; k++) {
+#if defined(HH_XRAM)
+        const int16_t p = *(const int16_t *)(((uintptr_t)v + (uintptr_t)(i * 16 + k * 2)) ^ 2); /* (32-bit words in the host's order) */
+#else
+        const int16_t p = ((const int16_t *)(uintptr_t)v)[i * 8 + k];
+#endif
+        if (k == 0 && y->lo[0] > y->hi[0]) { y->lo[0] = y->hi[0] = p; y->lo[1] = y->lo[2] = 32767; y->hi[1] = y->hi[2] = -32768; }
+        if (p < y->lo[k]) y->lo[k] = p;
+        if (p > y->hi[k]) y->hi[k] = p;
+    }
+}
+
 static void read_list(const uint32_t *c, int depth, int s2d)
 {
     uint32_t half1 = 0;
@@ -387,6 +422,7 @@ static void read_list(const uint32_t *c, int depth, int s2d)
                 const uint32_t v = (uint32_t)(uintptr_t)gfx_between_addr(w1);
                 if (sLog & 64) log_vertices(v, w0);
                 if (R.screen && !R.aside) { R.bad = 2; return; }
+                if (hh_between_game.body > 0.0f && !s2d) read_corners(v, OP_VTX_N(w0));
                 if (hh_between_game.computed && !s2d && hh_between_game.computed(v)) {
                     read_vertices(c, v, OP_VTX_N(w0));
                     if (R.bad) return;
@@ -483,12 +519,34 @@ static int on_body(const struct frame *a, const struct node *x, const struct fra
 }
 /* they are seen by the same camera */
 static int same_cam(const struct node *x, const struct frame *b, const struct node *y) { return y->cam < 0 ? x->cam < 0 : x->cam == b->cam[y->cam].from; }
+/* a limit (far, near) for this thing (hh_between_game.deep) */
+static float reach(float l, const struct frame *b, const struct node *y)
+{
+    const float *p = b->world[y->m][3];
+    float d;
+    if (hh_between_game.deep <= 0.0f || !y->persp) return l;
+    d = hh_between_game.deep * sqrtf(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+    if (d < 0.25f * hh_between_game.far) d = 0.25f * hh_between_game.far;
+    return d >= hh_between_game.far ? l : l * d / hh_between_game.far;
+}
 static int within(float far, float d, const struct node *n) { return n->kind == K_PROJ || !n->persp || d <= far * far; }
 
+/* could the one projection be the other a frame later? The field of view hardly changes in a frame (the columns' lengths say it,
+ * whichever way a camera multiplied into it looks), and depth stays depth */
+static int like_proj(const Mat m0, const Mat m1)
+{
+    int c;
+    if ((fabsf(m0[0][3]) + fabsf(m0[1][3]) + fabsf(m0[2][3]) > 0.01f) != (fabsf(m1[0][3]) + fabsf(m1[1][3]) + fabsf(m1[2][3]) > 0.01f)) return 0;
+    for (c = 0; c < 2; c++) {
+        const float p = m0[0][c] * m0[0][c] + m0[1][c] * m0[1][c] + m0[2][c] * m0[2][c], q = m1[0][c] * m1[0][c] + m1[1][c] * m1[1][c] + m1[2][c] * m1[2][c];
+        if (p > 1.5f * q || q > 1.5f * p) return 0;
+    }
+    return 1;
+}
 /* the matrices under one parent (heads of the two lists) */
 static void pair_list(struct frame *a, int ha, struct frame *b, int hb, const Mat *move)
 {
-    int i, j, at = ha;
+    int i, j, at = ha, again;
     for (i = hb; i >= 0; i = b->node[i].next) { /* the same place and source */
         struct node *y = &b->node[i];
         int k;
@@ -497,21 +555,32 @@ static void pair_list(struct frame *a, int ha, struct frame *b, int hb, const Ma
             for (; j >= 0; j = a->node[j].next) {
                 struct node *x = &a->node[j];
                 if (x->used || x->place != y->place || x->src != y->src || x->load != y->load || !same_cam(x, b, y)) continue;
-                if (!within(hh_between_game.far, apart(a, x, b, y, move), y) && !on_body(a, x, b, y)) { y->used = 2; continue; }
+                if (!within(reach(hh_between_game.far, b, y), apart(a, x, b, y, move), y) && !on_body(a, x, b, y)) { y->used = 2; continue; }
                 y->pair = (int16_t)j; x->used = 1; at = x->next;
                 break;
             }
             if (y->pair >= 0) break;
         }
     }
-    for (i = hb; i >= 0; i = b->node[i].next) { /* the same source */
+    for (i = hb; i >= 0; i = b->node[i].next) { /* no place to go by: what stands still. (One tree more or less at the edge of the
+                                                 * picture would make each the next one's partner) */
+        struct node *y = &b->node[i];
+        if (y->pair >= 0 || y->place || (!y->src && y->kind != K_PROJ)) continue;
+        for (j = ha; j >= 0; j = a->node[j].next) {
+            struct node *x = &a->node[j];
+            if (x->used || x->src != y->src || x->load != y->load || !same_cam(x, b, y) || memcmp(a->mat[x->m], b->mat[y->m], sizeof(Mat)) != 0) continue;
+            y->pair = (int16_t)j; x->used = 1;
+            break;
+        }
+    }
+    do for (again = 0, i = hb; i >= 0; i = b->node[i].next) { /* the same source */
         struct node *y = &b->node[i];
         int na = 0, nb = 0, best = -1;
         float bd = 0.0f;
-        if (y->pair >= 0 || !y->src) continue;
+        if (y->pair >= 0 || !y->src || (!y->place && y->used == 2)) continue;
         for (j = ha; j >= 0; j = a->node[j].next) if (!a->node[j].used && a->node[j].src == y->src && a->node[j].load == y->load && same_cam(&a->node[j], b, y)) na++;
         if (!na) continue;
-        for (j = i; j >= 0; j = b->node[j].next) if (b->node[j].pair < 0 && b->node[j].src == y->src && b->node[j].load == y->load && b->node[j].cam == y->cam) nb++;
+        for (j = y->place ? i : hb; j >= 0; j = b->node[j].next) if (b->node[j].pair < 0 && b->node[j].src == y->src && b->node[j].load == y->load && b->node[j].cam == y->cam && (y->place || b->node[j].used != 2)) nb++;
         for (j = ha; j >= 0; j = a->node[j].next) {
             struct node *x = &a->node[j];
             float d;
@@ -520,8 +589,34 @@ static void pair_list(struct frame *a, int ha, struct frame *b, int hb, const Ma
             if (best < 0 || d < bd) { best = j; bd = d; }
             if (na == nb) break; /* as many as before: in order */
         }
-        if (!within(y->place ? hh_between_game.near : hh_between_game.far, bd, y)) { y->used = 2; continue; } /* another place: made anew, a like thing or the same */
+        if (na != nb && !y->place && best >= 0) { /* one that is nearer still to another of this frame's is that one's */
+            for (j = hb; j >= 0; j = b->node[j].next) {
+                const struct node *z = &b->node[j];
+                if (j != i && z->pair < 0 && z->used != 2 && z->src == y->src && z->load == y->load && z->cam == y->cam && apart(a, &a->node[best], b, z, move) < bd) break;
+            }
+            if (j >= 0) { again = 1; continue; }
+        }
+        /* no place to go by: one that hardly moved doesn't leap off now: it is gone, and this is a new one like it */
+        if (!y->place && y->persp && a->node[best].went >= 0.0f) { const float l = reach(hh_between_game.near, b, y) + 4.0f * a->node[best].went; if (bd > l * l) { y->used = 2; continue; } }
+        if (!within(reach(y->place ? hh_between_game.near : hh_between_game.far, b, y), bd, y)) { y->used = 2; continue; } /* another place: made anew, a like thing or the same */
         y->pair = (int16_t)best; a->node[best].used = 1;
+    } while (again);
+    for (i = hh_between_game.twins ? hb : -1; i >= 0; i = b->node[i].next) { /* another list of the same model */
+        struct node *y = &b->node[i];
+        int best = -1;
+        float bd = 0.0f;
+        if (y->pair >= 0 || !y->src || y->place || !y->persp) continue;
+        for (j = ha; j >= 0; j = a->node[j].next) {
+            const struct node *x = &a->node[j];
+            const uint32_t s = x->src > y->src ? x->src - y->src : y->src - x->src;
+            const float d = x->used || !x->src || s == 0 || s > hh_between_game.twins || x->load != y->load || !same_cam(x, b, y) ? -1.0f : apart(a, x, b, y, move);
+            float l = reach(hh_between_game.near, b, y) + (x->went > 0.0f ? 2.0f * x->went : 0.0f), t = 0.0f;
+            int k;
+            if (d < 0.0f || d > l * l || (best >= 0 && d >= bd)) continue;
+            for (k = 0; k < 9; k++) t += fabsf(a->mat[x->m][k / 3][k % 3] - b->mat[y->m][k / 3][k % 3]);
+            if (t < 0.4f) { best = j; bd = d; }
+        }
+        if (best >= 0) { y->pair = (int16_t)best; y->used = 0; a->node[best].used = 1; }
     }
     for (i = hb; i >= 0; i = b->node[i].next) { /* the same place, or for want of places the same number: something else is drawn with it */
         struct node *y = &b->node[i];
@@ -530,11 +625,98 @@ static void pair_list(struct frame *a, int ha, struct frame *b, int hb, const Ma
             struct node *x = &a->node[j];
             if (x->used || x->load != y->load || x->place != y->place || !same_cam(x, b, y)) continue;
             if (!y->place && y->own) break;
-            if (!within(hh_between_game.near, apart(a, x, b, y, move), y)) { y->used = 2; break; }
+            if (!y->place && y->kind == K_PROJ && !like_proj(a->mat[x->m], b->mat[y->m])) continue; /* another camera: one more or one less in this frame */
+            if (!within(reach(hh_between_game.near, b, y), apart(a, x, b, y, move), y)) { y->used = 2; break; }
             y->pair = (int16_t)j; x->used = 1;
             break;
         }
     }
+}
+
+/* the figures whose parts have no matrix above them (hh_between_game.body) */
+static void find_bodies(struct frame *f)
+{
+    const float far = hh_between_game.body * hh_between_game.body;
+    int i, k, at_ = -1;
+    if (far <= 0.0f) return;
+    for (i = f->head[0]; i >= 0; i = f->node[i].next) {
+        struct node *n = &f->node[i], *o = at_ >= 0 ? &f->node[at_] : NULL;
+        float d = 0.0f;
+        if (!n->persp || !n->load || !is_affine(f->mat[n->m])) continue;
+        if (!n->src) continue; /* (nothing of its own: it is neither in it nor the end of it) */
+        for (k = 0; o && k < 3; k++) d += (f->mat[n->m][3][k] - f->mat[o->m][3][k]) * (f->mat[n->m][3][k] - f->mat[o->m][3][k]);
+        if (!o || n->src == o->src || n->src - o->src + 0x8000u > 0x10000u || d > far) o = n, at_ = i;
+        n->body = (int16_t)at_;
+    }
+}
+/* the middle of what is drawn with y, by m */
+static void middle(float c[3], const struct node *y, const Mat m)
+{
+    float p[3];
+    int k;
+    for (k = 0; k < 3; k++) p[k] = y->lo[0] > y->hi[0] ? 0.0f : 0.5f * ((float)y->lo[k] + (float)y->hi[k]);
+    for (k = 0; k < 3; k++) c[k] = p[0] * m[0][k] + p[1] * m[1][k] + p[2] * m[2][k] + m[3][k];
+}
+/* A part of such a figure. Its matrix turns it about a point that may lie far from it, so halfway between the two places alone
+ * put it beside the rest of the figure: it is its middle that goes halfway, and it turns by half the angle, however wide. */
+static void halfway_part(Mat d, const Mat a, const Mat b, const struct node *y)
+{
+    float ca[3], cb[3], c[3], la[3], lb[3], q[3][3], w, x, u, z, l;
+    int i, j, k, like = 1;
+    halfway(d, a, b);
+    for (i = 0; i < 3; i++) {
+        la[i] = sqrtf(a[i][0] * a[i][0] + a[i][1] * a[i][1] + a[i][2] * a[i][2]); lb[i] = sqrtf(b[i][0] * b[i][0] + b[i][1] * b[i][1] + b[i][2] * b[i][2]);
+        if (la[i] < 1e-9f || lb[i] < 1e-9f || la[i] > 2.0f * lb[i] || lb[i] > 2.0f * la[i]) like = 0;
+    }
+    if (like) { /* the turn from a to b, as a quaternion, and half of it (its axes at right angles, or it is left as it was) */
+        for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) for (q[i][j] = 0.0f, k = 0; k < 3; k++) q[i][j] += a[k][i] * b[k][j] / (la[k] * lb[k]);
+        w = 1.0f + q[0][0] + q[1][1] + q[2][2]; x = q[1][2] - q[2][1]; u = q[2][0] - q[0][2]; z = q[0][1] - q[1][0];
+        l = sqrtf(w * w + x * x + u * u + z * z);
+        if (w > 0.05f && fabsf(l * l - 4.0f * w) < 0.1f * w) {
+            w = w / l + 1.0f; x /= l; u /= l; z /= l;
+            l = sqrtf(w * w + x * x + u * u + z * z); w /= l; x /= l; u /= l; z /= l;
+            const float h[3][3] = { { 1 - 2 * (u * u + z * z), 2 * (x * u + w * z), 2 * (x * z - w * u) }, { 2 * (x * u - w * z), 1 - 2 * (x * x + z * z), 2 * (u * z + w * x) }, { 2 * (x * z + w * u), 2 * (u * z - w * x), 1 - 2 * (x * x + u * u) } };
+            for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) d[i][j] = 0.5f * (la[i] + lb[i]) / la[i] * (a[i][0] * h[0][j] + a[i][1] * h[1][j] + a[i][2] * h[2][j]);
+        }
+    }
+    middle(ca, y, a); middle(cb, y, b); middle(c, y, d);
+    for (k = 0; k < 3; k++) d[3][k] += 0.5f * (ca[k] + cb[k]) - c[k];
+}
+/* A figure put somewhere else: most of its parts are too far from where they were. Then none of it goes halfway, or an arm that went
+ * far before (a longer way allowed) takes the rest along. */
+static void figure_moved(struct frame *b, int o)
+{
+    int i, far = 0, ok = 0;
+    for (i = o; i >= 0; i = b->node[i].next) {
+        if (b->node[i].body != o) { if (b->node[i].src) break; continue; }
+        if (b->node[i].pair >= 0) ok++; else if (b->node[i].used == 2) far++;
+    }
+    if (far <= ok) return;
+    for (i = o; i >= 0; i = b->node[i].next) {
+        if (b->node[i].body != o) { if (b->node[i].src) break; continue; }
+        b->node[i].pair = -1; b->node[i].used = 2; b->node[i].went = 0.0f; /* (and not far in the next frame) */
+    }
+}
+/* a part a figure did not have before (another picture of its hand): on the part next to it, as in the newer frame */
+static void halfway_new_part(const struct frame *b, struct node *y)
+{
+    const struct node *near_ = NULL;
+    float best = 0.0f, c[3], cz[3];
+    Mat t;
+    int i, k;
+    middle(c, y, b->mat[y->m]);
+    for (i = y->body; i >= 0; i = b->node[i].next) {
+        const struct node *z = &b->node[i];
+        float d = 0.0f;
+        if (z->body != y->body) { if (z->src) break; continue; }
+        if (z->pair < 0) continue;
+        middle(cz, z, b->mat[z->m]);
+        for (k = 0; k < 3; k++) d += (cz[k] - c[k]) * (cz[k] - c[k]);
+        if (!near_ || d < best) { near_ = z; best = d; }
+    }
+    if (!near_ || !near_->act || !aff_inv(t, b->mat[near_->m])) return;
+    mat_mul(t, b->mat[y->m], t); mat_mul(sOut[y->m], t, sOut[near_->m]);
+    y->act = 1;
 }
 
 /* the camera's move where it is part of the modelview: what most matrices have in common. 0: nothing in common */
@@ -576,6 +758,32 @@ static int is_cut(const Mat a, const Mat b)
     }
     if (sLog & 2) port_log_always("between: camera moved %.1f, cosine %.4f\n", sqrtf(d), dot / sqrtf(la * lb));
     return d > hh_between_game.cut_far * hh_between_game.cut_far || dot < hh_between_game.cut_turn * sqrtf(la * lb);
+}
+/* (behind) Which camera of the frame before is which now? Many have the same projection, and one more or less among them moves the
+ * others on by one: so the nearest two are the same, then the nearest of the rest. One too many goes with the nearest of all. */
+static void pair_cameras(const struct frame *a, struct frame *b)
+{
+    static float d[MAX_CAMS][MAX_CAMS] SAVESTATE_EXCLUDE;
+    uint32_t used = 0;
+    int i, j, k, n;
+    for (i = 0; i < b->nc; i++) b->cam[i].from = -1;
+    for (j = 0; j < a->nc; j++) {
+        Mat ia, t;
+        const int ok = aff_inv(ia, a->cam[j].m);
+        for (i = 0; i < b->nc; i++) {
+            d[i][j] = 1e30f;
+            if (!ok || !like_proj(a->mat[a->node[a->cam[j].key].m], b->mat[b->node[b->cam[i].key].m])) continue;
+            mat_mul(t, ia, b->cam[i].m);
+            for (k = 0, d[i][j] = 0.0f; k < 12; k++) d[i][j] += fabsf(t[k / 3][k % 3] - (k % 4 == 0 && k < 9 ? 1.0f : 0.0f)) * (k < 9 ? hh_between_game.cut_far : 1.0f);
+        }
+    }
+    for (n = 0; n < b->nc; n++) {
+        int bi = -1, bj = -1;
+        for (i = 0; i < b->nc; i++) if (b->cam[i].from < 0) for (j = 0; j < a->nc; j++) if (!(used >> j & 1) && d[i][j] < 1e30f && (bi < 0 || d[i][j] < d[bi][bj])) { bi = i; bj = j; }
+        if (bi < 0) break;
+        b->cam[bi].from = bj; used |= 1u << bj;
+    }
+    for (i = 0; i < b->nc; i++) if (b->cam[i].from < 0) for (j = 0, k = -1; j < a->nc; j++) if (d[i][j] < 1e30f && (k < 0 || d[i][j] < d[i][k])) b->cam[i].from = k = j;
 }
 /* halfway between two cameras: by their places and directions */
 static void halfway_camera(Mat d, const Mat a, const Mat b)
@@ -685,10 +893,15 @@ int hh_between_frame(const void *dl, int s2d)
     memcpy(seg, s, sizeof seg); memset(s, 0, sizeof seg);
     read_list((const uint32_t *)dl, 0, s2d);
     memcpy(s, seg, sizeof seg);
-    if (b->img && b->img != sImg[sImgAt]) { for (i = 0; i < 4 && sImg[i] != b->img; i++) {} if (i == 4) { sImgAt = (sImgAt + 1) & 3; sImg[sImgAt] = b->img; } }
-    if (hh_between_game.aside && !b->img) R.bad = 3; /* nothing of it is seen */
+    if (b->img) { /* one not drawn for 8 frames is no longer one (Mega Man's films have buffers where a town's textures lie later) */
+        for (i = 0, k = 0; i < 4; i++) { if (++sImgAge[i] > 8) sImg[i] = 0; if (sImgAge[i] > sImgAge[k]) k = i; }
+        for (i = 0; i < 4 && sImg[i] != b->img; i++) {}
+        if (i == 4) { i = k; sImg[i] = b->img; }
+        sImgAge[i] = 0;
+    }
+    if ((hh_between_game.aside || hh_between_game.after) && !b->img) R.bad = 3; /* nothing of it is seen */
     b->ok = !R.bad;
-    if (b->ok) place_rects(b);
+    if (b->ok) { place_rects(b); find_bodies(b); }
     k = sHave && a->ok; sHave = 1;
     if (!b->ok) { sCount[4]++; if (sLog & 1) port_log_always("between: vi %u not drawn twice (%d)\n", hh_vicount, R.bad); return 0; }
     if (!k) return 0;
@@ -715,10 +928,11 @@ int hh_between_frame(const void *dl, int s2d)
         }
         if (y->pair < 0) { if (y->persp) { sCount[3]++; if (sLog & 1) port_log_always("between: vi %u a new camera\n", hh_vicount); return 0; } continue; }
         m0 = a->mat[a->node[y->pair].m]; m1 = b->mat[y->m];
+        if (y->persp && is_affine(m0) != is_affine(m1)) { sCount[3]++; return 0; } /* (a shake of the picture that is one matrix more, as it begins and ends) */
         if (y->load || !is_affine(m0) || !is_affine(m1)) {
             for (k = 0; k < 16; k++) sOut[y->m][k / 4][k % 4] = 0.5f * (m0[k / 4][k % 4] + m1[k / 4][k % 4]);
         } else {
-            if (y->persp) { in_proj = 1; if (is_cut(m0, m1)) { sCount[3]++; return 0; } }
+            if (y->persp && !(is_one(m0) && is_one(m1))) { in_proj = 1; if (is_cut(m0, m1)) { sCount[3]++; return 0; } }
             halfway_camera(sOut[y->m], m0, m1);
         }
         y->act = 1;
@@ -726,10 +940,13 @@ int hh_between_frame(const void *dl, int s2d)
     }
 
     /* the cameras the game named */
+    if (hh_between_game.behind) pair_cameras(a, b);
     for (i = 0; i < b->nc; i++) {
         Mat h, ia;
         int nth = 0, j;
         for (j = 0; j < i; j++) nth += b->cam[j].key == b->cam[i].key;
+        if (hh_between_game.behind) j = b->cam[i].from >= 0 ? b->cam[i].from : a->nc;
+        else
         for (j = 0; j < a->nc && (a->cam[j].key != b->cam[i].key || nth-- > 0); j++) {}
         if (j == a->nc || is_cut(a->cam[j].m, b->cam[i].m) || !aff_inv(ia, a->cam[j].m)) { sCount[3]++; return 0; }
         b->cam[i].from = j;
@@ -756,6 +973,7 @@ int hh_between_frame(const void *dl, int s2d)
             mv_view = 1;
         }
     }
+    for (i = b->head[0]; i >= 0; i = b->node[i].next) if (b->node[i].body == i && b->node[i].drawn) figure_moved(b, i);
     for (i = 0; i < b->n; i++) if (b->node[i].kind == K_MODEL) {
         struct node *y = &b->node[i];
         const float (*m0)[4], (*m1)[4] = b->mat[y->m];
@@ -785,21 +1003,26 @@ int hh_between_frame(const void *dl, int s2d)
             for (k = y->vtx; went && k >= 0; k = b->node[k].next) b->node[k].act = 1;
             moved |= went;
         }
-        if (sLog & 4) { const float d = sqrtf(apart(a, &a->node[y->pair], b, y, mv_view ? (const Mat *)&move : NULL)); if (d > (hh_between_game.near < 60.0f ? 0.1f : 1.0f)) port_log_always("between: vi %u matrix %08X source %08X went %.1f\n", hh_vicount, y->place, y->src, d); }
+        y->went = sqrtf(apart(a, &a->node[y->pair], b, y, mv_view ? (const Mat *)&move : NULL));
+        if (sLog & 4) { const float d = y->went; if (d > (hh_between_game.near < 60.0f ? 0.1f : 1.0f)) port_log_always("between: vi %u matrix %08X source %08X went %.1f\n", hh_vicount, y->place, y->src, d); }
         if (!(root && y->persp)) {
             if (!went && memcmp(m0, m1, sizeof(Mat)) == 0) continue; /* stands still */
             if (!is_affine(m0) || !is_affine(m1)) continue;
-            halfway(sOut[y->m], m0, m1);
+            if (y->body >= 0) halfway_part(sOut[y->m], m0, m1, y); else halfway(sOut[y->m], m0, m1);
         } else {
             Mat t;
             if (!is_affine(m0) || !is_affine(m1)) continue;
             mat_mul(t, m0, *mv);
-            halfway(sOut[y->m], t, m1);
+            if (y->body >= 0) halfway_part(sOut[y->m], t, m1, y); else halfway(sOut[y->m], t, m1);
             mat_mul(sOut[y->m], sOut[y->m], *bk);
         }
         if (went) for (k = 0; k < 3; k++) sOut[y->m][3][k] += rest[0] * sOut[y->m][0][k] + rest[1] * sOut[y->m][1][k] + rest[2] * sOut[y->m][2][k];
         y->act = 1; moved = 1;
         sCount[0]++;
+    }
+    if (hh_between_game.body > 0.0f) for (i = b->head[0]; i >= 0; i = b->node[i].next) {
+        struct node *y = &b->node[i];
+        if (y->pair < 0 && y->drawn && y->persp && y->body >= 0) halfway_new_part(b, y);
     }
     if (moved) pair_rects(a, b, b->nc ? (const Mat *)&sCamMove[0] : mv_view ? (const Mat *)&move : NULL, b->nc ? (const Mat *)&sCamBack[0] : mv_view ? (const Mat *)&back : NULL);
     if (sLog & 16) { /* (tests) each model's place in the picture halfway lies halfway between the two frames', or it is said */
@@ -901,6 +1124,7 @@ int hh_between_wanted(void)
 }
 static int fits(long since, long period, uint32_t draw, long more)
 {
+    if (hh_between_game.after) return since + (long)draw + SPARE_US + more <= period;
     return since + 2 * (long)draw + SPARE_US + more <= period && since + (long)draw + BLIT_US + more <= period * 3 / 4;
 }
 int hh_between_held(void) { return !sTwoOn && sRoom + 2 < sNeed; }

@@ -254,7 +254,8 @@ int hh_between_due(long *since_us, long *period_us)
 static uint32_t k64_matrix_place(uint32_t a) { return a; }
 /* The shadows: laid on the ground, or over an edge, by the game, each in its own 0x128 bytes. All other vertices are the ROM's. */
 static int k64_shadow(uint32_t a) { return a - 0x801294B8u < 0x128u * 64; }
-struct hh_between_game hh_between_game = { k64_matrix_place, NULL, k64_part, k64_shadow, 20.0f, 80.0f, 12.0f, 150.0f, 0.90f, 1 };
+struct hh_between_game hh_between_game = { .place = k64_matrix_place, .scene = k64_part, .computed = k64_shadow, .vert = 20.0f,
+    .far = 80.0f, .near = 12.0f, .cut_far = 150.0f, .cut_turn = 0.90f, .flat = 1 };
 
 int k64_skip_picture(unsigned dl)
 {

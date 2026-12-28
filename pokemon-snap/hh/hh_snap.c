@@ -250,7 +250,8 @@ static int snap_fresh(uint32_t a)
 }
 static uint32_t snap_scene(void) { return snap_scenes; }
 static int snap_aside(uint32_t a) { return !hh_snap_cimg_display((const void *)a); }
-struct hh_between_game hh_between_game = { snap_place, snap_fresh, snap_scene, NULL, 0.0f, 400.0f, 60.0f, 600.0f, 0.90f, 0, snap_aside };
+struct hh_between_game hh_between_game = { .place = snap_place, .fresh = snap_fresh, .scene = snap_scene, .aside = snap_aside,
+    .far = 400.0f, .near = 60.0f, .cut_far = 600.0f, .cut_turn = 0.90f };
 
 s32 hh_bk_map(void) { return 0; } /* the logs' "stage" column: no scene number yet */
 

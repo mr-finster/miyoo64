@@ -350,5 +350,6 @@ static const float *pw_view(uint32_t addr, uint32_t *key)
 }
 static int pw_computed(uint32_t addr) { return addr - (u32)(uintptr_t)gGeomVertexData < sizeof gGeomVertexData; } /* uvVtx */
 static int pw_fresh(uint32_t addr) { return pw_computed(addr) || addr - (u32)(uintptr_t)gGfxDisplayListBase < sizeof gGfxDisplayListBase; }
-struct hh_between_game hh_between_game = { pw_place, pw_fresh, NULL, pw_computed, 400.0f, 20.0f, 5.0f, 40.0f, 0.85f, 0, NULL, pw_view };
+struct hh_between_game hh_between_game = { .place = pw_place, .fresh = pw_fresh, .computed = pw_computed, .view = pw_view, .vert = 400.0f,
+    .far = 20.0f, .near = 5.0f, .cut_far = 40.0f, .cut_turn = 0.85f };
 #endif

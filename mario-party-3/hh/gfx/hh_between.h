@@ -48,7 +48,6 @@ struct hh_between_game {
                       * the same measure (no less than a quarter of them). 0: they are as they are */
     uint32_t twins;  /* a model may have several lists, one for when some of it is out of the picture: lists no further apart than this
                       * can be the same model, if it stands much the same way, near where it was going. 0: none */
-    /* (new ones at the end: some games fill this in by position) */
 };
 extern struct hh_between_game hh_between_game; /* (hh_between_due may set its limits for the scene) */
 
