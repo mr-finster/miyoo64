@@ -110,6 +110,11 @@ static void adpcm(uint8_t flags, uint32_t c, uint32_t a, uint32_t d, int16_t *st
 }
 
 /* ---------------------------------------------------------------- resampler */
+#if defined(PM64_ROM_REGION_PAL) && defined(MIYOO)
+/* Derive a RAW/sw16 recipe in the asset link. The shipped link reserves
+ * space only, filled by port_assets_load before audio starts. */
+__attribute__((section(".assetrodata")))
+#endif
 static const int16_t kResample[64][4] = {
     {0x0c39, 0x66ad, 0x0d46, 0xffdf}, {0x0b39, 0x6696, 0x0e5f, 0xffd8}, {0x0a44, 0x6669, 0x0f83, 0xffd0}, {0x095a, 0x6626, 0x10b4, 0xffc8},
     {0x087d, 0x65cd, 0x11f0, 0xffbf}, {0x07ab, 0x655e, 0x1338, 0xffb6}, {0x06e4, 0x64d9, 0x148c, 0xffac}, {0x0628, 0x643f, 0x15eb, 0xffa1},

@@ -33,6 +33,7 @@
 !kit/platform/*.h
 !kit/ports/*/*.h
 !tools/port/*.py
+!tools/port/pal_rom_ranges.tsv
 !tools/port/*.sh
 !tools/port/debugcfg_test.c
 !tools/port/fill_test.c
