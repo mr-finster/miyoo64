@@ -222,7 +222,10 @@ static void gfx_s2_bg(const void *p, int copy) {
             for (i = 0; i < 65536; i++) lut[256 + i] = 0xFFFFFFFEu;
             memcpy(lut16_key, key, sizeof key); lut16_ok = 1;
         }
-    } else gfx_s2_lut(lut, fmt, siz, rdp.tlut_base + (siz == G_IM_SIZ_4b ? (S2_U16(p, 24) & 15) * 32 : 0));
+    } else { /* a 16-colour palette from wherever it was loaded last, as gfx_palette_update (the game only ever uses the first) */
+        const int pal = S2_U16(p, 24) & 15;
+        gfx_s2_lut(lut, fmt, siz, siz != G_IM_SIZ_4b ? rdp.tlut_base : rdp.tlut_slot[pal] ? rdp.tlut_slot[pal] : rdp.tlut_base + pal * 32);
+    }
     { /* the scissor of the 2D path */
         rdp.viewport_or_scissor_changed = true;
         gfx_rapi->set_scissor(rdp.scissor.x, rdp.scissor.y, rdp.scissor.width, rdp.scissor.height);
