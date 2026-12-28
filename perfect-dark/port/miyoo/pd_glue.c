@@ -137,6 +137,7 @@ void port_request_exit(void)
 	extern int gfx_wm_shutdown(void);
 	static int sExiting;
 	if (sExiting++ == 0) {
+		{ extern void audSrvRestore(void); audSrvRestore(); } /* first: if SDL hangs below, its alarm ends the game without atexit */
 		savestate_shutdown();
 	}
 	gfx_wm_shutdown();
@@ -179,6 +180,7 @@ void hh_crash_handler_chain(int sig, siginfo_t *si, void *ucv)
 	{ extern void gfx_dump_recent(FILE *f); gfx_dump_recent(stderr); }
 	fflush(stderr);
 	{ extern void miyoo_clock_restore(void); miyoo_clock_restore(); }
+	{ extern void audSrvRestore(void); audSrvRestore(); }
 	signal(sig, SIG_DFL);
 	raise(sig);
 }

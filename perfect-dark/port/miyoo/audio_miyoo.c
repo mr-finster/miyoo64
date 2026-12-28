@@ -22,6 +22,7 @@
 #include <sys/resource.h>
 #include <sys/syscall.h>
 #include <dirent.h>
+#include <fcntl.h>
 #include <SDL.h>
 #include <PR/ultratypes.h>
 #include "platform.h"
@@ -217,21 +218,52 @@ static void audio_cb(void *ud, Uint8 *stream, int len)
 static void sleepMs(uint32_t ms) { SDL_Delay(ms); }
 
 /* PD_AUDSRV (default 1; 2: SCHED_FIFO 1; 0: off): the OS's audioserver above the game. With an audioserver
- * (Onion and the others) the sound goes through libpadsp.so to that process, which mixes and feeds the card. The
- * game runs at nice -10 (kit hh_priority.c) and both cores are busy while it draws, so the audioserver (nice 0) woke
- * to the card's need and waited behind the game's threads -- the card ran out: the sound broke up whenever the frame
- * rate dropped (the game's own ring never ran dry: measured on the real clock, 2 in a minute). Its threads to nice
- * -20 while the game runs, put back at exit. */
+ * (Onion and the others) the sound goes through libpadsp.so to that process, which mixes and feeds the card. Both
+ * cores are busy while the game draws, and the audioserver woke to the card's need at the same priority (nice 0) as
+ * the game's threads and waited for its turn -- the card ran out: the sound broke up whenever the frame rate dropped
+ * (the game's own ring was not it: on the real clock it ran dry twice a minute). Its threads to nice -20 while the
+ * game runs, put back at exit, before the European game's reset (exec) and in the crash handler. */
 #define AUDSRV_MAX 16
-static struct { pid_t tid; int nice, pol; struct sched_param sp; } sSrv[AUDSRV_MAX] SAVESTATE_EXCLUDE;
+static struct { pid_t pid, tid; int nice, pol; struct sched_param sp; } sSrv[AUDSRV_MAX] SAVESTATE_EXCLUDE;
 static int sSrvN SAVESTATE_EXCLUDE;
+/* the ids in a /proc directory, with the system call alone: this runs in the crash handler too, where the heap may be
+ * what broke (opendir allocates) */
+static int procIds(const char *path, pid_t *id, int max)
+{
+	struct linux_dirent64 { uint64_t ino; int64_t off; unsigned short len; unsigned char type; char name[]; } const *e;
+	union { char c[1024]; uint64_t align; } b;
+	int n = 0;
+	const int fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+	if (fd < 0) return 0;
+	for (long got; (got = syscall(SYS_getdents64, fd, b.c, sizeof(b.c))) > 0;) {
+		for (long at = 0; at < got; at += e->len) {
+			e = (const void *)(b.c + at);
+			if (e->name[0] >= '1' && e->name[0] <= '9' && n < max) id[n++] = (pid_t)atoi(e->name);
+		}
+	}
+	close(fd);
+	return n;
+}
 void audSrvRestore(void)
 {
-	for (int i = 0; i < sSrvN; i++) {
+	const int n = sSrvN;
+	sSrvN = 0;
+	for (int i = 0; i < n; i++) {
 		if (sSrv[i].pol >= 0) sched_setscheduler(sSrv[i].tid, sSrv[i].pol, &sSrv[i].sp);
 		setpriority(PRIO_PROCESS, (id_t)sSrv[i].tid, sSrv[i].nice);
+		/* a thread the server started since has its parent's -20: the first thread's own priority for it */
+		if (i > 0 && sSrv[i].pid == sSrv[i - 1].pid) continue;
+		char path[64];
+		pid_t tid[64];
+		snprintf(path, sizeof(path), "/proc/%d/task", (int)sSrv[i].pid);
+		for (int k = procIds(path, tid, 64); k-- > 0;) {
+			int j = 0;
+			while (j < n && sSrv[j].tid != tid[k]) j++;
+			if (j < n || getpriority(PRIO_PROCESS, (id_t)tid[k]) > -20) continue;
+			if (sSrv[i].pol >= 0) sched_setscheduler(tid[k], sSrv[i].pol, &sSrv[i].sp);
+			setpriority(PRIO_PROCESS, (id_t)tid[k], sSrv[i].nice);
+		}
 	}
-	sSrvN = 0;
 }
 static void audSrvBoost(void)
 {
@@ -251,24 +283,21 @@ static void audSrvBoost(void)
 		fclose(f);
 		if (strncmp(comm, "audioserver", 11) != 0) continue;
 		snprintf(path, sizeof(path), "/proc/%s/task", de->d_name);
-		DIR *td = opendir(path);
-		if (!td) continue;
-		struct dirent *te;
-		while ((te = readdir(td)) != NULL && sSrvN < AUDSRV_MAX) {
-			if (te->d_name[0] < '1' || te->d_name[0] > '9') continue;
-			const pid_t tid = (pid_t)atoi(te->d_name);
+		pid_t tid[AUDSRV_MAX];
+		const int n = procIds(path, tid, AUDSRV_MAX);
+		for (int i = 0; i < n && sSrvN < AUDSRV_MAX; i++) {
 			errno = 0;
-			const int nv = getpriority(PRIO_PROCESS, (id_t)tid);
+			const int nv = getpriority(PRIO_PROCESS, (id_t)tid[i]);
 			if (errno) continue;
-			sSrv[sSrvN].tid = tid;
-			sSrv[sSrvN].nice = nv <= -20 ? 0 : nv; /* -20: left by a game that crashed, not the server's own */
-			sSrv[sSrvN].pol = sched_getscheduler(tid);
-			sched_getparam(tid, &sSrv[sSrvN].sp);
+			sSrv[sSrvN].pid = (pid_t)atoi(de->d_name);
+			sSrv[sSrvN].tid = tid[i];
+			sSrv[sSrvN].nice = nv <= -20 ? 0 : nv; /* -20: left by a game that was killed, not the server's own */
+			sSrv[sSrvN].pol = sched_getscheduler(tid[i]);
+			sched_getparam(tid[i], &sSrv[sSrvN].sp);
 			sSrvN++;
-			setpriority(PRIO_PROCESS, (id_t)tid, -20);
-			if (mode == 2) { struct sched_param sp; memset(&sp, 0, sizeof(sp)); sp.sched_priority = 1; sched_setscheduler(tid, SCHED_FIFO, &sp); }
+			setpriority(PRIO_PROCESS, (id_t)tid[i], -20);
+			if (mode == 2) { struct sched_param sp; memset(&sp, 0, sizeof(sp)); sp.sched_priority = 1; sched_setscheduler(tid[i], SCHED_FIFO, &sp); }
 		}
-		closedir(td);
 	}
 	closedir(d);
 	if (sSrvN) atexit(audSrvRestore);

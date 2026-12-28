@@ -54,6 +54,7 @@ Switches for `App/PerfectDark/launch.sh`, as `export <switch>` lines before the 
 | `GE_PQ=0` | the two cores share each batch of triangles as it comes, as before 1.0.11 (default: the whole picture's 3D is kept as a list and both cores draw rows of it as they go) |
 | `PD_OUTFREQ=<Hz>` | the sound's output rate (default 48000, the OS mixer's own, so the game's 22 kHz is resampled once, in the game; `32000`: as before 1.0.9) |
 | `PD_AUDSRV=0` | the OS's audioserver left at its own priority (default `1`: raised to nice -20 while the game runs, so the sound doesn't break up when the frame rate drops; `2`: SCHED_FIFO) |
+| `PD_AUDPRIO=0` | the game's own sound thread at the priority of its other threads (default `1`: real-time, SCHED_FIFO 1; it sleeps almost all the time) |
 
 ## Known issues
 
