@@ -449,6 +449,9 @@ static void hh_set_state(HhThread *f, int state)
 /* BK_RSPYIELD: a graphics task in flight on its own stack (see hh_rsp_run) -- while it is, only threads above the
  * main thread's priority run (the scheduler, the audio thread, the system threads). */
 static OSTask *g_rsp_cur SAVESTATE_EXCLUDE;
+/* The graphics task the game made yield (osSpTaskYield), until the game starts it again: see osSpTaskYield below. */
+static OSTask *g_rsp_aside SAVESTATE_EXCLUDE;
+#define HH_RSP_FLIGHT (g_rsp_cur != NULL || g_rsp_aside != NULL)
 #ifndef HH_RSP_FLOOR /* hh_game.h */
 #define HH_RSP_FLOOR 10 /* the main thread's priority: the game's logic and display lists */
 #endif
@@ -469,7 +472,7 @@ static OSPri hh_hold_floor(void)
 }
 static int hh_parked_below(const HhThread *f, OSPri floor)
 {
-    return (g_rsp_cur != NULL && HH_RSP_PARKED(f->t->priority)) || f->t->priority < floor;
+    return (HH_RSP_FLIGHT && HH_RSP_PARKED(f->t->priority)) || f->t->priority < floor;
 }
 static int hh_parked(const HhThread *f) { return hh_parked_below(f, hh_hold_floor()); }
 
@@ -500,7 +503,7 @@ static u64 hh_vi_hold(void)
         const long ms = e && e[0] ? atol(e) : HH_DPGRACE_DEFAULT;
         g_dp_grace = (u64)(ms > 0 ? ms : 0) * (HH_VI_COUNTS * 60u / 1000u);
     }
-    return (g_rsp_cur != NULL || g_vi_after_task) && g_paced ? g_dp_grace : 0;
+    return (HH_RSP_FLIGHT || g_vi_after_task) && g_paced ? g_dp_grace : 0;
 }
 
 /* Highest-priority runnable thread, FIFO among equals. */
@@ -987,7 +990,7 @@ void hh_os_run(void)
     for (;;) {
         HhThread *f;
         g_turns++;
-        if (hh_frame_boundary && hh_frame_hook != NULL && g_rsp_cur == NULL) { /* not with a frame half drawn */
+        if (hh_frame_boundary && hh_frame_hook != NULL && !HH_RSP_FLIGHT) { /* not with a frame half drawn */
             hh_frame_boundary = 0;
             g_where = HH_WHERE_CHECK;
             hh_acct(HH_ACCT_SERVICE);
@@ -1301,6 +1304,11 @@ void osSpTaskLoad(OSTask *task) { (void)task; }
 
 void osSpTaskStartGo(OSTask *task)
 {
+    if (g_rsp_aside != NULL && task == g_rsp_aside) { /* the game starts the picture again: it goes on where it stopped */
+        g_rsp_aside = NULL;
+        g_rsp_cur = task;
+        return;
+    }
     if (g_rsp_task != NULL || g_rsp_cur != NULL)
         hh_fatal("RSP task started while another is pending%s", g_rsp_cur != NULL ? " (a graphics task in flight)" : "");
     g_rsp_task = task;
@@ -1310,8 +1318,22 @@ void osSpTaskStartGo(OSTask *task)
     }
 }
 
-void osSpTaskYield(void) {}
-OSYieldResult osSpTaskYielded(OSTask *task) { (void)task; return 0; }
+/* The game's scheduler, with an audio list for the RSP and a picture on it, makes the picture yield, runs the list at the
+ * RSP's answer, then starts the picture again. With the yield doing nothing the answer was the picture's end: with the
+ * menus at 640x480 (23 ms a picture on the Mini) buffers went to the card before they were mixed, or too late. As in Wave
+ * Race 64's port: the picture in flight (its stack stands still, hh_rsp_poll) is put aside, the RSP's event sent, and
+ * osSpTaskStartGo of the same task takes it up again. <GAME>_SPYIELD=0: as before (tests). */
+void osSpTaskYield(void)
+{
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("SPYIELD")); on = !(e && e[0] == '0'); }
+    if (!on || g_rsp_cur == NULL)
+        return; /* none on it: its end has been told, as the N64's would be */
+    g_rsp_aside = g_rsp_cur;
+    g_rsp_cur = NULL;
+    hh_os_post_event(OS_EVENT_SP);
+}
+OSYieldResult osSpTaskYielded(OSTask *task) { return g_rsp_aside != NULL && task == g_rsp_aside; }
 
 /* ------------------------------------------------------------------------------------ */
 /* libultra: time                                                                       */

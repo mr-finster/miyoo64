@@ -181,8 +181,10 @@ void hle_osCreateViManager(uint8_t *rdram, recomp_context *ctx) { osCreateViMana
 
 void hle_osSpTaskLoad(uint8_t *rdram, recomp_context *ctx) {}
 void hle_osSpTaskStartGo(uint8_t *rdram, recomp_context *ctx) { osSpTaskStartGo(PTR(A0)); }
-void hle_osSpTaskYield(uint8_t *rdram, recomp_context *ctx) {}
-void hle_osSpTaskYielded(uint8_t *rdram, recomp_context *ctx) { RET(0); }
+void osSpTaskYield(void);
+int osSpTaskYielded(P task);
+void hle_osSpTaskYield(uint8_t *rdram, recomp_context *ctx) { osSpTaskYield(); }
+void hle_osSpTaskYielded(uint8_t *rdram, recomp_context *ctx) { RET(osSpTaskYielded(PTR(A0))); }
 
 void hle_osInvalDCache(uint8_t *rdram, recomp_context *ctx) {}
 void hle_osInvalICache(uint8_t *rdram, recomp_context *ctx) {}
