@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="500" height="500">
+  <!-- Original cover for the StarCraft 64 Miyoo port: a ringed planet over a starfield. No game artwork. -->
+  <defs>
+    <radialGradient id="space" cx=".3" cy=".25" r=".9">
+      <stop stop-color="#1b2a55"/><stop offset=".55" stop-color="#0a1230"/><stop offset="1" stop-color="#03060f"/>
+    </radialGradient>
+    <radialGradient id="planet" cx=".35" cy=".3" r=".75">
+      <stop stop-color="#7fd0ff"/><stop offset=".45" stop-color="#2f6fb3"/><stop offset="1" stop-color="#0b1d3d"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0" x2="1">
+      <stop stop-color="#ffb347" stop-opacity="0"/><stop offset=".25" stop-color="#ffb347"/><stop offset=".75" stop-color="#ff7a3d"/><stop offset="1" stop-color="#ff7a3d" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop stop-color="#9fe2ff" stop-opacity=".45"/><stop offset="1" stop-color="#9fe2ff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="500" height="500" fill="url(#space)"/>
+  <g fill="#e6f2ff">
+    <circle cx="40" cy="60" r="1.6"/><circle cx="120" cy="30" r="1.2"/><circle cx="210" cy="80" r="1.8"/><circle cx="440" cy="50" r="1.4"/>
+    <circle cx="470" cy="150" r="1.1"/><circle cx="60" cy="210" r="1.3"/><circle cx="30" cy="330" r="1.7"/><circle cx="460" cy="300" r="1.5"/>
+    <circle cx="400" cy="420" r="1.2"/><circle cx="90" cy="450" r="1.4"/><circle cx="330" cy="40" r="1"/><circle cx="250" cy="470" r="1.3"/>
+  </g>
+  <circle cx="300" cy="240" r="190" fill="url(#glow)"/>
+  <path d="M120 300 C 170 250, 450 170, 490 205" fill="none" stroke="url(#ring)" stroke-width="10" stroke-linecap="round" opacity=".5"/>
+  <circle cx="300" cy="240" r="120" fill="url(#planet)"/>
+  <path d="M200 205 q100 -20 200 10 M190 250 q110 -15 220 15 M205 295 q90 -10 185 12" fill="none" stroke="#bfe8ff" stroke-opacity=".18" stroke-width="6"/>
+  <path d="M110 310 C 170 350, 460 260, 490 205" fill="none" stroke="url(#ring)" stroke-width="12" stroke-linecap="round"/>
+  <g font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" fill="#f4f8ff">
+    <text x="32" y="420" font-size="54" letter-spacing="2">STARCRAFT</text>
+    <text x="32" y="470" font-size="40" fill="#ffb347" letter-spacing="6">64 · MIYOO</text>
+  </g>
+</svg>
