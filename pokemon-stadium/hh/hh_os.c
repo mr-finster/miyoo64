@@ -506,6 +506,23 @@ static u64 hh_vi_hold(void)
     return (HH_RSP_FLIGHT || g_vi_after_task) && g_paced ? g_dp_grace : 0;
 }
 
+/* HH_VI_SETTLE (hh_game.h): retraces one at a time. After a stretch with no poll two of them can be due at once; the
+ * sound thread, which makes one buffer a retrace, then took both for one and a buffer was never made. The second now
+ * waits until no thread above that priority has work left from the first; four retraces behind, it no longer waits.
+ * <GAME>_VISETTLE=0: as before (tests). */
+static int g_vi_unsettled SAVESTATE_EXCLUDE;
+static int hh_vi_settling(u64 real)
+{
+#ifdef HH_VI_SETTLE
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("VISETTLE")); on = !(e && e[0] == '0'); }
+    return on && g_vi_unsettled && g_paced && real < g_next_vi + 4 * (u64)HH_VI_COUNTS;
+#else
+    (void)real;
+    return 0;
+#endif
+}
+
 /* Highest-priority runnable thread, FIFO among equals. */
 static HhThread *hh_best_runnable(void)
 {
@@ -589,9 +606,12 @@ static int hh_event_due(void)
     for (i = 0; i < HH_MAX_THREADS; i++)
         if (g_thr[i].wake_at != 0 && g_thr[i].wake_at < next)
             next = g_thr[i].wake_at;
-    if (next == g_next_vi)
-        next += hh_vi_hold(); /* the retrace first: held back while a task overruns it */
     real = hh_real_counts();
+    if (next == g_next_vi) {
+        if (hh_vi_settling(real))
+            return 0;
+        next += hh_vi_hold(); /* the retrace first: held back while a task overruns it */
+    }
     return next <= real;
 }
 
@@ -679,12 +699,13 @@ static int hh_deliver_one(u64 limit)
         }
     if (at > limit)
         return 0;
-    if (kind == 0 && at + hh_vi_hold() > limit)
+    if (kind == 0 && (at + hh_vi_hold() > limit || hh_vi_settling(limit)))
         return 0; /* the retrace, held back (nothing after it goes first) */
     if (at > g_vnow)
         g_vnow = at;
     if (kind == 0) {
         g_vi_after_task = 0;
+        g_vi_unsettled = 1;
         g_next_vi += HH_VI_COUNTS;
         hh_vi_tick();
     } else if (kind == 1) {
@@ -1000,6 +1021,10 @@ void hh_os_run(void)
         hh_kernel_service();
         hh_acct(HH_ACCT_SERVICE);
         f = hh_pick_next();
+#ifdef HH_VI_SETTLE
+        if (f == NULL || f->t->priority <= HH_VI_SETTLE)
+            g_vi_unsettled = 0;
+#endif
         if (f != NULL) {
             if (hh_os_trace)
                 fprintf(stderr, "[hh_os] vi %u -> thread %d\n", g_vi_count, (int)f->t->id);

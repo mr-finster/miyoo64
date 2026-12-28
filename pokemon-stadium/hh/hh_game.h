@@ -19,7 +19,11 @@
  * display list in use; the idle thread (0) too. The loader of models and animations (id 7, priority 10) goes on, as beside
  * the N64's RSP: with a picture always in flight it never ran, and a battle stood still waiting for it */
 #define HH_RSP_PARKED(pri) ((pri) == 20 || (pri) == 0)
-#define HH_DPGRACE_DEFAULT 24       /* ms a retrace waits for a graphics task in flight (PKS_DPGRACE; hh_os.c hh_vi_hold) */
+/* ms a retrace waits for a graphics task in flight (PKS_DPGRACE; hh_os.c hh_vi_hold). Under the 16.7 ms between two
+ * retraces: this game's sound thread makes one buffer of a near fixed size a retrace, and two retraces that arrive
+ * together make one. At 24, pictures of 36 ms left a third of the sound unmade and the card ran dry (the 640x480 menus) */
+#define HH_DPGRACE_DEFAULT 12
+#define HH_VI_SETTLE 20              /* the threads above this priority are done with a retrace before the next one (hh_os.c) */
 
 #if !defined(__ASSEMBLER__)
 #include <stddef.h>

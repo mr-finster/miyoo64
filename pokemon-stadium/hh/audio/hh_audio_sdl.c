@@ -174,6 +174,8 @@ static int server_pid(void)
 void hh_audio_snd_line(void)
 {
     extern void port_log_always(const char *fmt, ...);
+    extern unsigned long long hh_ai_samples; /* what the game made: its rate, or the ring runs dry */
+    static unsigned long long a0 SAVESTATE_EXCLUDE; const unsigned long long a = hh_ai_samples;
     static uint32_t n0 SAVESTATE_EXCLUDE; static uint64_t t0 SAVESTATE_EXCLUDE; static double w0 SAVESTATE_EXCLUDE, s0 SAVESTATE_EXCLUDE;
     double w = -1.0, sv = -1.0, hz = 0.0;
     uint32_t n = sCbN; const uint64_t t = sCbLast; const int srv = server_pid();
@@ -188,10 +190,10 @@ void hh_audio_snd_line(void)
         }
     }
     if (t0 && t > t0) hz = (double)(n - n0) * 1e9 / (double)(t - t0);
-    port_log_always("SND blocks <=16 ms %u <=24 %u <=32 %u longer %u longest %.1f | card took %.0f/s | silent %u low %u ms | stale %u reopened %u | no core for %.1f ms, mixer %.1f\n",
-                    sCbGap[0], sCbGap[1], sCbGap[2], sCbGap[3], sCbMax / 1000.0, hz, sCbSilent,
+    port_log_always("SND blocks <=16 ms %u <=24 %u <=32 %u longer %u longest %.1f | card took %.0f/s | game made %.0f/s of %u | silent %u low %u ms | stale %u reopened %u | no core for %.1f ms, mixer %.1f\n",
+                    sCbGap[0], sCbGap[1], sCbGap[2], sCbGap[3], sCbMax / 1000.0, hz, t0 && t > t0 && a >= a0 ? (double)(a - a0) * 1e9 / (double)(t - t0) : 0.0, (unsigned)sRate, sCbSilent,
                     sCbLow == 0xFFFFFFFFu ? 0u : (unsigned)(sCbLow * 1000u / OUT_FREQ), sStale, sReopened, t0 && w >= 0 ? w - w0 : -1.0, t0 && sv >= 0 ? sv - s0 : -1.0);
-    n0 = n; t0 = t; w0 = w; s0 = sv;
+    n0 = n; t0 = t; w0 = w; s0 = sv; a0 = a;
     sCbGap[0] = sCbGap[1] = sCbGap[2] = sCbGap[3] = sCbMax = sCbSilent = sStale = 0; sCbLow = 0xFFFFFFFFu;
 }
 /* a buffer the game hands over: the sound it held the last time (silence apart) means that its list had not been mixed */
