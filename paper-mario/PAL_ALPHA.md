@@ -12,7 +12,7 @@ A private build of PR head 9a867e0720744215b36a1fe9fa74ef994ffd243e passed 8/8 u
 
 Use the pinned pmret/papermario commit ee321921df2debdaae4c9c00426b6ea84f26adb5 and apply game/patches/decomp.patch. Do not version the materialized refs tree. The historical build used the offline pm64hh:decomp image sha256:0c42a871ebcd90da2a7cde0ce981fd02dbd53683f9ff771c86af7b21ad1b0289 (extends the validated ARM build image and supplies PyYAML/Splat).
 
-Mount paper-mario at /work and the user's canonical PAL ROM read-only at /work/refs/papermario/ver/pal/baserom.z64. Before ./configure pal, run `python3 -B tools/port/prepare_splat_provider.py`. It checks the installed splat64 0.31.0 provider and reproduces the exact validated Makefile adapter; it never downloads packages or replaces a different provider. Then run ./configure pal in refs/papermario, and its generated_code_pal / inc_img_bins_pal Ninja targets. Only after that run `python3 -B tools/port/pal_build.py --rom refs/papermario/ver/pal/baserom.z64` from /work.
+Mount paper-mario at /work (for the release gates the whole repository, with /work a link to its paper-mario folder: they need ../tools/rom_scan.py) and the user's canonical PAL ROM read-only at /work/refs/papermario/ver/pal/baserom.z64. Before ./configure pal, run `python3 -B tools/port/prepare_splat_provider.py`. It checks the installed splat64 0.31.0 provider and reproduces the exact validated Makefile adapter; it never downloads packages or replaces a different provider. Then run ./configure pal in refs/papermario, and its generated_code_pal / inc_img_bins_pal Ninja targets. Only after that run `python3 -B tools/port/pal_build.py --rom refs/papermario/ver/pal/baserom.z64` from /work.
 
 The build forces game-object recompilation, emits a new nonzero buildstamp, and derives fresh recipes into ignored build/game/pal. No inherited US recipe or runtime cache is reused. Package with miyoo/game-pal-1.0.json and the packer's default launchers, as the US zip (`python3 -B miyoo/tools/miyoo_pack.py miyoo/game-pal-1.0.json --build <dir with pm64 and recipes.bin> -o PaperMarioPAL-miyoo.zip --check`: Onion's Apps and Ports, MinUI with the tag PM64PAL, Allium), run pal_release_gates.py and perform an independent hardware test. The provided historical alpha ZIP is a repackaging of the validated binary, not a fresh build from the new release metadata. Newly built binaries are not claimed to have its exact checksum or hardware validation.
 
@@ -44,6 +44,15 @@ Alignment gaps require a zero interior and pinned edges. Cover rules pin the who
 packaged PNG and offset. Each rule can be used once. Review changed spans
 against the link map, disassembly or package generator before editing rules.
 Never regenerate approvals from failing output.
+
+The list belongs to one build of the port's code with one compiler (clang 18
+for the game, the toolchain's GCC 8.3 for the port): nearly every change to
+the port moves the names, compiler numbers and runs of zeros it holds, and it
+has to be read again before the next release. What may be on it: constants the
+compiler makes, graphics commands, padding, ELF structures, the port's own
+start values, our cover picture, and the names the game looks its map files up
+by. The gate does not see ROM data that was packed again, scrambled or
+swapped in groups of eight, pieces under 32 bytes, or the ZIP's comment.
 
 Run `python3 -B -m unittest test_pal_rom_gate test_pal_release_package`
 from `tools/port` with a host C compiler.
