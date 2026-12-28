@@ -531,6 +531,9 @@ void hh_flash_dma(int32_t dir, uint32_t off, uint32_t dram, uint32_t size)
         return;
     }
     flash_open();
+    off *= 2; /* this chip is addressed in 16-bit words: libultra halves the offset for its id */
+    if (flash_log())
+        printf("[flash] read %05x, %x bytes vi %u\n", (unsigned)off, (unsigned)size, hh_vicount);
     if (off < FLASH_SIZE)
         hh_xram_put(dram, sFlash + off, size < FLASH_SIZE - off ? size : FLASH_SIZE - off);
 }
