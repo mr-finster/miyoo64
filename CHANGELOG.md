@@ -14,6 +14,10 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
   on the road stay clear in the distance as on the N64, START goes on from the pause with the gas held, and EXIT GAME
   and RESUME GAME work as in the other new games. Known: no two player race (it needs a second controller), and the Hot
   Times go back to the game's own at the next start.
+- Ocarina of Time PAL (alpha) 1.1.16, from SunnyBoon ([PR #69](https://github.com/mr-finster/miyoo64/pull/69)): MENU > GUIDE, a
+  guide to all 36 heart pieces and 100 gold skulltulas in English, German and French, without a network. Each entry gives a
+  hint first and the full answer when you ask for it, and what you already have is ticked off by itself from your save. Its
+  pictures are made on the Mini from your own ROM, if you want them. The American version has no guide.
 
 ## 1.7.0, updated 2026-12-28 (Wave Race 64 1.0.1)
 

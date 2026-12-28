@@ -52,6 +52,11 @@ separate from other builds and back up your saves.
 The in-game menu (MENU) also has LANGUAGE, for the menu's own language, and
 RESET GAME, which warns before unsaved progress is lost.
 
+MENU > GUIDE is a guide to the 36 heart pieces and 100 gold skulltulas, in English,
+German and French and without a network ([README_MIYOO.md](README_MIYOO.md#pal-offline-guide)).
+Building it needs the `kit-guide` and `kit-i18n` folders beside `ocarina-of-time`, so
+mount the whole repository when you build in Docker.
+
 On a Miyoo Mini Plus with Onion OS, SunnyBoon reports successful startup, German
 text, graphics, controls, music and sound effects, completing the first Deku
 Tree including its boss and reaching the exit of Kokiri Forest. Normal in-game

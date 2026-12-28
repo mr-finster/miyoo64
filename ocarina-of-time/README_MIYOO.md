@@ -4,7 +4,7 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), with a so
 save states and a first-start data builder. **There is no game data in it.** It builds everything
 from your own USA 1.0 ROM the first time you run it.
 
-**Status:** version 1.1.15. It plays on a Mini and a Mini Plus with Onion, with both cores drawing,
+**Status:** version 1.1.16. It plays on a Mini and a Mini Plus with Onion, with both cores drawing,
 at 30 frames a second by default (the game itself updates 20 times a second, as on the N64); what
 changed in each version is in the [changelog](../CHANGELOG.md). Please report anything odd on MinUI,
 Allium or spruce.

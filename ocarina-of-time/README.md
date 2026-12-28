@@ -30,7 +30,7 @@ Download `OcarinaOfTime-miyoo.zip` from https://miyoo-n64.pages.dev, and install
 | START + left / down / right | C-left / C-down / C-right |
 | START + L1 | N64 L (minimap) |
 | SELECT | C-left, with MENU > OPTIONS > CONTROLS > STYLE: MODERN (X then jumps) |
-| MENU | Game menu: save, load, controls, options, exit |
+| MENU | Game menu: save, load, controls, options, exit (in the European version also a guide to the heart pieces and gold skulltulas, language and reset) |
 
 While you play the ocarina, the d-pad is the four C notes and A is A; B puts it away.
 

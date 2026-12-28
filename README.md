@@ -166,7 +166,7 @@ game's `data/` folder if they found the ROM anywhere else, so keep that file.
 
 | Button | Every game |
 |---|---|
-| <kbd>MENU</kbd> | Game menu: resume, save state, load state, controls, exit. Ocarina of Time and Majora's Mask also have OPTIONS there, Wave Race 64 and Yoshi's Story have FRAME RATE, and the six European versions have LANGUAGE and RESET GAME |
+| <kbd>MENU</kbd> | Game menu: resume, save state, load state, controls, exit. Ocarina of Time and Majora's Mask also have OPTIONS there, Wave Race 64 and Yoshi's Story have FRAME RATE, the six European versions have LANGUAGE and RESET GAME, and Ocarina of Time's has a GUIDE |
 | <kbd>Up</kbd> / <kbd>Down</kbd> | Pick a menu entry |
 | <kbd>Left</kbd> / <kbd>Right</kbd> | Change the save slot |
 | <kbd>A</kbd> / <kbd>START</kbd> | Select |
