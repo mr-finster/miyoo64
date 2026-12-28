@@ -1576,6 +1576,20 @@ static inline void gfx_tile_size(int tile, uint32_t *width, uint32_t *height) {
         }
         if (sTileScroll) { *width = w; *height = h; gfx_tile_rows_overlap = overlap; }
     }
+    /* The same for a LoadTile of whole image rows (as long as the tile's line): Pokemon Stadium scrolls its move effects'
+     * 32x32 images with the far corner set in quarter texels (uls + 31), so the corners are 8 texels apart. Only the top
+     * left 8x8 of the curtain that comes down on a Pokemon was drawn, all bright: a pale block instead of flames. */
+    if (sTileScroll && rdp.loaded_texture[gfx_tex_slot(tile)].stride_bytes != 0 && gfx_tilemask_on() &&
+        rdp.texture_tile.siz != G_IM_SIZ_32b &&
+        rdp.loaded_texture[gfx_tex_slot(tile)].stride_bytes == rdp.texture_tile.line_size_bytes) {
+        const uint8_t ms = rdp.texture_tile.masks, mt = rdp.texture_tile.maskt;
+        const uint32_t line = rdp.texture_tile.line_size_bytes, loaded = rdp.loaded_texture[gfx_tex_slot(tile)].size_bytes;
+        if (mt != 0 && mt < 16 && !(rdp.texture_tile.cmt_raw & G_TX_CLAMP) && *height < (1u << mt) && (1u << mt) * line <= loaded)
+            *height = 1u << mt;
+        if (ms != 0 && ms < 16 && !(rdp.texture_tile.cms_raw & G_TX_CLAMP) && *width < (1u << ms) &&
+            tex_bytes_per_row(1u << ms, rdp.texture_tile.siz) <= line)
+            *width = 1u << ms;
+    }
     /* A LoadTile tile narrower than its mask period (Quest 64's Solvaring: gauntlets and horns of 24 texels under a
      * 32-texel mirror mask): the RDP masks at 32 and reads texels 24..31 of each row from the next line of TMEM. The
      * port repeated it every 24, so the wrapped parts came out shifted. import_texture_any_raw lays the rows out so.
@@ -2360,8 +2374,8 @@ static bool gfx_tile1_same_image(void) {
            !((t1->cms | t1->cmt | rdp.texture_tile.cms_raw | rdp.texture_tile.cmt_raw) & G_TX_MIRROR);
 }
 
-static void import_texture_tile1(void) {
-    __typeof__(rdp.texture_tile) save = rdp.texture_tile;
+/* Tile 1's descriptor in the render tile's place (the caller keeps the render tile and puts it back). */
+static void gfx_tile1_swap_in(void) {
     rdp.texture_tile.fmt = rdp.tiles[1].fmt;
     rdp.texture_tile.siz = rdp.tiles[1].siz;
     rdp.texture_tile.cms_raw = rdp.tiles[1].cms;
@@ -2375,7 +2389,17 @@ static void import_texture_tile1(void) {
     gfx_render_tile_cm();
     rdp.texture_tile.line_size_bytes = rdp.tiles[1].line_size_bytes;
     rdp.texture_tile.tmem = rdp.tiles[1].tmem;
+}
+static void import_texture_tile1(void) {
+    const __typeof__(rdp.texture_tile) save = rdp.texture_tile;
+    gfx_tile1_swap_in();
     import_texture(1);
+    rdp.texture_tile = save;
+}
+static void gfx_tile1_size(uint32_t *width, uint32_t *height) { /* what import_texture_tile1 reads */
+    const __typeof__(rdp.texture_tile) save = rdp.texture_tile;
+    gfx_tile1_swap_in();
+    gfx_tile_size(1, width, height);
     rdp.texture_tile = save;
 }
 
@@ -2472,7 +2496,7 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     uint8_t krgb[3] = { 0, 0, 0 }, ka = 0;
     int rgb_mode, a_mode, krgb_src = 0, ka_src = 0, i, pick = -1;
     uint32_t w0, h0, w1, h1, W, H, key[12];
-    int iw1, ih1, dq_s = 0, dq_t = 0;
+    int dq_s = 0, dq_t = 0;
     /* same: tile 1 is tile 0's image from another corner (the waters). From the same corner
      * and unshifted it reads tile 0's texels exactly -- GE's LOD combiner with LOD off
      * (Streets, Runway, Jungle...): every mode but t0 * t1 gives tile 0, and drawing tile 0
@@ -2501,10 +2525,7 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     if ((a_mode == 2 || a_mode == 3) && (ka_src = gfx_blend_k_alpha(m[6], &ka)) < 0) return 0;
 
     gfx_tile_size(0, &w0, &h0);
-    iw1 = ((int) rdp.tiles[1].lrs - (int) rdp.tiles[1].uls + 4) / 4;
-    ih1 = ((int) rdp.tiles[1].lrt - (int) rdp.tiles[1].ult + 4) / 4;
-    w1 = gfx_mask_period((uint32_t) (iw1 < 1 ? 1 : iw1), rdp.tiles[1].masks);
-    h1 = gfx_mask_period((uint32_t) (ih1 < 1 ? 1 : ih1), rdp.tiles[1].maskt);
+    gfx_tile1_size(&w1, &h1);
     if (same) { /* one image: tile 0's period (the sea's tile 1 has zero-size corners too) */
         w1 = w0;
         h1 = h0;
