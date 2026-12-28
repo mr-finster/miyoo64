@@ -1,0 +1,38 @@
+--- a/src/code/z_message.c
++++ b/src/code/z_message.c
+@@ -3267,10 +3267,17 @@
+                            font->messageEnd);
+     } else {
+ #if MM_VERSION >= N64_US
++#ifdef MM_PAL_TEXT
++        extern void HhPal_FindMessage(Font*, u16);
++        HhPal_FindMessage(font, textId);
++        msgCtx->msgLength = font->messageEnd;
++        DmaMgr_RequestSync(&font->msgBuf, font->messageStart, font->messageEnd);
++#else
+         Message_FindMessageNES(play, textId);
+         msgCtx->msgLength = font->messageEnd;
+         DmaMgr_RequestSync(&font->msgBuf, SEGMENT_ROM_START(message_data_static) + font->messageStart,
+                            font->messageEnd);
++#endif
+ #endif
+     }
+ 
+@@ -3363,10 +3370,17 @@
+                            font->messageEnd);
+     } else {
+ #if MM_VERSION >= N64_US
++#ifdef MM_PAL_TEXT
++        extern void HhPal_FindMessage(Font*, u16);
++        HhPal_FindMessage(font, textId);
++        msgCtx->msgLength = font->messageEnd;
++        DmaMgr_RequestSync(&font->msgBuf, font->messageStart, font->messageEnd);
++#else
+         Message_FindMessageNES(play, textId);
+         msgCtx->msgLength = font->messageEnd;
+         DmaMgr_RequestSync(&font->msgBuf, SEGMENT_ROM_START(message_data_static) + font->messageStart,
+                            font->messageEnd);
++#endif
+ #endif
+     }
+     msgCtx->choiceNum = 0;

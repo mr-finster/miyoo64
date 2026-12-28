@@ -1,0 +1,79 @@
+--- a/src/overlays/gamestates/ovl_file_choose/z_file_select.h
++++ b/src/overlays/gamestates/ovl_file_choose/z_file_select.h
+@@ -161,7 +161,8 @@
+ 
+ typedef enum {
+     /* 0 */ FS_SETTING_AUDIO,
+-    /* 1 */ FS_SETTING_ZTARGET
++    /* 1 */ FS_SETTING_ZTARGET,
++    /* 2 */ FS_SETTING_LANGUAGE
+ } SettingIndex;
+ 
+ typedef enum {
+--- a/src/overlays/gamestates/ovl_file_choose/z_file_nameset_NES.c
++++ b/src/overlays/gamestates/ovl_file_choose/z_file_nameset_NES.c
+@@ -780,6 +780,9 @@
+             if (gSaveContext.options.audioSetting > 0xF0) {
+                 gSaveContext.options.audioSetting = SAVE_AUDIO_SURROUND;
+             }
++        } else if (sSelectedSetting == FS_SETTING_LANGUAGE) {
++            int dir = this->stickAdjX < 0 ? 3 : 1;
++            gSaveContext.options.language = LANGUAGE_ENG + (gSaveContext.options.language - LANGUAGE_ENG + dir) % 4;
+         } else {
+             gSaveContext.options.zTargetSetting ^= 1;
+         }
+@@ -791,6 +794,9 @@
+             if (gSaveContext.options.audioSetting > SAVE_AUDIO_SURROUND) {
+                 gSaveContext.options.audioSetting = SAVE_AUDIO_STEREO;
+             }
++        } else if (sSelectedSetting == FS_SETTING_LANGUAGE) {
++            int dir = this->stickAdjX < 0 ? 3 : 1;
++            gSaveContext.options.language = LANGUAGE_ENG + (gSaveContext.options.language - LANGUAGE_ENG + dir) % 4;
+         } else {
+             gSaveContext.options.zTargetSetting ^= 1;
+         }
+@@ -798,12 +804,12 @@
+ 
+     if ((this->stickAdjY < -30) || (this->stickAdjY > 30)) {
+         Audio_PlaySfx(NA_SE_SY_FSEL_CURSOR);
+-        sSelectedSetting ^= 1;
++        sSelectedSetting = (sSelectedSetting + (this->stickAdjY > 0 ? 2 : 1)) % 3;
+         return;
+     }
+     if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
+         Audio_PlaySfx(NA_SE_SY_FSEL_DECIDE_L);
+-        sSelectedSetting ^= 1;
++        sSelectedSetting = (sSelectedSetting + 1) % 3;
+     }
+ }
+ 
+@@ -926,6 +932,9 @@
+         }
+     }
+ 
++#ifdef MM_PAL_TEXT
++#include "hh/src/pal_options.inc"
++#else
+     // blue divider lines
+     gDPPipeSync(POLY_OPA_DISP++);
+     gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 0, 255, 255, this->titleAlpha[FS_TITLE_CUR]);
+@@ -1052,6 +1061,7 @@
+     gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, 255);
+     gSP1Quadrangle(POLY_OPA_DISP++, vtx, vtx + 2, vtx + 3, vtx + 1, 0);
+ 
++#endif
+     CLOSE_DISPS(this->state.gfxCtx);
+ }
+ 
+--- a/src/overlays/gamestates/ovl_file_choose/z_file_nameset_data.c
++++ b/src/overlays/gamestates/ovl_file_choose/z_file_nameset_data.c
+@@ -1,7 +1,8 @@
+ #include "z_file_select.h"
+ 
+-// Vtx Data
++#ifndef MM_PAL_TEXT // PAL geometry is read from the native pack.
+ #include "assets/overlays/ovl_file_choose/ovl_file_choose.c"
++#endif
+ 
+ u8 D_808141F0[] = {
+     //            'A'   'B'   'C'   'D'   'E'   'F'   'G'   'H'   'I'   'J'   'K'   'L'   'M'

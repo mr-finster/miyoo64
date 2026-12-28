@@ -20,3 +20,15 @@
 *.zip
 *.log
 __pycache__/
+
+!pal/
+!pal/**/
+!pal/**/*.py
+!pal/*.sh
+!pal/**/*.c
+!pal/**/*.h
+!pal/**/*.inc
+!pal/**/*.tsv
+!pal/*.patch
+!pal/*.md
+!pal/hh/Makefile.handheld

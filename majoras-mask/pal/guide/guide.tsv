@@ -1,0 +1,302 @@
+majoras-mask-pal	standard
+mask-deku	Masken	mask	Deku-Schale	Uhrturm	Nach der ersten Zeitreise. Zeige dem Maskenhändler die Okarina und spiele seine Melodie.		1	Dauerhaft	0		0
+mask-goron	Masken	mask	Goronen-Haut	Bergsiedlung	Folge Darmanis Geist. Nutze das Auge der Wahrheit und spiele im Grab das Lied der Befreiung.		1	Dauerhaft	1		1
+mask-zora	Masken	mask	Zora-Schuppen	Schädelküste	Mikau bei den Möwen. Schiebe ihn ans Ufer und spiele das Lied der Befreiung.		1	Dauerhaft	2		2
+mask-fierce-deity	Masken	mask	Gesicht der grimmigen Gottheit	Mond	Vier Kinder laufen um den Baum. Gib ihnen in vier Prüfungen alle 20 normalen Masken und sprich mit dem sitzenden Kind.		1	Dauerhaft	3		3
+mask-truth	Masken	mask	Maske der Wahrheit	Spinnenhaus im Sumpf	Brich den Fluch. Sammle alle 30 Symbole im selben Zyklus und sprich am Eingang mit dem Mann.		1	Dauerhaft	4		4
+mask-kafeis-mask	Masken	mask	Kafeis Maske	Büro des Bürgermeisters	Eine Mutter sucht ihren Sohn. Nimm tagsüber im rechten Zimmer Madame Aromas Auftrag an.		1	Dauerhaft	5		5
+mask-all-night	Masken	mask	Maske der Nacht	West-Unruh-Stadt	Rette die alte Dame in Nacht 1. Kaufe die Maske in Nacht 3 für 500 Rubine im Kuriositätenladen.		1	Dauerhaft	6		6
+mask-bunny	Masken	mask	Hasenohren	Romani-Ranch	Grog und die Küken. Marschiere mit der Bremer Maske ohne Pause an allen zehn Küken vorbei.		1	Dauerhaft	7		7
+mask-keaton	Masken	mask	Fuchs-Maske	Waschplatz	Schicke Kafei Anjus Brief und triff ihn. Besuche am Nachmittag von Tag 3 den Händler in Kafeis Versteck.		1	Dauerhaft	8		8
+mask-garo	Masken	mask	Garos Maske	Milchstraße	Gorman-Rennbahn. Besiege beide Brüder auf Epona im Rennen.		1	Dauerhaft	9		9
+mask-romani	Masken	mask	Romanis Maske	Romani-Ranch	Verteidige die Scheune in Nacht 1. Fahre an Tag 2 um 18 Uhr mit Cremia und schütze die Milch vor Verfolgern.		1	Dauerhaft	10		10
+mask-circus-leader	Masken	mask	Maske des Zirkusdirektors	Milchbar	Mit Romanis Maske nachts zu Toto. Spiele auf Totos Bühne als Mensch, Deku, Gorone und Zora.		1	Dauerhaft	11		11
+mask-postman	Masken	mask	Mütze des Postboten	West-Unruh-Stadt	Eilbrief in Nacht 3. Gib dem Postboten Kafeis Eilbrief und sprich nach der Zustellung vor der Milchbar mit ihm.		1	Dauerhaft	12		12
+mask-couple	Masken	mask	Maske der Liebenden	Gasthof	Bringe Anju den Anhänger und hilf Kafei. Lass Sakon in Nacht 1 entkommen. Hole mit Kafei die Sonnenmaske aus Sakons Versteck und warte vor dem Ende bei Anju im Obergeschoss.		1	Dauerhaft	13		13
+mask-great-fairy	Masken	mask	Feen-Maske	Nord-Unruh-Stadt	Die Stadtfee nach der Zeitreise. Bringe die verirrte Fee als Mensch zur Quelle.		1	Dauerhaft	14		14
+mask-gibdo	Masken	mask	Gibdos Maske	Ikana Canyon	Spiele die Hymne des Sturms in der Quellhöhle. Betritt das Musikhaus, wenn Pamela draußen ist. Spiele ihrem Vater im Keller das Lied der Befreiung.		1	Dauerhaft	15		15
+mask-don-gero	Masken	mask	Don Geros Maske	Bergsiedlung	Kronleuchter im Goronen-Schrein. Wiege das Baby in den Schlaf, entzünde alle Fackeln, zertrümmere die Töpfe und wirf dem hungrigen Goronen das Felsenfilet zu.		1	Dauerhaft	16		16
+mask-kamaro	Masken	mask	Kamaros Maske	Ebene von Termina	Tänzer nachts auf dem Pilzfelsen im Norden. Spiele ihm nach Mitternacht das Lied der Befreiung.		1	Dauerhaft	17		17
+mask-captain	Masken	mask	Helm des Hauptmanns	Friedhof von Ikana	Wecke den Riesen mit der Sonate. Hole ihn ein, gewinne das Duell und ziehe dich zur Truhe.		1	Dauerhaft	18		18
+mask-stone	Masken	mask	Fels-Maske	Ikana Canyon	Steinkreis auf dem Weg nach Ikana. Finde Shiro mit dem Auge der Wahrheit und gib ihm einen roten Trank.		1	Dauerhaft	19		19
+mask-bremen	Masken	mask	Bremer Maske	Waschplatz	Musik am Wasser. Höre Guru-Guru in Nacht 1 oder 2 zu.		1	Dauerhaft	20		20
+mask-blast	Masken	mask	Ka-Bumm-Maske	Nord-Unruh-Stadt	Der Dieb um Mitternacht. Stoppe Sakon in Nacht 1 mit dem Schwert, bevor er mit der Tasche flieht.		1	Dauerhaft	21		21
+mask-scents	Masken	mask	Maske der Düfte	Deku-Palast	Nach der Rettung der Prinzessin. Folge dem Butler durch den Schrein links vom Palasteingang.		1	Dauerhaft	22		22
+mask-giant	Masken	mask	Maske des Giganten	Felsenturm-Tempel	Im umgekehrten Tempel. Besiege den letzten Eyegore vor Twinmold und öffne die Truhe.		1	Dauerhaft	23		23
+hp-platform	Herzteile	hp	Uhrturm	Süd-Unruh-Stadt	Mondträne aus der Sternwarte. Tausche sie beim Deku und fliege von der Blume zum Turmvorsprung.		2	Dauerhaft	24		24
+hp-n-tree	Herzteile	hp	Baum	Nord-Unruh-Stadt	Beim Spielplatz. Springe über die Säulen zum Ast.		2	Dauerhaft	25		25
+hp-playground	Herzteile	hp	Deku-Spielplatz	Nord-Unruh-Stadt	Loch hinter dem Zaun. Schlage als Deku an allen drei Tagen eines Zyklus den Rekord.		2	Dauerhaft	26		26
+hp-keaton	Herzteile	hp	Fuchsquiz	Nord-Unruh-Stadt	Bewegliches Gras. Schneide den Graskreis mit Fuchs-Maske und beantworte fünf Fragen richtig.		2	Dauerhaft	27		27
+hp-bank	Herzteile	hp	Sparkonto	West-Unruh-Stadt	Die Bank behält dein Geld. Erreiche 5000 Rubine auf dem Konto.		2	Dauerhaft	28		28
+hp-rosa	Herzteile	hp	Rosa-Schwestern	West-Unruh-Stadt	Tänzerinnen bei Nacht. Tanze in Nacht 1 oder 2 mit Kamaros Maske vor ihnen.		2	Dauerhaft	29		29
+hp-sword	Herzteile	hp	Schwertschule	West-Unruh-Stadt	Expertenkurs. Erziele 30 Punkte durch zehn Sprungangriffe auf die Stämme.		2	Dauerhaft	30		30
+hp-post	Herzteile	hp	Innere Uhr	West-Unruh-Stadt	Postamt am Nachmittag. Stoppe bei genau zehn Sekunden. Hasenohren zeigen die Zeit.		2	Dauerhaft	31		31
+hp-box	Herzteile	hp	Briefkasten	Unruh-Stadt	Postbotenmütze. Untersuche damit einen roten Briefkasten.		2	Dauerhaft	32		32
+hp-mayor	Herzteile	hp	Stadtrat	Büro des Bürgermeisters	Die Sitzung unterbrechen. Sprich bei der Sitzung mit der Maske der Liebenden zum Bürgermeister.		2	Dauerhaft	33		33
+hp-townbow	Herzteile	hp	Schießstand	Ost-Unruh-Stadt	Nach dem Köcherpreis. Triff alle 50 roten Ziele und keine blauen.		2	Dauerhaft	34		34
+hp-maze	Herzteile	hp	Schatzkiste	Ost-Unruh-Stadt	Goronen-Haut. Starte als Gorone und öffne die Truhe vor Ablauf der Zeit.		2	Dauerhaft	35		35
+hp-honey	Herzteile	hp	Lieblinge	Ost-Unruh-Stadt	Täglich ein anderes Spiel. Gewinne alle drei Spiele im selben Zyklus perfekt.		2	Dauerhaft	36		36
+hp-short	Herzteile	hp	Kurze Geschichte	Gasthof	Omas erste Geschichte. Bleibe mit der Maske der Nacht wach und wähle Antwort eins.		2	Dauerhaft	37		37
+hp-long	Herzteile	hp	Lange Geschichte	Gasthof	Omas zweite Geschichte. Trage die Maske der Nacht und wähle Antwort zwei.		2	Dauerhaft	38		38
+hp-hand	Herzteile	hp	Papier	Gasthof	Toilette nach Mitternacht. Gib der Hand eine entbehrliche Urkunde.		2	Dauerhaft	39		39
+hp-pea	Herzteile	hp	Flugpflanze	Ebene von Termina	Schmetterlinge im Südwesten. Springe ins Loch, triff die Wurzel der Pflanze und öffne die Truhe.		2	Dauerhaft	40		40
+hp-dodongo	Herzteile	hp	Dodongos	Ebene von Termina	Unter einem Pilzfelsen im Norden. Besiege beide Dodongos und öffne die Truhe.		2	Dauerhaft	41		41
+hp-water	Herzteile	hp	Wasserloch	Ebene von Termina	Felsen am Westzaun. Sprenge ihn, zerstöre die Waben im Loch und tauche als Zora.		2	Dauerhaft	42		42
+hp-scrub	Herzteile	hp	Geheimhandel	Ebene von Termina	Fernrohr der Sternwarte. Beobachte den Händler bis ins Loch, folge ihm und handle ihn auf 100 Rubine herunter.		2	Dauerhaft	43		43
+hp-stones	Herzteile	hp	Vier Steinlöcher	Ebene von Termina	Je ein Loch in jeder Himmelsrichtung. Spiele als Deku in allen vier Steinkreisen die Sonate des Erwachens.		2	Dauerhaft	44		44
+hp-dog	Herzteile	hp	Hunderennen	Romani-Ranch	Gedanken mit der Maske der Wahrheit lesen. Wähle einen zuversichtlichen Hund und gewinne mindestens 150 Rubine auf einmal.		2	Dauerhaft	45		45
+hp-sw-tree	Herzteile	hp	Sumpfweg	Sümpfe des Vergessens	Hoher Baum am Weg. Beseitige die Fledermäuse und klettere an den Ranken hoch.		2	Dauerhaft	46		46
+hp-sw-deed	Herzteile	hp	Dach	Sümpfe des Vergessens	Blume beim Infocenter. Tausche als Mensch die Stadturkunde und fliege als Deku aufs Dach.		2	Dauerhaft	47		47
+hp-photo	Herzteile	hp	Fotowettbewerb	Sümpfe des Vergessens	Vor der Sumpfreinigung. Zeige dem Mann im Infocenter ein klares Foto von Tingle.		2	Dauerhaft	48		48
+hp-boat	Herzteile	hp	Bootsfahrt	Sümpfe des Vergessens	Nach Odolwa zu Koume. Triff die Zielscheibe unter ihr mindestens 20 Mal und verschone Koume.		2	Dauerhaft	49		49
+hp-archery	Herzteile	hp	Sumpfschießstand	Sümpfe des Vergessens	Nach dem Köcherpreis. Erreiche mindestens 2180 Punkte mit Zeitbonus.		2	Dauerhaft	50		50
+hp-garden	Herzteile	hp	Palastgarten	Deku-Palast	Linker Garten. Gehe an den Wachen vorbei bis zum Herz am Ende.		2	Dauerhaft	51		51
+hp-chest	Herzteile	hp	Sumpftruhe	Dämmerwald	Insel am Rand. Fliege mit den Deku-Blumen von Plattform zu Plattform bis zur Truhe.		2	Dauerhaft	52		52
+hp-gor-deed	Herzteile	hp	Felsvorsprung	Goronendorf	Händler rechts am Eingang. Tausche als Deku die Sumpfurkunde und nutze die Blume zum Vorsprung.		2	Dauerhaft	53		53
+hp-lake	Herzteile	hp	Zwillingsinseln	Bergsiedlung	Nach Goht. Tauche als Zora zu den Truhen im aufgetauten See.		2	Dauerhaft	54		54
+hp-path	Herzteile	hp	Unsichtbarer Weg	Pic Hibernia	Auf dem Weg zum Tempel. Finde die Plattformen mit dem Auge der Wahrheit und spiele die Vogelscheuchenpolka für den Fanghaken.		2	Dauerhaft	55		55
+hp-frogs	Herzteile	hp	Froschchor	Bergsiedlung	Don Geros Maske. Rufe Frösche am Waschplatz, im Sumpf und nach den Gekko-Kämpfen in Dämmerwald und Schädelbucht. Dirigiere nach Goht.		2	Dauerhaft	56		56
+hp-fisher	Herzteile	hp	Inselspringen	Schädelküste	Boot nach Gyorg. Nutze vom Boot den Fanghaken zur Insel. Springe beim Fischer 20 Mal zur brennenden Fackel.		2	Dauerhaft	57		57
+hp-cliff	Herzteile	hp	Klippen	Schädelküste	Nördliche Vorsprünge. Ziehe dich hoch, pflanze und gieße eine Bohne, rufe oben die Vogelscheuche und nutze den Fanghaken.		2	Dauerhaft	58		58
+hp-lab	Herzteile	hp	Labor	Schädelküste	Fische im Aquarium. Füttere die beiden Fische mit kleinen Flaschenfischen, bis einer den anderen frisst.		2	Dauerhaft	59		59
+hp-eels	Herzteile	hp	Nadelfelsen	Schädelküste	Tausche ein Piratenfoto beim Fischer. Folge dem Seepferdchen durch den Nebel und besiege alle acht Schlangen.		2	Dauerhaft	60		60
+hp-cage	Herzteile	hp	Zelle	Piratenfestung	Fässer über dem Gitter. Zerschlage die Fässer, tritt auf den Schalter und laufe schnell in die Zelle.		2	Dauerhaft	61		61
+hp-falls	Herzteile	hp	Wasserfall	Kap Zora	Am Grund des Beckens. Tauche als Zora und besiege den Raubfisch mit der elektrischen Barriere.		2	Dauerhaft	62		62
+hp-race	Herzteile	hp	Biber-Revanche	Kap Zora	Oberhalb des Wasserfalls. Gewinne nach der Flasche beide Rennen erneut mit dem kürzeren Zeitlimit.		2	Dauerhaft	63		63
+hp-hall-deed	Herzteile	hp	Lulus Zimmer	Zora-Höhle	Händler hinter der linken Tür. Tausche als Gorone die Bergurkunde und fliege als Deku zum Herz.		2	Dauerhaft	64		64
+hp-band	Herzteile	hp	Jam-Session	Zora-Höhle	Lies Mikaus Tagebuch. Ergänze als Zora die beiden Motive von Japas mit den Noten aus dem Tagebuch. Spiele Evan als Mensch beide vollständigen Melodien vor.		2	Dauerhaft	65		65
+hp-skull	Herzteile	hp	Farbcode	Spinnenhaus am Meer	Helm des Hauptmanns. Befrage die Skelette, schieße in ihrer Reihenfolge auf die farbigen Masken und öffne die Truhe.		2	Dauerhaft	66		66
+hp-grave	Herzteile	hp	Zweite Nacht	Friedhof von Ikana	Befehle den Skeletten mit dem Helm, das Grab zu öffnen. Nutze das Auge der Wahrheit, sprenge die Wand und besiege den Eisenprinzen.		2	Dauerhaft	67		67
+hp-ika-deed	Herzteile	hp	Flussufer	Ikana Canyon	Händler bei Sakon. Tausche als Zora die Meeresurkunde und fliege per Blume über den Fluss.		2	Dauerhaft	68		68
+hp-ghosts	Herzteile	hp	Geisterhaus	Ikana Canyon	30 Rubine beim Sammler. Besiege die vier Geister in drei Minuten ohne die Lebensgrenze zu unterschreiten.		2	Dauerhaft	69		69
+hp-roof	Herzteile	hp	Burgdach	Ikana Canyon	Säulen mit Flammen. Schieße auf den Kristall und fliege über die Deku-Blumen zur letzten Säule.		2	Dauerhaft	70		70
+hp-shrine	Herzteile	hp	Geheimschrein	Ikana Canyon	Hinter dem Wasserfall mit Lichtpfeilen. Betritt mit 16 Herzen alle vier Räume, besiege die Gegner und kehre zur Mitte zurück.		2	Dauerhaft	71		71
+hp-deku	Herzteile	hp	Deku-Prüfung	Mond	Kind mit Odolwas Maske. Gib eine Maske ab und fliege von der gelben Blume ganz nach rechts.		2	Dauerhaft	72		72
+hp-goron	Herzteile	hp	Goronen-Prüfung	Mond	Kind mit Gohts Maske. Gib zwei Masken ab, rolle über die Rampen und folge der Bahn bis zum Schrein.		2	Dauerhaft	73		73
+hp-zora	Herzteile	hp	Zora-Prüfung	Mond	Kind mit Gyorgs Maske. Gib drei Masken ab und schwimme links, links, rechts, links zum Stein.		2	Dauerhaft	74		74
+hp-link	Herzteile	hp	Link-Prüfung	Mond	Kind mit Twinmolds Maske. Gib vier Masken ab, gewinne die Duelle und sprenge die Risse mit Krabbelminen. Nimm das Herz vor dem Ausgang.		2	Dauerhaft	75		75
+sf-town	Verirrte Feen	sf	Stadtfee	Unruh-Stadt	Tag und Nacht an anderen Orten. Als Deku tagsüber über das Wasser am Waschplatz hüpfen oder nachts im Osten mit der Blume zur Fee fliegen.		3	Dieser Zyklus	76		76
+sf-wf-t18	Verirrte Feen	sf	Dämmerwald-Tempel 01	Dämmerwald-Tempel	Eingang rechts. Mit der Deku-Blume zur Truhe fliegen.		3	Dieser Zyklus	77		77
+sf-wf-s2b	Verirrte Feen	sf	Dämmerwald-Tempel 02	Dämmerwald-Tempel	Erste Plattform. Mit der Feen-Maske die schwebende Fee anlocken.		3	Dieser Zyklus	78		78
+sf-wf-s2e	Verirrte Feen	sf	Dämmerwald-Tempel 03	Dämmerwald-Tempel	Hauptraum, Deku-Pflanze. Gegner besiegen und die freigesetzte Fee einsammeln.		3	Dieser Zyklus	79		79
+sf-wf-c1c	Verirrte Feen	sf	Dämmerwald-Tempel 04	Dämmerwald-Tempel	Hauptraum, Südosten. Topf zerschlagen und die Fee mit der Feen-Maske anlocken.		3	Dieser Zyklus	80		80
+sf-wf-s31	Verirrte Feen	sf	Dämmerwald-Tempel 05	Dämmerwald-Tempel	Blockraum, Spinne im Nordwesten. Gegner besiegen und die freigesetzte Fee einsammeln.		3	Dieser Zyklus	81		81
+sf-wf-c1d	Verirrte Feen	sf	Dämmerwald-Tempel 06	Dämmerwald-Tempel	Blockraum über dem Steg. Wabe abschießen und Feen-Maske aufsetzen.		3	Dieser Zyklus	82		82
+sf-wf-t19	Verirrte Feen	sf	Dämmerwald-Tempel 07	Dämmerwald-Tempel	Dunkler Raum. Alle schwarzen Rußlinge besiegen und Truhe öffnen.		3	Dieser Zyklus	83		83
+sf-wf-s2f	Verirrte Feen	sf	Dämmerwald-Tempel 08	Dämmerwald-Tempel	Unter dem Blocklabyrinth. Blase mit Pfeil oder Zora-Flossen öffnen, dann Feen-Maske tragen.		3	Dieser Zyklus	84		84
+sf-wf-c1e	Verirrte Feen	sf	Dämmerwald-Tempel 09	Dämmerwald-Tempel	Wasserraum vor dem Bogen. Wabe abschießen und Feen-Maske aufsetzen.		3	Dieser Zyklus	85		85
+sf-wf-s30	Verirrte Feen	sf	Dämmerwald-Tempel 10	Dämmerwald-Tempel	Hauptraum oben im Norden. Blase mit Pfeil oder Zora-Flossen öffnen, dann Feen-Maske tragen.		3	Dieser Zyklus	86		86
+sf-wf-t17	Verirrte Feen	sf	Dämmerwald-Tempel 11	Dämmerwald-Tempel	Hauptraum oben im Nordwesten. Zum Schalter fliegen und neue Truhe öffnen.		3	Dieser Zyklus	87		87
+sf-wf-s2a	Verirrte Feen	sf	Dämmerwald-Tempel 12	Dämmerwald-Tempel	Vor dem Boss rechts unten. Blase mit Pfeil oder Zora-Flossen öffnen, dann Feen-Maske tragen.		3	Dieser Zyklus	88		88
+sf-wf-s32	Verirrte Feen	sf	Dämmerwald-Tempel 13	Dämmerwald-Tempel	Vor dem Boss rechts oben. Blase mit Pfeil oder Zora-Flossen öffnen, dann Feen-Maske tragen.		3	Dieser Zyklus	89		89
+sf-wf-s2c	Verirrte Feen	sf	Dämmerwald-Tempel 14	Dämmerwald-Tempel	Vor dem Boss links. Blase mit Pfeil oder Zora-Flossen öffnen, dann Feen-Maske tragen.		3	Dieser Zyklus	90		90
+sf-wf-s2d	Verirrte Feen	sf	Dämmerwald-Tempel 15	Dämmerwald-Tempel	Vor dem Boss über dem Feuer. Blase mit Pfeil oder Zora-Flossen öffnen, dann Feen-Maske tragen.		3	Dieser Zyklus	91		91
+sf-sh-s2f	Verirrte Feen	sf	Pic-Hibernia-Tempel 01	Pic-Hibernia-Tempel	Unter der Sprungbrücke. Blase mit Pfeil oder Zora-Flossen öffnen, dann Feen-Maske tragen.		3	Dieser Zyklus	92		92
+sf-sh-s30	Verirrte Feen	sf	Pic-Hibernia-Tempel 02	Pic-Hibernia-Tempel	Brücke, östliche Säule. Blase mit Pfeil oder Zora-Flossen öffnen, dann Feen-Maske tragen.		3	Dieser Zyklus	93		93
+sf-sh-s32	Verirrte Feen	sf	Pic-Hibernia-Tempel 03	Pic-Hibernia-Tempel	Kartenraum oben im Nordwesten. Mit der Feen-Maske die schwebende Fee anlocken.		3	Dieser Zyklus	94		94
+sf-sh-t16	Verirrte Feen	sf	Pic-Hibernia-Tempel 04	Pic-Hibernia-Tempel	Eiszapfenraum. Eiszapfen abschießen und mit dem Auge der Wahrheit zur verborgenen Truhe springen.		3	Dieser Zyklus	95		95
+sf-sh-s2c	Verirrte Feen	sf	Pic-Hibernia-Tempel 05	Pic-Hibernia-Tempel	Doppelschalter, unsichtbare Decke. Blase mit Pfeil oder Zora-Flossen öffnen, dann Feen-Maske tragen.		3	Dieser Zyklus	96		96
+sf-sh-t14	Verirrte Feen	sf	Pic-Hibernia-Tempel 06	Pic-Hibernia-Tempel	Hauptraum, Keller. Als Gorone den Schalter in der Lava betreten und Truhe öffnen.		3	Dieser Zyklus	97		97
+sf-sh-t18	Verirrte Feen	sf	Pic-Hibernia-Tempel 07	Pic-Hibernia-Tempel	Grüne Türen. Alle drei Eisgegner mit Feuerpfeilen besiegen und Truhe öffnen.		3	Dieser Zyklus	98		98
+sf-sh-c1e	Verirrte Feen	sf	Pic-Hibernia-Tempel 08	Pic-Hibernia-Tempel	Kompassraum, Holzkiste. Kiste sprengen und Feen-Maske aufsetzen.		3	Dieser Zyklus	99		99
+sf-sh-t19	Verirrte Feen	sf	Pic-Hibernia-Tempel 09	Pic-Hibernia-Tempel	Kompassraum, Vorsprung. Eis schmelzen und Block als Stufe zur Truhe schieben.		3	Dieser Zyklus	100		100
+sf-sh-t15	Verirrte Feen	sf	Pic-Hibernia-Tempel 10	Pic-Hibernia-Tempel	Doppelblock. Doppelblock unten zur Wand schieben, durch die obere Tür vom Kompassraum zurück und zur Truhe springen.		3	Dieser Zyklus	101		101
+sf-sh-t13	Verirrte Feen	sf	Pic-Hibernia-Tempel 11	Pic-Hibernia-Tempel	Kartenraum, Treppe. Mit dem Auge der Wahrheit die unsichtbaren Stufen zur Truhe nehmen.		3	Dieser Zyklus	102		102
+sf-sh-s2b	Verirrte Feen	sf	Pic-Hibernia-Tempel 12	Pic-Hibernia-Tempel	Schneeraum, falsche Wand. Blase mit Pfeil oder Zora-Flossen öffnen, dann Feen-Maske tragen.		3	Dieser Zyklus	103		103
+sf-sh-s2d	Verirrte Feen	sf	Pic-Hibernia-Tempel 13	Pic-Hibernia-Tempel	Dinolfos A. Gegner besiegen und die freigesetzte Fee einsammeln.		3	Dieser Zyklus	104		104
+sf-sh-s31	Verirrte Feen	sf	Pic-Hibernia-Tempel 14	Pic-Hibernia-Tempel	Dinolfos B. Gegner besiegen und die freigesetzte Fee einsammeln.		3	Dieser Zyklus	105		105
+sf-sh-t17	Verirrte Feen	sf	Pic-Hibernia-Tempel 15	Pic-Hibernia-Tempel	Hauptturm, Nordwestnische. Mit dem Auge der Wahrheit die Nische suchen und von der Mittelsäule zur Truhe springen.		3	Dieser Zyklus	106		106
+sf-gb-t18	Verirrte Feen	sf	Schädelbucht-Tempel 01	Schädelbucht-Tempel	Eingang. Alle vier Fackeln entzünden und Truhe öffnen.		3	Dieser Zyklus	107		107
+sf-gb-s30	Verirrte Feen	sf	Schädelbucht-Tempel 02	Schädelbucht-Tempel	Unter der Eingangsplattform am Rad. Blase mit Pfeil oder Zora-Flossen öffnen, dann Feen-Maske tragen.		3	Dieser Zyklus	108		108
+sf-gb-s32	Verirrte Feen	sf	Schädelbucht-Tempel 03	Schädelbucht-Tempel	Radraum, Spinne im Südwesten. Gegner besiegen und die freigesetzte Fee einsammeln.		3	Dieser Zyklus	109		109
+sf-gb-c1c	Verirrte Feen	sf	Schädelbucht-Tempel 04	Schädelbucht-Tempel	Strudel, Westrand. Fass als Gorone zerschlagen und Fee nehmen.		3	Dieser Zyklus	110		110
+sf-gb-c1b	Verirrte Feen	sf	Schädelbucht-Tempel 05	Schädelbucht-Tempel	Strudel, ganz unten. Topf zerschlagen und die Fee mit der Feen-Maske anlocken.		3	Dieser Zyklus	111		111
+sf-gb-c1e	Verirrte Feen	sf	Schädelbucht-Tempel 06	Schädelbucht-Tempel	Kartenraum gegenüber. Topf zerschlagen und die Fee mit der Feen-Maske anlocken.		3	Dieser Zyklus	112		112
+sf-gb-t19	Verirrte Feen	sf	Schädelbucht-Tempel 07	Schädelbucht-Tempel	Gang nach der Karte. Alle Wasserpflanzen besiegen und Truhe öffnen.		3	Dieser Zyklus	113		113
+sf-gb-c1d	Verirrte Feen	sf	Schädelbucht-Tempel 08	Schädelbucht-Tempel	Kompassraum bei den Händen. Topf zerschlagen und die Fee mit der Feen-Maske anlocken.		3	Dieser Zyklus	114		114
+sf-gb-t15	Verirrte Feen	sf	Schädelbucht-Tempel 09	Schädelbucht-Tempel	Nördlicher Rohrraum. Mit Eispfeilen nach Nordwesten, dann Fanghaken zum Ziel über der Truhe.		3	Dieser Zyklus	115		115
+sf-gb-t17	Verirrte Feen	sf	Schädelbucht-Tempel 10	Schädelbucht-Tempel	Zweites Wasserrad unten. Mit dem Fanghaken zur Fackel im Südosten und Truhe öffnen.		3	Dieser Zyklus	116		116
+sf-gb-t14	Verirrte Feen	sf	Schädelbucht-Tempel 11	Schädelbucht-Tempel	Zweites Wasserrad oben. Wasser einfrieren, über das Rad zur Nordseite und mit Fanghaken zur Truhe.		3	Dieser Zyklus	117		117
+sf-gb-c1a	Verirrte Feen	sf	Schädelbucht-Tempel 12	Schädelbucht-Tempel	Unter der ersten Wippe. Als Zora in die Öffnung tauchen, auftauchen und Fass zerschlagen.		3	Dieser Zyklus	118		118
+sf-gb-t16	Verirrte Feen	sf	Schädelbucht-Tempel 13	Schädelbucht-Tempel	Wippen, grünes Rohr. Nach dem Ventil über das Rohr klettern und mit dem Fanghaken zur Truhe.		3	Dieser Zyklus	119		119
+sf-gb-s2f	Verirrte Feen	sf	Schädelbucht-Tempel 14	Schädelbucht-Tempel	Vor dem Boss, Nordosten im Wasser. Blase mit Pfeil oder Zora-Flossen öffnen, dann Feen-Maske tragen.		3	Dieser Zyklus	120		120
+sf-gb-s31	Verirrte Feen	sf	Schädelbucht-Tempel 15	Schädelbucht-Tempel	Vor dem Boss unter der Plattform. Blase mit Pfeil oder Zora-Flossen öffnen, dann Feen-Maske tragen.		3	Dieser Zyklus	121		121
+sf-st-t16	Verirrte Feen	sf	Felsenturm-Tempel 01	Felsenturm-Tempel	Eingang, Auge. Auge abschießen und zur Truhe ziehen.		3	Dieser Zyklus	122		122
+sf-st-t15	Verirrte Feen	sf	Felsenturm-Tempel 02	Felsenturm-Tempel	Westgarten, Armos. Im Kartenraum das Deckenziel mit dem Fanghaken treffen und Truhe öffnen.		3	Dieser Zyklus	123		123
+sf-st-t0f	Verirrte Feen	sf	Felsenturm-Tempel 03	Felsenturm-Tempel	Spiegelraum Mitte. Mit dem Spiegelschild die Sonnensymbole aktivieren und Truhe öffnen.		3	Dieser Zyklus	124		124
+sf-st-t0b	Verirrte Feen	sf	Felsenturm-Tempel 04	Felsenturm-Tempel	Spiegelraum rechts. Spiegel aufladen, Licht auf den Sonnenblock lenken und dahinter die Truhe öffnen.		3	Dieser Zyklus	125		125
+sf-st-t0d	Verirrte Feen	sf	Felsenturm-Tempel 05	Felsenturm-Tempel	Windraum, Gitter. Als Gorone den Schalter stampfen, zum zweiten rollen und als Deku zur freigelegten Truhe fliegen.		3	Dieser Zyklus	126		126
+sf-st-t19	Verirrte Feen	sf	Felsenturm-Tempel 06	Felsenturm-Tempel	Windraum, Vorsprung. Mit den Aufwinden zur Truhe bei den Rubinen fliegen.		3	Dieser Zyklus	127		127
+sf-st-t14	Verirrte Feen	sf	Felsenturm-Tempel 07	Felsenturm-Tempel	Brücke, erster Eyegore. Auge treffen, Gegner besiegen und Truhe öffnen.		3	Dieser Zyklus	128		128
+sf-st-t10	Verirrte Feen	sf	Felsenturm-Tempel 08	Felsenturm-Tempel	Umgekehrter Eingang. Lichtpfeil auf die Sonne schießen und zur Truhe ziehen.		3	Dieser Zyklus	129		129
+sf-st-t0e	Verirrte Feen	sf	Felsenturm-Tempel 09	Felsenturm-Tempel	Umgekehrter Ostsaal oben. Vereistes Auge mit Feuerpfeil treffen und im Aufwind zur Truhe fliegen.		3	Dieser Zyklus	130		130
+sf-st-t13	Verirrte Feen	sf	Felsenturm-Tempel 10	Felsenturm-Tempel	Umgekehrter Ostsaal unten. Vor dem Umdrehen den Schalter hinter den Minen unter Wasser betätigen. Dann umdrehen und Truhe öffnen.		3	Dieser Zyklus	131		131
+sf-st-t11	Verirrte Feen	sf	Felsenturm-Tempel 11	Felsenturm-Tempel	Umgekehrt, Magier. Den Magier besiegen und mit dem Fanghaken zur Truhe.		3	Dieser Zyklus	132		132
+sf-st-t12	Verirrte Feen	sf	Felsenturm-Tempel 12	Felsenturm-Tempel	Eingang unten. Umgekehrt Schalter beim Todes-Armos drücken. Normal zurück zur Eingangstruhe.		3	Dieser Zyklus	133		133
+sf-st-t18	Verirrte Feen	sf	Felsenturm-Tempel 13	Felsenturm-Tempel	Nördlich des Eingangs. Kristall aktivieren, mit Lichtpfeil Sonnenblock entfernen und Truhe öffnen.		3	Dieser Zyklus	134		134
+sf-st-t17	Verirrte Feen	sf	Felsenturm-Tempel 14	Felsenturm-Tempel	Ostsaal, Sonne. Umgekehrt die Sonne mit Lichtpfeil treffen, dann normal zur Wassertruhe zurück.		3	Dieser Zyklus	135		135
+sf-st-t0c	Verirrte Feen	sf	Felsenturm-Tempel 15	Felsenturm-Tempel	Wasserbrücke. Umgekehrt vor dem Boss den Kristall treffen. Normal zur Brücke mit den Käfern zurück.		3	Dieser Zyklus	136		136
+gs-ss-t00	Skulltula-Symbole	gs	Sumpf 01	Spinnenhaus im Sumpf	Halle, Decke. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	137		137
+gs-ss-t0c	Skulltula-Symbole	gs	Sumpf 02	Spinnenhaus im Sumpf	Halle rechts unten. Käfer vor dem weichen Boden freilassen und die Spinne erledigen.		4	Dieser Zyklus	138		138
+gs-ss-t09	Skulltula-Symbole	gs	Sumpf 03	Spinnenhaus im Sumpf	Halle links unten. Käfer vor dem weichen Boden freilassen und die Spinne erledigen.		4	Dieser Zyklus	139		139
+gs-ss-t0b	Skulltula-Symbole	gs	Sumpf 04	Spinnenhaus im Sumpf	Halle oben. Käfer vor dem weichen Boden freilassen und die Spinne erledigen.		4	Dieser Zyklus	140		140
+gs-ss-t13	Skulltula-Symbole	gs	Sumpf 05	Spinnenhaus im Sumpf	Halle, Säule oben. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	141		141
+gs-ss-t0f	Skulltula-Symbole	gs	Sumpf 06	Spinnenhaus im Sumpf	Halle, Säule unten. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	142		142
+gs-ss-t08	Skulltula-Symbole	gs	Sumpf 07	Spinnenhaus im Sumpf	Halle, Wasser. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	143		143
+gs-ss-t1e	Skulltula-Symbole	gs	Sumpf 08	Spinnenhaus im Sumpf	Halle, Krug. Gegen den Krug rollen und die Spinne erledigen.		4	Dieser Zyklus	144		144
+gs-ss-t01	Skulltula-Symbole	gs	Sumpf 09	Spinnenhaus im Sumpf	Goldraum, Decke. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	145		145
+gs-ss-t04	Skulltula-Symbole	gs	Sumpf 10	Spinnenhaus im Sumpf	Goldraum, Säule. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	146		146
+gs-ss-t19	Skulltula-Symbole	gs	Sumpf 11	Spinnenhaus im Sumpf	Goldraum, Wand. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	147		147
+gs-ss-t12	Skulltula-Symbole	gs	Sumpf 12	Spinnenhaus im Sumpf	Goldraum, Wabe. Waben abschießen und Spinne am Boden besiegen.		4	Dieser Zyklus	148		148
+gs-ss-t1a	Skulltula-Symbole	gs	Sumpf 13	Spinnenhaus im Sumpf	Baumraum, Wabe. Waben abschießen und Spinne am Boden besiegen.		4	Dieser Zyklus	149		149
+gs-ss-t06	Skulltula-Symbole	gs	Sumpf 14	Spinnenhaus im Sumpf	Baumraum, Gras (1). Gras schneiden und Spinnen erledigen.		4	Dieser Zyklus	150		150
+gs-ss-t07	Skulltula-Symbole	gs	Sumpf 15	Spinnenhaus im Sumpf	Baumraum, Gras (2). Gras schneiden und Spinnen erledigen.		4	Dieser Zyklus	151		151
+gs-ss-t15	Skulltula-Symbole	gs	Sumpf 16	Spinnenhaus im Sumpf	Baumkrone (1). Gegen den Baum rollen und heruntergefallene Spinnen besiegen.		4	Dieser Zyklus	152		152
+gs-ss-t18	Skulltula-Symbole	gs	Sumpf 17	Spinnenhaus im Sumpf	Baumkrone (2). Gegen den Baum rollen und heruntergefallene Spinnen besiegen.		4	Dieser Zyklus	153		153
+gs-ss-t1d	Skulltula-Symbole	gs	Sumpf 18	Spinnenhaus im Sumpf	Baumkrone (3). Gegen den Baum rollen und heruntergefallene Spinnen besiegen.		4	Dieser Zyklus	154		154
+gs-ss-t0d	Skulltula-Symbole	gs	Sumpf 19	Spinnenhaus im Sumpf	Statue, Wand unten. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	155		155
+gs-ss-t0e	Skulltula-Symbole	gs	Sumpf 20	Spinnenhaus im Sumpf	Auf der Statue. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	156		156
+gs-ss-t0a	Skulltula-Symbole	gs	Sumpf 21	Spinnenhaus im Sumpf	Statue, Kisten (1). In die Kiste rollen und die Spinne besiegen.		4	Dieser Zyklus	157		157
+gs-ss-t1b	Skulltula-Symbole	gs	Sumpf 22	Spinnenhaus im Sumpf	Statue, Kisten (2). In die Kiste rollen und die Spinne besiegen.		4	Dieser Zyklus	158		158
+gs-ss-t02	Skulltula-Symbole	gs	Sumpf 23	Spinnenhaus im Sumpf	Statue, Fackel. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	159		159
+gs-ss-t17	Skulltula-Symbole	gs	Sumpf 24	Spinnenhaus im Sumpf	Topfraum, Waben (1). Waben abschießen und Spinne am Boden besiegen.		4	Dieser Zyklus	160		160
+gs-ss-t1c	Skulltula-Symbole	gs	Sumpf 25	Spinnenhaus im Sumpf	Topfraum, Waben (2). Waben abschießen und Spinne am Boden besiegen.		4	Dieser Zyklus	161		161
+gs-ss-t14	Skulltula-Symbole	gs	Sumpf 26	Spinnenhaus im Sumpf	Topfraum, Ranken. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	162		162
+gs-ss-t10	Skulltula-Symbole	gs	Sumpf 27	Spinnenhaus im Sumpf	Topfraum, Töpfe (1). Töpfe zerbrechen und Spinne besiegen.		4	Dieser Zyklus	163		163
+gs-ss-t11	Skulltula-Symbole	gs	Sumpf 28	Spinnenhaus im Sumpf	Topfraum, Töpfe (2). Töpfe zerbrechen und Spinne besiegen.		4	Dieser Zyklus	164		164
+gs-ss-t05	Skulltula-Symbole	gs	Sumpf 29	Spinnenhaus im Sumpf	Topfraum, Krug. Gegen den Krug rollen und die Spinne erledigen.		4	Dieser Zyklus	165		165
+gs-ss-t16	Skulltula-Symbole	gs	Sumpf 30	Spinnenhaus im Sumpf	Topfraum, Wand. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	166		166
+gs-os-t0c	Skulltula-Symbole	gs	Meer 01	Spinnenhaus am Meer	Eingang rechts. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	167		167
+gs-os-t0d	Skulltula-Symbole	gs	Meer 02	Spinnenhaus am Meer	Eingang links. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	168		168
+gs-os-t0f	Skulltula-Symbole	gs	Meer 03	Spinnenhaus am Meer	Eingang, Netz. Netz mit Feuerpfeil verbrennen, dann Fanghaken einsetzen.		4	Dieser Zyklus	169		169
+gs-os-t05	Skulltula-Symbole	gs	Meer 04	Spinnenhaus am Meer	Treppenhalle, Deckenrand. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	170		170
+gs-os-t06	Skulltula-Symbole	gs	Meer 05	Spinnenhaus am Meer	Treppenhalle, Balken. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	171		171
+gs-os-t0b	Skulltula-Symbole	gs	Meer 06	Spinnenhaus am Meer	Treppenhalle, Krug. Gegen den Krug rollen und die Spinne erledigen.		4	Dieser Zyklus	172		172
+gs-os-t0e	Skulltula-Symbole	gs	Meer 07	Spinnenhaus am Meer	Treppenhalle, Loch. Netz mit Feuerpfeil verbrennen, dann Fanghaken einsetzen.		4	Dieser Zyklus	173		173
+gs-os-t17	Skulltula-Symbole	gs	Meer 08	Spinnenhaus am Meer	Treppenhalle, Topf im Netz. Netz mit Feuerpfeil verbrennen, dann Fanghaken einsetzen.		4	Dieser Zyklus	174		174
+gs-os-t18	Skulltula-Symbole	gs	Meer 09	Spinnenhaus am Meer	Treppenhalle, Topf oben. Töpfe zerbrechen und Spinne besiegen.		4	Dieser Zyklus	175		175
+gs-os-t1b	Skulltula-Symbole	gs	Meer 10	Spinnenhaus am Meer	Treppenhalle, Topf unten. Töpfe zerbrechen und Spinne besiegen.		4	Dieser Zyklus	176		176
+gs-os-t1d	Skulltula-Symbole	gs	Meer 11	Spinnenhaus am Meer	Treppenhalle hinter Schädel (1). Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	177		177
+gs-os-t1e	Skulltula-Symbole	gs	Meer 12	Spinnenhaus am Meer	Treppenhalle hinter Schädel (2). Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	178		178
+gs-os-t01	Skulltula-Symbole	gs	Meer 13	Spinnenhaus am Meer	Lager, Boot. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	179		179
+gs-os-t09	Skulltula-Symbole	gs	Meer 14	Spinnenhaus am Meer	Lager, Decke. Netz mit Feuerpfeil verbrennen, dann Fanghaken einsetzen.		4	Dieser Zyklus	180		180
+gs-os-t0a	Skulltula-Symbole	gs	Meer 15	Spinnenhaus am Meer	Lager hinter Kiste. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	181		181
+gs-os-t16	Skulltula-Symbole	gs	Meer 16	Spinnenhaus am Meer	Lager, Kiste. In die Kiste rollen und die Spinne besiegen.		4	Dieser Zyklus	182		182
+gs-os-t1a	Skulltula-Symbole	gs	Meer 17	Spinnenhaus am Meer	Lager, Krug. Gegen den Krug rollen und die Spinne erledigen.		4	Dieser Zyklus	183		183
+gs-os-t02	Skulltula-Symbole	gs	Meer 18	Spinnenhaus am Meer	Bibliothek, Loch hinter Bild. Bild mit einem Pfeil abschießen, dahinter Fanghaken einsetzen.		4	Dieser Zyklus	184		184
+gs-os-t03	Skulltula-Symbole	gs	Meer 19	Spinnenhaus am Meer	Bibliothek, Loch hinter Schrank. Regal verschieben und die Spinne dahinter besiegen.		4	Dieser Zyklus	185		185
+gs-os-t04	Skulltula-Symbole	gs	Meer 20	Spinnenhaus am Meer	Bibliothek, Eckregal. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	186		186
+gs-os-t08	Skulltula-Symbole	gs	Meer 21	Spinnenhaus am Meer	Bibliothek, Decke. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	187		187
+gs-os-t14	Skulltula-Symbole	gs	Meer 22	Spinnenhaus am Meer	Bibliothek, Bild. Bild mit einem Pfeil abschießen, dahinter Fanghaken einsetzen.		4	Dieser Zyklus	188		188
+gs-os-t15	Skulltula-Symbole	gs	Meer 23	Spinnenhaus am Meer	Bibliothek hinter Regal (1). Regal verschieben und die Spinne dahinter besiegen.		4	Dieser Zyklus	189		189
+gs-os-t1c	Skulltula-Symbole	gs	Meer 24	Spinnenhaus am Meer	Bibliothek hinter Regal (2). Regal verschieben und die Spinne dahinter besiegen.		4	Dieser Zyklus	190		190
+gs-os-t07	Skulltula-Symbole	gs	Meer 25	Spinnenhaus am Meer	Speisesaal, Decke. Mit dem Fanghaken Spinne treffen und Symbol heranziehen.		4	Dieser Zyklus	191		191
+gs-os-t10	Skulltula-Symbole	gs	Meer 26	Spinnenhaus am Meer	Speisesaal, Leuchter (1). Als Gorone auf den Tisch stampfen, dann alle drei Spinnen besiegen.		4	Dieser Zyklus	192		192
+gs-os-t11	Skulltula-Symbole	gs	Meer 27	Spinnenhaus am Meer	Speisesaal, Leuchter (2). Als Gorone auf den Tisch stampfen, dann alle drei Spinnen besiegen.		4	Dieser Zyklus	193		193
+gs-os-t12	Skulltula-Symbole	gs	Meer 28	Spinnenhaus am Meer	Speisesaal, Leuchter (3). Als Gorone auf den Tisch stampfen, dann alle drei Spinnen besiegen.		4	Dieser Zyklus	194		194
+gs-os-t13	Skulltula-Symbole	gs	Meer 29	Spinnenhaus am Meer	Speisesaal, Bild. Bild mit einem Pfeil abschießen, dahinter Fanghaken einsetzen.		4	Dieser Zyklus	195		195
+gs-os-t19	Skulltula-Symbole	gs	Meer 30	Spinnenhaus am Meer	Speisesaal, Topf. Töpfe zerbrechen und Spinne besiegen.		4	Dieser Zyklus	196		196
+jar-kotake	Flaschen	jar	Kotakes Trank	Sümpfe des Vergessens	Verletzte Hexe. Tag 1 dem Affen im Wald zu Koume folgen, dann Kotake im Laden fragen.		5	Dauerhaft	197		197
+jar-gold	Flaschen	jar	Goldstaub	Bergsiedlung	Frühlingsrennen. Nach Goht den Felsen bei den Brücken mit einem Pulverfass sprengen und als Gorone gewinnen.		5	Dauerhaft	198		198
+jar-milk	Flaschen	jar	Romanis Milch	Romani-Ranch	Erste Nacht. Tag 1 trainieren, nachts ab 2:30 die Geister bis 5:15 vom Stall fernhalten.		5	Dauerhaft	199		199
+jar-beaver	Flaschen	jar	Biberbrüder	Kap Zora	Über dem Wasserfall. Mit Fanghaken über Bäume hinauf, als Zora beide Brüder durch 20 und 25 Ringe verfolgen.		5	Dauerhaft	200		200
+jar-aroma	Flaschen	jar	Madame Aroma	Milchbar	Eilpost. Letzten Tag im Versteck am Waschplatz Brief holen, nachts selbst mit Kafeis Maske an Aroma geben.		5	Dauerhaft	201		201
+jar-dampe	Flaschen	jar	Grabwächter	Friedhof von Ikana	Dritte Nacht. Mit Helm Grab öffnen lassen, Boris zu drei Flammen führen und Irrlicht besiegen.		5	Dauerhaft	202		202
+song-time	Okarina-Lieder	song	Hymne der Zeit	Uhrturm	Letzte Mitternacht. Horror-Kid mit Blase treffen, Okarina holen. Rückwärts verlangsamt die Zeit, die ersten drei Töne je doppelt springen zum nächsten Abend oder Morgen.		6	Dauerhaft	203		203
+song-healing	Okarina-Lieder	song	Lied der Befreiung	Uhrturm	Nach der Rückkehr. Mit der Okarina im Uhrturm den Maskenhändler ansprechen.		6	Dauerhaft	204		204
+song-soaring	Okarina-Lieder	song	Lied der Schwingen	Sümpfe des Vergessens	Weg zum Dämmerwald. Vom Palast aus mit Deku-Blumen zum Wasserfall fliegen, Tafel bei der Eule lesen.		6	Dauerhaft	205		205
+song-sonata	Okarina-Lieder	song	Sonate des Erwachens	Deku-Palast	Gefangener Affe. Bohne außen rechts pflanzen und gießen, über Blumen zum Käfig und als Deku Instrument zeigen.		6	Dauerhaft	206		206
+song-oath	Okarina-Lieder	song	Gesang des Himmels	Dämmerwald-Tempel	Erster Riese. Ersten Tempelboss besiegen und im Licht mit dem Riesen sprechen.		6	Dauerhaft	207		207
+song-intro	Okarina-Lieder	song	Wiegenlied-Anfang	Bergsiedlung	Eingefrorener Ältester. Bei den Brücken Schneebälle zerschlagen, Ältesten mit Quellwasser auftauen und als Gorone vom Baby erzählen.		6	Dauerhaft	208		208
+song-lullaby	Okarina-Lieder	song	Goronisches Schlummerlied	Goronendorf	Schrein. Dem weinenden Baby den Anfang auf Goronen-Trommeln vorspielen.		6	Dauerhaft	209		209
+song-epona	Okarina-Lieder	song	Eponas Lied	Romani-Ranch	Erster Tag. Felsen mit Pulverfass sprengen und Romanis Ballontraining abschließen.		6	Dauerhaft	210		210
+song-bossa-nova	Okarina-Lieder	song	Bossa Nova der Kaskaden	Schädelküste	Labor am Meer. Vier Eier aus der Festung und drei vom Nadelfelsen ins Becken geben, als Zora Gitarre ziehen.		6	Dauerhaft	211		211
+song-storms	Okarina-Lieder	song	Hymne des Sturms	Friedhof von Ikana	Erste Nacht. Mit Helm die Skelette das Grab öffnen lassen, Eisenprinz besiegen und Inschrift lesen.		6	Dauerhaft	212		212
+song-elegy	Okarina-Lieder	song	Elegie des leeren Herzens	Ikana Canyon	Thronsaal. Vorhänge verbrennen, König und Wächter besiegen und mit Spiegelschild Licht auf die Gefallenen lenken.		6	Dauerhaft	213		213
+song-scarecrow	Okarina-Lieder	song	Vogelscheuche	West-Unruh-Stadt	Handelsposten. Der Vogelscheuche mit der Okarina acht eigene Noten vorspielen. Nach Zeitreise neu aufnehmen.		6	Dieser Zyklus	214		214
+owl-clock-town	Eulenstatuen	owl	Süd-Unruh-Stadt	Süd-Unruh-Stadt	Westlich vom Uhrturm. Als Mensch die Eulenstatue mit dem Schwert schlagen.		7	Dauerhaft	215		215
+owl-milk-road	Eulenstatuen	owl	Milchstraße	Milchstraße	Bei der Abzweigung zur Ranch. Als Mensch die Eulenstatue mit dem Schwert schlagen.		7	Dauerhaft	216		216
+owl-southern-swamp	Eulenstatuen	owl	Sümpfe des Vergessens	Sümpfe des Vergessens	Am Touristenbüro. Als Mensch die Eulenstatue mit dem Schwert schlagen.		7	Dauerhaft	217		217
+owl-woodfall	Eulenstatuen	owl	Dämmerwald	Dämmerwald	Plattform mit Deku-Zeichen. Als Mensch die Eulenstatue mit dem Schwert schlagen.		7	Dauerhaft	218		218
+owl-mountain-village	Eulenstatuen	owl	Bergsiedlung	Bergsiedlung	Bei der Schmiede. Als Mensch die Eulenstatue mit dem Schwert schlagen.		7	Dauerhaft	219		219
+owl-snowhead	Eulenstatuen	owl	Pic Hibernia	Pic Hibernia	Hinter den Sprüngen vor dem Schneesturm. Als Mensch die Eulenstatue mit dem Schwert schlagen.		7	Dauerhaft	220		220
+owl-great-bay-coast	Eulenstatuen	owl	Schädelküste	Schädelküste	Auf dem Steg am Labor. Als Mensch die Eulenstatue mit dem Schwert schlagen.		7	Dauerhaft	221		221
+owl-zora-cape	Eulenstatuen	owl	Kap Zora	Kap Zora	Bei Lulu hinter der Bühne. Als Mensch die Eulenstatue mit dem Schwert schlagen.		7	Dauerhaft	222		222
+owl-ikana-canyon	Eulenstatuen	owl	Ikana Canyon	Ikana Canyon	Oberhalb des Flusses bei den Oktoroks. Als Mensch die Eulenstatue mit dem Schwert schlagen.		7	Dauerhaft	223		223
+owl-stone-tower	Eulenstatuen	owl	Felsenturm	Felsenturm	Nach dem Aufstieg vor dem Tempel. Als Mensch die Eulenstatue mit dem Schwert schlagen.		7	Dauerhaft	224		224
+book-anju	Bomber-Notizbuch	book	Anju	Gasthof	Rezeption. Nachmittags am ersten Tag mit Anju sprechen und Kafeis Maske zeigen.		8	Dauerhaft	225		225
+book-kafei	Bomber-Notizbuch	book	Kafei	Waschplatz	Briefzustellung. Tag 2 gegen 15 Uhr während der Zustellung durch die Tür am Becken gehen und drinnen warten.		8	Dauerhaft	226		226
+book-curiosity-shop-man	Bomber-Notizbuch	book	Kuriositätenhändler	West-Unruh-Stadt	Nachtgeschäft. Nach 22 Uhr im Laden sprechen oder am letzten Nachmittag Kafeis Versteck besuchen.		8	Dauerhaft	227		227
+book-bomb-shop-lady	Bomber-Notizbuch	book	Alte Dame	Nord-Unruh-Stadt	Erste Mitternacht. Beim Überfall Sakon mit dem Schwert aufhalten.		8	Dauerhaft	228		228
+book-romani	Bomber-Notizbuch	book	Romani	Romani-Ranch	Ballons. Vor dem ersten Abend mit Romani draußen trainieren.		8	Dauerhaft	229		229
+book-cremia	Bomber-Notizbuch	book	Cremia	Romani-Ranch	Milchwagen. Nach erfolgreicher Verteidigung am zweiten Tag um 18 Uhr die Fahrt anbieten lassen.		8	Dauerhaft	230		230
+book-mayor-dotour	Bomber-Notizbuch	book	Bürgermeister	Büro des Bürgermeisters	Sitzung. Tagsüber im linken Zimmer sprechen, mit der Maske der Liebenden schlichten.		8	Dauerhaft	231		231
+book-madame-aroma	Bomber-Notizbuch	book	Madame Aroma	Büro des Bürgermeisters	Vermisstenfall. Tagsüber rechts nach Kafei fragen und Auftrag annehmen.		8	Dauerhaft	232		232
+book-toto	Bomber-Notizbuch	book	Toto	Milchbar	Bühne. Mit Romanis Maske nach 22 Uhr eintreten und beim Klangtest helfen.		8	Dauerhaft	233		233
+book-gorman	Bomber-Notizbuch	book	Gorman	Milchbar	Zuhörer. In der ersten oder zweiten Nacht bei Toto alle vier Stimmen spielen.		8	Dauerhaft	234		234
+book-postman	Bomber-Notizbuch	book	Postbote	West-Unruh-Stadt	Postamt. Am ersten Abend beim Training zehn Sekunden stoppen.		8	Dauerhaft	235		235
+book-rosa-sisters	Bomber-Notizbuch	book	Rosa-Schwestern	West-Unruh-Stadt	Tänzerinnen. Nachts vor ihnen mit Kamaros Maske tanzen.		8	Dauerhaft	236		236
+book-toilet-hand	Bomber-Notizbuch	book	Hand	Gasthof	Nach Mitternacht. Unten auf der Toilette eine Urkunde als Papier reichen.		8	Dauerhaft	237		237
+book-anjus-grandmother	Bomber-Notizbuch	book	Anjus Oma	Gasthof	Geschichten. Tagsüber unten zuhören, mit Maske der Nacht wach bleiben.		8	Dauerhaft	238		238
+book-kamaro	Bomber-Notizbuch	book	Kamaro	Ebene von Termina	Nördliche Pilzfelsen. Nach Mitternacht zum Tänzer springen und Lied der Befreiung spielen.		8	Dauerhaft	239		239
+book-grog	Bomber-Notizbuch	book	Grog	Romani-Ranch	Hühnerstall. Tagsüber alle zehn Küken mit der Bremer Maske zum Marsch sammeln.		8	Dauerhaft	240		240
+book-gorman-brothers	Bomber-Notizbuch	book	Gorman-Brüder	Milchstraße	Nebenranch. Mit Epona am Tag zum Rennen antreten.		8	Dauerhaft	241		241
+book-shiro	Bomber-Notizbuch	book	Shiro	Ikana Canyon	Steinkreis auf dem Weg. Vor dem Canyon Auge der Wahrheit nutzen und dem Soldaten roten Trank geben.		8	Dauerhaft	242		242
+book-guru-guru	Bomber-Notizbuch	book	Guru-Guru	Waschplatz	Musiker. In Nacht eins oder zwei seine Geschichte anhören.		8	Dauerhaft	243		243
+book-bombers	Bomber-Notizbuch	book	Bomber	Nord-Unruh-Stadt	Ballon. Ballon zerplatzen lassen, Jim ansprechen und vor Morgen alle fünf Kinder fangen.		8	Dauerhaft	244		244
+gear-bank	Ausrüstung	gear	Bankbörse	West-Unruh-Stadt	Sparen. Bei der Bank insgesamt 200 Rubine Guthaben erreichen.		9	Dauerhaft	245		245
+gear-ocean	Ausrüstung	gear	Küstenbörse	Spinnenhaus am Meer	Früh anfangen. Alle 30 Symbole vor Tag 2 sammeln und am Eingang sprechen.		9	Dauerhaft	246		246
+gear-town	Ausrüstung	gear	Köcher Stadt	Ost-Unruh-Stadt	Schießstand. Nur rote Oktoroks treffen und den Rekord überbieten.		9	Dauerhaft	247		247
+gear-swamp	Ausrüstung	gear	Köcher Sumpf	Sümpfe des Vergessens	Schießstand. Alle Dekus, Vögel und Wölfe treffen. Auch auf die Felsen achten.		9	Dauerhaft	248		248
+gear-bag20	Ausrüstung	gear	Bombentasche 20	West-Unruh-Stadt	Bombenladen. Die erste Tasche für 50 Rubine kaufen.		9	Dauerhaft	249		249
+gear-bag30	Ausrüstung	gear	Bombentasche 30	West-Unruh-Stadt	Lieferung sichern. Erste Mitternacht im Norden Dieb stoppen, dann im Bombenladen für 90 Rubine kaufen.		9	Dauerhaft	250		250
+gear-bag40	Ausrüstung	gear	Bombentasche 40	Goronendorf	Deku-Händler. Als Gorone die 30er Tasche und 200 Rubine eintauschen.		9	Dauerhaft	251		251
+gear-bow	Ausrüstung	gear	Heroen-Bogen	Dämmerwald-Tempel	Dinofols. Im Nebenraum beim Wasser den Echsenkrieger besiegen und Truhe öffnen.		9	Dauerhaft	252		252
+gear-fire	Ausrüstung	gear	Feuerpfeile	Pic-Hibernia-Tempel	Pyromagus. Auf den Teleportfeldern den echten Magier beim Zaubern treffen und Truhe öffnen.		9	Dauerhaft	253		253
+gear-ice	Ausrüstung	gear	Eispfeile	Schädelbucht-Tempel	Wart. Blasen mit Fanghaken abziehen, Auge treffen und Truhe öffnen.		9	Dauerhaft	254		254
+gear-light	Ausrüstung	gear	Lichtpfeile	Felsenturm-Tempel	Garo-Meister. Seinem Sprung ausweichen, nach der Landung angreifen und Truhe öffnen.		9	Dauerhaft	255		255
+gear-lens	Ausrüstung	gear	Auge der Wahrheit	Goronendorf	Eule am Abgrund. Den Federn über unsichtbare Plattformen zur Höhlentruhe folgen.		9	Dauerhaft	256		256
+gear-hook	Ausrüstung	gear	Fanghaken	Piratenfestung	Hauptquartier. Vom Steg durch das Gitter die Wabe abschießen und unten die Truhe holen.		9	Dauerhaft	257		257
+gear-photo	Ausrüstung	gear	Fotobox	Sümpfe des Vergessens	Bootsverleih. Koume im Wald heilen und bei ihr eine Bootsfahrt beginnen.		9	Dauerhaft	258		258
+gear-mirror	Ausrüstung	gear	Spiegelschild	Ikana Canyon	Brunnen. Mit Gibdos Maske die verlangten Waren tauschen, im letzten Raum vier Fackeln anzünden.		9	Dauerhaft	259		259
+gear-keg	Ausrüstung	gear	Pulverfass-Lizenz	Goronendorf	Prüfung. Als Gorone das Testfass zum Rennfelsen tragen, sprengen und zum Händler zurückkehren.		9	Dauerhaft	260		260
+forge-razor	Schwerter und Feen	forge	Schmirgelklinge oder besser	Bergsiedlung	Schmiede. Ofen auftauen, Schwert für 100 Rubine abgeben und am Folgetag holen. Nach 100 Hieben stumpf.		10	Dieser Zyklus	261		261
+forge-gilded	Schwerter und Feen	forge	Schwert mit Goldstaub	Bergsiedlung	Zweiter Auftrag. Tag 1 schärfen lassen, Tag 2 scharfe Klinge und Goldstaub abgeben und Tag 3 abholen.		10	Dauerhaft	262		262
+forge-magic	Schwerter und Feen	forge	Magie	Nord-Unruh-Stadt	Feenquelle. Als Deku die Stadtfee vom Waschplatz zur Quelle im Norden bringen.		10	Dauerhaft	263		263
+forge-wf	Schwerter und Feen	forge	Wirbelattacke	Dämmerwald-Tempel	Höhle am Rand des Dämmerwalds. Alle 15 Feen dieses Tempels vor dem Zeitreset zur Quelle bringen.		10	Dauerhaft	264		264
+forge-sh	Schwerter und Feen	forge	Doppelte Magie	Pic-Hibernia-Tempel	Höhle am Fuß des Tempels. Alle 15 Feen dieses Tempels vor dem Zeitreset zur Quelle bringen.		10	Dauerhaft	265		265
+forge-gb	Schwerter und Feen	forge	Doppelte Abwehr	Schädelbucht-Tempel	Felseninseln am Kap Zora, Wand sprengen. Alle 15 Feen dieses Tempels vor dem Zeitreset zur Quelle bringen.		10	Dauerhaft	266		266
+forge-st	Schwerter und Feen	forge	Feenschwert	Felsenturm-Tempel	Quelle im Canyon beim Turm. Alle 15 Feen dieses Tempels vor dem Zeitreset zur Quelle bringen.		10	Dauerhaft	267		267
+quest-ocarina	Hauptquest	quest	Okarina der Zeit	Uhrturm	Uhrturm-Balkon. Mondträne vom Observatorium beim Händler gegen die Blume tauschen, hochfliegen und nach letzter Mitternacht Horror-Kid mit Blase treffen.		11	Dauerhaft	268		268
+quest-wood	Hauptquest	quest	Zugang Dämmerwald	Dämmerwald	Deku-Zeichen. Als Deku auf der Plattform Sonate des Erwachens spielen, zum Tempel fliegen und eintreten.		11	Dauerhaft	269		269
+quest-snow	Hauptquest	quest	Zugang Pic Hibernia	Pic Hibernia	Unsichtbarer Wächter. Vor dem Sturm als Gorone Schlummerlied spielen, hinaufrollen und eintreten.		11	Dauerhaft	270		270
+quest-stone	Hauptquest	quest	Zugang Felsenturm	Felsenturm	Druckplatten. Mit Elegie als Mensch, Gorone und Zora Statuen auf den Schaltern hinterlassen, über Blöcke zum Eingang springen.		11	Dauerhaft	271		271
+quest-invert	Hauptquest	quest	Verkehrter Tempel	Felsenturm-Tempel	Unter dem Eingang. Draußen Blöcke versetzen, roten Stein mit Lichtpfeil treffen und wieder eintreten.		11	Dauerhaft	272		272
+quest-turtle	Hauptquest	quest	Riesenschildkröte	Kap Zora	Lulu am Kap. Als Zora vor Lulu die Bossa Nova spielen. Mit dem Fanghaken auf die Palmen der Schildkröte zum Tempel gelangen.		11	Dauerhaft	273		273
+quest-moon	Hauptquest	quest	Zugang zum Mond	Mond	Vier Riesen. Mit allen vier Vermächtnissen in der letzten Nacht nach Mitternacht auf dem Uhrturm den Gesang des Himmels spielen.		11	Dauerhaft	274		274
+quest-odolwa	Hauptquest	quest	Odolwa	Dämmerwald-Tempel	Unter dem Schild hindurch. Nach seinem Sprung ausweichen und die Beine mit dem Schwert treffen.		11	Dieser Zyklus	275		275
+quest-odolwa-heart	Hauptquest	quest	Herzcontainer Odolwa	Dämmerwald-Tempel	Nach seinem Sprung ausweichen und die Beine mit dem Schwert treffen. Nach dem Sieg das große Herz vor dem Verlassen der Arena nehmen.		11	Dauerhaft	276		276
+quest-odolwa-remains	Hauptquest	quest	Vermächtnis Odolwa	Dämmerwald-Tempel	Nach seinem Sprung ausweichen und die Beine mit dem Schwert treffen. Nach dem Sieg in das blaue Licht treten und die Trophäe aufnehmen.		11	Dauerhaft	277		277
+quest-goht	Hauptquest	quest	Goht	Pic-Hibernia-Tempel	Eis schmelzen. Mit Feuerpfeil wecken und als Gorone mit Stacheln von hinten rammen.		11	Dieser Zyklus	278		278
+quest-goht-heart	Hauptquest	quest	Herzcontainer Goht	Pic-Hibernia-Tempel	Mit Feuerpfeil wecken und als Gorone mit Stacheln von hinten rammen. Nach dem Sieg das große Herz vor dem Verlassen der Arena nehmen.		11	Dauerhaft	279		279
+quest-goht-remains	Hauptquest	quest	Vermächtnis Goht	Pic-Hibernia-Tempel	Mit Feuerpfeil wecken und als Gorone mit Stacheln von hinten rammen. Nach dem Sieg in das blaue Licht treten und die Trophäe aufnehmen.		11	Dauerhaft	280		280
+quest-gyorg	Hauptquest	quest	Gyorg	Schädelbucht-Tempel	Plattform nutzen. Mit Pfeil betäuben, als Zora mit Elektrofeld treffen und sofort zurück.		11	Dieser Zyklus	281		281
+quest-gyorg-heart	Hauptquest	quest	Herzcontainer Gyorg	Schädelbucht-Tempel	Mit Pfeil betäuben, als Zora mit Elektrofeld treffen und sofort zurück. Nach dem Sieg das große Herz vor dem Verlassen der Arena nehmen.		11	Dauerhaft	282		282
+quest-gyorg-remains	Hauptquest	quest	Vermächtnis Gyorg	Schädelbucht-Tempel	Mit Pfeil betäuben, als Zora mit Elektrofeld treffen und sofort zurück. Nach dem Sieg in das blaue Licht treten und die Trophäe aufnehmen.		11	Dauerhaft	283		283
+quest-twinmold	Hauptquest	quest	Twinmold	Felsenturm-Tempel	Magie sparen. Mit Gigantenmaske Köpfe oder Schwänze beider Würmer treffen, Säulen für Magie zerschlagen.		11	Dieser Zyklus	284		284
+quest-twinmold-heart	Hauptquest	quest	Herzcontainer Twinmold	Felsenturm-Tempel	Mit Gigantenmaske Köpfe oder Schwänze beider Würmer treffen, Säulen für Magie zerschlagen. Nach dem Sieg das große Herz vor dem Verlassen der Arena nehmen.		11	Dauerhaft	285		285
+quest-twinmold-remains	Hauptquest	quest	Vermächtnis Twinmold	Felsenturm-Tempel	Mit Gigantenmaske Köpfe oder Schwänze beider Würmer treffen, Säulen für Magie zerschlagen. Nach dem Sieg in das blaue Licht treten und die Trophäe aufnehmen.		11	Dauerhaft	286		286
+side-notebook	Nebenquests	side	Notizbuch	Ost-Unruh-Stadt	Geheimcode. Als Mensch mit dem Code ins Versteck gehen und beim Verlassen Jim treffen.		12	Dauerhaft	287		287
+side-koume	Nebenquests	side	Koumes Rettung	Sümpfe des Vergessens	Wald des Vergessens. Dem Affen folgen und der verletzten Hexe roten Trank geben.		12	Dieser Zyklus	288		288
+side-theft	Nebenquests	side	Diebstahl verhindern	Nord-Unruh-Stadt	Erste Mitternacht. Sakon mit dem Schwert treffen. Für Kafeis Suche in einem anderen Zyklus laufen lassen.		12	Dieser Zyklus	289		289
+side-promise	Nebenquests	side	Ranch 1 - Zusage	Romani-Ranch	Erster Tag. Mit Pulverfass Weg öffnen, mit Romani sprechen und Ballons vom Pferd aus treffen.		12	Dieser Zyklus	290		290
+side-defense	Nebenquests	side	Ranch 2 - Stall	Romani-Ranch	Erste Nacht. Vor 2:30 zurück sein, bis 5:15 Geister abschießen. Hund zeigt nächste Gefahr.		12	Dieser Zyklus	291		291
+side-escort	Nebenquests	side	Ranch 3 - Eskorte	Romani-Ranch	Tag 2, 18 Uhr. Nach der Verteidigung bei Cremia mitfahren und die Reiter mit Pfeilen zurückhalten.		12	Dieser Zyklus	292		292
+side-key	Nebenquests	side	Zimmerschlüssel	Gasthof	Reservierung. Tag 1 gegen 14:15 als Mensch ohne Maske bei Anju Reservierung bestätigen.		12	Dieser Zyklus	293		293
+side-meet	Nebenquests	side	Anju 1 - Treffen	Gasthof	Nach der Post. Tag 1 nach dem Postboten mit Kafeis Maske Anju ansprechen.		12	Dieser Zyklus	294		294
+side-letter	Nebenquests	side	Anju 2 - Küche	Gasthof	Erste Nacht. Mit Schlüssel oder über Dach hinein, nach Mitternacht in der Küche Brief annehmen.		12	Dieser Zyklus	295		295
+side-post	Nebenquests	side	Anju 3 - Post	Unruh-Stadt	Frühe Abholung. Brief sofort noch vor Morgen in einen roten Briefkasten werfen.		12	Dieser Zyklus	296		296
+side-pendant	Nebenquests	side	Anju 4 - Anhänger	Waschplatz	Tag 2, 15 Uhr. Während der Postzustellung ins Versteck gehen, auf Kafei warten und sein Geheimnis bewahren.		12	Dieser Zyklus	297		297
+side-deliver	Nebenquests	side	Anju 5 - Übergabe	Gasthof	Vor der Flucht. Am zweiten Nachmittag Anju den Anhänger geben, damit sie wartet.		12	Dieser Zyklus	298		298
+side-hide	Nebenquests	side	Anju 6 - Sakon	Ikana Canyon	Letzter Abend. Vor 18 Uhr bei Kafei verstecken, Sakon folgen. Als Link Gegner besiegen, als Kafei blaue Schalter drücken und rote meiden.		12	Dieser Zyklus	299		299
+side-reunion	Nebenquests	side	Anju 7 - Wiedersehen	Gasthof	Letzte Nacht. Nach Rettung der Sonnenmaske oben bei Anju bis etwa 4:30 warten und Szene beenden.		12	Dieser Zyklus	300		300

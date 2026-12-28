@@ -1,0 +1,779 @@
+--- a/src/code/z_message_nes.c
++++ b/src/code/z_message_nes.c
+@@ -57,42 +57,30 @@
+     *arg3 = temp2;
+ }
+ 
++extern int port_pal_language(void);
++extern const void* HhPack_Ptr(uintptr_t);
++/* PAL 1.1 strings are in code, in the original NES glyph encoding. */
++static const u8* PalMsgData(u32 offset) {
++    return HhPack_Ptr(0xc8a000 + offset);
++}
++
++static void PalCurrency(PlayState* play, s16* pos, s32* offset, f32* width, int singular) {
++    MessageContext* msg = &play->msgCtx;
++    int lang = port_pal_language();
++    const u8* word = PalMsgData(0x122c50 + 8 * lang);
++    int len = PalMsgData(0x122c70)[lang];
++    if (singular && lang != 2) --len;
++    msg->decodedBuffer.schar[*pos] = ' ';
++    for (int i = 0; i < len; ++i) {
++        msg->decodedBuffer.schar[++(*pos)] = word[i];
++        Font_LoadCharNES(play, word[i], *offset);
++        *offset += FONT_CHAR_TEX_SIZE;
++    }
++    *width += 16.0f * msg->textCharScale * len;
++}
++
+ void Message_LoadPluralRupeesNES(PlayState* play, s16* decodedBufPos, s32* offset, f32* arg3) {
+-    MessageContext* msgCtx = &play->msgCtx;
+-    s16 p = *decodedBufPos;
+-    s32 o = *offset;
+-    f32 f = *arg3;
+-
+-    msgCtx->decodedBuffer.schar[p] = ' ';
+-    p++;
+-    Font_LoadCharNES(play, 'R', o);
+-    o += FONT_CHAR_TEX_SIZE;
+-    msgCtx->decodedBuffer.schar[p] = 'R';
+-    p++;
+-    Font_LoadCharNES(play, 'u', o);
+-    o += FONT_CHAR_TEX_SIZE;
+-    msgCtx->decodedBuffer.schar[p] = 'u';
+-    p++;
+-    Font_LoadCharNES(play, 'p', o);
+-    o += FONT_CHAR_TEX_SIZE;
+-    msgCtx->decodedBuffer.schar[p] = 'p';
+-    p++;
+-    Font_LoadCharNES(play, 'e', o);
+-    o += FONT_CHAR_TEX_SIZE;
+-    msgCtx->decodedBuffer.schar[p] = 'e';
+-    p++;
+-    Font_LoadCharNES(play, 'e', o);
+-    o += FONT_CHAR_TEX_SIZE;
+-    msgCtx->decodedBuffer.schar[p] = 'e';
+-    p++;
+-    Font_LoadCharNES(play, 's', o);
+-    o += FONT_CHAR_TEX_SIZE;
+-    msgCtx->decodedBuffer.schar[p] = 's';
+-
+-    f += 16.0f * msgCtx->textCharScale * 6.0f;
+-    *decodedBufPos = p;
+-    *offset = o;
+-    *arg3 = f;
++    PalCurrency(play, decodedBufPos, offset, arg3, 0);
+ }
+ 
+ #define RUPEES_STR_EN "Rupee(s)"
+@@ -139,46 +127,7 @@
+ }
+ 
+ void Message_LoadRupeesNES(PlayState* play, s16* decodedBufPos, s32* offset, f32* arg3, s16 singular) {
+-    MessageContext* msgCtx = &play->msgCtx;
+-    s16 p = *decodedBufPos;
+-    s32 o = *offset;
+-    f32 f = *arg3;
+-
+-    msgCtx->decodedBuffer.schar[p] = ' ';
+-    p++;
+-    Font_LoadCharNES(play, 'R', o);
+-    o += FONT_CHAR_TEX_SIZE;
+-    msgCtx->decodedBuffer.schar[p] = 'R';
+-    p++;
+-    Font_LoadCharNES(play, 'u', o);
+-    o += FONT_CHAR_TEX_SIZE;
+-    msgCtx->decodedBuffer.schar[p] = 'u';
+-    p++;
+-    Font_LoadCharNES(play, 'p', o);
+-    o += FONT_CHAR_TEX_SIZE;
+-    msgCtx->decodedBuffer.schar[p] = 'p';
+-    p++;
+-    Font_LoadCharNES(play, 'e', o);
+-    o += FONT_CHAR_TEX_SIZE;
+-    msgCtx->decodedBuffer.schar[p] = 'e';
+-    p++;
+-    Font_LoadCharNES(play, 'e', o);
+-    o += FONT_CHAR_TEX_SIZE;
+-    msgCtx->decodedBuffer.schar[p] = 'e';
+-
+-    if (singular != 1) {
+-        p++;
+-        Font_LoadCharNES(play, 's', o);
+-        o += FONT_CHAR_TEX_SIZE;
+-        msgCtx->decodedBuffer.schar[p] = 's';
+-        f += 16.0f * msgCtx->textCharScale * 6.0f;
+-    } else {
+-        f += 16.0f * msgCtx->textCharScale * 5.0f;
+-    }
+-
+-    *decodedBufPos = p;
+-    *offset = o;
+-    *arg3 = f;
++    PalCurrency(play, decodedBufPos, offset, arg3, singular == 1);
+ }
+ 
+ void Message_LoadTimeNES(PlayState* play, u8 curChar, s32* offset, f32* arg3, s16* decodedBufPos) {
+@@ -286,13 +235,18 @@
+     } else {
+         owlWarpId = play->pauseCtx.cursorPoint[PAUSE_WORLD_MAP];
+     }
+-    stringLimit = sOwlWarpTextLengthENG[owlWarpId];
++    static const u32 starts[] = {0x122c98,0x122d48,0x122e30,0x122f38};
++    static const u8 stride[] = {16,21,24,22};
++    int lang = port_pal_language();
++    if ((u16)owlWarpId >= OWL_WARP_MAX) owlWarpId = OWL_WARP_ENTRANCE;
++    const u8* dest = PalMsgData(starts[lang] + stride[lang]*owlWarpId);
++    stringLimit = PalMsgData(0x12302c + 24*lang)[2*owlWarpId+1];
+ 
+     for (i = 0; i < stringLimit; i++) {
+-        msgCtx->decodedBuffer.schar[p] = sOwlWarpTextENG[owlWarpId][i];
++        msgCtx->decodedBuffer.schar[p] = dest[i];
+         curChar = msgCtx->decodedBuffer.schar[p];
+         if (curChar != ' ') {
+-            Font_LoadCharNES(play, sOwlWarpTextENG[owlWarpId][i], o);
++            Font_LoadCharNES(play, dest[i], o);
+             o += FONT_CHAR_TEX_SIZE;
+         }
+         curChar = msgCtx->decodedBuffer.schar[p];
+@@ -1648,26 +1602,24 @@
+             Message_LoadPluralRupeesNES(play, &decodedBufPos, &charTexIndex, &spA4);
+         } else if (curChar == MESSAGE_BOMBER_CODE) {
+             for (i = 0; i < 5; i++) {
+-                //! @bug OoB read & write for i == 4, digits array is only 4 elements
+-                digits[i] = gSaveContext.save.saveInfo.bomberCode[i];
+-                Font_LoadCharNES(play, digits[i] + '0', charTexIndex);
++                u8 digit = gSaveContext.save.saveInfo.bomberCode[i] + '0';
++                Font_LoadCharNES(play, digit, charTexIndex);
+                 charTexIndex += FONT_CHAR_TEX_SIZE;
+-                msgCtx->decodedBuffer.schar[decodedBufPos] = digits[i] + '0';
++                msgCtx->decodedBuffer.schar[decodedBufPos] = digit;
+                 decodedBufPos++;
+                 spA4 += 16.0f * msgCtx->textCharScale;
+             }
+             decodedBufPos--;
+         } else if ((curChar >= MESSAGE_SPIDER_HOUSE_MASK_CODE_1) && (curChar <= MESSAGE_SPIDER_HOUSE_MASK_CODE_6)) {
+-            msgCtx->decodedBuffer.schar[decodedBufPos++] = sMaskCodeColorCmdENG[(
+-                (void)0,
+-                gSaveContext.save.saveInfo.spiderHouseMaskOrder[(s16)(curChar - MESSAGE_SPIDER_HOUSE_MASK_CODE_1)])];
+-            index = sMaskCodeTextLengthENG[((void)0, gSaveContext.save.saveInfo.spiderHouseMaskOrder[(
+-                                                         s16)(curChar - MESSAGE_SPIDER_HOUSE_MASK_CODE_1)])];
++            static const u32 starts[] = {0x123198,0x1231b0,0x1231c0,0x1231d4};
++            static const u8 stride[] = {6,4,5,8};
++            int lang = port_pal_language();
++            int color = gSaveContext.save.saveInfo.spiderHouseMaskOrder[curChar - MESSAGE_SPIDER_HOUSE_MASK_CODE_1] & 3;
++            const u8* word = PalMsgData(starts[lang] + color*stride[lang]);
++            msgCtx->decodedBuffer.schar[decodedBufPos++] = sMaskCodeColorCmdENG[color];
++            index = PalMsgData(0x1231f4 + 4*lang)[color];
+             for (playerNameLen = 0; playerNameLen < index; playerNameLen++, decodedBufPos++) {
+-                Message_LoadCharNES(
+-                    play,
+-                    sMaskCodeTextENG[((void)0, gSaveContext.save.saveInfo.spiderHouseMaskOrder[(
+-                                                   s16)(curChar - MESSAGE_SPIDER_HOUSE_MASK_CODE_1)])][playerNameLen],
++                Message_LoadCharNES(play, word[playerNameLen],
+                     &charTexIndex, &spA4, decodedBufPos);
+             }
+ 
+--- a/src/code/z_parameter.c
++++ b/src/code/z_parameter.c
+@@ -1,3 +1,5 @@
++#include "ultra64.h"
++#include "pal_assets.h"
+ #include "global.h"
+ #include "PR/gs2dex.h"
+ #include "sys_cfb.h"
+@@ -3300,7 +3302,7 @@
+         osCreateMesgQueue(&interfaceCtx->loadQueue, &interfaceCtx->loadMsg, 1);
+         DmaMgr_RequestAsync(&interfaceCtx->dmaRequest,
+                             interfaceCtx->doActionSegment + DO_ACTION_OFFSET_A_ACTIVE + slot * DO_ACTION_TEX_SIZE,
+-                            SEGMENT_ROM_START(do_action_static) + doAction * DO_ACTION_TEX_SIZE, DO_ACTION_TEX_SIZE, 0,
++                            PAL_ROM(do_action_static) + doAction * DO_ACTION_TEX_SIZE, DO_ACTION_TEX_SIZE, 0,
+                             &interfaceCtx->loadQueue, NULL);
+         osRecvMesg(&interfaceCtx->loadQueue, NULL, OS_MESG_BLOCK);
+     } else {
+@@ -3348,7 +3350,7 @@
+                 osCreateMesgQueue(&interfaceCtx->loadQueue, &interfaceCtx->loadMsg, 1);
+                 DmaMgr_RequestAsync(&interfaceCtx->dmaRequest,
+                                     interfaceCtx->doActionSegment + DO_ACTION_OFFSET_B_INTERFACE,
+-                                    SEGMENT_ROM_START(do_action_static) + bButtonDoAction * DO_ACTION_TEX_SIZE,
++                                    PAL_ROM(do_action_static) + bButtonDoAction * DO_ACTION_TEX_SIZE,
+                                     DO_ACTION_TEX_SIZE, 0, &interfaceCtx->loadQueue, NULL);
+                 osRecvMesg(&interfaceCtx->loadQueue, NULL, OS_MESG_BLOCK);
+             }
+@@ -3392,7 +3394,7 @@
+ 
+     osCreateMesgQueue(&play->interfaceCtx.loadQueue, &play->interfaceCtx.loadMsg, 1);
+     DmaMgr_RequestAsync(&interfaceCtx->dmaRequest, interfaceCtx->doActionSegment + DO_ACTION_OFFSET_B_PLAYER,
+-                        SEGMENT_ROM_START(do_action_static) + bButtonDoAction * DO_ACTION_TEX_SIZE, DO_ACTION_TEX_SIZE,
++                        PAL_ROM(do_action_static) + bButtonDoAction * DO_ACTION_TEX_SIZE, DO_ACTION_TEX_SIZE,
+                         0, &interfaceCtx->loadQueue, NULL);
+     osRecvMesg(&interfaceCtx->loadQueue, NULL, OS_MESG_BLOCK);
+ 
+@@ -3923,7 +3925,7 @@
+         if (gSaveContext.magicState == MAGIC_STATE_METER_FLASH_2) {
+             // Yellow part of the meter indicating the amount of magic to be subtracted
+             gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 250, 250, 0, interfaceCtx->magicAlpha);
+-            gDPLoadTextureBlock_4b(OVERLAY_DISP++, gMagicMeterFillTex, G_IM_FMT_I, 16, 16, 0, G_TX_NOMIRROR | G_TX_WRAP,
++            gDPLoadTextureBlock_4b(OVERLAY_DISP++, gMagicMeterFillTex, G_IM_FMT_I, 16, 8, 0, G_TX_NOMIRROR | G_TX_WRAP,
+                                    G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+             gSPTextureRectangle(OVERLAY_DISP++, 26 << 2, (magicBarY + 3) << 2,
+                                 (((void)0, gSaveContext.save.saveInfo.playerData.magic) + 26) << 2,
+@@ -3954,7 +3956,7 @@
+                 gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 0, 200, 0, interfaceCtx->magicAlpha);
+             }
+ 
+-            gDPLoadTextureBlock_4b(OVERLAY_DISP++, gMagicMeterFillTex, G_IM_FMT_I, 16, 16, 0, G_TX_NOMIRROR | G_TX_WRAP,
++            gDPLoadTextureBlock_4b(OVERLAY_DISP++, gMagicMeterFillTex, G_IM_FMT_I, 16, 8, 0, G_TX_NOMIRROR | G_TX_WRAP,
+                                    G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+             gSPTextureRectangle(OVERLAY_DISP++, 26 << 2, (magicBarY + 3) << 2,
+                                 (((void)0, gSaveContext.save.saveInfo.playerData.magic) + 26) << 2,
+@@ -3995,13 +3997,6 @@
+ }
+ 
+ void Interface_DrawItemButtons(PlayState* play) {
+-    static TexturePtr sCUpLabelTextures[LANGUAGE_MAX] = {
+-        gTatlCUpENGTex, // LANGUAGE_JPN
+-        gTatlCUpENGTex, // LANGUAGE_ENG
+-        gTatlCUpGERTex, // LANGUAGE_GER
+-        gTatlCUpFRATex, // LANGUAGE_FRE
+-        gTatlCUpESPTex, // LANGUAGE_SPA
+-    };
+     static s16 sStartButtonLeftPos[LANGUAGE_MAX] = {
+         // Remnant of OoT
+         130, // LANGUAGE_JPN
+@@ -4095,7 +4090,7 @@
+             gDPSetEnvColor(OVERLAY_DISP++, 0, 0, 0, 0);
+             gDPSetCombineLERP(OVERLAY_DISP++, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0,
+                               PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0);
+-            gDPLoadTextureBlock_4b(OVERLAY_DISP++, sCUpLabelTextures[gSaveContext.options.language], G_IM_FMT_IA, 32,
++            gDPLoadTextureBlock_4b(OVERLAY_DISP++, PAL_HUD(0), G_IM_FMT_IA, 32,
+                                    12, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK,
+                                    G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+             gSPTextureRectangle(OVERLAY_DISP++, 247 << 2, 18 << 2, (247 + 32) << 2, (18 + 12) << 2, G_TX_RENDERTILE, 0,
+@@ -5551,10 +5546,16 @@
+     }
+ }
+ 
+-TexturePtr sPerfectLettersTextures[PERFECT_LETTERS_NUM_LETTERS] = {
+-    gPerfectLetterPTex, gPerfectLetterETex, gPerfectLetterRTex, gPerfectLetterFTex,
+-    gPerfectLetterETex, gPerfectLetterCTex, gPerfectLetterTTex, gPerfectLetterExclamationTex,
+-};
++static TexturePtr PalPerfect(int i) {
++    static TexturePtr common[]={gPerfectLetterPTex,gPerfectLetterETex,gPerfectLetterRTex,gPerfectLetterFTex,gPerfectLetterETex,NULL,gPerfectLetterTTex,NULL};
++    switch (port_pal_language()) {
++        case 1: if(i==5)return PAL_HUD(0x7d0); if(i==7)return PAL_HUD(0x5c0);break;
++        case 2: if(i==1)return PAL_HUD(0x5c0); if(i==4)return PAL_HUD(0x5c0); if(i==5)return PAL_HUD(0x7d0); if(i==7)return PAL_HUD(0x9e0);break;
++        case 3: if(i==7)return PAL_HUD(0x7d0);break;
++        default: if(i==7)return PAL_HUD(0x7d0);
++    }
++    return i==5 ? PAL_HUD(0x5c0) : common[i];
++}
+ 
+ void Interface_DrawPerfectLetters(PlayState* play) {
+     InterfaceContext* interfaceCtx = &play->interfaceCtx;
+@@ -5588,7 +5589,7 @@
+             MATRIX_FINALIZE_AND_LOAD(OVERLAY_DISP++, play->state.gfxCtx);
+             gSPVertex(OVERLAY_DISP++, &interfaceCtx->actionVtx[44 + vtxOffset], 4, 0);
+ 
+-            OVERLAY_DISP = Gfx_DrawTexQuad4b(OVERLAY_DISP, sPerfectLettersTextures[i], G_IM_FMT_I, 32, 33, 0);
++            OVERLAY_DISP = Gfx_DrawTexQuad4b(OVERLAY_DISP, PalPerfect(i), G_IM_FMT_I, 32, 33, 0);
+ 
+             // Draw Minigame Perfect Colored Letters
+             gDPPipeSync(OVERLAY_DISP++);
+@@ -5602,7 +5603,7 @@
+             MATRIX_FINALIZE_AND_LOAD(OVERLAY_DISP++, play->state.gfxCtx);
+             gSPVertex(OVERLAY_DISP++, &interfaceCtx->actionVtx[76 + vtxOffset], 4, 0);
+ 
+-            OVERLAY_DISP = Gfx_DrawTexQuad4b(OVERLAY_DISP, sPerfectLettersTextures[i], G_IM_FMT_I, 32, 33, 0);
++            OVERLAY_DISP = Gfx_DrawTexQuad4b(OVERLAY_DISP, PalPerfect(i), G_IM_FMT_I, 32, 33, 0);
+         }
+     }
+ 
+@@ -6325,7 +6326,7 @@
+     gMinigameCountdown3Tex,
+     gMinigameCountdown2Tex,
+     gMinigameCountdown1Tex,
+-    gMinigameCountdownGoTex,
++    NULL,
+ };
+ 
+ s16 sMinigameCountdownTexWidths[] = { 24, 24, 24, 40 };
+@@ -6633,7 +6634,7 @@
+                     MATRIX_FINALIZE_AND_LOAD(OVERLAY_DISP++, play->state.gfxCtx);
+                     gSPVertex(OVERLAY_DISP++, &interfaceCtx->actionVtx[40], 4, 0);
+ 
+-                    OVERLAY_DISP = Gfx_DrawTexQuadIA8(OVERLAY_DISP, sMinigameCountdownTextures[sp2CE],
++                    OVERLAY_DISP = Gfx_DrawTexQuadIA8(OVERLAY_DISP, (sp2CE==3 ? PAL_HUD(0xc0) : sMinigameCountdownTextures[sp2CE]),
+                                                       sMinigameCountdownTexWidths[sp2CE], 32, 0);
+                 }
+             } else {
+@@ -7313,10 +7314,10 @@
+     interfaceCtx->doActionSegment =
+         THA_AllocTailAlign16(&play->state.tha, DO_ACTION_OFFSET_DAY_NUMBER + WEEK_STATIC_TEX_SIZE);
+     DmaMgr_RequestSync(interfaceCtx->doActionSegment + DO_ACTION_OFFSET_A_ACTIVE,
+-                       SEGMENT_ROM_START(do_action_static) + DO_ACTION_ATTACK * DO_ACTION_TEX_SIZE,
++                       PAL_ROM(do_action_static) + DO_ACTION_ATTACK * DO_ACTION_TEX_SIZE,
+                        2 * DO_ACTION_TEX_SIZE);
+     DmaMgr_RequestSync(interfaceCtx->doActionSegment + DO_ACTION_OFFSET_START,
+-                       SEGMENT_ROM_START_OFFSET(do_action_static, DO_ACTION_RETURN * DO_ACTION_TEX_SIZE),
++                       (PAL_ROM(do_action_static) + DO_ACTION_RETURN * DO_ACTION_TEX_SIZE),
+                        1 * DO_ACTION_TEX_SIZE);
+ 
+     Interface_NewDay(play, CURRENT_DAY);
+--- a/src/overlays/actors/ovl_En_Bom_Bowl_Man/z_en_bom_bowl_man.c
++++ b/src/overlays/actors/ovl_En_Bom_Bowl_Man/z_en_bom_bowl_man.c
+@@ -719,7 +719,7 @@
+ #include "assets/overlays/ovl_En_Bom_Bowl_Man/ovl_En_Bom_Bowl_Man.c"
+ 
+ TexturePtr D_809C6200[] = {
+-    gBomberRedBandanaTex, gBomberBlueBandanaTex, gBomberBlueBandanaTex, gBomberBlueBandanaTex, gBomberBlueBandanaTex,
++    gEnBomBowlMan_D_809C61E0, gEnBomBowlMan_D_809C61F0, gEnBomBowlMan_D_809C61F0, gEnBomBowlMan_D_809C61F0, gEnBomBowlMan_D_809C61F0,
+ };
+ 
+ TexturePtr D_809C6214[] = {
+--- a/src/overlays/actors/ovl_En_Bombers/z_en_bombers.c
++++ b/src/overlays/actors/ovl_En_Bombers/z_en_bombers.c
+@@ -124,7 +124,7 @@
+ #include "assets/overlays/ovl_En_Bombers/ovl_En_Bombers.c"
+ 
+ static Gfx* sBomberDisplayLists[] = {
+-    gBomberRedBandanaDL, gBomberBlueBandanaDL, gBomberBlueBandanaDL, gBomberBlueBandanaDL, gBomberBlueBandanaDL,
++    ovl_En_Bombers_DL_12C8, ovl_En_Bombers_DL_12D8, ovl_En_Bombers_DL_12D8, ovl_En_Bombers_DL_12D8, ovl_En_Bombers_DL_12D8,
+ };
+ 
+ static TexturePtr sEyeTextures[] = {
+--- a/src/overlays/actors/ovl_En_Bomjima/z_en_bomjima.c
++++ b/src/overlays/actors/ovl_En_Bomjima/z_en_bomjima.c
+@@ -1147,8 +1147,8 @@
+ 
+ void EnBomjima_Draw(Actor* thisx, PlayState* play) {
+     static Gfx* D_80C00B28[] = {
+-        gBomberJimRedBandanaDL,  gBomberJimBlueBandanaDL, gBomberJimBlueBandanaDL,
+-        gBomberJimBlueBandanaDL, gBomberJimBlueBandanaDL,
++        gEnBomjima_D_80C00B08,  gEnBomjima_D_80C00B18, gEnBomjima_D_80C00B18,
++        gEnBomjima_D_80C00B18, gEnBomjima_D_80C00B18,
+     };
+     static TexturePtr D_80C00B3C[] = {
+         gBomberEyeOpenTex,
+--- a/src/overlays/actors/ovl_En_Bomjimb/z_en_bomjimb.c
++++ b/src/overlays/actors/ovl_En_Bomjimb/z_en_bomjimb.c
+@@ -964,8 +964,8 @@
+ 
+ void EnBomjimb_Draw(Actor* thisx, PlayState* play) {
+     static Gfx* D_80C03260[] = {
+-        gBomberCatchRedBandanaDL,  gBomberCatchBlueBandanaDL, gBomberCatchBlueBandanaDL,
+-        gBomberCatchBlueBandanaDL, gBomberCatchBlueBandanaDL,
++        gEnBomjimb_D_80C03240,  gEnBomjimb_D_80C03250, gEnBomjimb_D_80C03250,
++        gEnBomjimb_D_80C03250, gEnBomjimb_D_80C03250,
+     };
+     static TexturePtr D_80C03274[] = {
+         gBomberEyeOpenTex,
+--- a/src/overlays/actors/ovl_En_Mag/z_en_mag.c
++++ b/src/overlays/actors/ovl_En_Mag/z_en_mag.c
+@@ -680,6 +680,9 @@
+  * POLY_OPA_DISP, but is used by OVERLAY_DISP.
+  */
+ void EnMag_DrawInner(Actor* thisx, PlayState* play, Gfx** gfxP) {
++    extern int port_pal_language(void);
++    static TexturePtr palController0[] = { gTitleScreenControllerNotConnectedTextTex, gTitleScreenControllerNotConnectedTextGERTex, gTitleScreenControllerNotConnectedTextFRATex, gTitleScreenControllerNotConnectedTextESPTex };
++    static TexturePtr palController1[] = { gTitleScreenInsertControllerTextTex, gTitleScreenInsertControllerTextGERTex, gTitleScreenInsertControllerTextFRATex, gTitleScreenInsertControllerTextESPTex };
+     static u8 sPressStartFontIndices[] = {
+         0x19, 0x1B, 0x0E, 0x1C, 0x1C, 0x1C, 0x1D, 0x0A, 0x1B, 0x1D,
+     }; // Indices into this->font.fontBuf
+@@ -860,7 +863,7 @@
+         gDPSetCombineLERP(gfx++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE,
+                           0);
+         gDPSetPrimColor(gfx++, 0, 0, 0, 0, 0, sTextAlpha);
+-        gDPLoadTextureBlock_4b(gfx++, gTitleScreenControllerNotConnectedTextTex, G_IM_FMT_I,
++        gDPLoadTextureBlock_4b(gfx++, palController0[port_pal_language()], G_IM_FMT_I,
+                                NO_CONTROLLER_FIRST_TEX_WIDTH, NO_CONTROLLER_FIRST_TEX_HEIGHT, 0,
+                                G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK,
+                                G_TX_NOLOD, G_TX_NOLOD);
+@@ -877,7 +880,7 @@
+                             1 << 10, 1 << 10);
+ 
+         gDPSetPrimColor(gfx++, 0, 0, 0, 0, 0, sTextAlpha);
+-        gDPLoadTextureBlock_4b(gfx++, gTitleScreenInsertControllerTextTex, G_IM_FMT_I, NO_CONTROLLER_SECOND_TEX_WIDTH,
++        gDPLoadTextureBlock_4b(gfx++, palController1[port_pal_language()], G_IM_FMT_I, NO_CONTROLLER_SECOND_TEX_WIDTH,
+                                NO_CONTROLLER_SECOND_TEX_HEIGHT, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP,
+                                G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+         // Texture shadow
+--- a/src/overlays/gamestates/ovl_daytelop/z_daytelop.c
++++ b/src/overlays/gamestates/ovl_daytelop/z_daytelop.c
+@@ -1,3 +1,5 @@
++#include "ultra64.h"
++#include "pal_assets.h"
+ /*
+  * File: z_daytelop.c
+  * Overlay: ovl_daytelop
+@@ -216,7 +218,7 @@
+     size_t segmentSize = SEGMENT_ROM_SIZE(daytelop_static);
+ 
+     this->daytelopStaticFile = THA_AllocTailAlign16(&this->state.tha, segmentSize);
+-    DmaMgr_RequestSync(this->daytelopStaticFile, SEGMENT_ROM_START(daytelop_static), segmentSize);
++    DmaMgr_RequestSync(this->daytelopStaticFile, PAL_ROM(daytelop_static), segmentSize);
+ 
+     segmentSize = SEGMENT_ROM_SIZE(icon_item_gameover_static);
+     this->gameoverStaticFile = THA_AllocTailAlign16(&this->state.tha, segmentSize);
+--- a/src/overlays/gamestates/ovl_file_choose/z_file_choose_NES.c
++++ b/src/overlays/gamestates/ovl_file_choose/z_file_choose_NES.c
+@@ -1318,6 +1318,7 @@
+     gFileSelGyorgsRemainsTex,
+     gFileSelTwinmoldsRemainsTex,
+ };
++#include "pal_file.h"
+ TexturePtr sFileSelDayENGTextures[] = {
+     gFileSelFirstDayENGTex,
+     gFileSelFirstDayENGTex,
+@@ -1525,7 +1526,7 @@
+ 
+         gDPSetPrimColor(POLY_OPA_DISP++, 0x00, 0x00, 0, 0, 0, this->fileInfoAlpha[fileIndex]);
+         gSPVertex(POLY_OPA_DISP++, &this->windowContentVtx[D_80814654[fileIndex] + 0xD0], 8, 0);
+-        gDPLoadTextureBlock_4b(POLY_OPA_DISP++, gFileSelMASKSENGTex, G_IM_FMT_I, 64, 16, 0, G_TX_NOMIRROR | G_TX_WRAP,
++        gDPLoadTextureBlock_4b(POLY_OPA_DISP++, pal_file(gFileSelMASKSENGTex), G_IM_FMT_I, 64, 16, 0, G_TX_NOMIRROR | G_TX_WRAP,
+                                G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+         gSP1Quadrangle(POLY_OPA_DISP++, 4, 6, 7, 5, 0);
+         gDPSetPrimColor(POLY_OPA_DISP++, 0x00, 0x00, 255, 255, 255, this->fileInfoAlpha[fileIndex]);
+@@ -1572,7 +1573,7 @@
+ 
+         gDPSetPrimColor(POLY_OPA_DISP++, 0x00, 0x00, 0, 0, 0, this->fileInfoAlpha[fileIndex]);
+ 
+-        gDPLoadTextureBlock_4b(POLY_OPA_DISP++, sFileSelDayENGTextures[this->day[sp20C]], G_IM_FMT_I, 48, 24, 0,
++        gDPLoadTextureBlock_4b(POLY_OPA_DISP++, pal_file(sFileSelDayENGTextures[this->day[sp20C]]), G_IM_FMT_I, 48, 24, 0,
+                                G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK,
+                                G_TX_NOLOD, G_TX_NOLOD);
+         gSP1Quadrangle(POLY_OPA_DISP++, 4, 6, 7, 5, 0);
+@@ -1671,7 +1672,7 @@
+     gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, 0);
+ 
+     gSPVertex(POLY_OPA_DISP++, &this->windowContentVtx[0], 4, 0);
+-    gDPLoadTextureBlock(POLY_OPA_DISP++, sTitleLabels[this->titleLabel], G_IM_FMT_IA, G_IM_SIZ_8b, 128, 16, 0,
++    gDPLoadTextureBlock_4b(POLY_OPA_DISP++, pal_file(sTitleLabels[this->titleLabel]), G_IM_FMT_IA, 128, 16, 0,
+                         G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
+                         G_TX_NOLOD);
+     gSP1Quadrangle(POLY_OPA_DISP++, 0, 2, 3, 1, 0);
+@@ -1679,7 +1680,7 @@
+     // draw next title label
+     gDPPipeSync(POLY_OPA_DISP++);
+     gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, this->titleAlpha[FS_TITLE_NEXT]);
+-    gDPLoadTextureBlock(POLY_OPA_DISP++, sTitleLabels[this->nextTitleLabel], G_IM_FMT_IA, G_IM_SIZ_8b, 128, 16, 0,
++    gDPLoadTextureBlock_4b(POLY_OPA_DISP++, pal_file(sTitleLabels[this->nextTitleLabel]), G_IM_FMT_IA, 128, 16, 0,
+                         G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
+                         G_TX_NOLOD);
+     gSP1Quadrangle(POLY_OPA_DISP++, 0, 2, 3, 1, 0);
+@@ -1717,7 +1718,7 @@
+ 
+             gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, sWindowContentColors[0], sWindowContentColors[1],
+                             sWindowContentColors[2], this->fileButtonAlpha[i]);
+-            gDPLoadTextureBlock(POLY_OPA_DISP++, sFileButtonTextures[i], G_IM_FMT_IA, G_IM_SIZ_16b, 64, 16, 0,
++            gDPLoadTextureBlock(POLY_OPA_DISP++, pal_file(sFileButtonTextures[i]), G_IM_FMT_IA, G_IM_SIZ_16b, 64, 16, 0,
+                                 G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK,
+                                 G_TX_NOLOD, G_TX_NOLOD);
+             gSP1Quadrangle(POLY_OPA_DISP++, 0, 2, 3, 1, 0);
+@@ -1764,7 +1765,7 @@
+         gDPPipeSync(POLY_OPA_DISP++);
+         gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, this->windowColor[0], this->windowColor[1], this->windowColor[2],
+                         this->actionButtonAlpha[i]);
+-        gDPLoadTextureBlock(POLY_OPA_DISP++, sActionButtonTextures[i], G_IM_FMT_IA, G_IM_SIZ_16b, 64, 16, 0,
++        gDPLoadTextureBlock(POLY_OPA_DISP++, pal_file(sActionButtonTextures[i]), G_IM_FMT_IA, G_IM_SIZ_16b, 64, 16, 0,
+                             G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
+                             G_TX_NOLOD);
+         gSP1Quadrangle(POLY_OPA_DISP++, quadVtxIndex, quadVtxIndex + 2, quadVtxIndex + 3, quadVtxIndex + 1, 0);
+@@ -1777,7 +1778,7 @@
+         temp = this->confirmButtonTexIndices[i];
+         gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, this->windowColor[0], this->windowColor[1], this->windowColor[2],
+                         this->confirmButtonAlpha[i]);
+-        gDPLoadTextureBlock(POLY_OPA_DISP++, sActionButtonTextures[temp], G_IM_FMT_IA, G_IM_SIZ_16b, 64, 16, 0,
++        gDPLoadTextureBlock(POLY_OPA_DISP++, pal_file(sActionButtonTextures[temp]), G_IM_FMT_IA, G_IM_SIZ_16b, 64, 16, 0,
+                             G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
+                             G_TX_NOLOD);
+         gSP1Quadrangle(POLY_OPA_DISP++, quadVtxIndex, quadVtxIndex + 2, quadVtxIndex + 3, quadVtxIndex + 1, 0);
+@@ -1787,7 +1788,7 @@
+     gDPPipeSync(POLY_OPA_DISP++);
+     gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, this->windowColor[0], this->windowColor[1], this->windowColor[2],
+                     this->optionButtonAlpha);
+-    gDPLoadTextureBlock(POLY_OPA_DISP++, gFileSelOptionsButtonENGTex, G_IM_FMT_IA, G_IM_SIZ_16b, 64, 16, 0,
++    gDPLoadTextureBlock(POLY_OPA_DISP++, pal_file(gFileSelOptionsButtonENGTex), G_IM_FMT_IA, G_IM_SIZ_16b, 64, 16, 0,
+                         G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
+                         G_TX_NOLOD);
+     gSP1Quadrangle(POLY_OPA_DISP++, 8, 10, 11, 9, 0);
+@@ -1818,7 +1819,7 @@
+                           PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0);
+         gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, this->emptyFileTextAlpha);
+         gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, 0);
+-        gDPLoadTextureBlock(POLY_OPA_DISP++, sWarningLabels[this->warningLabel], G_IM_FMT_IA, G_IM_SIZ_8b, 128, 16, 0,
++        gDPLoadTextureBlock_4b(POLY_OPA_DISP++, pal_file(sWarningLabels[this->warningLabel]), G_IM_FMT_IA, 128, 16, 0,
+                             G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
+                             G_TX_NOLOD);
+         gSP1Quadrangle(POLY_OPA_DISP++, 16, 18, 19, 17, 0);
+@@ -2391,7 +2392,7 @@
+         texIndex = 1;
+     }
+ 
+-    gDPLoadTextureBlock(POLY_OPA_DISP++, D_808147B4[texIndex], G_IM_FMT_IA, G_IM_SIZ_8b, D_808147C0[texIndex], 16, 0,
++    gDPLoadTextureBlock(POLY_OPA_DISP++, pal_file(D_808147B4[texIndex]), G_IM_FMT_IA, G_IM_SIZ_8b, D_808147C0[texIndex], 16, 0,
+                         G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK,
+                         G_TX_NOLOD);
+ 
+--- a/src/overlays/gamestates/ovl_file_choose/z_file_nameset_NES.c
++++ b/src/overlays/gamestates/ovl_file_choose/z_file_nameset_NES.c
+@@ -153,6 +153,7 @@
+     }
+ }
+ 
++#include "pal_file.h"
+ TexturePtr sBackspaceEndTextures[] = {
+     gFileSelBackspaceButtonTex,
+     gFileSelENDButtonENGTex,
+@@ -189,7 +190,7 @@
+ 
+     gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, 0);
+     gSPVertex(POLY_OPA_DISP++, this->keyboard2Vtx, 24, 0);
+-    gDPLoadTextureBlock(POLY_OPA_DISP++, gFileSelNameENGTex, G_IM_FMT_IA, G_IM_SIZ_8b, 56, 16, 0,
++    gDPLoadTextureBlock(POLY_OPA_DISP++, pal_file(gFileSelNameENGTex), G_IM_FMT_IA, G_IM_SIZ_8b, 56, 16, 0,
+                         G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
+                         G_TX_NOLOD);
+     gSP1Quadrangle(POLY_OPA_DISP++, 0, 2, 3, 1, 0);
+@@ -198,7 +199,7 @@
+     for (var_t1 = 0, var_s0 = 0x10; var_t1 < 2; var_t1++, var_s0 += 4) {
+         gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, this->windowColor[0], this->windowColor[1], this->windowColor[2], 255);
+         gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, 0);
+-        gDPLoadTextureBlock(POLY_OPA_DISP++, sBackspaceEndTextures[var_t1], G_IM_FMT_IA, G_IM_SIZ_16b,
++        gDPLoadTextureBlock(POLY_OPA_DISP++, pal_file(sBackspaceEndTextures[var_t1]), G_IM_FMT_IA, G_IM_SIZ_16b,
+                             sBackspaceEndWidths[var_t1], 16, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP,
+                             G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+         gSP1Quadrangle(POLY_OPA_DISP++, var_s0, var_s0 + 2, var_s0 + 3, var_s0 + 1, 0);
+--- a/src/overlays/kaleido_scope/ovl_kaleido_scope/z_kaleido_scope_NES.c
++++ b/src/overlays/kaleido_scope/ovl_kaleido_scope/z_kaleido_scope_NES.c
+@@ -1,3 +1,5 @@
++#include "ultra64.h"
++#include "pal_assets.h"
+ /*
+  * File: z_kaleido_scope_NES.c
+  * Overlay: ovl_kaleido_scope
+@@ -252,16 +254,16 @@
+ s16 sGameOverRectPosY = 66;
+ 
+ void Kaleido_LoadMapNameStatic(void* segment, u32 texIndex) {
+-    CmpDma_LoadFile(SEGMENT_ROM_START(map_name_static), texIndex, segment, 0x400);
++    CmpDma_LoadFile(PAL_ROM(map_name_static), texIndex, segment, 0x400);
+ }
+ 
+ //! note: nothing from `map_name_static` is of size `0xA00` in US 1.0
+ void Kaleido_LoadMapNameStaticLarge(void* segment, u32 texIndex) {
+-    CmpDma_LoadFile(SEGMENT_ROM_START(map_name_static), texIndex, segment, 0xA00);
++    CmpDma_LoadFile(PAL_ROM(map_name_static), texIndex, segment, 0xA00);
+ }
+ 
+ void Kaleido_LoadItemNameStatic(void* segment, u32 texIndex) {
+-    CmpDma_LoadFile(SEGMENT_ROM_START(item_name_static), texIndex, segment, 0x400);
++    CmpDma_LoadFile(PAL_ROM(item_name_static), texIndex, segment, 0x400);
+ }
+ 
+ void KaleidoScope_MoveCursorToSpecialPos(PlayState* play, s16 cursorSpecialPos) {
+@@ -401,6 +403,26 @@
+ }
+ 
+ // Draw 15 (PAGE_BG_QUADS) quads with IA8 80x32 textures
++/* icon_item_jpn_static: wider translated prompts shift the following page textures. */
++static TexturePtr PalPauseTex(TexturePtr texture) {
++    u32 addr=(u32)texture;
++    int lang=port_pal_language();
++    if ((addr>>24)!=0x0d || lang==0) return texture;
++    u32 offset=addr&0xffffff;
++    if (offset>=0x2a00) addr+=lang==1 ? 0x300 : 0x200;
++    else if (offset>=0x1700) addr+=lang==1 ? 0x280 : 0x180;
++    else if (offset==0x1400) addr+=lang==1 ? 0x200 : 0x100;
++    else if (offset==0x1200) addr+=lang==1 ? 0x100 : 0x80;
++    return (TexturePtr)addr;
++}
++
++static int PalPauseWidth(int englishWidth) {
++    int lang=port_pal_language();
++    if (!lang) return englishWidth;
++    if (englishWidth==96) return 112;
++    return lang==1 ? 96 : 80;
++}
++
+ Gfx* KaleidoScope_DrawPageSections(Gfx* gfx, Vtx* vertices, TexturePtr* textures) {
+     s32 i;
+     s32 j;
+@@ -412,7 +434,7 @@
+     // Draw first 8/15 background textures
+     while (j < 32) {
+         gDPPipeSync(gfx++);
+-        gDPLoadTextureBlock(gfx++, textures[i], G_IM_FMT_IA, G_IM_SIZ_8b, 80, 32, 0, G_TX_NOMIRROR | G_TX_WRAP,
++        gDPLoadTextureBlock(gfx++, PalPauseTex(textures[i]), G_IM_FMT_IA, G_IM_SIZ_8b, 80, 32, 0, G_TX_NOMIRROR | G_TX_WRAP,
+                             G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+         gSP1Quadrangle(gfx++, j, j + 2, j + 3, j + 1, 0);
+ 
+@@ -426,7 +448,7 @@
+     // Draw last 7/15 background textures
+     while (j < 28) {
+         gDPPipeSync(gfx++);
+-        gDPLoadTextureBlock(gfx++, textures[i], G_IM_FMT_IA, G_IM_SIZ_8b, 80, 32, 0, G_TX_NOMIRROR | G_TX_WRAP,
++        gDPLoadTextureBlock(gfx++, PalPauseTex(textures[i]), G_IM_FMT_IA, G_IM_SIZ_8b, 80, 32, 0, G_TX_NOMIRROR | G_TX_WRAP,
+                             G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+         gSP1Quadrangle(gfx++, j, j + 2, j + 3, j + 1, 0);
+ 
+@@ -1005,14 +1027,14 @@
+ 
+             pauseCtx->infoPanelVtx[17].v.tc[0] = pauseCtx->infoPanelVtx[19].v.tc[0] = 24 * (1 << 5);
+ 
+-            pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = 48 * (1 << 5);
++            pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = PalPauseWidth(64) * (1 << 5);
+ 
+             gSPDisplayList(POLY_OPA_DISP++, gAButtonIconDL);
+             gDPPipeSync(POLY_OPA_DISP++);
+             gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);
+ 
+-            //! @bug: Incorrect dimensions. Should be 64x16
+-            POLY_OPA_DISP = Gfx_DrawTexQuad4b(POLY_OPA_DISP, gPauseToDecideENGTex, G_IM_FMT_IA, 48, 16, 4);
++            
++            POLY_OPA_DISP = Gfx_DrawTexQuad4b(POLY_OPA_DISP, PalPauseTex(gPauseToDecideENGTex), G_IM_FMT_IA, PalPauseWidth(64), 16, 4);
+ 
+         } else if (pauseCtx->cursorSpecialPos != 0) {
+             if ((pauseCtx->state == PAUSE_STATE_MAIN) && (pauseCtx->mainState == PAUSE_MAIN_STATE_IDLE)) {
+@@ -1029,10 +1051,10 @@
+ 
+                 if (pauseCtx->cursorSpecialPos == PAUSE_CURSOR_PAGE_LEFT) {
+                     POLY_OPA_DISP =
+-                        Gfx_DrawTexQuad4b(POLY_OPA_DISP, D_8082B998[pauseCtx->pageIndex], G_IM_FMT_IA, 128, 16, 0);
++                        Gfx_DrawTexQuad4b(POLY_OPA_DISP, PalPauseTex(D_8082B998[pauseCtx->pageIndex]), G_IM_FMT_IA, 128, 16, 0);
+                 } else {
+                     POLY_OPA_DISP =
+-                        Gfx_DrawTexQuad4b(POLY_OPA_DISP, D_8082B9A8[pauseCtx->pageIndex], G_IM_FMT_IA, 128, 16, 0);
++                        Gfx_DrawTexQuad4b(POLY_OPA_DISP, PalPauseTex(D_8082B9A8[pauseCtx->pageIndex]), G_IM_FMT_IA, 128, 16, 0);
+                 }
+             }
+         } else if ((!pauseCtx->pageIndex || (pauseCtx->pageIndex == PAUSE_MASK)) &&
+@@ -1050,14 +1072,14 @@
+ 
+             pauseCtx->infoPanelVtx[17].v.tc[0] = pauseCtx->infoPanelVtx[19].v.tc[0] = 48 * (1 << 5);
+ 
+-            pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = 64 * (1 << 5);
++            pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = PalPauseWidth(64) * (1 << 5);
+ 
+             gSPDisplayList(POLY_OPA_DISP++, gCButtonIconsDL);
+ 
+             gDPPipeSync(POLY_OPA_DISP++);
+             gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);
+ 
+-            POLY_OPA_DISP = Gfx_DrawTexQuad4b(POLY_OPA_DISP, gPauseToEquipENGTex, G_IM_FMT_IA, 64, 16, 4);
++            POLY_OPA_DISP = Gfx_DrawTexQuad4b(POLY_OPA_DISP, PalPauseTex(gPauseToEquipENGTex), G_IM_FMT_IA, PalPauseWidth(64), 16, 4);
+         } else if ((pauseCtx->pageIndex == PAUSE_MAP) && sInDungeonScene) {
+             // No code in this case
+         } else if ((pauseCtx->pageIndex == PAUSE_QUEST) &&
+@@ -1077,14 +1099,14 @@
+ 
+                 pauseCtx->infoPanelVtx[17].v.tc[0] = pauseCtx->infoPanelVtx[19].v.tc[0] = 24 * (1 << 5);
+ 
+-                pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = 96 * (1 << 5);
++                pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = PalPauseWidth(96) * (1 << 5);
+ 
+                 gSPDisplayList(POLY_OPA_DISP++, gAButtonIconDL);
+ 
+                 gDPPipeSync(POLY_OPA_DISP++);
+                 gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);
+ 
+-                POLY_OPA_DISP = Gfx_DrawTexQuad4b(POLY_OPA_DISP, gPauseToViewNotebookENGTex, G_IM_FMT_IA, 96, 16, 4);
++                POLY_OPA_DISP = Gfx_DrawTexQuad4b(POLY_OPA_DISP, PalPauseTex(gPauseToViewNotebookENGTex), G_IM_FMT_IA, PalPauseWidth(96), 16, 4);
+             }
+         } else if ((pauseCtx->pageIndex == PAUSE_QUEST) && (pauseCtx->cursorSlot[PAUSE_QUEST] >= QUEST_SONG_SONATA) &&
+                    (pauseCtx->cursorSlot[PAUSE_QUEST] <= QUEST_SONG_SUN) && (pauseCtx->namedItem != PAUSE_ITEM_NONE)) {
+@@ -1102,14 +1124,14 @@
+ 
+             pauseCtx->infoPanelVtx[17].v.tc[0] = pauseCtx->infoPanelVtx[19].v.tc[0] = 24 * (1 << 5);
+ 
+-            pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = 96 * (1 << 5);
++            pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = PalPauseWidth(96) * (1 << 5);
+ 
+             gSPDisplayList(POLY_OPA_DISP++, gAButtonIconDL);
+ 
+             gDPPipeSync(POLY_OPA_DISP++);
+             gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);
+ 
+-            POLY_OPA_DISP = Gfx_DrawTexQuad4b(POLY_OPA_DISP, gPauseToPlayMelodyENGTex, G_IM_FMT_IA, 96, 16, 4);
++            POLY_OPA_DISP = Gfx_DrawTexQuad4b(POLY_OPA_DISP, PalPauseTex(gPauseToPlayMelodyENGTex), G_IM_FMT_IA, PalPauseWidth(96), 16, 4);
+         }
+     }
+ 
+@@ -2747,29 +2769,11 @@
+ }
+ 
+ void KaleidoScope_GrayOutTextureRGBA32(u32* texture, u16 pixelCount) {
+-    u32 rgb;
+-    u32 gray;
+-    u16 i;
+-    s32 j;
+-
+-    //! FAKE
+-    if (texture == NULL) {}
+-
+-    for (i = 0; i < pixelCount; i++) {
+-        //! FAKE
+-        j = i;
+-        if ((texture[j] & 0xFFFFFF00) != 0) {
+-            rgb = texture[j] >> 8;
+-            gray = ((((rgb & 0xFF0000) >> 16) + ((rgb & 0xFF00) >> 7) + (rgb & 0xFF)) / 7) & 0xFF;
+-
+-            rgb = gray;
+-            rgb <<= 8;
+-            rgb |= gray;
+-            rgb <<= 8;
+-            rgb |= gray;
+-
+-            texture[j] = (rgb << 8) | (texture[j] & 0xFF);
+-        }
++    /* YAR icons are still RGBA byte streams. Keep alpha in byte 3 on ARM. */
++    u8* pixel = (u8*)texture;
++    for (u16 i = 0; i < pixelCount; ++i, pixel += 4) {
++        u8 gray = (pixel[0] + 2 * pixel[1] + pixel[2]) / 7;
++        pixel[0] = pixel[1] = pixel[2] = gray;
+     }
+ }
+ 
+@@ -2909,8 +2913,8 @@
+             }
+ 
+             pauseCtx->iconItemLangSegment = iconItemLangSegment;
+-            size2 = SEGMENT_ROM_SIZE(icon_item_jpn_static);
+-            DmaMgr_RequestSync(pauseCtx->iconItemLangSegment, SEGMENT_ROM_START(icon_item_jpn_static), size2);
++            size2 = ((const u32[]){0x7a00,0x7d00,0x7c00,0x7c00})[port_pal_language()];
++            DmaMgr_RequestSync(pauseCtx->iconItemLangSegment, PAL_ROM(icon_item_jpn_static), size2);
+ 
+             pauseCtx->nameSegment = (void*)ALIGN16((uintptr_t)pauseCtx->iconItemLangSegment + size2);
+             Interface_SetAButtonDoAction(play, DO_ACTION_INFO);
+@@ -3216,8 +3220,8 @@
+             DmaMgr_RequestSync(pauseCtx->iconItemAltSegment, SEGMENT_ROM_START(icon_item_gameover_static), size2);
+ 
+             pauseCtx->iconItemLangSegment = (void*)ALIGN16((uintptr_t)pauseCtx->iconItemAltSegment + size2);
+-            DmaMgr_RequestSync(pauseCtx->iconItemLangSegment, SEGMENT_ROM_START(icon_item_jpn_static),
+-                               SEGMENT_ROM_SIZE(icon_item_jpn_static));
++            DmaMgr_RequestSync(pauseCtx->iconItemLangSegment, PAL_ROM(icon_item_jpn_static),
++                               ((const u32[]){0x7a00,0x7d00,0x7c00,0x7c00})[port_pal_language()]);
+ 
+             gSaveContext.timerStates[TIMER_ID_MOON_CRASH] = TIMER_STATE_OFF;
+ 
+@@ -3462,8 +3466,8 @@
+             DmaMgr_RequestSync(pauseCtx->iconItemAltSegment, SEGMENT_ROM_START(icon_item_field_static), size1);
+ 
+             pauseCtx->iconItemLangSegment = (void*)ALIGN16((uintptr_t)pauseCtx->iconItemAltSegment + size1);
+-            size2 = SEGMENT_ROM_SIZE(icon_item_jpn_static);
+-            DmaMgr_RequestSync(pauseCtx->iconItemLangSegment, SEGMENT_ROM_START(icon_item_jpn_static), size2);
++            size2 = ((const u32[]){0x7a00,0x7d00,0x7c00,0x7c00})[port_pal_language()];
++            DmaMgr_RequestSync(pauseCtx->iconItemLangSegment, PAL_ROM(icon_item_jpn_static), size2);
+ 
+             pauseCtx->nameSegment = (void*)ALIGN16((uintptr_t)pauseCtx->iconItemLangSegment + size2);
+             Interface_SetAButtonDoAction(play, DO_ACTION_WARP);
+--- a/assets/xml/code/circle_tex.xml
++++ b/assets/xml/code/circle_tex.xml
+@@ -1,6 +1,6 @@
+ <Root>
+-    <File Name="code" OutName="circle_tex" BaseAddress="0x800A5AC0" RangeStart="0x138DD0" RangeEnd="0x1395D0" >
++    <File Name="code" OutName="circle_tex" BaseAddress="0x800A5FE0" RangeStart="0x120AA0" RangeEnd="0x1212A0" >
+         <!-- The global version is const and found in z_circle_tex -->
+-        <Texture Name="sCircleTex" OutName="circle" Format="i4" Width="64" Height="64" Offset="0x138DD0"/>
++        <Texture Name="sCircleTex" OutName="circle" Format="i4" Width="64" Height="64" Offset="0x120AA0"/>
+     </File>
+ </Root>
