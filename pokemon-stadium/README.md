@@ -50,8 +50,9 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 ## Known issues
 
 - Tried on a Mini v4 only. Its menus, drawn at 640x480, run at 28 to 30 pictures a second (the game's own rate is 30).
-- Not tried: a cup to its end, the Gym Leader Castle, the mini-games with a player (their demos run), the Gallery, the
-  game's own saves after a restart, the announcer's voice by ear.
+- Two cups, the Gym Leader Castle, the nine mini-games and the game's saves were tried on a PC build, not yet on the
+  device. The Gallery was not tried.
+- Ekans' Hoop Hurl always throws at full strength: the d-pad is the stick, and it has no half way.
 - Not there: the Transfer Pak (and with it the GB Tower and your own Pokemon from a cartridge) and more than one player.
 - The pictures were not compared with an N64's.
 - Only the 1.0 USA ROM: the replaced libultra calls are a list of its addresses.
