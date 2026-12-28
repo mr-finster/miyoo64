@@ -24,6 +24,15 @@ for f in $list; do
         echo "UNTRACKED source compiled into the executable: port/$f"; bad=$((bad + 1))
     fi
 done
+# the guide's sources (the European build only: GUIDE_SOURCES from kit-guide, beside the game folders, and the picture
+# converter the zip carries)
+guide=$(make -f Makefile.handheld PLAT=$PLAT VERSION="${VERSION:-ntsc-1.0}" -s print-GUIDE_SOURCES | sed 's/^GUIDE_SOURCES=//')
+[ -z "$guide" ] || for f in $guide ../tools/guide-converter/converter.c ../tools/guide-converter/image_valid.h; do
+    n=$((n + 1))
+    if ! git -c safe.directory='*' ls-files --error-unmatch "$f" >/dev/null 2>&1; then
+        echo "UNTRACKED source compiled into the executable: port/$f"; bad=$((bad + 1))
+    fi
+done
 gen=$(make -f Makefile.handheld PLAT=$PLAT VERSION="${VERSION:-ntsc-1.0}" -s print-GEN_C | sed 's/^GEN_C=//')
 for f in $gen; do
     case "$f" in
