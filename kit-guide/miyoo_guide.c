@@ -446,8 +446,10 @@ static void draw(SDL_Surface *s, GuideFont *f, const Guide *g, int scroll, int f
     if(menu) ui_title(s,f,gs(GS_FILTER));
     else {
         text(s,f,ox+15,oy+1,310,game_name);
-        rect(s,ox+335,oy+4,1,17,0x34485e);
-        text(s,f,ox+345,oy+1,280,*guide_display_name?guide_display_name:g->guide);
+        if(*guide_display_name) { /* only where there are several to choose from: "standard" says nothing to a player */
+            rect(s,ox+335,oy+4,1,17,0x34485e);
+            text(s,f,ox+345,oy+1,280,guide_display_name);
+        }
         char filter_name[200];snprintf(filter_name,sizeof filter_name,"%s: %s",gs(GS_FILTER_SHORT),g->exclusive_group && g->exclusive_group<=g->group_count?g->groups[g->exclusive_group-1].name:g->hidden_groups?gs(GS_GROUPS):labels[filter]);
         ui_header_progress(s,f,ox,oy,filter_name,position);
     }
