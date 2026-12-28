@@ -3,6 +3,18 @@
 Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own
 fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
+## Next release (not out yet)
+
+- New: Cruis'n USA (USA ROM, V1.2, also called Rev 2), 1.0.0, a beta (`CruisnUSA-miyoo.zip`, `App/CruisnUSA`), made by yughias
+  ([PR #75](https://github.com/mr-finster/miyoo64/pull/75)). Static recompilation of the player's ROM with
+  [N64Recomp](https://github.com/N64Recomp/N64Recomp). It makes 25 games. The whole Cruise the USA, 14 races and the
+  ending, at the game's own 30 pictures a second. The intro and all 14 tracks were compared against an exact N64
+  renderer, and yughias played it on a Mini v4. On top of the pull request: the game no longer stops for good when
+  two sounds wait for one slow picture, each picture stays up for the same number of the screen's refreshes, the lines
+  on the road stay clear in the distance as on the N64, START goes on from the pause with the gas held, and EXIT GAME
+  and RESUME GAME work as in the other new games. Known: no two player race (it needs a second controller), and the Hot
+  Times go back to the game's own at the next start.
+
 ## 1.7.0, updated 2026-12-28 (Wave Race 64 1.0.1)
 
 One fix for Wave Race 64, swapped into the 1.7.0 release (`WaveRace64-miyoo.zip`, and the All Game Pack

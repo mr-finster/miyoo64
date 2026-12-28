@@ -4,12 +4,12 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), made by s
 with [N64Recomp](https://github.com/N64Recomp/N64Recomp). It uses a software renderer and has save states. **There is no
 game data in it.** It reads the game's data from your own USA V1.2 ROM.
 
-**Status:** version 0.0.3, a beta, played on a Mini v4. Known issues: [README.md](README.md#known-issues).
+**Status:** version 1.0.0, a beta. A version before it was played on a Mini v4. Known issues: [README.md](README.md#known-issues).
 
 ## How it plays
 
 - **Screen:** the game draws its 320x240 N64 picture and the Mini scales it to the panel.
-- **Speed:** the game runs at the N64's pace, up to 30 pictures a second. On a Mini v4 the menus and the races run at
+- **Speed:** the game runs at the N64's pace, up to 30 pictures a second. On a Mini v4 the menus and the races ran at
   30, with a single slower picture now and then; the PERF lines of `console.log` have the rate. Each picture stays up
   for the same number of the screen's refreshes (the SHOWN lines).
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and

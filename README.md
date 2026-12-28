@@ -25,7 +25,7 @@
 
 Native ports of 25 N64 games to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip). No emulation: each game's C code, rebuilt by its decompilation community (for Dr. Mario 64, Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64, Yoshi's Story and Cruis'n USA, recompiled from your own ROM by N64Recomp), runs on the Mini's ARM CPU and is drawn by a software renderer that uses both of its cores. Every game has save states (9 slots and an auto save), the same in-game menu (MENU: resume, save, load, controls, exit; a few games add an item of their own), and picks up where you left off after a power-off.
 
-Miyoo64 is made together with other people who port N64 games to the Mini. mr-finster started it and made the [website](https://miyoo-n64.pages.dev), and works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project. [cacuracaptors](https://github.com/cacuracaptors) (Kooky), who made the first Mario Kart 64 for the Mini and their own Ocarina of Time port ([oot-miyoomini](https://github.com/cacuracaptors/oot-miyoomini)), brought Ocarina of Time's 30 fps, its modern controls and the two-core drawing ideas the other games now share. SunnyBoon brought all six European versions and many fixes, and ksielick the fix for the sound's crackle in every game. See [Contributors](#contributors); pull requests are welcome.
+Miyoo64 is made together with other people who port N64 games to the Mini. mr-finster started it and made the [website](https://miyoo-n64.pages.dev), and works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project. [cacuracaptors](https://github.com/cacuracaptors) (Kooky), who made the first Mario Kart 64 for the Mini and their own Ocarina of Time port ([oot-miyoomini](https://github.com/cacuracaptors/oot-miyoomini)), brought Ocarina of Time's 30 fps, its modern controls and the two-core drawing ideas the other games now share. SunnyBoon brought all six European versions and many fixes, and ksielick the fix for the sound's crackle in every game. yughias brought Cruis'n USA. See [Contributors](#contributors); pull requests are welcome.
 
 Downloads: the [latest release](https://github.com/mr-finster/miyoo64/releases/latest), or https://miyoo-n64.pages.dev. What changed in each release: [Changelog](CHANGELOG.md).
 
@@ -59,7 +59,7 @@ European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong R
 | Wave Race 64 | 🧪 Beta (1.0.0) | New: all eight courses, the championship, time trials and stunt mode; races at 30 fps where the N64 draws 20, at the game's own speed; static recompilation, no decompilation; known issues in its [README](wave-race-64/README.md#known-issues) |
 | Kirby 64 | 🧪 Beta (1.0.0) | New: the levels, every ability and mix, the map, the mini-games and the theatre; static recompilation, no decompilation; known issues in its [README](kirby-64/README.md#known-issues) |
 | Yoshi's Story | 🧪 Beta (1.0.0) | New: the whole story, trial mode and practice; levels at 60 fps, as on the N64; static recompilation, no decompilation; known issues in its [README](yoshis-story/README.md#known-issues) |
-| Cruis'n USA | 🧪 Beta (0.0.3) | New: the whole tour of 14 races with its ending; races at 30 fps on a Mini v4, the game's own rate; static recompilation, no decompilation; known issues in its [README](cruisn-usa/README.md#known-issues) |
+| Cruis'n USA | 🧪 Beta (1.0.0) | New, by yughias: the whole tour of 14 races with its ending, all 14 tracks compared against the N64; races at 30 fps on a Mini v4, the game's own rate; static recompilation, no decompilation; known issues in its [README](cruisn-usa/README.md#known-issues) |
 
 Every game has 9 save-state slots plus an auto save, and picks up where you left off after a power-off, also when the Mini sleeps and then powers itself off ([Sleep and wake](docs/SLEEP-AND-WAKE.md)). Super Smash Bros. can take a save from an emulator or a flash cart ([how](super-smash-bros/README_MIYOO.md#bringing-a-save-from-an-emulator-or-a-flash-cart)).
 
@@ -97,7 +97,7 @@ Each folder is one game and builds on its own.
 
 ## Install
 
-1. Download the game's zip from the [latest release](https://github.com/mr-finster/miyoo64/releases/latest) or https://miyoo-n64.pages.dev, or `Miyoo64-all-miyoo.zip` for all 24 US games at once.
+1. Download the game's zip from the [latest release](https://github.com/mr-finster/miyoo64/releases/latest) or https://miyoo-n64.pages.dev, or `Miyoo64-all-miyoo.zip` for all 25 US games at once.
 2. Put your Miyoo's SD card in your computer.
 3. Unzip the download and copy the folders your OS needs to the root of the card, merging them with the folders already there (Onion and Red Onion: `App` and `Roms`; MinUI: `App`, `Emus` and `Roms`; Allium: `App` and `Apps`; stock and spruce: `App`). On Windows, drag them onto the card and choose to replace the files. On a Mac, don't drag folders in Finder (Replace deletes the whole folder on the card); unzip with Terminal instead: `unzip -o <zip> -d /Volumes/<card>`.
 4. Put your ROM in the game's folder as `App/<Game>/rom.z64`. Any .z64, .v64 or .n64 dump works, renamed to rom.z64. The table below has the version each game needs.
@@ -208,7 +208,7 @@ buttons. MENU and the d-pad cannot be changed, so the menu is always reachable.
 
 ## How it's built
 
-Each game is its decompilation project's C code (for the seven without one, N64Recomp's C of your own ROM's code) compiled for the Mini's ARM CPU, with a port layer per game: a software renderer descended from the Super Mario 64 PC port's Fast3D (reworked to split each frame's drawing across both cores), audio through the Mini's SDL 1.2, and a shared kit for the panel, the game menu, save states and the CPU clock (which it puts back after the Mini sleeps: [Sleep and wake](docs/SLEEP-AND-WAKE.md)). On first start nine of the games (Mario Kart 64, Ocarina of Time, GoldenEye 007, Star Fox 64, Paper Mario, Super Mario 64, Majora's Mask, Harvest Moon 64 and Pokemon Snap) rebuild their data from your ROM using recipes (numbers only, no game data) shipped in the zip. The others check the ROM and read their data from it, or from a file they make out of it.
+Each game is its decompilation project's C code (for the eight without one, N64Recomp's C of your own ROM's code) compiled for the Mini's ARM CPU, with a port layer per game: a software renderer descended from the Super Mario 64 PC port's Fast3D (reworked to split each frame's drawing across both cores), audio through the Mini's SDL 1.2, and a shared kit for the panel, the game menu, save states and the CPU clock (which it puts back after the Mini sleeps: [Sleep and wake](docs/SLEEP-AND-WAKE.md)). On first start nine of the games (Mario Kart 64, Ocarina of Time, GoldenEye 007, Star Fox 64, Paper Mario, Super Mario 64, Majora's Mask, Harvest Moon 64 and Pokemon Snap) rebuild their data from your ROM using recipes (numbers only, no game data) shipped in the zip. The others check the ROM and read their data from it, or from a file they make out of it.
 
 ## Build it yourself
 
@@ -237,7 +237,7 @@ which refuses to package a zip if any file in it matches the ROM. Nothing read f
 written into this repository (each folder's `.gitignore` is an allowlist) or the public zip.
 GoldenEye 007, Paper Mario, Super Mario 64, Majora's Mask, Harvest Moon 64, Banjo-Kazooie, Pilotwings 64, The New
 Tetris, Doom 64 and Pokemon Snap fetch their decompilation's code or data at build time, at a pinned commit, and the
-seven recompiled games fetch N64Recomp the same way. Perfect Dark fetches the PC port's asset metadata (names and IDs).
+eight recompiled games fetch N64Recomp the same way. Perfect Dark fetches the PC port's asset metadata (names and IDs).
 Perfect Dark, Doom 64, Pilotwings 64 and The New Tetris build without the ROM (the last three need it for the leak
 scan).
 
@@ -284,7 +284,7 @@ are kept next to it.
 ### Contributors
 
 - **mr-finster** ([mr-finster](https://github.com/mr-finster)): started Miyoo64 and made the
-  [website](https://miyoo-n64.pages.dev): the ports of all 24 games, their renderers, the game menu and save
+  [website](https://miyoo-n64.pages.dev): the ports of 24 of the 25 games, their renderers, the game menu and save
   states, and the releases; works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project
 - **[cacuracaptors](https://github.com/cacuracaptors)** (Kooky): the first Mario Kart 64 for the Mini
   ([mk64-miyoomini](https://github.com/cacuracaptors/mk64-miyoomini)), then Ocarina of Time's 30 fps frame interpolation, its
@@ -299,6 +299,9 @@ are kept next to it.
   ([PRs](https://github.com/mr-finster/miyoo64/pulls?q=is%3Apr+author%3ASunnyBoon))
 - **ksielick** ([ksielick](https://github.com/ksielick)): the end of the sound's crackle in every game
   ([PR #11](https://github.com/mr-finster/miyoo64/pull/11))
+- **yughias** ([yughias](https://github.com/yughias)): Cruis'n USA, a recompilation of their own
+  ([PR #75](https://github.com/mr-finster/miyoo64/pull/75)), and Wave Race 64's full screen without the stretch
+  ([PR #78](https://github.com/mr-finster/miyoo64/pull/78))
 - Everyone who reports bugs with logs and save states, MajoraGuy, zwillan and Canadadry among them, and
   Successful-Engine-11 for the CRT overlay's idea
 

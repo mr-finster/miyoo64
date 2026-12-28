@@ -6,11 +6,11 @@ recompilation** of your own ROM, as [Dr. Mario 64](../dr-mario-64/) is: the game
 repository's handheld layer (libultra's OS on coroutine threads, the software renderer, the audio microcode in C, the
 Miyoo kit). No decompilation and no symbols of the game are used: the functions are found in the ROM itself.
 
-**Version 0.0.3, a beta.** It was played on a Mini v4 (Onion 4.3.1): menus and races at 30 pictures a second, the game's
-own rate, with a single slower picture now and then, and no gap in the sound. On a PC build the whole Cruise the USA was driven, the
-14 races from Golden Gate Park to Washington DC, with the ending and the credits (the car's speed and the clock were
-held by a test switch, so that every race was won). The pictures were checked by eye, not against an accurate N64
-renderer. Please report what you find.
+**Version 1.0.0, a beta.** The version before it was played on a Mini v4 (Onion 4.3.1): menus and races at 30 pictures
+a second, the game's own rate, with a single slower picture now and then, and no gap in the sound. On a PC build the
+whole Cruise the USA was driven, the 14 races from Golden Gate Park to Washington DC, with the ending and the credits
+(the car's speed and the clock were held by a test switch, so that every race was won). The intro and all 14 tracks
+were compared against an exact N64 renderer. Please report what you find.
 
 **No game data is included**, here or in the zip. The executable holds the game's code recompiled to ARM, but none of
 the ROM's data or assets: the pictures, models, sounds and text are read from your ROM on the Miyoo, and the release
