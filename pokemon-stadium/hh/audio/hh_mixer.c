@@ -143,7 +143,27 @@ void aLoadADPCMImpl(int num_entries_times_16, const int16_t *book_source_addr) {
     memcpy(rspa.adpcm_table, book_source_addr, num_entries_times_16);
 }
 
+/* Headroom (Pokemon Stadium): the announcer's voice is recorded near full scale, and with the music and the crowd the sum
+ * went past it: cut flat, as on the N64, and harsh on the Mini's speaker. The voices are now mixed at three quarters, and
+ * the finished sound goes back up with its peaks above 20000 rounded off instead. <GAME>_SOFTPEAK=0: as on the N64. */
+int hh_mixer_soft_peak(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("SOFTPEAK")); on = !(e && e[0] == '0'); }
+    return on;
+}
+static inline int16_t soft_peak(int32_t m) {
+    const int32_t x = (m * 4) / 3, a = x < 0 ? -x : x, t = 20000, k = 32767 - 20000;
+    if (a <= t) return (int16_t)x;
+    const int32_t y = t + (a - t) * k / (a - t + k); /* the slope is 1 at t; never past full scale */
+    return (int16_t)(x < 0 ? -y : y);
+}
+
 void aInterleaveImpl(void) {
+    if (hh_mixer_soft_peak()) {
+        int16_t *m[2] = { BUF_S16(OFS_MAIN_L), BUF_S16(OFS_MAIN_R) };
+        for (int c = 0; c < 2; c++)
+            for (int i = 0; i < NUM_SAMPLES; i++) m[c][i] = soft_peak(m[c][i]);
+    }
     const int16_t *l = BUF_S16(OFS_MAIN_L);
     const int16_t *r = BUF_S16(OFS_MAIN_R);
     int count = ROUND_UP_16(NUM_SAMPLES) / 8;
@@ -576,6 +596,7 @@ void aEnvMixerImpl(uint8_t flags, ENVMIX_STATE state, int16_t rvol) {
         }
         voldry = rspa.vol_dry;
         volwet = rspa.vol_wet;
+        if (hh_mixer_soft_peak()) { voldry = (int16_t)(voldry * 3 / 4); volwet = (int16_t)(volwet * 3 / 4); }
     } else {
         for (int i = 0; i < 2; ++i) {
             t[i] = savedstate->t[i];

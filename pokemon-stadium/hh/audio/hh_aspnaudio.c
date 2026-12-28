@@ -25,6 +25,7 @@ static inline int16_t rd16(uint32_t a) { return *(int16_t *)ram(a ^ 2); }
 static inline void wr16(uint32_t a, int16_t v) { *(int16_t *)ram(a ^ 2) = v; }
 
 void hh_mixer_set_resample_table(const int16_t *t);
+int hh_mixer_soft_peak(void);
 
 /* The resample filter is in the microcode's data (its DMEM image, 0xB0 on: 64 x 4 halfwords), as the RSP reads it:
  * taken from the task's ucode_data at the first task (the game's own copy in RAM, from the player's ROM). */
@@ -68,6 +69,8 @@ void hh_aspnaudio_run(const uint32_t *cmd, int count)
                 break;
             }
             for (i = 0; i < n / 2; i++) p[i] = rd16(w1 + 2 * i);
+            if ((d == 0x7C0 || d == 0x930) && hh_mixer_soft_peak()) /* the CPU's own sounds, no envelope: the announcer, the Game Boy cries */
+                for (i = 0; i < n / 2; i++) p[i] = (int16_t)(p[i] * 3 / 4);
             break;
         }
         case 5: /* RESAMPLE */
