@@ -1247,6 +1247,9 @@ static int gfx_hash_sampled SAVESTATE_EXCLUDE = -1;
 #else
 #define GFX_HASH_SAMPLED() 1
 #endif
+/* (turned at each step: a multiplication carries upwards only, and two pixels one green step apart, in the top bits of
+ * their words, came out as no change) */
+#define HASH_STEP(h, w) ((((h) >> 15 | (h) << 17) ^ (w)) * 16777619u)
 static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
     // FNV-1a style over words.  Larger blocks are sampled (every 4th word plus
     // the last one): the buffers the game rewrites change broadly, and this
@@ -1256,20 +1259,20 @@ static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
         uint32_t nw = n >> 2;
         if (nw > 64 && GFX_HASH_SAMPLED()) {
             const uint32_t *end = w + nw;
-            h = (h ^ end[-1]) * 16777619u;
+            h = HASH_STEP(h, end[-1]);
             for (; w < end; w += 4) {
-                h = (h ^ *w) * 16777619u;
+                h = HASH_STEP(h, *w);
             }
             return h;
         }
         while (nw--) {
-            h = (h ^ *w++) * 16777619u;
+            h = HASH_STEP(h, *w++);
         }
         p = (const uint8_t *) w;
         n &= 3;
     }
     while (n--) {
-        h = (h ^ *p++) * 16777619u;
+        h = HASH_STEP(h, *p++);
     }
     return h;
 }

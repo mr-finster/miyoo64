@@ -1271,6 +1271,9 @@ static void gfx_texture_cache_reset(bool midframe) {
 
 static uint32_t tex_bytes_per_row(uint32_t width, uint32_t siz);
 
+/* (turned at each step: a multiplication carries upwards only, and two pixels one green step apart, in the top bits of
+ * their words, came out as no change) */
+#define HASH_STEP(h, w) ((((h) >> 15 | (h) << 17) ^ (w)) * 16777619u)
 /* HASHALL (default 1): every word of a block, not every fourth. A game that paints a few texels of a texture in place
  * (Mario Party 3's Eatsa Pizza rubs the pizza off the plate this way) left the old picture up wherever the texels it
  * changed fell between the samples. On NEON eight words a step, fewer instructions than one sample in four one by one.
@@ -1290,8 +1293,8 @@ static uint32_t hash_words(uint32_t h, const uint32_t *w, uint32_t nw) {
     for (; nw >= 8; nw -= 8, w += 8)
         for (i = 0; i < 8; i++) { l[i] = (l[i] ^ w[i]) * 16777619u; l[i] += l[i] >> 16; }
 #endif
-    for (i = 0; i < 8; i++) h = (h ^ l[i]) * 16777619u;
-    while (nw--) h = (h ^ *w++) * 16777619u;
+    for (i = 0; i < 8; i++) h = HASH_STEP(h, l[i]);
+    while (nw--) h = HASH_STEP(h, *w++);
     return h;
 }
 static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
@@ -1306,20 +1309,20 @@ static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
             if (all < 0) { const char *e = getenv(HH_ENV("HASHALL")); all = !(e && e[0] == '0'); }
             if (all) return hash_words(h, w, nw);
             const uint32_t *end = w + nw;
-            h = (h ^ end[-1]) * 16777619u;
+            h = HASH_STEP(h, end[-1]);
             for (; w < end; w += 4) {
-                h = (h ^ *w) * 16777619u;
+                h = HASH_STEP(h, *w);
             }
             return h;
         }
         while (nw--) {
-            h = (h ^ *w++) * 16777619u;
+            h = HASH_STEP(h, *w++);
         }
         p = (const uint8_t *) w;
         n &= 3;
     }
     while (n--) {
-        h = (h ^ *p++) * 16777619u;
+        h = HASH_STEP(h, *p++);
     }
     return h;
 }
@@ -2266,7 +2269,7 @@ static uint32_t hh_t1_hash(void) {
     p = (const uint8_t *) rdp.loaded_texture[s1].addr;
     n = rdp.loaded_texture[s1].size_bytes;
     if (p == NULL || (uintptr_t) p < PORT_REAL_PTR_MIN || n == 0) return 0;
-    for (i = 0; i + 4 <= n; i += 4) h = (h ^ *(const uint32_t *) (p + i)) * 16777619u;
+    for (i = 0; i + 4 <= n; i += 4) h = HASH_STEP(h, *(const uint32_t *) (p + i));
     return (h ^ rdp.tiles[1].fmt ^ (rdp.tiles[1].siz << 4)) | 1u;
 }
 static int hh_tile1_alpha_mask(uint32_t w, uint32_t h) {

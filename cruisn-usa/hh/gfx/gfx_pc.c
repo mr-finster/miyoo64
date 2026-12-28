@@ -1185,6 +1185,9 @@ static void gfx_texture_cache_reset(bool midframe) {
 
 static uint32_t tex_bytes_per_row(uint32_t width, uint32_t siz);
 
+/* (turned at each step: a multiplication carries upwards only, and two pixels one green step apart, in the top bits of
+ * their words, came out as no change) */
+#define HASH_STEP(h, w) ((((h) >> 15 | (h) << 17) ^ (w)) * 16777619u)
 static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
     // FNV-1a style over words.  Larger blocks are sampled (every 4th word plus
     // the last one): the buffers the game rewrites change broadly, and this
@@ -1194,20 +1197,20 @@ static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
         uint32_t nw = n >> 2;
         if (nw > 64) {
             const uint32_t *end = w + nw;
-            h = (h ^ end[-1]) * 16777619u;
+            h = HASH_STEP(h, end[-1]);
             for (; w < end; w += 4) {
-                h = (h ^ *w) * 16777619u;
+                h = HASH_STEP(h, *w);
             }
             return h;
         }
         while (nw--) {
-            h = (h ^ *w++) * 16777619u;
+            h = HASH_STEP(h, *w++);
         }
         p = (const uint8_t *) w;
         n &= 3;
     }
     while (n--) {
-        h = (h ^ *p++) * 16777619u;
+        h = HASH_STEP(h, *p++);
     }
     return h;
 }
@@ -2131,7 +2134,7 @@ static uint32_t hh_t1_hash(void) {
     p = (const uint8_t *) rdp.loaded_texture[s1].addr;
     n = rdp.loaded_texture[s1].size_bytes;
     if (p == NULL || (uintptr_t) p < PORT_REAL_PTR_MIN || n == 0) return 0;
-    for (i = 0; i + 4 <= n; i += 4) h = (h ^ *(const uint32_t *) (p + i)) * 16777619u;
+    for (i = 0; i + 4 <= n; i += 4) h = HASH_STEP(h, *(const uint32_t *) (p + i));
     return (h ^ rdp.tiles[1].fmt ^ (rdp.tiles[1].siz << 4)) | 1u;
 }
 static int hh_tile1_alpha_mask(uint32_t w, uint32_t h) {
