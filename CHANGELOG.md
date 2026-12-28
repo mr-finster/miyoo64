@@ -27,6 +27,8 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
   ([PR #68](https://github.com/mr-finster/miyoo64/pull/68)): while the game runs, the system's sound server and the game's own
   sound thread go before the drawing, so the sound should no longer break up when the frame rate drops. The server gets its own
   priority back at every way out of the game. `PD_AUDSRV=0` and `PD_AUDPRIO=0` in `launch.sh` turn the two off.
+- Every game: a texture the game changes while it runs is always drawn as it is now. If two of its pixels changed by the same
+  small step of colour, the program could miss it and draw the texture from before. Found in a battle of Paper Mario.
 
 ## 1.7.0, updated 2026-12-28 (Wave Race 64 1.0.1)
 
