@@ -5,7 +5,16 @@
   "exe": "oot",
   "files": [
     "oot",
-    "oot_recipes.bin"
+    "oot_recipes.bin",
+    "guide/content/guide.tsv",
+    "guide/content/groups.tsv",
+    "guide/content/hints.tsv",
+    "guide/content/translations-en.tsv",
+    "guide/content/translations-fr.tsv",
+    "guide/content/manifest.ini",
+    "guide/LICENSE",
+    "guide/content/oot-standard-symbols.tsv",
+    "guide/tools/oot-pal-image-converter"
   ],
   "icon": "icon.png",
   "env": "OOT",
