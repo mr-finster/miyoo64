@@ -59,7 +59,7 @@ static uint32_t sLate, sFrames, sLogT0;
 static uint32_t sLogEvery = 10000000u;
 /* the guard (hh_pace_flipped) */
 static uint32_t sSlotT0;         /* us: the present thread entered the pacing wait */
-static double sGuardDt, sGuardHeld;
+static double sGuardDt, sGuardHeld, sGuardTarget;
 static int sGuardN;
 static int sSimWaits = 1;        /* MM_SIMVSYNC_WAITS: refreshes a simulated vsync wait takes (tests) */
 
@@ -226,7 +226,7 @@ void hh_pace_flipped(uint32_t t0, uint32_t t1) {
         sFrames++;
         /* (divisor 1 waits for nothing but the flip itself: a loading screen's slow frames there tripped the guard, and the
          * whole session after it went unpaced: the same log) */
-        if (sDivisor < 2) { sGuardDt = sGuardHeld = 0.0; sGuardN = 0; }
+        if (sDivisor < 2) { sGuardDt = sGuardHeld = sGuardTarget = 0.0; sGuardN = 0; }
         else if (sOn && sSlotT0 != 0) {
             /* The guard (1.0.5): the game waits for the present thread, so pacing that holds frames too long slows
              * the game itself (slow motion on the Mini Plus and the Flip in 1.0.4). Every 30 frames: frames shown
@@ -234,11 +234,13 @@ void hh_pace_flipped(uint32_t t0, uint32_t t1) {
              * (a slow render skips the wait, so it can't trip this) or a refresh outside 14-20 ms (the scheduler
              * paces at divisor x that), and pacing goes off for the session, as MM_PACE=0. The target is a nominal
              * 16.74 ms refresh, not the measured one, which may be the thing that's wrong. */
-            const double target = sDivisor * 16740.0;
+            /* the frames' own targets added up: with 30 FPS on and a step down, pictures held 2 and 3 refreshes are
+             * mixed, and held against the last one's alone the pacing went off for nothing */
+            sGuardTarget += sDivisor * 16740.0;
             sGuardDt += dt;
             sGuardHeld += (double) (uint32_t) (t - sSlotT0);
             if (++sGuardN >= 30) {
-                const double mdt = sGuardDt / sGuardN, mheld = sGuardHeld / sGuardN;
+                const double mdt = sGuardDt / sGuardN, mheld = sGuardHeld / sGuardN, target = sGuardTarget / sGuardN;
                 if (mdt > target * 1.25 && (mheld > target * 0.5 || sPeriod < 14000.0 || sPeriod > 20000.0)) {
                     sOn = 0;
                     fprintf(stderr, "pace: off for this session: frames shown every %.1f ms (target %.1f), %.1f ms of it in "
@@ -246,7 +248,7 @@ void hh_pace_flipped(uint32_t t0, uint32_t t1) {
                             mheld / 1000.0, sPeriod / 1000.0,
                             sMode == PACE_SIM ? "simulated" : sMode == PACE_WAIT ? "vsync" : "timed from the flips");
                 }
-                sGuardDt = sGuardHeld = 0.0;
+                sGuardDt = sGuardHeld = sGuardTarget = 0.0;
                 sGuardN = 0;
             }
         }
