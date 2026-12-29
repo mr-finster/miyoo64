@@ -1254,6 +1254,11 @@ u32 osGetCount(void)
 OSTime osGetTime(void)
 {
     hh_checkpoint();
+    if (!g_paced && g_cur != NULL && ++g_spin > 20000) { /* as osGetCount: the mission's start waits on this clock */
+        g_force_advance = 1;
+        g_interrupted = g_cur;
+        hh_to_kernel();
+    }
     return g_vnow;
 }
 
