@@ -433,7 +433,7 @@ static void hh_hang_watch_start(void)
         return;
     }
     pthread_attr_init(&a);
-    pthread_attr_setstacksize(&a, 128u << 10);
+    pthread_attr_setstacksize(&a, 256u << 10);
     pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
     if (pthread_create(&th, &a, hh_hang_watch, NULL) != 0)
         hh_boot_mark("hang watch: no thread");

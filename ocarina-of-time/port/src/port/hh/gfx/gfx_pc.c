@@ -1888,7 +1888,7 @@ extern bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, in
 /* Cycle 1 mixes TEXEL0 and TEXEL1 (OoT's room/water/effect combiners): bind a
  * cached pre-blend of both tiles as the one texture. Returns its id (0 = draw
  * tile 0 as before) and the blended texture size in *bw, *bh. */
-static int sBlendMirror1 SAVESTATE_EXCLUDE = 1; /* OOT_BLENDMIRROR=0: refuse a mirrored tile 1 (A/B) */
+static int sBlendMirror1 SAVESTATE_EXCLUDE = 1; /* OOT_BLENDMIRROR=0: refuse a mirrored tile (A/B) */
 static int sBlendFrac SAVESTATE_EXCLUDE = -1; /* OOT_BLENDFRAC=0: whole-texel corners in the bilinear bake (A/B) */
 static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     const uint8_t *m = rdp.cc1;
@@ -1909,9 +1909,9 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
      * so wrapping over the doubled size mirrors it (its period doubles below). Refusing it drew
      * such draws as tile 0 alone: Lake Hylia's night water lerps fully to a still tile 1 over a
      * scrolling tile 0, and the port showed the scrolling layer (the user, v33: "the texture
-     * moves"). */
-    if (n0 == NULL || n1 == NULL || n0->mirror != 0 || !gfx_tile1_importable() ||
-        (n1->mirror != 0 && !sBlendMirror1)) {
+     * moves"). A mirrored tile 0 the same way: refused, the Like Like, the Keese's wings, Twinrova's
+     * head and Barinade were their first texture alone. */
+    if (n0 == NULL || n1 == NULL || !gfx_tile1_importable() || ((n0->mirror | n1->mirror) != 0 && !sBlendMirror1)) {
         if (gfx_debug_frame) port_log("  blend skip n0 %p n1 %p tmem %u/%u\n", (void *) n0, (void *) n1, rdp.texture_tile.tmem, rdp.tiles[1].tmem);
         return 0;
     }
@@ -1925,6 +1925,8 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     if (a_mode >= 2 && (ka_src = gfx_blend_k_alpha(m[6], &ka)) < 0) return 0;
 
     gfx_tile_size(0, &w0, &h0);
+    w0 <<= n0->mirror & 1;
+    h0 <<= (n0->mirror >> 1) & 1;
     iw1 = ((int) rdp.tiles[1].lrs - (int) rdp.tiles[1].uls + 4) / 4;
     ih1 = ((int) rdp.tiles[1].lrt - (int) rdp.tiles[1].ult + 4) / 4;
     w1 = gfx_mask_period((uint32_t) (iw1 < 1 ? 1 : iw1), rdp.tiles[1].masks) << (n1->mirror & 1);
@@ -2108,8 +2110,7 @@ static bool gfx_detail_tiles(void) {
     es = gfx_shift_exp(rdp.tiles[1].shifts) - gfx_shift_exp(rdp.tiles[G_TX_RENDERTILE].shifts);
     et = gfx_shift_exp(rdp.tiles[1].shiftt) - gfx_shift_exp(rdp.tiles[G_TX_RENDERTILE].shiftt);
     shared = !gfx_tile1_importable() && gfx_lt_find(rdp.tiles[1].tmem, false) == gfx_lt_find(rdp.texture_tile.tmem, false);
-    /* (over a mirrored tile 0 the pre-blend is refused and tile 0 drawn alone, whole models of it: not half of one here) */
-    if (!shared && es <= 0 && et <= 0 && (n0->mirror != 0 || !gfx_tile0_overrun())) return false; /* the pre-blend holds a tile 1 no finer than tile 0 */
+    if (!shared && es <= 0 && et <= 0 && !gfx_tile0_overrun()) return false; /* the pre-blend holds a tile 1 no finer than tile 0 */
     gfx_detail_cand = true;
     gfx_detail_why = 2;
     if (!sDetailMode) return false;

@@ -353,7 +353,7 @@ static void watch_start(void) {
     pthread_t t;
     pthread_attr_t a;
     pthread_attr_init(&a);
-    pthread_attr_setstacksize(&a, 64 * 1024);
+    pthread_attr_setstacksize(&a, 256 * 1024); /* a thread's own copies of the renderer's variables (__thread, 28 KB in Kirby 64) come out of this */
     if (pthread_create(&t, &a, watch_main, NULL) == 0) {
         pthread_detach(t);
         MIYOO_CLOCK_LOG("watch: keeping governor %s, setspeed %ld kHz, clock %d MHz%s (%s; %s=1 reports only, 0 off)\n",
