@@ -1058,6 +1058,7 @@ typedef struct {
     const void *dpx; int dw, dmu, dmv, dsls, dsrs, dslt, dsrt;
     uint32_t dpmu, dpmv, doffs, dofft;
     uint16x4_t dwt, dwinv;   /* tile 1's weight per lane, and 256 - it */
+    bool dmul;               /* colour = tile 0 x tile 1 (sDetail.mul; dwt's colour lanes are 0 then), alpha by the weights */
     bool detail, dbilin;
     /* Per-pixel fog (fogtri, no constant alpha): after the modulate, lerp to the fog colour
      * (B G R lanes) by the shade alpha, the fog factor -- SPAN_LOOP_CM's CM=3 */
@@ -1168,6 +1169,8 @@ static inline uint16x4_t cm_div255(uint16x4_t m) {
 /* The detail layer's tile 1 (sDetail): its coordinate from tile 0's, then CM_BILIN or CM_NEAR
  * on it in an inner scope (uf, vf, tw and Tx shadowed), then the lerp, as detail_mix:
  *   (t0 * (256 - w) + t1 * w + 128) >> 8   in u16 (the two products sum to <= 255*256) */
+/* The multiply form (MM's painted walls): tile 0's colour weight is tile 1's colour, 0..255 as 0..256 */
+#define CM_DMUL(T1) vbsl_u16(vcreate_u16(0x0000FFFFFFFFFFFFull), vsra_n_u16(T1, T1, 7), dwinv)
 #define CM_DETAIL_0
 #define CM_DETAIL_1                                                                                     \
         {                                                                                               \
@@ -1180,7 +1183,7 @@ static inline uint16x4_t cm_div255(uint16x4_t m) {
                 else if (dbilin) { CM_BILIN(CM_DTAP, CM_DWRAPU, CM_DWRAPV) T1x = Tx; }                  \
                 else        { CM_NEAR(CM_DTAP, CM_DWRAPU, CM_DWRAPV) T1x = Tx; }                        \
             }                                                                                           \
-            Tx = vrshr_n_u16(vmla_u16(vmul_u16(Tx, dwinv), T1x, dwt), 8);                               \
+            Tx = vrshr_n_u16(vmla_u16(vmul_u16(Tx, dmul ? CM_DMUL(T1x) : dwinv), T1x, dwt), 8);         \
         }
 #define CM_DTAP(i) dpx32[i]
 #define CM_DWRAPU(x) ((x) & dmu)
@@ -1364,7 +1367,7 @@ cm_row_neon(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
         const bool dbilin = T->dbilin;
         /* Round 61: the Deku Tree water's case -- fogged at the constant alpha (amode 3), both layers bilinear
          * 64-bit taps -- with amode, dbilin and ablend constants, so the per-pixel branch chains fold away
@@ -1466,7 +1469,7 @@ static inline uint16x4_t cm_div255_lean(uint16x4_t m) { /* cm_div255: (m + (m >>
                 const int32_t uf = du1, vf = dv1; const int tw = dw1; uint16x4_t Tx;                    \
                 CM_LBILIN_RR32(dpx32, dmu, CM_DWRAPV) T1x = Tx;                                          \
             }                                                                                           \
-            Tx = vrshr_n_u16(vmla_u16(vmul_u16(Tx, dwinv), T1x, dwt), 8);                               \
+            Tx = vrshr_n_u16(vmla_u16(vmul_u16(Tx, dmul ? CM_DMUL(T1x) : dwinv), T1x, dwt), 8);         \
         }
 /* MODE 0 always. ALPHA 1: the water (FOG 1, amode 3, the blend always, no z write; LX, a constant in each branch, =
  * extra, 0 or 1). ALPHA 0: an opaque row (OOT_OPAQUELEAN): z bias and z write as cm_row_neon; the alpha lane after the
@@ -1545,7 +1548,7 @@ cm_row_lean(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
         if (T->alpha) {
             if (T->extra) { const int LX = 1; CM_ROW(0, 1, 1, 1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV)) }
             else          { const int LX = 0; CM_ROW(0, 1, 1, 1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV)) }
@@ -1751,7 +1754,7 @@ cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
         if (fog) { CM_ROW(0, 0, 1, 1, CM_LBILINI32(0)) } else { CM_ROW(0, 0, 1, 0, CM_LBILINI32(0)) }
         return;
     }
@@ -1783,7 +1786,7 @@ cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
         if (rr) { CM_LEANA_AM(1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV)) }
         else    { CM_LEANA_AM(1, CM_LBILINI32(0)) } /* OOT_DETCLAMP: tile 0 clamped or odd-sized */
         return;
@@ -1894,7 +1897,7 @@ cm_row_leanl(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
         if (rr) { CM_LEANL_AM(1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV)) } else { CM_LEANL_AM(1, CM_LBILINI32(0)) }
         return;
     }
@@ -2453,6 +2456,7 @@ static void sky_texels_change(const void *px) { (void)px; }
 
 static int sDecalDz SAVESTATE_EXCLUDE = -1; /* OOT_DECALDZ, see raster_tri */
 static int sUiLoop SAVESTATE_EXCLUDE = 1;    /* raster_tri's CM 5 tint loops (2026-10-01); OOT_UILOOP=0: the generic loops */
+static int sDetMul SAVESTATE_EXCLUDE = 1; /* the detail layer's multiply form in the NEON rows; MM_DETMUL=0: the scalar loop */
 static int sNearIn SAVESTATE_EXCLUDE = 1;    /* raster_tri's in-texture nearest spans (2026-10-01); OOT_NEARIN=0: wrapf always */
 static int sUiNeon SAVESTATE_EXCLUDE = 1;    /* the UI tint span in NEON (ui_tint_n, 2026-10-01); OOT_UINEON=0: the scalar CM 5 loop */
 /* OOT_PLD=1 (2026-10-02, FPS round 2; default off, a device trial): at each row of a triangle, a prefetch of the next
@@ -3290,7 +3294,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
      * lean row takes it. Not a doubled triangle's blend-twice draw nor fastwater's (cmt.extra / tinta: cm_row_leana
      * takes neither). OOT_DETCLAMP=0: the scalar loops, as before. */
     const bool dneon_g = !dneon_rr && sDetClamp && sAlphaLean && use_bilin && dbilin && !(sTwiceReq && sUseAlpha && !dmask) && !fastw_top;
-    const bool dneon = dtex && !sDetail.mul && ztest && cm_mod && !t16 && !dtex->is16 && (dneon_rr || dneon_g);
+    const bool dneon = dtex && (!sDetail.mul || (sDetMul && !sDetail.clamps && !sDetail.clampt)) && ztest && cm_mod && !t16 && !dtex->is16 && (dneon_rr || dneon_g);
     /* A fogged triangle whose constant combiner alpha the factor displaced (fga >= 0) takes the rows
      * too, with that alpha (amode 3): the Deku Tree basement's water, detail layer and all, drew
      * every pixel in the scalar loops (61% of the frame under qemu). OOT_CMFGA=0: scalar, as before. */
@@ -3381,6 +3385,8 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
             cmt.dsls = sDetail.sls; cmt.dsrs = sDetail.srs; cmt.dslt = sDetail.slt; cmt.dsrt = sDetail.srt;
             cmt.doffs = sDetail.offs; cmt.dofft = sDetail.offt;
             cmt.dwt = vld1_u16(sDetail.w); cmt.dwinv = vld1_u16(winv); cmt.dbilin = dbilin;
+            cmt.dmul = sDetail.mul != 0;
+            if (cmt.dmul) cmt.dwt = vand_u16(cmt.dwt, vcreate_u16(0xFFFF000000000000ull));
         }
         /* OOT_WATERLEAN: the folded water rows (cm_row_neon's round-61 cases) in cm_row_lean, where every test they
          * make per pixel is decided here: the blend always runs (fga in [amin, 254], ablend), no z write, no decal
@@ -4602,6 +4608,7 @@ static void gfx_soft_init(void) {
     { const char *e = getenv("OOT_LEANZ"); if (e && e[0] == '0') sLeanZ = 0; }
     { const char *e = getenv("OOT_LERPLEAN"); if (e && e[0] == '0') sLerpLean = 0; }
     { const char *e = getenv("OOT_DETCLAMP"); if (e && e[0] == '0') sDetClamp = 0; }
+    { const char *e = getenv("MM_DETMUL"); if (e && e[0] == '0') sDetMul = 0; }
     { const char *e = getenv("OOT_DETLERP"); if (e && e[0] == '0') sDetLerp = 0; }
     { const char *e = getenv("OOT_NOZLEAN"); if (e && e[0] == '0') sNoZLean = 0; }
     { const char *e = getenv("OOT_CLAMPTAP"); if (e && e[0] == '0') sClampTap = 0; }

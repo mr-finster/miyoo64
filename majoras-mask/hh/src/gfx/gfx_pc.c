@@ -2090,6 +2090,33 @@ static bool gfx_cc1_tex_multiply(void) {
            m[1] >= 8 && m[3] == 7;
 }
 
+/* Tile 0 is clamped on an axis, tile 1 repeats there, and the vertices just loaded run past tile 0: the RDP goes on
+ * repeating tile 1 over tile 0's last row of texels, but a bake covers tile 0's size only and was clamped as a whole,
+ * so tile 1's edge row was drawn on and on (the owner's shots of South Clock Town: the red wall under the painted
+ * pattern in vertical stripes where the N64 has the brick). Such draws sample tile 1 per pixel (the detail layer). Asked
+ * again for every vertex load of such a material (gfx_overrun_ask). MM_CLAMPRUN=0: the bake, as before. */
+static uint16_t gfx_vtx_first, gfx_vtx_count; /* the last G_VTX */
+static float gfx_tile_shift_scale(uint8_t shift);
+static bool gfx_overrun_ask SAVESTATE_EXCLUDE;
+static bool gfx_tile0_overrun(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    const bool cs = (rdp.texture_tile.cms & G_TX_CLAMP) && rdp.tiles[1].masks != 0 &&
+                    !(gfx_tile_cm(rdp.tiles[1].cms, rdp.tiles[1].masks, rdp.tiles[1].uls, rdp.tiles[1].lrs) & G_TX_CLAMP);
+    const bool ct = (rdp.texture_tile.cmt & G_TX_CLAMP) && rdp.tiles[1].maskt != 0 &&
+                    !(gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt) & G_TX_CLAMP);
+    uint32_t w0, h0;
+    if (on < 0) { const char *e = getenv("MM_CLAMPRUN"); on = !(e && e[0] == '0'); }
+    if (!on || (!cs && !ct)) return false;
+    gfx_overrun_ask = true;
+    gfx_tile_size(0, &w0, &h0);
+    const float ks = gfx_tile_shift_scale(rdp.tiles[G_TX_RENDERTILE].shifts) / 32.0f, kt = gfx_tile_shift_scale(rdp.tiles[G_TX_RENDERTILE].shiftt) / 32.0f;
+    const float s0 = rdp.texture_tile.uls * 0.25f, t0 = rdp.texture_tile.ult * 0.25f;
+    for (int i = gfx_vtx_first; i < gfx_vtx_first + gfx_vtx_count && i < MAX_VERTICES; i++) {
+        const float s = rsp.loaded_vertices[i].u * ks - s0, t = rsp.loaded_vertices[i].v * kt - t0;
+        if ((cs && (s < -1.0f || s > (float) w0 + 1.0f)) || (ct && (t < -1.0f || t > (float) h0 + 1.0f))) return true;
+    }
+    return false;
+}
 static bool gfx_detail_tiles_mode(bool mul);
 static bool gfx_detail_tiles(void) {
     return gfx_detail_tiles_mode(false);
@@ -2113,7 +2140,7 @@ static bool gfx_detail_tiles_mode(bool mul) {
     es = gfx_shift_exp(rdp.tiles[1].shifts) - gfx_shift_exp(rdp.tiles[G_TX_RENDERTILE].shifts);
     et = gfx_shift_exp(rdp.tiles[1].shiftt) - gfx_shift_exp(rdp.tiles[G_TX_RENDERTILE].shiftt);
     shared = !gfx_tile1_importable() && gfx_lt_find(rdp.tiles[1].tmem, false) == gfx_lt_find(rdp.texture_tile.tmem, false);
-    if (!mul && !shared && es <= 0 && et <= 0) return false; /* the pre-blend holds a tile 1 no finer than tile 0 */
+    if (!mul && !shared && es <= 0 && et <= 0 && !gfx_tile0_overrun()) return false; /* the pre-blend holds a tile 1 no finer than tile 0 */
     gfx_detail_cand = true;
     gfx_detail_why = 2;
     if (!sDetailMode) return false;
@@ -4021,10 +4048,13 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     // mip level, or a texture just uploaded) must give way to tile 0's texture.
     uint32_t blend_w = 0, blend_h = 0, blend_id = 0;
     bool detail = false;
+    gfx_overrun_ask = false;
     gfx_detail_cand = false;
     if (tpe_plan != 0) {
-        blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h);
-        if (blend_id == 0 && (tpe_plan & 1) && uses_t1 && gfx_cc1_tex_multiply()) {
+        const bool mult = (tpe_plan & 1) && uses_t1 && gfx_cc1_tex_multiply();
+        if (mult && gfx_tile0_overrun()) detail = gfx_detail_tiles_mode(true);
+        if (!detail) blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h);
+        if (blend_id == 0 && !detail && mult) {
             /* TEXEL0 x TEXEL1 too big to bake (MM's painted walls): sampled per pixel; the cc_id's cycle-1 colour is
              * already TEXEL0 (tpe_plan). A tile 1 clamped inside its mask (gfx_detail_why 6) still draws as tile 0. */
             detail = gfx_detail_tiles_mode(true);
@@ -6817,6 +6847,8 @@ static void gfx_run_dl(Gfx* cmd) {
                 if (seg_ok(seg_addr(cmd->words.w1), C0(12, 8) * sizeof(Vtx)) == NULL) break;
                 if (gfx_vtxfast_on() && C0(12, 8) <= MAX_VERTICES) {
                     gfx_sp_vertex_v2(C0(12, 8), C0(1, 7) - C0(12, 8), gfx_fi_vtx(seg_addr(cmd->words.w1), C0(12, 8)));
+                    gfx_vtx_first = (uint16_t) (C0(1, 7) - C0(12, 8)); gfx_vtx_count = (uint16_t) C0(12, 8);
+                    if (gfx_overrun_ask) tri_state.valid = false; /* gfx_tile0_overrun: its answer is per load */
                     break;
                 }
 #endif
