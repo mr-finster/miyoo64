@@ -189,11 +189,14 @@ void hh_plat_audio_out(const void *pcm, u32 len, u32 rate)
  * felt as a judder (the owner's logs). Called where the scheduler is about to start a picture (sched.c _uvScRunGfx); 1: wait
  * for the next retrace. When 10 of the last 32 pictures needed two retraces or more, none starts earlier than two after the one
  * before; back to every retrace once the pictures have been ready in one for 5 seconds. Each time that proves wrong within 10
- * seconds the next try waits twice as long, up to 40. Scenes that hold 60 are left alone, and unpaced runs (PW64_NOPACE). */
+ * seconds the next try waits twice as long, up to 40. Scenes that hold 60 are left alone, and unpaced runs (PW64_NOPACE).
+ * That is with fps=60 in debug.cfg. Without it a flight that was put at 30 stays there to its end (the owner: locked at 30 looks better
+ * than a third of the flight at 60): only the next load starts afresh. */
 static int sSteady SAVESTATE_EXCLUDE;
 #if defined(HH_BETWEEN)
 extern uint32_t hh_between_us; /* hh_gfx.c: what the last picture took longer for the one halfway before it */
 extern uint64_t hh_vi_host_ns(unsigned v);
+extern int hh_between_wanted(void);
 #endif
 int hh_steady_hold(void)
 {
@@ -209,7 +212,17 @@ int hh_steady_hold(void)
       if (two) { if (vi >= sLast && vi - sLast < 2) return 1; sLast = vi; return 0; } }
 #endif
     if (!sOn) return 0;
-    if (vi < sLast || vi - sLast > 12) { sLast = sReady = vi; return 0; } /* the first, a load, a state */
+#if defined(HH_BETWEEN)
+    static int sLock SAVESTATE_EXCLUDE = -1;
+    if (sLock < 0) sLock = !hh_between_wanted();
+#else
+    enum { sLock = 0 };
+#endif
+    if (vi < sLast || vi - sLast > 12) { /* the first, a load, a state */
+        sLast = sReady = vi;
+        if (sLock) { sSteady = 0; sTwo = 0; sRoom = 0; }
+        return 0;
+    }
     if (sReady <= sLast) {                            /* this picture could start now */
         sReady = vi;
 #if defined(HH_BETWEEN)
@@ -230,7 +243,7 @@ int hh_steady_hold(void)
         }
     } else {
         if (sReady - sLast < 2) sRoom++; else sRoom /= 2;
-        if (sRoom >= sWaitN) { printf("STEADY 60: vi %u\n", vi); sSteady = 0; sTwo = 0; sBackVi = vi ? vi : 1; }
+        if (sRoom >= sWaitN && !sLock) { printf("STEADY 60: vi %u\n", vi); sSteady = 0; sTwo = 0; sBackVi = vi ? vi : 1; }
     }
     sLast = vi;
     return 0;

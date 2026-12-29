@@ -1136,11 +1136,14 @@ static unsigned sTwo[5] SAVESTATE_EXCLUDE; /* the log: frames with two pictures,
 static uint32_t sWhy[4] SAVESTATE_EXCLUDE; /* the log: the frames that had no room: how many, begun so long after their time, a picture's time, how often 30 was gone back to */
 static uint32_t sSum[2] SAVESTATE_EXCLUDE, sRead[2] SAVESTATE_EXCLUDE;
 
+#ifndef HH_BETWEEN_FPS
+#define HH_BETWEEN_FPS 60 /* without a line in debug.cfg (Pilotwings 64: 30, its Makefile) */
+#endif
 int hh_between_wanted(void)
 {
     if (sOn < 0) {
-        const char *e = getenv("SNAP_BETWEEN"), *f = getenv("SNAP_FPS"); /* fps=30 in debug.cfg */
-        sOn = e && e[0] ? e[0] != '0' : !(f && atoi(f) == 30);
+        const char *e = getenv("SNAP_BETWEEN"), *f = getenv("SNAP_FPS"); /* fps=30 or fps=60 in debug.cfg */
+        sOn = e && e[0] ? e[0] != '0' : (f && f[0] ? atoi(f) : HH_BETWEEN_FPS) != 30;
     }
     return sOn;
 }

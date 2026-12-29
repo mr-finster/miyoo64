@@ -63,7 +63,7 @@ CFLAGS    := -std=gnu89 $(MARCH) $(OPT) -g -funsigned-char -fno-common -fwrapv -
              -ffp-contract=off -fno-math-errno -fno-builtin -fno-aggressive-loop-optimizations \
              $(GAME_DEFS) $(INCLUDES) -MMD -MP -include hh/include/hh_game.h -w $(EXTRA_CFLAGS)
 GFX_CFLAGS := -std=gnu11 $(MARCH) -O2 -g -fsigned-char -fno-strict-aliasing -fwrapv -fno-common \
-              -ffp-contract=off -fno-pie -D_LANGUAGE_C -DHH_PORT_LAYER=1 -DPORT_GE_RAWCC=1 -DPORT=1 -DPW64=1 -DHH_BETWEEN=1 $(PLAT_DEFS) \
+              -ffp-contract=off -fno-pie -D_LANGUAGE_C -DHH_PORT_LAYER=1 -DPORT_GE_RAWCC=1 -DPORT=1 -DPW64=1 -DHH_BETWEEN=1 -DHH_BETWEEN_FPS=30 $(PLAT_DEFS) \
               -I hh/include -I hh/gfx -I hh/audio -I hh/kit/platform -I . -idirafter include/libultra \
               -idirafter include/libultra/PR $(SDL_CFLAGS) -MMD -MP -w $(EXTRA_CFLAGS)
 PORT_INCLUDES := -I hh/include -I hh/kit/platform -I hh -I . -idirafter include -idirafter include/kernel \

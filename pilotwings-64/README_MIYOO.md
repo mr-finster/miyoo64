@@ -11,10 +11,11 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), built on 
 - **Screen:** the game draws its N64 picture and the Mini scales it to the panel. On a Mini v4 or Mini Flip it fills
   the panel's full height. It is turned 180 degrees, as the panel is mounted.
 - **Speed:** the game runs at the N64's pace (its frames come from the same 60 Hz retrace count). It makes 60 frames a second
-  where the Mini can draw them, else an even 30. Where it is held at 30 and there is time for a second picture, the Mini still
-  shows 60: each frame is drawn twice, first with the camera and everything in it halfway from the frame before, then as the
-  game made it. Nothing is blended, so nothing ghosts. Most flights over the big islands are too heavy for that and stay at 30.
-  The photos are always the game's own pictures. `fps=30` turns the second picture off (below).
+  where the Mini can draw them all, as in the menus, and an even 30 in a flight that is too heavy for that, to the flight's end.
+  With `fps=60` in `debug.cfg` (below) a flight goes for 60 wherever there is time: back to 60 frames a second when it gets
+  light, and a second picture for each frame at 30, with the camera and everything in it halfway from the frame before.
+  Nothing is blended, so nothing ghosts, and the photos are always the game's own pictures. Most flights over the big islands
+  are too heavy for it on a Mini, so they change between 30 and 60 as they go. That is why it is off.
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
   quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or a while with no button, writes the auto save first.
@@ -56,8 +57,8 @@ In `App/Pilotwings64/data/debug.cfg`, one `name=value` per line (the `PW64_` one
 
 | Setting | Default | What |
 |---|---|---|
-| `fps=30` | | no second picture in the scenes held at 30; without it they show 60 where there is time for both |
-| `PW64_STEADY` | 1 | A flight that can't hold 60 pictures a second holds an even 30 until there is room again. `0`: as many as it can, one and two refreshes by turns |
+| `fps=60` | 30 | a flight shows 60 pictures a second wherever there is time for them, and changes between 30 and 60 as it goes. Without the line it holds an even 30 |
+| `PW64_STEADY` | 1 | A flight that can't hold 60 pictures a second holds an even 30, with `fps=60` until there is room again. `0`: as many as it can, one and two refreshes by turns |
 | `PW64_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for as many as the game gives it (two is an even 30, one is 60); it goes up at most one refresh (17 ms) later |
 | `PW64_OUTFREQ` | 48000 | the sound's output rate in Hz: the OS mixer's own, so the game's 22 kHz is resampled once, in the game; `32000`: as before 1.0.1 |
 
