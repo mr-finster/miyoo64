@@ -4,7 +4,7 @@ A port of GoldenEye 007 to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini
 software renderer, save states and an in-game menu. **There is no game data in it.** It builds what
 it needs from your own US ROM every time it starts.
 
-**Status:** version 1.1.11, playable; what changed in each version is in the
+**Status:** version 1.1.12, playable; what changed in each version is in the
 [changelog](../CHANGELOG.md). Tested on a Mini and a Mini Plus with Onion; please report anything odd on MinUI,
 Allium or spruce.
 

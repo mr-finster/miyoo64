@@ -4,7 +4,7 @@ A port of Diddy Kong Racing to the Miyoo Mini family (Mini, Mini Plus, Mini v4, 
 a software renderer, save states and an in-game menu. **There is no game data in it.** It copies
 what it needs from your own US 1.1 ROM the first time you run it.
 
-**Status:** version 1.1.10; what changed in each version is in the [changelog](../CHANGELOG.md). It
+**Status:** version 1.1.11; what changed in each version is in the [changelog](../CHANGELOG.md). It
 plays on a Mini Plus with Onion: the game runs at its own 30 frames a second. The platform code is MK64's Miyoo port
 (`../mario-kart-64`), carried over to DKR's copy of the same files.
 

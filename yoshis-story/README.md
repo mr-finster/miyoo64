@@ -8,7 +8,7 @@ and compiled for the Mini's ARM CPU. It runs on this repository's handheld layer
 **No decompilation is used.** The game's functions are found by our own analysis of the ROM (`tools/ysrecomp`), and the
 libultra calls the runtime replaces were identified by us from the code's call graph and hardware accesses.
 
-**Version 1.0.0, a beta:** the story from the first page to the last, trial mode, practice, the game's own saves and save states. A whole story
+**Version 1.0.1, a beta:** the story from the first page to the last, trial mode, practice, the game's own saves and save states. A whole story
 was run to its happy end and the credits (with fruit given by a test switch), and the pictures were compared against an
 exact N64 renderer (angrylion). Test builds were played on a Miyoo Mini. Please report what you find.
 

@@ -8,7 +8,7 @@ and compiled for the Mini's ARM CPU. It runs on this repository's handheld layer
 **No decompilation is used.** The game's functions are found by our own analysis of the ROM (`tools/mp3recomp`), and the
 libultra calls the runtime replaces were identified by us from the code's call graph and hardware accesses.
 
-**Version 1.0.0, a beta:** Battle Royal against computer players, Story Mode, the boards and their minigames, the
+**Version 1.0.1, a beta:** Battle Royal against computer players, Story Mode, the boards and their minigames, the
 game's own saves and save states. Pictures were compared against an exact N64 renderer (angrylion) on boards, in Story
 Mode and in 49 of the minigames. Two whole Battle Royal games ran to their end on the test build. Earlier test builds
 were played on a Miyoo Mini. Please report what you find.

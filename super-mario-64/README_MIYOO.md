@@ -4,7 +4,7 @@ Super Mario 64 for the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), 
 renderer, save states and the decompiled game code. **There is no game data in it.** The first time you run it, it builds what it needs from
 your own US ROM.
 
-**Status:** version 1.1.10; what changed in each version is in the [changelog](../CHANGELOG.md). The
+**Status:** version 1.1.11; what changed in each version is in the [changelog](../CHANGELOG.md). The
 platform code follows the other Miyoo ports (Mario Kart 64, Diddy Kong Racing, Ocarina of Time,
 GoldenEye: their folders in this repository) with the modules of the shared Miyoo kit.
 

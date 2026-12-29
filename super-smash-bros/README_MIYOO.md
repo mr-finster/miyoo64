@@ -6,7 +6,7 @@ needs from your own US ROM the first time you run it.
 
 No multiplayer: VS Mode is one player against CPUs.
 
-**Status:** version 1.1.11; what changed in each version is in the [changelog](../CHANGELOG.md).
+**Status:** version 1.1.12; what changed in each version is in the [changelog](../CHANGELOG.md).
 Players run it on their Minis; each build is also checked in an emulator (first start, frames
 identical on one and two cores, save states, the OS's power-off, the menu).
 

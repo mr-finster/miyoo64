@@ -5,7 +5,7 @@ A native port of Doom 64 to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Min
 handheld layer (libultra's OS on coroutine threads, the software renderer, the classic audio microcode in C, the Miyoo
 kit).
 
-**Version 1.0.0, a beta:** every map, the ending and the cast, passwords, the Controller Pak's saves and save states.
+**Version 1.0.1, a beta:** every map, the ending and the cast, passwords, the Controller Pak's saves and save states.
 All 32 maps, the menus, the text screens and the whole cast were compared against the N64 game in an emulator with an
 exact renderer (angrylion). Earlier test builds were played on a Miyoo Mini. Please report what you find.
 

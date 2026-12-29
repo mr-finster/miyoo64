@@ -18,7 +18,7 @@
 # reads the player's ROM and puts that data back before anything runs (hh_recipes.c). snap and snap.rcp ship.
 
 PLAT    ?= miyoo
-HH_RELEASE ?= 1.0.1
+HH_RELEASE ?= 1.0.2
 HH_VERSION ?= $(shell git -C hh rev-parse --short HEAD 2>/dev/null || echo dev)
 SNAP_ROM ?= pokemonsnap.z64
 .DEFAULT_GOAL := all

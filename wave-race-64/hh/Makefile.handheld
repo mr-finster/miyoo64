@@ -7,7 +7,7 @@
 # wr64_layout.h). ROM-derived: it stays in the build tree. This directory is the runtime (Makefile.common says what is
 # in it) with the game's own layer: hh_game.h (its id, its env prefix, its defaults) and its hooks (hh_wr64.c).
 
-HH_RELEASE ?= 1.0.1
+HH_RELEASE ?= 1.0.2
 GAME_HH    := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 GAME_NAME  := Wave Race 64
 GAME_ELF   := waverace64

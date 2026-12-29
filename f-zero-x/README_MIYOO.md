@@ -4,7 +4,7 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), with a so
 save states. **There is no game data in it.** The game reads your own US ROM while it runs, as the N64
 reads the cartridge.
 
-**Status:** version 1.1.8; what changed in each version is in the [changelog](../CHANGELOG.md). The
+**Status:** version 1.1.9; what changed in each version is in the [changelog](../CHANGELOG.md). The
 platform code is the shared Miyoo kit (the panel, the menu, the second core and the clock), as in
 the Mario Kart 64, Diddy Kong Racing, Ocarina of Time and GoldenEye Miyoo builds.
 

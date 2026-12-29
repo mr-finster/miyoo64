@@ -8,7 +8,7 @@ and compiled for the Mini's ARM CPU. It runs on this repository's handheld layer
 **No decompilation is used.** The game's functions are found by our own analysis of the ROM (`tools/k64recomp`), and the
 libultra calls the runtime replaces were identified by us from the code's call graph and hardware accesses.
 
-**Version 1.0.0, a beta:** the levels, the abilities and their combinations, the map, the bosses, the mini-games, the theatre, the game's own
+**Version 1.0.1, a beta:** the levels, the abilities and their combinations, the map, the bosses, the mini-games, the theatre, the game's own
 saves and save states. The pictures were compared against an exact N64 renderer (angrylion): the opening, levels of
 several worlds (most opened directly, not by playing up to them) and the abilities. Test builds were played on a Miyoo
 Mini. Please report what you find.

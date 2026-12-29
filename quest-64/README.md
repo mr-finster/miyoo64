@@ -8,7 +8,7 @@ and compiled for the Mini's ARM CPU. It runs on this repository's handheld layer
 **No decompilation is used.** The game's functions are found by our own analysis of the ROM (`tools/q64recomp`), and the
 libultra calls the runtime replaces were identified by us from the code's call graph and hardware accesses.
 
-**Version 1.0.0, a beta:** the towns and fields, battles, the four spell types, the START menu, inn saves on the
+**Version 1.0.1, a beta:** the towns and fields, battles, the four spell types, the START menu, inn saves on the
 game's own Controller Pak, and save states. The pictures were compared against an exact N64 renderer (angrylion): a
 tour of the game's maps (most opened directly, not by playing up to them), the spells, and the boss Solvaring. Earlier
 test builds were played on a Miyoo Mini. Please report what you find.

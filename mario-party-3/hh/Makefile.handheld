@@ -7,7 +7,7 @@
 # mp3_layout.h). ROM-derived: it stays in the build tree. This directory is the runtime (Makefile.common says what is
 # in it) with the game's own layer: hh_game.h (its id, its env prefix, its defaults) and its hooks (hh_mp3.c).
 
-HH_RELEASE ?= 1.0.0
+HH_RELEASE ?= 1.0.1
 GAME_HH    := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 GAME_NAME  := Mario Party 3
 GAME_ELF   := marioparty3

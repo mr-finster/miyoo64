@@ -8,7 +8,7 @@
 # in it) with the game's own layer: hh_game.h (its id, its env prefix, its defaults), its hooks (hh_ys.c) and its
 # audio microcode (hh_ys_audio.c).
 
-HH_RELEASE ?= 1.0.0
+HH_RELEASE ?= 1.0.1
 GAME_HH    := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 GAME_NAME  := Yoshi Story
 GAME_ELF   := yoshistory

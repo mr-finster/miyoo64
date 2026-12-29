@@ -4,7 +4,7 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), with a so
 states. **There is no game data in it.** The first time it runs, it builds what it needs from your own Star Fox 64 ROM (US,
 version 1.1).
 
-**Status:** version 1.1.9; what changed in each version is in the [changelog](../CHANGELOG.md). The platform
+**Status:** version 1.1.10; what changed in each version is in the [changelog](../CHANGELOG.md). The platform
 code is the shared Miyoo kit (the same files as the Mario Kart 64, Diddy Kong Racing, Ocarina of Time and
 GoldenEye Miyoo ports).
 

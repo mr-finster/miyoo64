@@ -4,7 +4,7 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), built on
 [DOOM64-RE](https://github.com/Erick194/DOOM64-RE). It uses a software renderer and has save states. **There is no game
 data in it.** It makes the game's data from your own USA 1.0 ROM.
 
-**Status:** version 1.0.0, a beta. Known issues: [README.md](README.md#known-issues).
+**Status:** version 1.0.1, a beta. Known issues: [README.md](README.md#known-issues).
 
 ## How it plays
 

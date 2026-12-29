@@ -8,7 +8,7 @@ and compiled for the Mini's ARM CPU. It runs on this repository's handheld layer
 **No decompilation is used.** The game's functions are found by our own analysis of the ROM (`tools/mm64recomp`), and the
 libultra calls the runtime replaces were identified by us from the code's call graph and hardware accesses.
 
-**Version 1.0.0, a beta:** the opening, the ruins, Kattelox Island's areas, Roll's weapon screens, the special
+**Version 1.0.1, a beta:** the opening, the ruins, Kattelox Island's areas, Roll's weapon screens, the special
 weapons, the game's own saves and save states. 93 of its 151 areas were compared against an exact N64 renderer
 (angrylion), most of them opened directly and not by playing up to them. Earlier test builds were played on a Miyoo Mini. Please
 report what you find.
