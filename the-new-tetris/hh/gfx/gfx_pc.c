@@ -659,6 +659,16 @@ static inline bool gfx_nearclip_on(void) {
     return gfx_nearclip != 0;
 }
 
+static int gfx_seamfix(void);
+/* The game's viewport is 399 pixels wide on its 400 wide screen, and the skies are cut at it (clip ratio 1): they stopped
+ * one column short, a black line at the right that a TV hid and a panel shows. For a viewport that ends within a pixel of
+ * the screen's right edge: where that edge is in clip space, x / w (1.005), else 0. Such a scene is cut there; where
+ * things are drawn stays the game's. TNT_SEAMFIX=0: off. */
+static float gfx_vp_right(void) {
+    const float w = rdp.viewport.width, tw = gfx_current_dimensions.width, r = rdp.viewport.x + w;
+    return gfx_seamfix() && w > 0.0f && r < tw && r > tw - 1.01f * RATIO_X ? 2.0f * (tw - rdp.viewport.x) / w - 1.0f : 0.0f;
+}
+
 uint32_t clip_to_frustum( struct LoadedVertex * v0, struct LoadedVertex * v1, uint32_t vIn, struct LoadedVertex **result )
 {
 	uint32_t vOut = vIn;
@@ -670,8 +680,8 @@ uint32_t clip_to_frustum( struct LoadedVertex * v0, struct LoadedVertex * v1, ui
 	// clips below see only w>0 vertices.
 	CLIP_PASS( clipToNearW( dst, src, vOut ) );
 	if (gfx_clipedges_mode() == 2) {	// the RSP's guard band (R33)
-		const float r = gfx_clip_ratio;
-		const float gp[4][4] = { { 1.f, 0.f, 0.f, -r }, { -1.f, 0.f, 0.f, -r }, { 0.f, 1.f, 0.f, -r }, { 0.f, -1.f, 0.f, -r } };
+		const float r = gfx_clip_ratio, vr = gfx_vp_right(), rr = vr > r ? vr : r;
+		const float gp[4][4] = { { 1.f, 0.f, 0.f, -rr }, { -1.f, 0.f, 0.f, -r }, { 0.f, 1.f, 0.f, -r }, { 0.f, -1.f, 0.f, -r } };
 		CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[0] ) );
 		CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[1] ) );
 		CLIP_PASS( clipToHyperPlane( dst, src, vOut, gp[2] ) );
@@ -3346,6 +3356,17 @@ static int gfx_seamfix(void) { /* the scissor and texrect edge rules; BK_SEAMFIX
     return s;
 }
 
+/* a triangle wholly right of the viewport that still touches the column gfx_vp_right adds */
+static bool gfx_in_last_column(const struct LoadedVertex *a, const struct LoadedVertex *b, const struct LoadedVertex *c) {
+    const float r = gfx_vp_right();
+    return r > 0.0f && (a->_x < r * a->_w || b->_x < r * b->_w || c->_x < r * c->_w);
+}
+/* The box the rasterizer cuts 3D triangles at (gfx_vp_right) */
+static void gfx_viewport_send(void) {
+    const int x = rdp.viewport.x, w = gfx_vp_right() > 0.0f ? (int) gfx_current_dimensions.width - x : (int) rdp.viewport.width;
+    gfx_rapi->set_viewport(rdp.viewport.x, rdp.viewport.y, w, rdp.viewport.height);
+}
+
 
 /* The RDP compares depth only when the render mode asks for it (Z_CMP) on a primitive the RSP
  * sent with depth (G_ZBUFFER); the kit took G_ZBUFFER alone. GoldenEye draws its first-person
@@ -3414,7 +3435,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     if (rdp.viewport_or_scissor_changed) {
         if (memcmp(&rdp.viewport, &rendering_state.viewport, sizeof(rdp.viewport)) != 0) {
             gfx_flush();
-            gfx_rapi->set_viewport(rdp.viewport.x, rdp.viewport.y, rdp.viewport.width, rdp.viewport.height);
+            gfx_viewport_send();
             rendering_state.viewport = rdp.viewport;
         }
         if (memcmp(&rdp.scissor, &rendering_state.scissor, sizeof(rdp.scissor)) != 0) {
@@ -4182,7 +4203,8 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
      * guard-band reject above only catches triangles 3 half-screens out.
      * After the phase bookkeeping, so target selection is unchanged.
      * (MK64 perf round 24: 44% of emitted triangles on DK Jungle.) */
-    if (v1->clip_rej & v2->clip_rej & v3->clip_rej & XY_OUT) {
+    const uint32_t xy_out = v1->clip_rej & v2->clip_rej & v3->clip_rej & XY_OUT;
+    if (xy_out && !(xy_out == X_OUT_R && gfx_in_last_column(v1, v2, v3))) {
         return;
     }
 #endif
@@ -4650,7 +4672,7 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
     if (rdp.viewport_or_scissor_changed) {
         if (memcmp(&rdp.viewport, &rendering_state.viewport, sizeof(rdp.viewport)) != 0) {
             gfx_flush();
-            gfx_rapi->set_viewport(rdp.viewport.x, rdp.viewport.y, rdp.viewport.width, rdp.viewport.height);
+            gfx_viewport_send();
             rendering_state.viewport = rdp.viewport;
         }
         if (memcmp(&rdp.scissor, &rendering_state.scissor, sizeof(rdp.scissor)) != 0) {
