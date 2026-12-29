@@ -7,7 +7,7 @@
  *   - depths: eight compared at once; where none passes, nothing else is done;
  *   - texels: a magnified texture stays in one cell (the same four texels) for many pixels, then only the weights differ. Eight pixels
  *     over up to seven columns and two rows of cells take theirs from two or three pieces of the texture's lines, eight texels each, by a
- *     table lookup. Else (across an edge of the texture, or drawn smaller) the four are looked up by pixel, a cell once. A cell too
+ *     table lookup. Else (across a repeated texture's side, or drawn smaller) the four are looked up by pixel, a cell once. A cell too
  *     transparent to pass (CmTri.cthr) is left out as a whole;
  *   - lerps, products and the blend are cm_row_neon's to the bit: a (256 - f) + b f as a << 8 + b f - a f (mod 2^16, the sum is 0..65280),
  *     (m + 1 + (m >> 8)) >> 8 as shift-accumulate and add-narrow-high;
@@ -23,8 +23,7 @@
 static const uint8_t kRow8Tail[16] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0 };
 /* ALPHA: tested and blended; ZT: depth tested; SM: the shade changes along the row; GEN: texel lerp or fog */
 static inline __attribute__((always_inline)) void
-row8_body(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int xc, float zf, float cr, float cg, float cb, float ca, float uw, float vw,
-          float sw, float rw, const int ALPHA, const int ZT, const int SM, const int GEN) {
+row8_body(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int xc, const float32x4_t P0, float32x4_t C, const int ALPHA, const int ZT, const int SM, const int GEN) {
     static const int32_t k0123_[4] = { 0, 1, 2, 3 };
     const uint16x8_t one = vdupq_n_u16(1);
     const uint32_t *const px32 = (const uint32_t *)T->px;
@@ -43,8 +42,7 @@ row8_body(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int xc, float zf, f
     bool rej = false, inneon = false;
     int16x4_t A8 = vdup_n_s16(0), C8 = A8, BA = A8, DC = A8;
     if (!SM) {
-        const float32x4_t cq = { cb, cg, cr, ca };
-        const uint8x8_t s = vqmovn_u16(vcombine_u16(vqshrun_n_s32(vcvtq_n_s32_f32(cq, 16), 16), vdup_n_u16(0)));
+        const uint8x8_t s = vqmovn_u16(vcombine_u16(vqshrun_n_s32(vcvtq_n_s32_f32(C, 16), 16), vdup_n_u16(0)));
         Sb = vdup_lane_u8(s, 0); Sg = vdup_lane_u8(s, 1); Sr = vdup_lane_u8(s, 2); Sa = vdup_lane_u8(s, 3);
     }
 #define ROW8_NEWCELL do {                                                                                        \
@@ -56,9 +54,14 @@ row8_body(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int xc, float zf, f
         if (cthr) { const uint32_t m0 = (ta > tb ? ta : tb) >> 24, m1 = (tc > td ? tc : td) >> 24; rej = (int)(m0 > m1 ? m0 : m1) < cthr; } \
     } while (0)
     /* {u / w, v / w} at the span's start, their steps, and u, v there: this span's end is the next one's start */
-    float32x2_t uvw = { uw, vw }, uvA = vdup_n_f32(0.0f);
+    float32x2_t uvw = vget_low_f32(P0), uvA = uvw;
     const float32x2_t duvw = { uwdx, vwdx };
-    uvA = persp ? vmul_n_f32(uvw, rw) : uvw;
+    float sw = vgetq_lane_f32(P0, 2), zf = vgetq_lane_f32(P0, 3);
+    if (persp) uvA = vmul_n_f32(uvw, sw > 1e-12f ? 1.0f / sw : 0.0f);
+/* the shade of the eight, one colour */
+#define ROW8_SHADE(ch) ({ const int32x4_t s0 = vmlaq_lane_s32(vdupq_lane_s32(ch < 2 ? vget_low_s32(acc) : vget_high_s32(acc), ch & 1), k0123, ch < 2 ? vget_low_s32(T->dacc) : vget_high_s32(T->dacc), ch & 1); \
+        const int32x4_t s4 = vdupq_lane_s32(vshl_n_s32(ch < 2 ? vget_low_s32(T->dacc) : vget_high_s32(T->dacc), 2), ch & 1); \
+        vqmovn_u16(vcombine_u16(vqshrun_n_s32(s0, 16), vqshrun_n_s32(vaddq_s32(s0, s4), 16))); })
     while (n > 0) {
         const int span = n > PERSP_SPAN ? PERSP_SPAN : n;
         const float fspan = (float)span;
@@ -83,7 +86,7 @@ row8_body(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int xc, float zf, f
             const float32x2_t zc = vmin_f32(vmax_f32(vdup_n_f32(zf), vdup_n_f32(-1.0f)), vdup_n_f32(2.0f));
             Z = vaddq_s32(vdupq_lane_s32(vcvt_s32_f32(vmul_n_f32(zc, 65535.0f * 256.0f)), 0), zr);
         }
-        if (SM) { const float32x4_t cq = { cb, cg, cr, ca }; acc = vcvtq_n_s32_f32(cq, 16); }
+        if (SM) acc = vcvtq_n_s32_f32(C, 16);
         for (int left = span; ; ) {
             uint8x8_t keep = vdup_n_u8(255);
             uint16x8_t uz = one, zold = one;
@@ -107,11 +110,20 @@ row8_body(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int xc, float zf, f
             {
                 uint8x8_t B, G, R, A = vdup_n_u8(255), FA = A;
                 uint8x8x4_t old;
+/* the pixels' alphas from the texels': which pass. In a texture with much that is clear (cthr) the colours are only made where one does */
+#define ROW8_PASS do {                                                                                          \
+                    if (GEN && fog && T->fga >= 0) { FA = vdup_n_u8((uint8_t)T->fga); if (T->fgatex) FA = ROW8_D255(vmull_u8(A, FA)); } \
+                    else FA = amode == 0 ? ROW8_D255(vmull_u8(A, Sa)) : amode == 1 ? A : Sa;                       \
+                    keep = vand_u8(keep, vcge_u8(FA, vdup_n_u8((uint8_t)T->amin)));                               \
+                    if (cthr) { uint32_t k0, k1; __asm__("vmov %0, %1, %P2" : "=r"(k0), "=r"(k1) : "w"(keep)); if ((k0 | k1) == 0) goto next; } \
+                } while (0)
+                if (SM && (ALPHA || GEN)) Sa = ROW8_SHADE(3);
                 if (bil) {
                     const int last = left < 8 ? left - 1 : 7;
                     const int32_t se = su + duf * last, te = sv + dvf * last; /* the last pixel's */
                     int32_t u0 = su, v0 = sv; /* what the coordinates below count from */
                     int col = 0, line = 0, over = -1; /* the pieces of the lines: where, and how many lines of cells more than one */
+                    bool side = false; /* some of the columns are past a clamped side */
                     if (slow) {
                         if ((((uint32_t)(su ^ se) | (uint32_t)(sv ^ te)) >> 16) == 0) { /* all in one cell */
                             if ((su >> 16) != bk_u || (sv >> 16) != bk_v) ROW8_NEWCELL;
@@ -119,10 +131,17 @@ row8_body(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int xc, float zf, f
                             over = -2;
                         } else {
                             const int i0 = (su < se ? su : se) >> 16, i1 = (su < se ? se : su) >> 16, j0 = (sv < te ? sv : te) >> 16, j1 = (sv < te ? te : sv) >> 16;
-                            col = ws == WRAP_REPEAT && mu >= 0 ? i0 & mu : i0; line = wt == WRAP_REPEAT && mv >= 0 ? j0 & mv : j0;
-                            if (col >= 0 && line >= 0 && i1 - i0 <= 6 && j1 - j0 <= 1 && col + i1 - i0 + 1 < tw && line + j1 - j0 + 1 < th && tw >= 8) {
-                                const int more = col + 8 > tw ? col + 8 - tw : 0; /* eight texels from there: not past the line's end */
-                                col -= more; u0 = su - ((i0 - more) << 16); v0 = sv - (j0 << 16); over = j1 - j0;
+                            if (tw >= 8 && i1 - i0 <= 6 && j1 - j0 <= 1) {
+                                bool in = true;
+                                int at = i0;
+                                if (ws == WRAP_REPEAT && mu >= 0) { col = i0 & mu; in = col + (i1 - i0) < mu; }
+                                else if (i0 >= 0 && i1 + 1 < tw) col = i0;
+                                else if (ws == WRAP_CLAMP && i0 > -64 && i1 < tw + 64) { col = i0 < 0 ? 0 : i0 >= tw ? tw - 1 : i0; at = col; side = true; }
+                                else in = false;
+                                if (in) {
+                                    const int more = col + 8 > tw ? col + 8 - tw : 0; /* eight texels from there: not past the line's end */
+                                    col -= more; u0 = su - ((at - more) << 16); v0 = sv - (j0 << 16); line = j0; over = j1 - j0;
+                                }
                             }
                         }
                     }
@@ -139,32 +158,36 @@ row8_body(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int xc, float zf, f
                             inneon = true;
                         }
                         const int16x8_t f16 = vreinterpretq_s16_u16(vmovl_u8(fu));
-                        if (ALPHA) { const uint8x8_t t = ROW8_CELL(A8, BA, 3), b = ROW8_CELL(C8, DC, 3); A = ROW8_LERP(t, b, fv); }
+                        if (ALPHA) { const uint8x8_t t = ROW8_CELL(A8, BA, 3), b = ROW8_CELL(C8, DC, 3); A = ROW8_LERP(t, b, fv); ROW8_PASS; }
                         { const uint8x8_t t = ROW8_CELL(A8, BA, 0), b = ROW8_CELL(C8, DC, 0); B = ROW8_LERP(t, b, fv); }
                         { const uint8x8_t t = ROW8_CELL(A8, BA, 1), b = ROW8_CELL(C8, DC, 1); G = ROW8_LERP(t, b, fv); }
                         { const uint8x8_t t = ROW8_CELL(A8, BA, 2), b = ROW8_CELL(C8, DC, 2); R = ROW8_LERP(t, b, fv); }
                     } else if (over >= 0) {
-                        const uint32_t *const l0 = px32 + line * tw + col;
-                        const uint8x8x4_t r0 = vld4_u8((const uint8_t *)l0), r1 = vld4_u8((const uint8_t *)(l0 + tw));
-                        uint8x8_t i0 = vshrn_n_u16(U, 8);
+#define ROW8_LINE(k) vld4_u8((const uint8_t *)(px32 + (rr ? (line + (k)) & mv : wrapf(line + (k), th, wt, mv)) * tw + col))
+                        const uint8x8x4_t r0 = ROW8_LINE(0), r1 = ROW8_LINE(1);
+                        uint8x8_t i0 = vshrn_n_u16(U, 8), i1 = vadd_u8(i0, vdup_n_u8(1));
+                        if (side) { /* past a clamped side: its last texel */
+                            const int8x8_t lo = vdup_n_s8((int8_t)-col), hi = vdup_n_s8((int8_t)(tw - 1 - col > 7 ? 7 : tw - 1 - col));
+                            i0 = vreinterpret_u8_s8(vmin_s8(vmax_s8(vreinterpret_s8_u8(i0), lo), hi)); i1 = vreinterpret_u8_s8(vmin_s8(vmax_s8(vreinterpret_s8_u8(i1), lo), hi));
+                        }
                         if (over == 0) {
-                            const uint8x8_t i1 = vadd_u8(i0, vdup_n_u8(1));
 #define ROW8_LINES(ch) ({ const uint8x8_t a_ = vtbl1_u8(r0.val[ch], i0), b_ = vtbl1_u8(r0.val[ch], i1), c_ = vtbl1_u8(r1.val[ch], i0), d_ = vtbl1_u8(r1.val[ch], i1); \
                             const uint8x8_t t_ = ROW8_LERP(a_, b_, fu), u_ = ROW8_LERP(c_, d_, fu); ROW8_LERP(t_, u_, fv); })
-                            if (ALPHA) A = ROW8_LINES(3);
+                            if (ALPHA) { A = ROW8_LINES(3); ROW8_PASS; }
                             B = ROW8_LINES(0); G = ROW8_LINES(1); R = ROW8_LINES(2);
 #undef ROW8_LINES
                         } else {
-                            const uint8x8x4_t r2 = vld4_u8((const uint8_t *)(l0 + 2 * tw));
-                            i0 = vadd_u8(i0, vshl_n_u8(vshrn_n_u16(V, 8), 3)); /* the pixel's line of cells: 8 texels on */
-                            const uint8x8_t i1 = vadd_u8(i0, vdup_n_u8(1));
+                            const uint8x8x4_t r2 = ROW8_LINE(2);
+                            const uint8x8_t down = vshl_n_u8(vshrn_n_u16(V, 8), 3); /* the pixel's line of cells: 8 texels on */
+                            i0 = vadd_u8(i0, down); i1 = vadd_u8(i1, down);
 #define ROW8_LINES(ch) ({ const uint8x8x2_t h_ = {{ r0.val[ch], r1.val[ch] }}, l_ = {{ r1.val[ch], r2.val[ch] }}; \
                             const uint8x8_t a_ = vtbl2_u8(h_, i0), b_ = vtbl2_u8(h_, i1), c_ = vtbl2_u8(l_, i0), d_ = vtbl2_u8(l_, i1); \
                             const uint8x8_t t_ = ROW8_LERP(a_, b_, fu), u_ = ROW8_LERP(c_, d_, fu); ROW8_LERP(t_, u_, fv); })
-                            if (ALPHA) A = ROW8_LINES(3);
+                            if (ALPHA) { A = ROW8_LINES(3); ROW8_PASS; }
                             B = ROW8_LINES(0); G = ROW8_LINES(1); R = ROW8_LINES(2);
 #undef ROW8_LINES
                         }
+#undef ROW8_LINE
                     } else {
                         uint32_t p[32] __attribute__((aligned(16)));
                         bool some = false;
@@ -181,10 +204,10 @@ row8_body(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int xc, float zf, f
                         uint8x8_t t3 = t0;
                         if (ALPHA) t3 = ROW8_LERP(x.val[3], y.val[3], fu);
                         x = vld4_u8((const uint8_t *)(p + 16)); y = vld4_u8((const uint8_t *)(p + 24));
+                        if (ALPHA) { const uint8x8_t b = ROW8_LERP(x.val[3], y.val[3], fu); A = ROW8_LERP(t3, b, fv); ROW8_PASS; }
                         { const uint8x8_t b = ROW8_LERP(x.val[0], y.val[0], fu); B = ROW8_LERP(t0, b, fv); }
                         { const uint8x8_t b = ROW8_LERP(x.val[1], y.val[1], fu); G = ROW8_LERP(t1, b, fv); }
                         { const uint8x8_t b = ROW8_LERP(x.val[2], y.val[2], fu); R = ROW8_LERP(t2, b, fv); }
-                        if (ALPHA) { const uint8x8_t b = ROW8_LERP(x.val[3], y.val[3], fu); A = ROW8_LERP(t3, b, fv); }
                     }
                 } else {
                     uint32_t p[8] __attribute__((aligned(16)));
@@ -193,18 +216,10 @@ row8_body(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int xc, float zf, f
                     else for (int i = 0; i < 8; i++, u += duf, v += dvf) p[i] = px32[wrapf(v >> 16, th, wt, mv) * tw + wrapf(u >> 16, tw, ws, mu)];
                     const uint8x8x4_t x = vld4_u8((const uint8_t *)p);
                     B = x.val[0]; G = x.val[1]; R = x.val[2]; A = x.val[3];
+                    if (ALPHA) ROW8_PASS;
                 }
-                if (SM) { /* the shade of the eight, a colour after the other */
-#define ROW8_SHADE(ch) ({ const int32x4_t s0 = vmlaq_lane_s32(vdupq_lane_s32(ch < 2 ? vget_low_s32(acc) : vget_high_s32(acc), ch & 1), k0123, ch < 2 ? vget_low_s32(T->dacc) : vget_high_s32(T->dacc), ch & 1); \
-        const int32x4_t s4 = vdupq_lane_s32(vshl_n_s32(ch < 2 ? vget_low_s32(T->dacc) : vget_high_s32(T->dacc), 2), ch & 1); \
-        vqmovn_u16(vcombine_u16(vqshrun_n_s32(s0, 16), vqshrun_n_s32(vaddq_s32(s0, s4), 16))); })
+                if (SM) {
                     Sb = ROW8_SHADE(0); Sg = ROW8_SHADE(1); Sr = ROW8_SHADE(2);
-                    if (ALPHA || GEN) Sa = ROW8_SHADE(3);
-                }
-                if (ALPHA) {
-                    if (GEN && fog && T->fga >= 0) { FA = vdup_n_u8((uint8_t)T->fga); if (T->fgatex) FA = ROW8_D255(vmull_u8(A, FA)); }
-                    else FA = amode == 0 ? ROW8_D255(vmull_u8(A, Sa)) : amode == 1 ? A : Sa;
-                    keep = vand_u8(keep, vcge_u8(FA, vdup_n_u8((uint8_t)T->amin)));
                 }
                 if (GEN && tlerp) { /* K + (S - K) T / 255, the division toward 0: on the size, with the sign put back */
 #define ROW8_TL(C, S, k) do { const uint8x8_t K = vdup_n_u8((uint8_t)vget_lane_s16(T->lerpk, k)), q = ROW8_D255(vmull_u8(C, vabd_u8(S, K))); C = vbsl_u8(vcge_u8(S, K), vadd_u8(K, q), vsub_u8(K, q)); } while (0)
@@ -245,20 +260,22 @@ row8_body(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int xc, float zf, f
             if (SM) acc = vaddq_s32(acc, vshlq_n_s32(T->dacc, 3));
         }
         zf += zdx * fspan;
-        if (SM) { cr += T->crdx * fspan; cg += T->cgdx * fspan; cb += T->cbdx * fspan; ca += T->cadx * fspan; }
+        if (SM) C = vaddq_f32(C, vmulq_n_f32((float32x4_t){ T->cbdx, T->cgdx, T->crdx, T->cadx }, fspan));
         uvw = uvw_b; uvA = uvB; sw = sw_b;
         n -= span;
     }
 }
 #undef ROW8_NEWCELL
 #undef ROW8_SHADE
+#undef ROW8_PASS
 #undef ROW8_TL
 #undef ROW8_CELL
 #undef ROW8_LERP
 #undef ROW8_D255
-typedef void (*Row8Fn)(const CmTri *, uint32_t *, uint16_t *, int, int, float, float, float, float, float, float, float, float, float);
-#define ROW8_FN(N, AL, ZT, SM, GEN) static void __attribute__((noinline)) N(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int xc, float zf, \
-    float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) { row8_body(T, fb, zp, n, xc, zf, cr, cg, cb, ca, uw, vw, sw, rw, AL, ZT, SM, GEN); }
+/* P: u/w, v/w, 1/w, z at the row's first pixel, C: its shade, B G R A */
+typedef void (*Row8Fn)(const CmTri *, uint32_t *, uint16_t *, int, int, float32x4_t, float32x4_t);
+#define ROW8_FN(N, AL, ZT, SM, GEN) static void __attribute__((noinline)) N(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int xc, float32x4_t P, float32x4_t C) \
+    { row8_body(T, fb, zp, n, xc, P, C, AL, ZT, SM, GEN); }
 ROW8_FN(row8_o, 0, 0, 0, 0)   ROW8_FN(row8_os, 0, 0, 1, 0)
 ROW8_FN(row8_oz, 0, 1, 0, 0)  ROW8_FN(row8_ozs, 0, 1, 1, 0)
 ROW8_FN(row8_b, 1, 0, 0, 0)   ROW8_FN(row8_bs, 1, 0, 1, 0)
@@ -268,7 +285,6 @@ ROW8_FN(row8_gbf, 1, 1, 0, 1) /* a blast's: one shade */
 #undef ROW8_FN
 static const Row8Fn kRow8[2][2][2] = { { { row8_o, row8_os }, { row8_oz, row8_ozs } }, { { row8_b, row8_bs }, { row8_bz, row8_bzs } } };
 static int sRow8 SAVESTATE_EXCLUDE = -1;
-#define ROW8_LEAST 4 /* pixels: a shorter row is no slower one by one */
 static bool row8_on(void) {
     if (__builtin_expect(sRow8 < 0, 0)) { const char *e = getenv("SF64_ROW8"); sRow8 = !(e && e[0] == '0'); }
     return sRow8 && sBilCache;
@@ -280,5 +296,43 @@ static Row8Fn row8_pick(CmTri *T, bool flat, float r0, float g0, float b0, int f
     T->white = T->texonly || (flat && r0 == 255.0f && g0 == 255.0f && b0 == 255.0f);
     if (T->fog || T->texlerp) return !T->ztest ? NULL : !T->alpha ? row8_g : flat ? row8_gbf : row8_gb;
     return kRow8[T->alpha][T->ztest][!flat && !(T->texonly && !T->alpha)];
+}
+/* The rows' ends, the three edges as the lanes of one vector (rowe_ends of the newer renderers, ROWE there; the fourth lane is an edge that is
+ * always passed). The scalar code takes one to three divisions a row and compares that each wait for their flags. Here an edge's
+ * crossing -b / d is b (-1 / d) in 16.16: off by a few 1e-5 of a pixel at most, so it can only disagree where the crossing is that near
+ * a whole pixel. Such a row (near), and one whose first pixel fails the test (neg), is left to the scalar code: the same ends. */
+#define ROW8_ENDS 16
+typedef struct { float32x4_t ec, ex, ey, inv, wdx, nrd, bias; uint32x4_t lm; int32x4_t nw; } Row8Tri;
+typedef struct { float w[4]; int32_t xs, xe; uint32_t near, neg; } Row8End; /* the first pixel, minus the one past the last, from the box's left; the edges' values there */
+static bool row8_tri(Row8Tri *k, const float *ec, const float *ex, const float *ey, const float *d, float inv, int width) {
+    float nrd[4] = { 0, 0, 0, 0 }, bias[4] = { -0.5f, -0.5f, -0.5f, -0.5f }; uint32_t lm[4] = { ~0u, ~0u, ~0u, ~0u };
+    if (width >= 1024) return false;
+    for (int i = 0; i < 3; i++) {
+        if (d[i] == 0.0f) continue;
+        if (!(d[i] > 1e-6f || d[i] < -1e-6f)) return false; /* (nearly along the row, or no number) */
+        nrd[i] = -1.0f / d[i]; bias[i] = d[i] > 0.0f ? -1e-5f : 1e-5f; lm[i] = d[i] > 0.0f ? ~0u : 0u;
+    }
+    k->ec = (float32x4_t){ ec[0], ec[1], ec[2], 0.0f }; k->ex = (float32x4_t){ ex[0], ex[1], ex[2], 0.0f }; k->ey = (float32x4_t){ ey[0], ey[1], ey[2], 0.0f };
+    k->inv = vdupq_n_f32(inv); k->wdx = (float32x4_t){ d[0], d[1], d[2], 0.0f };
+    k->nrd = vld1q_f32(nrd); k->bias = vld1q_f32(bias); k->lm = vld1q_u32(lm); k->nw = vdupq_n_s32(-width);
+    return true;
+}
+static void __attribute__((noinline)) row8_ends(const Row8Tri *k, int y0, int n, Row8End *o) {
+    const float32x4_t EC = k->ec, EX = k->ex, EY = k->ey, INV = k->inv, WDX = k->wdx, NRD = k->nrd, BIAS = k->bias;
+    const uint32x4_t LM = k->lm; const int32x4_t NW = k->nw;
+    float py = (float)y0 + 0.5f;
+    for (; n > 0; n--, py += 1.0f, o++) {
+        const float32x4_t B = vmulq_f32(vmlsq_f32(EC, vsubq_f32(vdupq_n_f32(py), EY), EX), INV);
+        const int32x4_t F = vcvtq_n_s32_f32(vmlaq_f32(BIAS, B, NRD), 16); /* saturates far outside the box */
+        /* (F + 64) & 0xFFFF under 128: near */
+        const uint16x4_t sure = vtst_u16(vmovn_u32(vreinterpretq_u32_s32(vaddq_s32(F, vdupq_n_s32(64)))), vdup_n_u16(0xFF80));
+        const int32x4_t A = vsraq_n_s32(vdupq_n_s32(1), F, 16);
+        const int32x4_t L = vandq_s32(A, vreinterpretq_s32_u32(LM)), R = vbslq_s32(LM, NW, vmaxq_s32(vnegq_s32(A), NW));
+        const int32x2_t E = vpmax_s32(vpmax_s32(vget_low_s32(L), vget_high_s32(L)), vpmax_s32(vget_low_s32(R), vget_high_s32(R)));
+        const float32x4_t W = vmlaq_lane_f32(B, WDX, vcvt_f32_s32(E), 0);
+        const uint16x4_t neg = vmovn_u32(vcltq_f32(W, vdupq_n_f32(0.0f)));
+        vst1q_f32(o->w, W);
+        vst1q_u32((uint32_t *)&o->xs, vcombine_u32(vreinterpret_u32_s32(E), vreinterpret_u32_u16(vpmax_u16(vpmax_u16(vmvn_u16(sure), vmvn_u16(sure)), vpmax_u16(neg, neg)))));
+    }
 }
 #endif

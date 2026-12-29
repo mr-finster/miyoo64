@@ -1234,7 +1234,7 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
     const bool cm_rows = sCmNeon && sFastSpans && tex &&
                          ((ztest && (cm_mod || cm_fog || cm_tl)) || (!sUseAlpha && (cm_mod || cm_texonly)) || (cm_mod && !mskip && row8_on()));
     CmTri cmt;
-    Row8Fn r8 = NULL; int r8min = 0; /* eight pixels at a time (hh_row8.h), from so many on */
+    Row8Fn r8 = NULL; /* eight pixels at a time (hh_row8.h) */
     if (cm_rows) {
         const int32_t d[4] = { bdq, gdq, rdq, adq };
         cmt.px = texpx; cmt.w = tw; cmt.h = th; cmt.ws = ws; cmt.wt = wt; cmt.mu = tmask_u; cmt.mv = tmask_v; cmt.t16 = t16;
@@ -1255,7 +1255,6 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
         { const int16_t k[4] = { (int16_t)lkb, (int16_t)lkg, (int16_t)lkr, 0 }; cmt.lerpk = vld1_s16(k); }
         { const uint16_t f[4] = { (uint16_t)fgb, (uint16_t)fgg, (uint16_t)fgr, 0 }; cmt.fogc = vld1_u16(f); }
         r8 = row8_pick(&cmt, flat, r0, g0, bl0, sW);
-        if (ztest || !sUseAlpha) r8min = ROW8_LEAST; /* (blended without a depth test: only these) */
     }
 #endif
 
@@ -1279,6 +1278,16 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
     }
 
 #if defined(MIYOO)
+#if defined(HH_CM_NEON)
+    Row8Tri r8t; Row8End re[ROW8_ENDS]; int re0 = miny, re1 = miny; bool r8e = false;
+    float32x4_t qp0, qp1, qp2, qc0, qc1, qc2;
+    if (r8 && rstep == 1 && !lead) {
+        const float ec[3] = { e0c, e1c, e2c }, ex[3] = { e0x, e1x, e2x }, ey[3] = { e0y, e1y, e2y }, d[3] = { w0dx, w1dx, w2dx };
+        r8e = row8_tri(&r8t, ec, ex, ey, d, inv_area, maxx - minx);
+        qp0 = (float32x4_t){ uw0, vw0, iw0, z0 }; qp1 = (float32x4_t){ uw1, vw1, iw1, z1 }; qp2 = (float32x4_t){ uw2, vw2, iw2, z2 };
+        qc0 = (float32x4_t){ bl0, g0, r0, a0 }; qc1 = (float32x4_t){ bl1, g1, r1, a1 }; qc2 = (float32x4_t){ bl2, g2, r2, a2 };
+    }
+#endif
     int ystart = miny + ry0, ystep = rstep;
     SplitJob job;
     const bool split = rstep == 1 && lead && split_ok(minx, maxx, miny, maxy);
@@ -1292,6 +1301,29 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
     for (int y = miny; y < maxy; y++) {
 #endif
         const float py = y + 0.5f;
+#if defined(HH_CM_NEON) && defined(MIYOO)
+        if (r8e) { /* hh_row8.h: the ends of ROW8_ENDS rows are worked out in one go; a doubtful row goes the way below */
+            if (y == re1) { re0 = y; re1 = y + ROW8_ENDS < maxy ? y + ROW8_ENDS : maxy; row8_ends(&r8t, re0, re1 - re0, re); }
+            const Row8End *const e = &re[y - re0];
+            int xs = minx + e->xs, xe = minx - e->xe;
+            if (!(e->near | (own ? 0u : e->neg))) {
+                if (xs >= xe) continue;
+                float32x4_t W = vld1q_f32(e->w);
+                if (own) { /* SF64_FILLRULE, as below */
+                    xs = xs > minx ? xs - 1 : minx; xe = xe < maxx ? xe + 1 : maxx;
+                    while (xs < xe && !own_px(&oe, xs, py)) xs++;
+                    while (xe > xs && !own_px(&oe, xe - 1, py)) xe--;
+                    if (xs >= xe) continue;
+                    W = vmlaq_n_f32(vmulq_f32(vmlsq_f32(r8t.ec, vsubq_f32(vdupq_n_f32(py), r8t.ey), r8t.ex), r8t.inv), r8t.wdx, (float)(xs - minx));
+                }
+                tri_px += (uint32_t)(xe - xs);
+#define ROW8_AT(a) vmlaq_lane_f32(vmlaq_lane_f32(vmulq_lane_f32(a##0, vget_low_f32(W), 0), a##1, vget_low_f32(W), 1), a##2, vget_high_f32(W), 0)
+                r8(&cmt, fbuf + y * sW + xs, zb + y * sW + xs, xe - xs, xs, ROW8_AT(qp), flat ? qc0 : ROW8_AT(qc));
+#undef ROW8_AT
+                continue;
+            }
+        }
+#endif
         /* Row bases recomputed exactly each row (no row-to-row drift). */
         const float b0 = (e0c - (py - e0y) * e0x) * inv_area;
         const float b1 = (e1c - (py - e1y) * e1x) * inv_area;
@@ -1369,7 +1401,7 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
         if (persp) rw = (sw > 1e-12f) ? 1.0f / sw : 0.0f;
 #if defined(HH_CM_NEON)
         if (cm_rows) { /* the whole row; flat triangles: zero colour steps, so rq.. clamp to the fs* */
-            if (r8 && xe - xs >= r8min) r8(&cmt, fbuf + idx, zb + idx, xe - xs, xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
+            if (r8) r8(&cmt, fbuf + idx, zb + idx, xe - xs, xs, (float32x4_t){ uw, vw, sw, zf }, (float32x4_t){ cb, cg, cr, ca });
             else if (cmt.cthr) cm_row_neon_cs(&cmt, fbuf + idx, zb + idx, xe - xs, xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else cm_row_neon(&cmt, fbuf + idx, zb + idx, xe - xs, xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             continue;
