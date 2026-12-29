@@ -366,6 +366,10 @@ typedef struct psp_fast_t {
   struct RGBA k; /* the combiner at texel 0 (PORT_GE_RAWCC; gfx_soft.c SoftVtx) */
 #endif
 } psp_fast_t;
+/* EMITKEEP: a vertex is emitted once for every triangle it is in; as long as nothing it was made from has changed it is copied. sEmitGen
+ * names that state (gfx_emit_sync, once a triangle); a vertex written anew has no copy. EMITKEEP=0: made each time */
+static uint32_t sEmitGen SAVESTATE_EXCLUDE = 1, sTriSerial SAVESTATE_EXCLUDE;
+static struct { psp_fast_t v; uint32_t gen; } __attribute__((aligned(16))) sEmitV[MAX_VERTICES] SAVESTATE_EXCLUDE;
 static psp_fast_t buf_vbo[MAX_BUFFERED  * 3] __attribute__ ((aligned (32))); // 3 vertices in a triangle and 26 floats per vtx
 #else
 static float buf_vbo[MAX_BUFFERED * (26 * 3)] // 3 vertices in a triangle and 26 floats per vtx
@@ -2606,7 +2610,136 @@ struct ShaderProgram {
     int num_inputs;
 };
 
+static void gfx_sp_vertex_raw(size_t n_vertices, size_t dest_index, const Vtx *vertices);
 static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *vertices) {
+    if (dest_index >= MAX_VERTICES) return;
+    if (n_vertices > MAX_VERTICES - dest_index) n_vertices = MAX_VERTICES - dest_index;
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) vertices = hh_between_vertices(vertices, (int) n_vertices);
+#endif
+    gfx_sp_vertex_raw(n_vertices, dest_index, vertices);
+}
+#if (defined(__ARM_NEON) || defined(__ARM_NEON__)) && !defined(PORT_GE_CULL) && !defined(PORT_GE_TL) && defined(PORT_GE_RAWCC)
+#define GFX_VTXFAST 1
+/* VTXFAST: gfx_sp_vertex_raw's vertices, the same operations in the same order on four lanes, what is the same for the whole load taken
+ * out of the loop. Lights: the sum over 127 is rounded as the division rounds it (tried for every mantissa). 0: not taken (texture
+ * coordinates made from the normals, the debug logs). VTXFAST=0: off; 2 (tests): each vertex made both ways and compared. */
+static int sVtxFast SAVESTATE_EXCLUDE = -1;
+static bool gfx_vtx_fast(size_t n, size_t at, const Vtx *vertices) {
+    if (sVtxFast < 0) { const char *e = getenv("SNAP_VTXFAST"); sVtxFast = e && e[0] == '0' ? 0 : e && e[0] == '2' ? 2 : 1; }
+    if (sVtxFast <= 0 || n == 0 || gfx_debug_frame || gfx_vh_enabled()) return false;
+    const uint32_t gm = rsp.geometry_mode;
+    const bool lit = (gm & G_LIGHTING) != 0, fog = (gm & G_FOG) != 0, persp = rsp.is_persp;
+    if (lit && ((gm & G_TEXTURE_GEN) || rsp.lights_changed)) return false; /* (the lights' own work is done there, once) */
+    struct LoadedVertex *const D = &rsp.loaded_vertices[at];
+    static struct LoadedVertex was[MAX_VERTICES] SAVESTATE_EXCLUDE;
+    if (__builtin_expect(sVtxFast == 2, 0)) memcpy(was, D, n * sizeof *D);
+    { /* where they are: the clip space, and their way from the eye (the view's x, y and z only the debug logs read) */
+        const float (*const MP)[4] = rsp.MP_matrix, (*const MV)[4] = rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1];
+        const float32x4_t p0 = vld1q_f32(MP[0]), p1 = vld1q_f32(MP[1]), p2 = vld1q_f32(MP[2]), p3 = vld1q_f32(MP[3]);
+        const float32x4_t mz = { MV[0][2], MV[1][2], MV[2][2], MV[3][2] };
+        const float32x2_t mzl = vget_low_f32(mz), mzh = vget_high_f32(mz);
+        struct LoadedVertex *d = D;
+        for (size_t i = 0; i < n; i++, d++) {
+            const float32x4_t o = vcvtq_f32_s32(vmovl_s16(vld1_s16(vertices[i].v.ob)));
+            const float32x2_t ol = vget_low_f32(o), oh = vget_high_f32(o);
+            const float32x4_t P = vaddq_f32(vmlaq_lane_f32(vmlaq_lane_f32(vmulq_lane_f32(p0, ol, 0), p1, ol, 1), p2, oh, 0), p3);
+            const float32x2_t xy = vmul_f32(ol, mzl); /* ((x m02 + y m12) + z m22) + m32 */
+            const float32x2_t z = vadd_f32(vmla_lane_f32(vpadd_f32(xy, xy), oh, mzh, 0), vdup_lane_f32(mzh, 1));
+            vst1q_f32(&d->_x, P);
+            vst1q_f32(&d->x, vsetq_lane_f32(0.0f, vsetq_lane_f32(0.0f, vsetq_lane_f32(0.0f, vcombine_f32(z, vneg_f32(z)), 0), 1), 2));
+        }
+    }
+    { /* the texture coordinates, and the colour where it is the vertex's own */
+        const int32x2_t sc = { rsp.texture_scaling_factor.s, rsp.texture_scaling_factor.t };
+        for (size_t i = 0; i < n; i++) {
+            const int32x2_t t = vget_low_s32(vmovl_s16(vreinterpret_s16_u32(vld1_dup_u32((const uint32_t *) vertices[i].v.tc))));
+            vst1_f32(&D[i].u, vcvt_f32_s32(vshr_n_s32(vmul_s32(t, sc), 16)));
+            sEmitV[at + i].gen = 0;
+        }
+        if (!lit) for (size_t i = 0; i < n; i++) memcpy(&D[i].color, vertices[i].v.cn, 4);
+    }
+    if (lit) {
+        const int nl = rsp.current_num_lights - 1;
+        const float32x2_t r127 = vdup_n_f32(1.0f / 127.0f), k127 = vdup_n_f32(127.0f);
+        float32x4_t col[MAX_LIGHTS + 2];
+        const uint8_t *c = rsp.current_lights[nl].col;
+        const uint32x4_t amb = { c[0], c[1], c[2], 0u };
+        for (int l = 0; l < nl; l++) { c = rsp.current_lights[l].col; col[l] = vcvtq_f32_u32((uint32x4_t){ c[0], c[1], c[2], 0u }); }
+        for (size_t i = 0; i < n; i++) {
+            const signed char *const nr = (const signed char *) vertices[i].n.n;
+            const float n0 = nr[0], n1 = nr[1], n2 = nr[2];
+            uint32x4_t C = amb;
+            for (int l = 0; l < nl; l++) {
+                const float *const q = rsp.current_lights_coeffs[l];
+                const float s = n0 * q[0] + n1 * q[1] + n2 * q[2];
+                if (s > 0.0f) {
+                    const float32x2_t S = vdup_n_f32(s), T = vmul_f32(S, r127), I = vfma_f32(T, vfms_f32(S, T, k127), r127); /* s / 127 */
+                    C = vcvtq_u32_f32(vmlaq_lane_f32(vcvtq_f32_u32(C), col[l], I, 0));
+                }
+            }
+            const uint8x8_t c8 = vqmovn_u16(vcombine_u16(vqmovn_u32(C), vdup_n_u16(0)));
+            uint32_t w = vget_lane_u32(vreinterpret_u32_u8(c8), 0) | (uint32_t) vertices[i].v.cn[3] << 24;
+            memcpy(&D[i].color, &w, 4);
+        }
+    }
+    if (fog)
+        for (size_t i = 0; i < n; i++) {
+            const float w = D[i]._w;
+            float winv = (w > -0.001f && w < 0.001f) ? 32767.0f : 1.0f / w, fz;
+            if (winv < 0.0f) winv = 32767.0f;
+            fz = D[i]._z * winv * rsp.fog_mul + rsp.fog_offset;
+            if (fz < 0.0f) fz = 0.0f;
+            if (fz > 255.0f) fz = 255.0f;
+            D[i].color.a = (uint8_t) (int) fz;
+        }
+    if (persp) { /* which sides of the picture they are beyond */
+        const bool nclip = gfx_nearclip_on();
+        const uint32x4_t near_far = { nclip ? Z_POS : Z_NEAR, Z_NEG, nclip ? 0u : Z_POS, 0u };
+        const uint32x4_t kguard = { X_POS, X_NEG, Y_POS, Y_NEG }, kout = { X_OUT_L, X_OUT_R, Y_OUT_B, Y_OUT_T }, kgb = vdupq_n_u32(GB_OUT);
+        const uint32x2_t flip = { 0u, 0x80000000u };
+        const float32x2_t bands = { GUARD_BAND, gfx_clip_ratio }, wm0 = { W_MIN, 0.0f };
+        const uint32x2_t lo = { ~0u, 0u };
+        for (size_t i = 0; i < n; i++) {
+            const float32x4_t P = vld1q_f32(&D[i]._x);
+            const float32x2_t Pl = vget_low_f32(P), Ph = vget_high_f32(P);
+            const float32x4_t W = vdupq_lane_f32(Ph, 1), nW = vnegq_f32(W), nA = vnegq_f32(vabsq_f32(W));
+#define VTX_PM(d, k) vreinterpret_f32_u32(veor_u32(vreinterpret_u32_f32(vdup_lane_f32(d, k)), flip))
+            const float32x4_t XY = vcombine_f32(VTX_PM(Pl, 0), VTX_PM(Pl, 1));
+            /* z < -w; z > w as -z < -w; w < W_MIN; 0 < 0 */
+            const float32x4_t zl = vcombine_f32(VTX_PM(Ph, 0), vreinterpret_f32_u32(vand_u32(vreinterpret_u32_f32(vdup_lane_f32(Ph, 1)), lo)));
+#undef VTX_PM
+            const float32x4_t zr = vcombine_f32(vget_low_f32(nW), wm0);
+            uint32x4_t r = vandq_u32(vcltq_f32(XY, vmulq_lane_f32(nA, bands, 0)), kguard);
+            r = vorrq_u32(r, vandq_u32(vcltq_f32(XY, nW), kout));
+            r = vorrq_u32(r, vandq_u32(vcltq_f32(XY, vmulq_lane_f32(nA, bands, 1)), kgb));
+            r = vorrq_u32(r, vandq_u32(vcltq_f32(zl, zr), near_far));
+            uint32x2_t r2 = vorr_u32(vget_low_u32(r), vget_high_u32(r));
+            r2 = vorr_u32(r2, vrev64_u32(r2));
+            r2 = vbic_u32(r2, vand_u32(vtst_u32(r2, vdup_n_u32(Z_POS)), vdup_n_u32(Z_NEAR))); /* (behind the eye: not also in front of the near plane) */
+            vst1_lane_u32(&D[i].clip_rej, r2, 0);
+        }
+    } else for (size_t i = 0; i < n; i++) D[i].clip_rej = 0;
+    if (__builtin_expect(sVtxFast == 2, 0)) {
+        static unsigned long nn, bad;
+        static struct LoadedVertex now[MAX_VERTICES] SAVESTATE_EXCLUDE;
+        memcpy(now, D, n * sizeof *D); memcpy(D, was, n * sizeof *D);
+        sVtxFast = 0; gfx_sp_vertex_raw(n, at, vertices); sVtxFast = 2;
+        for (size_t i = 0; i < n; i++) {
+            D[i].x = D[i].y = D[i].z = 0.0f; now[i].z = 0.0f;
+            nn++; if (memcmp(&now[i], &D[i], sizeof *D) != 0 && ++bad < 6)
+                fprintf(stderr, "[gfx] VTXFAST differs: lit %d fog %d | %08x %08x | %02x%02x%02x%02x %02x%02x%02x%02x | %g %g %g %g | %g %g %g %g\n", lit, fog, (unsigned) now[i].clip_rej, (unsigned) D[i].clip_rej,
+                        now[i].color.r, now[i].color.g, now[i].color.b, now[i].color.a, D[i].color.r, D[i].color.g, D[i].color.b, D[i].color.a, now[i]._x, now[i]._y, now[i]._z, now[i]._w, D[i]._x, D[i]._y, D[i]._z, D[i]._w);
+            if ((nn & 0x3FFFF) == 0) fprintf(stderr, "[gfx] VTXFAST: %lu vertices compared, %lu differ\n", nn, bad);
+        }
+    }
+    return true;
+}
+#endif
+static void gfx_sp_vertex_raw(size_t n_vertices, size_t dest_index, const Vtx *vertices) {
+#if defined(GFX_VTXFAST)
+    if (gfx_vtx_fast(n_vertices, dest_index, vertices)) return;
+#endif
     /* A load that runs past the vertex buffer keeps the vertices that fit (F3DEX2's v0 - n can also wrap below 0):
      * the RSP would write past its buffer into DMEM, this wrote past loaded_vertices over the rest of rsp. */
     if (dest_index >= MAX_VERTICES) return;
@@ -2644,6 +2777,7 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
         const Vtx_t *v = &vertices[i].v;
         const Vtx_tn *vn = &vertices[i].n;
         struct LoadedVertex *d = &rsp.loaded_vertices[dest_index];
+        sEmitV[dest_index].gen = 0;
         int fog_alpha = -1; // >= 0: the RSP fog factor replaces the vertex alpha
 
         temp_vec[0] = v->ob[0];
@@ -3035,9 +3169,6 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
         hud_load_class = hud_class(x0, x1);
     }
 #endif
-#if defined(HH_BETWEEN)
-    if (hh_between_drawing) vertices = hh_between_vertices(vertices, (int) n_vertices);
-#endif
 }
 
 
@@ -3389,24 +3520,68 @@ static uint32_t sRawMemoState[7] SAVESTATE_EXCLUDE; /* cc1, cc2, prim, env, lod 
 static struct { uint32_t shade, gen; int lod; bool tex; struct RGBA c, k; } sRawMemo[256] SAVESTATE_EXCLUDE;
 static uint32_t sRawMemoGen SAVESTATE_EXCLUDE = 1;
 static int sRawMemoOn SAVESTATE_EXCLUDE = -1;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+/* gfx_eval_raw for a vertex with texel 255 (C) and with texel 0 (K) at once: the four channels of each are the eight lanes,
+ * every input a byte of one 32-byte table (K's own combined colour at 24, its texel the 0). a - b as size and sign, the
+ * size times c over 255 toward 0, then added to or taken from d and held to 0..255: raw_prog_cycle's values. */
+static struct { uint32_t gen; bool two; uint8_t in[32]; uint8x8_t op[2][4]; } sRaw2 SAVESTATE_EXCLUDE;
+static void gfx_eval_raw2(uint32_t shade, int lod, struct RGBA *c, struct RGBA *k) {
+    if (sRaw2.gen != sRawMemoGen) {
+        raw_prog_build(sRawMemoState);
+        memset(sRaw2.in, 0, sizeof sRaw2.in);
+        memcpy(sRaw2.in, sRawProg.in, RI_N);
+        memset(&sRaw2.in[RI_SHADE], 0, 8);
+        sRaw2.in[RI_TC] = sRaw2.in[RI_TA] = 255;
+        for (int cy = 0; cy < 2; cy++)
+            for (int sl = 0; sl < 4; sl++) {
+                uint8_t o[8];
+                for (int ch = 0; ch < 4; ch++) {
+                    const uint8_t i = sRawProg.op[cy][ch][sl];
+                    o[ch] = i;
+                    o[ch + 4] = i == RI_TC || i == RI_TA ? RI_ZERO : i >= RI_COMB && i < RI_COMB + 4 ? (uint8_t) (i - RI_COMB + 24) : i;
+                }
+                sRaw2.op[cy][sl] = vld1_u8(o);
+            }
+        sRaw2.two = sRawProg.two;
+        sRaw2.gen = sRawMemoGen;
+    }
+    uint8x8x4_t t;
+    t.val[0] = vreinterpret_u8_u32(vset_lane_u32(shade, vdup_n_u32(0), 0));
+    t.val[1] = vset_lane_u8((uint8_t) lod, vld1_u8(&sRaw2.in[8]), RI_LOD - 8);
+    t.val[2] = vld1_u8(&sRaw2.in[16]); t.val[3] = vdup_n_u8(0);
+    const uint16x8_t one = vdupq_n_u16(1);
+    uint8x8_t r;
+#define RAW2_CYCLE(q) do {                                                                                        \
+        const uint8x8_t a_ = vtbl4_u8(t, (q)[0]), b_ = vtbl4_u8(t, (q)[1]), d_ = vtbl4_u8(t, (q)[3]);             \
+        const uint16x8_t m_ = vmull_u8(vabd_u8(a_, b_), vtbl4_u8(t, (q)[2]));                                     \
+        const uint8x8_t v_ = vaddhn_u16(vsraq_n_u16(m_, m_, 8), one);                                             \
+        r = vbsl_u8(vcge_u8(a_, b_), vqadd_u8(d_, v_), vqsub_u8(d_, v_)); } while (0)
+    RAW2_CYCLE(sRaw2.op[0]);
+    if (sRaw2.two) {
+        const uint32x2_t r1 = vreinterpret_u32_u8(r);
+        t.val[0] = vreinterpret_u8_u32(vzip_u32(vreinterpret_u32_u8(t.val[0]), r1).val[0]);
+        t.val[3] = vreinterpret_u8_u32(vdup_lane_u32(r1, 1));
+        RAW2_CYCLE(sRaw2.op[1]);
+    }
+    vst1_lane_u32((uint32_t *) c, vreinterpret_u32_u8(r), 0);
+    vst1_lane_u32((uint32_t *) k, vreinterpret_u32_u8(r), 1);
+    if (sRawChk < 0) { const char *e = getenv("SNAP_RAWCHK"); sRawChk = e && e[0] == '1'; if (sRawChk) atexit(raw_chk_report); }
+    if (sRawChk) {
+        struct RGBA rc, rk, sh;
+        memcpy(&sh, &shade, 4);
+        gfx_eval_raw_ref(&sh, lod, 255, 255, &rc); gfx_eval_raw_ref(&sh, lod, 0, 0, &rk);
+        sRawChkN += 2; sRawChkBad += (memcmp(&rc, c, 4) != 0) + (memcmp(&rk, k, 4) != 0);
+    }
+}
+#endif
+static void gfx_emit_sync(int lod);
 static void gfx_eval_raw_vertex(const struct RGBA *shade, int lod, bool tex, struct RGBA *c, struct RGBA *k) {
-    uint32_t st[7], sh;
+    uint32_t sh;
     if (sRawMemoOn < 0) { const char *e = getenv("SNAP_RAWMEMO"); sRawMemoOn = !(e && e[0] == '0'); }
     if (!sRawMemoOn) {
         gfx_eval_raw(shade, lod, 255, 255, c);
         if (tex) gfx_eval_raw(shade, lod, 0, 0, k); else *k = *c;
         return;
-    }
-    memcpy(&st[0], rdp.cc1, 8); /* constant sizes: plain loads */
-    memcpy(&st[2], rdp.cc2, 8);
-    memcpy(&st[4], &rdp.prim_color, 4);
-    memcpy(&st[5], &rdp.env_color, 4);
-    st[6] = (uint32_t) rdp.prim_lod_frac |
-            ((uint32_t) ((rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) == G_CYC_2CYCLE && !rdp.cc2_pass) << 8);
-    if ((st[0] ^ sRawMemoState[0]) | (st[1] ^ sRawMemoState[1]) | (st[2] ^ sRawMemoState[2]) | (st[3] ^ sRawMemoState[3]) |
-        (st[4] ^ sRawMemoState[4]) | (st[5] ^ sRawMemoState[5]) | (st[6] ^ sRawMemoState[6])) {
-        for (int i = 0; i < 7; i++) sRawMemoState[i] = st[i];
-        sRawMemoGen++;
     }
     memcpy(&sh, shade, 4);
     {
@@ -3417,9 +3592,40 @@ static void gfx_eval_raw_vertex(const struct RGBA *shade, int lod, bool tex, str
             *k = m->k;
             return;
         }
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+        if (sRawFast != 0 && sRawFast != 1) { gfx_eval_raw2(sh, lod, c, k); if (!tex) *k = *c; } else
+#endif
+        {
         gfx_eval_raw(shade, lod, 255, 255, c);
         if (tex) gfx_eval_raw(shade, lod, 0, 0, k); else *k = *c;
+        }
         m->gen = sRawMemoGen; m->shade = sh; m->lod = lod; m->tex = tex; m->c = *c; m->k = *k;
+    }
+}
+
+/* the state of the draw at hand against the one the results were kept for: the combiner's (sRawMemo), and all a vertex is made from
+ * (sEmitV: the triangle state's number, the fog's and the blender's colours, the level) */
+static void gfx_emit_sync(int lod) {
+    static uint32_t last[4] SAVESTATE_EXCLUDE;
+    uint32_t st[7], fog;
+    memcpy(&st[0], rdp.cc1, 8); /* constant sizes: plain loads */
+    memcpy(&st[2], rdp.cc2, 8);
+    memcpy(&st[4], &rdp.prim_color, 4);
+    memcpy(&st[5], &rdp.env_color, 4);
+    memcpy(&fog, &rdp.fog_color, 4);
+    st[6] = (uint32_t) rdp.prim_lod_frac |
+            ((uint32_t) ((rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) == G_CYC_2CYCLE && !rdp.cc2_pass) << 8);
+    const uint32_t blend = 0;
+    if ((st[0] ^ sRawMemoState[0]) | (st[1] ^ sRawMemoState[1]) | (st[2] ^ sRawMemoState[2]) | (st[3] ^ sRawMemoState[3]) |
+        (st[4] ^ sRawMemoState[4]) | (st[5] ^ sRawMemoState[5]) | (st[6] ^ sRawMemoState[6])) {
+        for (int i = 0; i < 7; i++) sRawMemoState[i] = st[i];
+        sRawMemoGen++; sEmitGen++;
+    }
+    static struct XYWidthHeight vp SAVESTATE_EXCLUDE; static float sub SAVESTATE_EXCLUDE;
+    if (memcmp(&vp, &rdp.viewport, sizeof vp) != 0 || sub != gfx_off_sub) { vp = rdp.viewport; sub = gfx_off_sub; sEmitGen++; }
+    if ((last[0] ^ sTriSerial) | (last[1] ^ fog) | (last[2] ^ blend) | (last[3] ^ (uint32_t) lod)) {
+        last[0] = sTriSerial; last[1] = fog; last[2] = blend; last[3] = (uint32_t) lod;
+        sEmitGen++;
     }
 }
 
@@ -3739,6 +3945,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         gfx_scegu_set_cull_mode(rsp.geometry_mode & G_CULL_BOTH);
     }
 #endif
+    sTriSerial++; /* (sEmitV) */
     tri_state.cc_id = cc_id;
     tri_state.comb = comb;
     tri_state.use_fog = use_fog;
@@ -3867,8 +4074,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
 
 
 /* Emit one vertex of the current triangle into the GE buffer. */
-static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id, int lod) {
-    psp_fast_t *out = &buf_vbo[buf_num_vert];
+static void gfx_make_vertex(psp_fast_t *out, const struct LoadedVertex *cv, uint32_t cc_id, int lod) {
 #if defined(TARGET_PSP)
     out->x = cv->x; // view space: the GE applies only the projection
     out->y = cv->y;
@@ -3954,6 +4160,23 @@ static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id
         out->color.g = (uint8_t) ((out->color.g * ia + rdp.fog_color.g * a) / 255);
         out->color.b = (uint8_t) ((out->color.b * ia + rdp.fog_color.b * a) / 255);
     }
+}
+static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id, int lod) {
+    static int keep SAVESTATE_EXCLUDE = -1;
+    psp_fast_t *out = &buf_vbo[buf_num_vert];
+    const uint32_t off = (uint32_t) ((uintptr_t) cv - (uintptr_t) rsp.loaded_vertices);
+    if (keep < 0) { const char *e = getenv("SNAP_EMITKEEP"); keep = e && e[0] == '0' ? 0 : e && e[0] == '2' ? 2 : 1; } /* 2 (tests): every copy checked */
+    if (off < sizeof rsp.loaded_vertices && keep) {
+        __typeof__(sEmitV[0]) *const m = &sEmitV[off / sizeof(struct LoadedVertex)];
+        if (m->gen != sEmitGen) { gfx_make_vertex(&m->v, cv, cc_id, lod); m->gen = sEmitGen; }
+        else if (keep == 2) {
+            static unsigned long n, bad; psp_fast_t v = m->v;
+            gfx_make_vertex(&v, cv, cc_id, lod);
+            n++; if (memcmp(&v, &m->v, sizeof v) != 0) bad++;
+            if ((n & 0xFFFF) == 0 || (bad && bad < 4)) fprintf(stderr, "[gfx] EMITKEEP: %lu vertices copied, %lu wrong\n", n, bad);
+        }
+        *out = m->v;
+    } else gfx_make_vertex(out, cv, cc_id, lod);
     buf_num_vert++;
     buf_vbo_len += sizeof(psp_fast_t);
 }
@@ -4000,6 +4223,7 @@ static void gfx_emit_triangle(const struct LoadedVertex *a, const struct LoadedV
                      rendering_state.textures[0] ? (int) rendering_state.textures[0]->texture_id : -1);
     }
 #endif
+    gfx_emit_sync(lod);
     gfx_emit_vertex(a, cc_id, lod);
     gfx_emit_vertex(b, cc_id, lod);
     gfx_emit_vertex(c, cc_id, lod);
@@ -4779,6 +5003,7 @@ static void gfx_rdp_raw_triangle(const uint32_t *w) {
     enum { BASE = MAX_VERTICES - 7 };
     struct LoadedVertex save[7];
     struct LoadedVertex *d = &rsp.loaded_vertices[BASE];
+    for (int i = BASE; i < MAX_VERTICES; i++) sEmitV[i].gen = 0;
     uint32_t gm = rsp.geometry_mode;
     bool is_persp = rsp.is_persp;
     int k;
@@ -4797,6 +5022,7 @@ static void gfx_rdp_raw_triangle(const uint32_t *w) {
     rsp.geometry_mode = gm;
     rsp.is_persp = is_persp;
     memcpy(d, save, sizeof(save));
+    for (int i = BASE; i < MAX_VERTICES; i++) sEmitV[i].gen = 0;
 }
 
 static void gfx_rdp_raw_push(uint32_t lo) {
@@ -5223,6 +5449,7 @@ static void gfx_sp_modify_vertex(uint16_t vtx, uint8_t where, uint32_t val) {
     gfx_census[2]++;
     if (sOff || vtx >= MAX_VERTICES) return;
     d = &rsp.loaded_vertices[vtx];
+    sEmitV[vtx].gen = 0;
     switch (where) {
         case G_MWO_POINT_RGBA:
             d->color.r = (uint8_t) (val >> 24);
@@ -7186,6 +7413,7 @@ void gfx_between_keep(int restore) {
 #endif
         return;
     }
+    sEmitGen++;
     rsp = rsp0; rdp = rdp0;
     gfx_rtile = o.rtile; gfx_tex_level = o.level; gfx_clip_ratio = o.clip; gfx_raw_vp = o.vp; gfx_raw_vp_valid = o.vp_ok; gfx_raw_sc_valid = o.sc_ok;
     memcpy(gfx_raw_sc, o.sc, sizeof o.sc); gfx_fill_raw = o.fill; gfx_rdphalf1 = o.half1; gfx_main_color_image = o.main; gfx_n64_w = o.nw; gfx_n64_h = o.nh;
@@ -7199,6 +7427,7 @@ void gfx_between_keep(int restore) {
 #endif
 
 void gfx_savestate_fixup(void) {
+    sEmitGen++; /* (sEmitV: other vertices now) */
 #if defined(HH_BETWEEN)
     hh_between_reset();
 #if defined(SNAP)

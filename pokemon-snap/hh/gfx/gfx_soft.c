@@ -1444,10 +1444,59 @@ cm_bilin_span_neon(uint32_t *fb, uint16_t *zp, int span, int32_t uf, int32_t vf,
 /* The same without a depth test (round 27: the scalar bilinear loop was ~15% of raster_tri in the
  * Frigate -- its sea, the sky, the deferred sky's resolves -- ~8k pixels a frame). BK_CMNOZ=0: scalar. */
 static int sCmNoZ SAVESTATE_EXCLUDE = -1;
+/* NOZPAIR: a span's pixels two a step where none of its texels wraps (a repeating power of two: within one tile): a texel and its right
+ * neighbour come with one load, the lerps, the shade and the modulate are CM_SPAN_BODY_ZT's in 8 to 16 bit lanes, the same values. About 26
+ * instructions a pixel for 80 (Pokemon Snap's sand and sky, which clamp on an axis). Returns how many it drew. <GAME>_NOZPAIR=0: none. */
+static int sNozPair SAVESTATE_EXCLUDE = -1;
+static inline __attribute__((always_inline)) bool noz_axis(int32_t *s, int32_t d, int n, int size, int mode, int mask) {
+    if (mode == WRAP_REPEAT && mask >= 0) *s = (int32_t)((uint32_t)*s & (((uint32_t)mask << 16) | 0xFFFFu)); /* the first pixel's tile */
+    const int64_t e = (int64_t)*s + (int64_t)d * (n - 1), hi = (int64_t)(size - 1) << 16;
+    return *s >= 0 && e >= 0 && *s < hi && e < hi;
+}
+static int cm_noz_pairs(uint32_t *fb, int n, int32_t uf, int32_t vf, int32_t duf, int32_t dvf, const CmTex *t, int32x4_t acc, int32x4_t dacc) {
+    if (sNozPair < 0) { const char *e = getenv("SNAP_NOZPAIR"); sNozPair = !(e && e[0] == '0'); }
+    n &= ~1;
+    if (!sNozPair || n < 2 || t->t16) return 0;
+    int32_t su = uf - 0x8000, sv = vf - 0x8000;
+    if (!noz_axis(&su, duf, n, t->w, t->ws, t->mu) || !noz_axis(&sv, dvf, n, t->h, t->wt, t->mv)) return 0;
+    const uint32_t *const px = (const uint32_t *)t->px;
+    const int w = t->w;
+    int32x2_t SU = { su, su + duf }, SV = { sv, sv + dvf };
+    const int32x2_t DU = vdup_n_s32((int32_t)((uint32_t)duf * 2u)), DV = vdup_n_s32((int32_t)((uint32_t)dvf * 2u));
+    int32x4_t acc1 = vaddq_s32(acc, dacc);
+    const int32x4_t dacc2 = vaddq_s32(dacc, dacc);
+    const uint8x8_t pick = vcreate_u8(0x0505050501010101ull), opq = vreinterpret_u8_u32(vdup_n_u32(0xFF000000u));
+    const uint16x8_t one = vdupq_n_u16(1);
+    for (int k = n; k > 0; k -= 2, fb += 2) {
+        const uint32_t *const p0 = px + (sv >> 16) * w + (su >> 16);
+        su += duf; sv += dvf;
+        const uint32_t *const p1 = px + (sv >> 16) * w + (su >> 16);
+        su += duf; sv += dvf;
+        const uint32x2x2_t A = vtrn_u32(vld1_u32(p0), vld1_u32(p0 + w)), B = vtrn_u32(vld1_u32(p1), vld1_u32(p1 + w));
+        const uint8x8_t x0 = vreinterpret_u8_u32(A.val[0]), y0 = vreinterpret_u8_u32(A.val[1]), x1 = vreinterpret_u8_u32(B.val[0]), y1 = vreinterpret_u8_u32(B.val[1]);
+        const uint8x8_t f0 = vdup_lane_u8(vreinterpret_u8_s32(SU), 1), f1 = vdup_lane_u8(vreinterpret_u8_s32(SU), 5), fv = vtbl1_u8(vreinterpret_u8_s32(SV), pick);
+        const uint8x8_t h0 = vshrn_n_u16(vmlsl_u8(vmlal_u8(vshll_n_u8(x0, 8), y0, f0), x0, f0), 8);
+        const uint8x8_t h1 = vshrn_n_u16(vmlsl_u8(vmlal_u8(vshll_n_u8(x1, 8), y1, f1), x1, f1), 8);
+        const uint32x2x2_t R = vtrn_u32(vreinterpret_u32_u8(h0), vreinterpret_u32_u8(h1));
+        const uint8x8_t r0 = vreinterpret_u8_u32(R.val[0]), r1 = vreinterpret_u8_u32(R.val[1]);
+        const uint8x8_t T = vshrn_n_u16(vmlsl_u8(vmlal_u8(vshll_n_u8(r0, 8), r1, fv), r0, fv), 8);
+        const uint8x8_t S = vqmovn_u16(vcombine_u16(vqshrun_n_s32(acc, 16), vqshrun_n_s32(acc1, 16)));
+        const uint16x8_t m = vmull_u8(T, S);
+        vst1_u32(fb, vreinterpret_u32_u8(vorr_u8(vaddhn_u16(vsraq_n_u16(m, m, 8), one), opq)));
+        acc = vaddq_s32(acc, dacc2); acc1 = vaddq_s32(acc1, dacc2);
+        SU = vadd_s32(SU, DU); SV = vadd_s32(SV, DV);
+    }
+    return n;
+}
 static void __attribute__((noinline))
 cm_bilin_span_neon_noz(uint32_t *fb, int span, int32_t uf, int32_t vf, int32_t duf, int32_t dvf,
                        const CmTex *t, int32x4_t acc, int32x4_t dacc) {
     uint32_t *const end = fb + span;
+    {
+        const int n = cm_noz_pairs(fb, span, uf, vf, duf, dvf, t, acc, dacc);
+        if (n == span) return;
+        if (n) { fb += n; uf += duf * n; vf += dvf * n; acc = vmlaq_n_s32(acc, dacc, n); }
+    }
     uint16_t *zp = NULL; int32_t zq = 0; const int32_t zdq = 0; const int zbias = 0; const bool dmask = false;
     (void)zp; (void)zbias; (void)dmask;
     const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull);
@@ -4166,6 +4215,31 @@ static int split_row(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, fl
 }
 #endif
 
+#if defined(HH_CM_NEON)
+/* ROWE's ends of n rows from y0 on, a loop of its own so that its constants stay in registers: the first pixel, minus the one past the last,
+ * the edge values at the first; near: an end too close to a whole pixel to be sure; neg: the first pixel is outside an edge */
+#define ROWE_N 32
+typedef struct { float32x4_t ec, ex, ey, inv, wdx, nrd, bias; uint32x4_t lm; int32x4_t nw; } RoweC;
+typedef struct { float w[4]; int32_t xs, xe; uint32_t near, neg; } RowE;
+static void __attribute__((noinline)) rowe_ends(const RoweC *k, int y0, int n, RowE *o) {
+    const float32x4_t EC = k->ec, EX = k->ex, EY = k->ey, INV = k->inv, WDX = k->wdx, NRD = k->nrd, BIAS = k->bias;
+    const uint32x4_t LM = k->lm; const int32x4_t NW = k->nw;
+    float py = (float)y0 + 0.5f;
+    for (; n > 0; n--, py += 1.0f, o++) {
+        const float32x4_t B = vmulq_f32(vmlsq_f32(EC, vsubq_f32(vdupq_n_f32(py), EY), EX), INV);
+        const int32x4_t F = vcvtq_n_s32_f32(vmlaq_f32(BIAS, B, NRD), 16); /* saturates far outside the box */
+        /* (F + 64) & 0xFFFF under 128 */
+        const uint16x4_t sure = vtst_u16(vmovn_u32(vreinterpretq_u32_s32(vaddq_s32(F, vdupq_n_s32(64)))), vdup_n_u16(0xFF80));
+        const int32x4_t A = vsraq_n_s32(vdupq_n_s32(1), F, 16);
+        const int32x4_t L = vandq_s32(A, vreinterpretq_s32_u32(LM)), R = vbslq_s32(LM, NW, vmaxq_s32(vnegq_s32(A), NW));
+        const int32x2_t E = vpmax_s32(vpmax_s32(vget_low_s32(L), vget_high_s32(L)), vpmax_s32(vget_low_s32(R), vget_high_s32(R)));
+        const float32x4_t W = vmlaq_lane_f32(B, WDX, vcvt_f32_s32(E), 0);
+        const uint16x4_t neg = vmovn_u32(vcltq_f32(W, vdupq_n_f32(0.0f)));
+        vst1q_f32(o->w, W);
+        vst1q_u32((uint32_t *)&o->xs, vcombine_u32(vreinterpret_u32_s32(E), vreinterpret_u32_u16(vpmax_u16(vpmax_u16(vmvn_u16(sure), vmvn_u16(sure)), vpmax_u16(neg, neg)))));
+    }
+}
+#endif
 static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z) {
 #if defined(MIYOO)
     /* raster_tri's BK_CVGALPHA choices, this thread's (tlAlphaOff, tlCvgMixed): read once, the body uses these */
@@ -4327,6 +4401,53 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
      * BK_EMPTYTRI=0: the old order. */
     if (sEmptyTri < 0) { const char *e = getenv("SNAP_EMPTYTRI"); sEmptyTri = !(e && e[0] == '0'); }
     int y0 = miny;
+#if defined(HH_ROWS)
+    /* ROWE (below), its constants; the search for the first row takes its row ends too: a row whose ends are away from whole
+     * pixels and leave nothing between them is empty by TRI_ROW_ENDS as well, any other doubtful one asks it */
+    if (sRowE < 0) { const char *e = getenv("SNAP_ROWE"); sRowE = !(e && e[0] == '0'); }
+    const bool rowe = sRowE > 0 && !eskip && (ek0 || w0dx == 0.0f) && (ek1 || w1dx == 0.0f) && (ek2 || w2dx == 0.0f) && maxx - minx < 1024;
+    float32x4_t EC, EX, EY, INV, WDX, NRD, BIAS;
+    uint32x4_t LM;
+    int32x4_t NW;
+#define ROWE_ENDS(PY)                                                                                                  \
+            const float32x4_t B = vmulq_f32(vmlsq_f32(EC, vsubq_f32(PY, EY), EX), INV);                                \
+            const int32x4_t F = vcvtq_n_s32_f32(vmlaq_f32(BIAS, B, NRD), 16); /* saturates far outside the box */      \
+            const uint32x4_t near = vcltq_u32(vandq_u32(vreinterpretq_u32_s32(vaddq_s32(F, vdupq_n_s32(64))), vdupq_n_u32(0xFFFF)), vdupq_n_u32(128)); \
+            const int32x4_t A = vaddq_s32(vshrq_n_s32(F, 16), vdupq_n_s32(1));                                         \
+            const int32x4_t L = vandq_s32(A, vreinterpretq_s32_u32(LM));        /* a left edge's first pixel, or 0 */  \
+            const int32x4_t R = vbslq_s32(LM, NW, vmaxq_s32(vnegq_s32(A), NW)); /* -(a right edge's end), or -width */ \
+            int32x2_t E = vpmax_s32(vpmax_s32(vget_low_s32(L), vget_high_s32(L)), vpmax_s32(vget_low_s32(R), vget_high_s32(R))); \
+            const uint32x2_t near2 = vorr_u32(vget_low_u32(near), vget_high_u32(near));
+    if (rowe) {
+        EC = lean_f4(e0c, e1c, e2c, 0.0f); EX = lean_f4(e0x, e1x, e2x, 0.0f); EY = lean_f4(e0y, e1y, e2y, 0.0f);
+        INV = vdupq_n_f32(inv_area); WDX = lean_f4(w0dx, w1dx, w2dx, 0.0f);
+        /* a flat edge (d_i = 0) and the fourth lane: a left edge whose first pixel is 0 */
+        NRD = lean_f4(ek0 ? -1.0f / w0dx : 0.0f, ek1 ? -1.0f / w1dx : 0.0f, ek2 ? -1.0f / w2dx : 0.0f, 0.0f);
+        BIAS = lean_f4(!ek0 ? -0.5f : ek0 > 0 ? -1e-5f : 1e-5f, !ek1 ? -0.5f : ek1 > 0 ? -1e-5f : 1e-5f, !ek2 ? -0.5f : ek2 > 0 ? -1e-5f : 1e-5f, -0.5f);
+        LM = (uint32x4_t){ ek0 >= 0 ? ~0u : 0u, ek1 >= 0 ? ~0u : 0u, ek2 >= 0 ? ~0u : 0u, ~0u };
+        NW = vdupq_n_s32(minx - maxx);
+    }
+    if (sEmptyTri && rowe) {
+        float32x4_t PY = vdupq_n_f32((float)y0 + 0.5f);
+        for (; y0 < maxy; y0++, PY = vaddq_f32(PY, vdupq_n_f32(1.0f))) {
+            ROWE_ENDS(PY)
+            const uint64_t en = vget_lane_u64(vreinterpret_u64_u32(vzip_u32(vreinterpret_u32_s32(vpadd_s32(E, E)), vpmax_u32(near2, near2)).val[0]), 0);
+            if ((uint32_t)(en >> 32) == 0) {
+                if ((int32_t)(uint32_t)en >= 0) continue; /* first pixel >= the end: xs - xe */
+                if (!own) {
+                    const float32x4_t W = vmlaq_lane_f32(B, WDX, vcvt_f32_s32(E), 0);
+                    const uint32x4_t neg = vcltq_f32(W, vdupq_n_f32(0.0f));
+                    const uint32x2_t n2 = vorr_u32(vget_low_u32(neg), vget_high_u32(neg));
+                    if (vget_lane_u32(vpmax_u32(n2, n2), 0) == 0) break;
+                }
+            }
+            bool hit = false;
+            do { const int y = y0; TRI_ROW_ENDS() hit = true; } while (0);
+            if (hit) break;
+        }
+        if (y0 >= maxy) return 0;
+    } else
+#endif
     if (sEmptyTri) {
         for (; y0 < maxy; y0++) {
             const int y = y0;
@@ -4658,28 +4779,21 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
         const float32x4_t BIAS = { !ek0 ? -0.5f : ek0 > 0 ? -1e-5f : 1e-5f, !ek1 ? -0.5f : ek1 > 0 ? -1e-5f : 1e-5f, !ek2 ? -0.5f : ek2 > 0 ? -1e-5f : 1e-5f, -0.5f };
         const uint32x4_t LM = { ek0 >= 0 ? ~0u : 0u, ek1 >= 0 ? ~0u : 0u, ek2 >= 0 ? ~0u : 0u, ~0u };
         const int32x4_t NW = vdupq_n_s32(minx - maxx);
-        float32x4_t PY = vdupq_n_f32((float)yn + 0.5f);
-        for (; yn < yend; yn++, PY = vaddq_f32(PY, vdupq_n_f32(1.0f))) {
+        const RoweC rec = { EC, EX, EY, INV, WDX, NRD, BIAS, LM, NW };
+        RowE re[ROWE_N];
+        for (int ra = yn, rb = yn; yn < yend; yn++) {
             const int y = yn;
-            const float32x4_t B = vmulq_f32(vmlsq_f32(EC, vsubq_f32(PY, EY), EX), INV);
-            const float32x4_t BC = B;
-            const int32x4_t F = vcvtq_n_s32_f32(vmlaq_f32(BIAS, BC, NRD), 16); /* saturates far outside the box */
-            const uint32x4_t near = vcltq_u32(vandq_u32(vreinterpretq_u32_s32(vaddq_s32(F, vdupq_n_s32(64))), vdupq_n_u32(0xFFFF)), vdupq_n_u32(128));
-            const int32x4_t A = vaddq_s32(vshrq_n_s32(F, 16), vdupq_n_s32(1));
-            const int32x4_t L = vandq_s32(A, vreinterpretq_s32_u32(LM));                    /* a left edge's first pixel, or 0 */
-            const int32x4_t R = vbslq_s32(LM, NW, vmaxq_s32(vnegq_s32(A), NW));             /* -(a right edge's end), or -width */
-            int32x2_t E = vpmax_s32(vpmax_s32(vget_low_s32(L), vget_high_s32(L)), vpmax_s32(vget_low_s32(R), vget_high_s32(R)));
-            const float32x2_t o = vcvt_f32_s32(E);
-            float32x4_t W = vmlaq_lane_f32(B, WDX, o, 0);
-            const uint32x4_t bad = vorrq_u32(near, vcltq_f32(W, vdupq_n_f32(0.0f)));
-            const uint32x2_t bad2 = vorr_u32(vget_low_u32(bad), vget_high_u32(bad));
-            int xs = minx + vget_lane_s32(E, 0), xe = minx - vget_lane_s32(E, 1);
-            if (vget_lane_u32(vpmax_u32(bad2, bad2), 0)) {
+            if (y == rb) { ra = rb; rb = ra + ROWE_N < yend ? ra + ROWE_N : yend; rowe_ends(&rec, ra, rb - ra, re); }
+            const RowE *const e = &re[y - ra];
+            int xs = minx + e->xs, xe = minx - e->xe;
+            if (xs >= xe && !e->near) continue; /* empty by TRI_ROW_ENDS too */
+            float32x4_t W = vld1q_f32(e->w);
+            if (e->near | e->neg) {
                 int a = 0, b = 0;
                 do { TRI_ROW_ENDS() a = xs; b = xe; } while (0);
                 if (a >= b) continue;
                 xs = a; xe = b;
-                W = vmlaq_n_f32(B, WDX, (float)(xs - minx));
+                W = vmlaq_n_f32(vmulq_f32(vmlsq_f32(EC, vsubq_f32(vdupq_n_f32((float)y + 0.5f), EY), EX), INV), WDX, (float)(xs - minx));
             } else if (xs >= xe) continue;
             if (sDefOp != DEF_OP_NONE && def_row(y, xs, xe)) continue;
             tri_px += (uint32_t)(xe - xs);
