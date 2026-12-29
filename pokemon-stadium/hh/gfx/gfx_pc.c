@@ -6690,6 +6690,7 @@ void gfx_vi_cpu_draw(uint32_t fb) {
     if (cpudump && cpudump[0]) { /* Q64_CPUDRAWDUMP=<dir> (tests): each re-presented picture as <dir>/cd<vi>.ppm */
         extern void gfx_soft_dump_ppm(const char *path); extern u32 hh_vicount; char b[512];
         snprintf(b, sizeof b, "%s/cd%06u.ppm", cpudump, (unsigned) hh_vicount); gfx_soft_dump_ppm(b); }
+    { extern void gfx_soft_tv_edge(void); gfx_soft_tv_edge(); }
     gfx_wapi->swap_buffers_begin();
     gfx_wapi->swap_buffers_end();
 }
@@ -7599,7 +7600,11 @@ void gfx_run(Gfx *commands) {
     if (hh_cimg_w == 320) gfx_cpu_draw_sum = gfx_cimg_sum(hh_cimg_addr);
     if (hh_cimg_w == 320 || (hh_cimg_w == 640 && cimg_hires(640)))
 #endif
-    gfx_wapi->swap_buffers_begin();
+    {
+        extern void gfx_soft_tv_edge(void);
+        gfx_soft_tv_edge();
+        gfx_wapi->swap_buffers_begin();
+    }
     //double t1 = gfx_wapi->get_time();
     unsigned int t1 = sceKernelLibcClock();
     //printf("Process %f %f\n", t1, t1 - t0);

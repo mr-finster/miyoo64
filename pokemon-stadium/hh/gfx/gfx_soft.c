@@ -8341,6 +8341,27 @@ void gfx_soft_cimg_store(uint32_t addr, int width, int rows) {
     cimg_run(addr, width, rows, true);
 }
 #endif
+/* The picture's last few pixels at the edge, as it goes up (after the game's own memory has it: cimg_put). The N64 never put
+ * them out (the game's screen starts 8 of 640 pixels in and ends 7 early; the top line is missing, and a TV hid more), so
+ * the game leaves things there: the picture behind the cups has a pale frame along its left and top, the map a dark blue
+ * line above its clouds, every fade misses the last column (a line down the right side), the Victory Palace's jars and the gallery's
+ * bricks stop a pixel early. On the panel those showed as borders. Each of those pixels now takes the colour beside it. Nothing moves and
+ * nothing is scaled, so the letters stay as sharp and no screen changes its size. PKS_TVEDGE=0: as before. */
+void gfx_soft_tv_edge(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("TVEDGE")); on = !(e && e[0] == '0'); }
+    if (!on || !sNatFB || sNatW < 320) return;
+    PEND_FLUSH();
+    def_resolve_all();
+    const int hi = sNatW > 320, l = hi ? 4 : 1, t = hi ? 4 : 0, b = hi ? 1 : 0, r = 1, w = sNatW;
+    for (int y = 0; y < t; y++) memcpy(sNatFB + (size_t)y * w, sNatFB + (size_t)t * w, (size_t)w * 4);
+    if (b) memcpy(sNatFB + (size_t)(sNatH - 1) * w, sNatFB + (size_t)(sNatH - 2) * w, (size_t)w * 4);
+    for (int y = 0; y < sNatH; y++) {
+        uint32_t *const d = sNatFB + (size_t)y * w;
+        for (int x = 0; x < l; x++) d[x] = d[l];
+        for (int x = w - r; x < w; x++) d[x] = d[w - r - 1];
+    }
+}
 /* The 3D pass's size (the PERF line): native when unified, else the internal target. */
 void gfx_soft_get_internal_size(int *w, int *h) { PEND_FLUSH();
     *w = sUnified ? sNatW : sIntW;
