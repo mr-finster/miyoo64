@@ -233,6 +233,10 @@ static void gfx_s2_bg(const void *p, int copy) {
     gfx_soft_k64_bg(img, (((iw >> 2) << siz) + 15) / 16 * 8, siz, iw >> 2, ih >> 2, siz == G_IM_SIZ_16b ? lut + 256 : lut, gfx_s2_bl(), (fx + 3) >> 2, (fy + 3) >> 2,
                     (fx + w + 3) >> 2, (fy + h + 3) >> 2, flip ? (ix << 11) + (((fx + w + 3) >> 2) - ((fx + 3) >> 2) - 1) * (sw << 6) : ix << 11, iy << 11,
                     flip ? -(sw << 6) : sw << 6, sh << 6);
+    /* The levels' status panel, 320x48 at x 7: its picture ends one column before the world does (308, the world 309), a black
+     * line beside it that a TV hid and a panel shows. That one column takes the panel's last one. K64_SEAMFIX=0: off. */
+    if (copy && !flip && siz == G_IM_SIZ_16b && iw == 320 << 2 && ih == 48 << 2 && fx == 7 << 2 && w == iw && gfx_seamfix())
+        gfx_soft_k64_bg(img, 640, siz, 320, 48, lut + 256, gfx_s2_bl(), 309, (fy + 3) >> 2, 310, (fy + h + 3) >> 2, (ix << 11) + (301 << 16), iy << 11, 0, sh << 6);
 }
 uint32_t gfx_s2_rgba16_px(uint32_t p) { return gfx_s2_rgba16(p); }
 
