@@ -135,6 +135,7 @@ static void hold_wait(void) {
         const uint32_t a = port_time_us();
         if (fb_vsync_wait() != 0) { sHoldBroken = 1; fprintf(stderr, "fps30: the panel's vsync can't be waited for: off\n"); return; }
         const uint32_t d = port_time_us() - a;
+        if (d >= 2000) sHoldFast = 0; /* eight in a row: one that starts just before a refresh is short on a good panel too */
         if (d < 2000) {
             if (++sHoldFast >= 8) { sHoldBroken = 1; fprintf(stderr, "fps30: the pan doesn't wait for the vsync: off\n"); return; }
         } else if (k > passed && d > 14000 && d < 20000) {
