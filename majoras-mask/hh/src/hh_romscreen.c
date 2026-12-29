@@ -23,6 +23,7 @@ typedef struct { int k; } TTF_Font;
 static TTF_Font sBig = { 2 }, sSmall = { 1 };
 static SDL_Surface* sScr;   /* 320x240 RGB565: what the screens draw on */
 static SDL_Surface* sPanel; /* the panel */
+static int sVideoUp;
 static TTF_Font *sFontBig, *sFontSmall;
 static char sSub[64];
 extern int gfx_miyoo_rotate(void);
@@ -30,7 +31,10 @@ extern SDL_Surface* gfx_miyoo_open_panel(void); /* gfx_sdl12.c: the mode the gam
 
 static void ui_begin(void) {
     if (sScr) return;
-    if (SDL_Init(SDL_INIT_VIDEO) < 0) { fprintf(stderr, "hh: SDL_Init: %s\n", SDL_GetError()); return; }
+    if (!sVideoUp) {
+        if (SDL_Init(SDL_INIT_VIDEO) < 0) { fprintf(stderr, "hh: SDL_Init: %s\n", SDL_GetError()); return; }
+        sVideoUp = 1;
+    }
     sPanel = gfx_miyoo_open_panel(); /* 640x480 on a Mini, the panel's own size on a Mini v4 / Flip */
     if (!sPanel) { fprintf(stderr, "hh: SDL_SetVideoMode: %s\n", SDL_GetError()); return; }
     sScr = SDL_CreateRGBSurface(SDL_SWSURFACE, 320, 240, 16, 0xF800, 0x07E0, 0x001F, 0);
@@ -145,7 +149,12 @@ static void ui_black(void) {
 static void ui_end(int quit) {
     sFontBig = sFontSmall = NULL;
 #if defined(MIYOO)
-    if (quit && sScr) { SDL_FreeSurface(sScr); SDL_Quit(); sScr = NULL; sPanel = NULL; }
+    if (quit && sVideoUp) {
+        if (sScr) SDL_FreeSurface(sScr);
+        SDL_Quit(); /* also release video if panel or splash surface creation failed */
+        sScr = sPanel = NULL;
+        sVideoUp = 0;
+    }
 #endif
 }
 #else

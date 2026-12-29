@@ -31,6 +31,7 @@
 void HhRomScreen_Progress(const char* sub, const char* l1, const char* l2, const char* stage, int pct, const char* foot);
 void HhRomScreen_Fail(const char* l1, const char* l2, const char* l3);
 void HhRomScreen_Close(void);
+void HhRomScreen_Shutdown(void);
 void port_log_always(const char* fmt, ...);
 const char* port_save_path(const char* name);
 const char* port_save_dir(void);
@@ -515,6 +516,8 @@ static void HhMm_ConvertRestart(const char* romPath) {
     const char* e = getenv("MM_REEXEC");
     drop_cache(romPath); /* the pack's pages stay: the game reads them next (hh_mm.c HhPack_Open asks for all of it) */
     if ((e != NULL && e[0] == '0') || gHhMmArgv == NULL || gHhMmArgv[0] == NULL) return;
+    /* execve skips SDL cleanup; release the splash VT and framebuffer first. */
+    HhRomScreen_Shutdown();
     port_log_always("mm: first start done: starting the game again in a fresh process\n");
     fflush(stdout);
     fflush(stderr);
