@@ -375,7 +375,7 @@ static void box_row(uint32_t *out, int n, const void *px, bool t16, int rowbase,
 #define BOXC_PX   (192u * 1024u) /* filtered texels: 768 KB */
 #define BOXC_ENTS 4096u
 #define BOXC_HASH 8192u          /* power of two, 2x BOXC_ENTS */
-typedef struct { uintptr_t px; int32_t rowbase, uf, duf; uint32_t misc, gen, off, frame; } BoxEnt;
+typedef struct { uintptr_t px; int32_t rowbase, uf, duf, dv; uint32_t misc, gen, off, frame; } BoxEnt; /* dv: box_rows_v */
 static uint32_t *sBoxPx SAVESTATE_EXCLUDE;
 static BoxEnt *sBoxEnt SAVESTATE_EXCLUDE;
 static uint16_t *sBoxHash SAVESTATE_EXCLUDE;   /* 1 + index into sBoxEnt, 0 = empty */
@@ -408,74 +408,31 @@ static void box_cache_compact(uint32_t now, uint32_t age) {
     memset(sBoxHash, 0, BOXC_HASH * sizeof(*sBoxHash));
     for (uint32_t i = 0; i < n; i++) {
         const BoxEnt *b = &sBoxEnt[i];
-        uint32_t h = box_hash(b->px, b->rowbase, b->uf, b->duf, b->misc, b->gen);
+        uint32_t h = box_hash(b->px, b->rowbase, b->uf, b->duf, b->misc ^ (uint32_t)b->dv, b->gen);
         while (sBoxHash[h]) h = (h + 1) & (BOXC_HASH - 1);
         sBoxHash[h] = (uint16_t)(i + 1);
     }
 }
-/* box_row through the cache: the row's texels (into tmp only when the cache is off). */
-static const uint32_t *box_row_cached(uint32_t *tmp, int n, uint32_t texid, const void *px, bool t16, int rowbase,
-                                      int32_t uf, int32_t duf, int tw, int ws, int mu, bool premul) {
-    if (sBoxState == 0) {
-        const char *e = getenv("OOT_BOXCACHE");
-        sBoxState = -1;
-        if (!(e && e[0] == '0')) {
-            sBoxPx = malloc(BOXC_PX * sizeof(*sBoxPx)); sBoxEnt = malloc(BOXC_ENTS * sizeof(*sBoxEnt));
-            sBoxHash = calloc(BOXC_HASH, sizeof(*sBoxHash));
-            if (sBoxPx && sBoxEnt && sBoxHash) sBoxState = 1;
-            else { free(sBoxPx); free(sBoxEnt); free(sBoxHash); sBoxPx = NULL; sBoxEnt = NULL; sBoxHash = NULL; }
-        }
-    }
-    if (sBoxState < 0) { box_row(tmp, n, px, t16, rowbase, uf, duf, tw, ws, mu, premul); return tmp; }
-    const uintptr_t key = (uintptr_t)px;
-    const uint32_t gen = texid < MAX_TEXTURES ? sTexGen[texid] : 0;
-    const uint32_t misc = (uint32_t)n | (uint32_t)ws << 10 | (uint32_t)premul << 12 | (uint32_t)t16 << 13 | (uint32_t)tw << 16;
-    const uint32_t now = gfx_soft_frames_rendered;
-    uint32_t h = box_hash(key, rowbase, uf, duf, misc, gen);
-    for (uint32_t e; (e = sBoxHash[h]) != 0; h = (h + 1) & (BOXC_HASH - 1)) {
-        BoxEnt *b = &sBoxEnt[e - 1];
-        if (b->px == key && b->rowbase == rowbase && b->uf == uf && b->duf == duf && b->misc == misc && b->gen == gen) {
-            b->frame = now;
-            return &sBoxPx[b->off];
-        }
-    }
-    if (sBoxUsed + (uint32_t)n > BOXC_PX || sBoxN >= BOXC_ENTS) {
-        box_cache_compact(now, 1);
-        if (sBoxUsed + (uint32_t)n > BOXC_PX || sBoxN >= BOXC_ENTS) box_cache_compact(now, 0);
-        if (sBoxUsed + (uint32_t)n > BOXC_PX || sBoxN >= BOXC_ENTS) box_cache_clear();
-        h = box_hash(key, rowbase, uf, duf, misc, gen);
-        while (sBoxHash[h]) h = (h + 1) & (BOXC_HASH - 1);
-    }
-    BoxEnt *b = &sBoxEnt[sBoxN];
-    b->px = key; b->rowbase = rowbase; b->uf = uf; b->duf = duf; b->misc = misc; b->gen = gen; b->off = sBoxUsed; b->frame = now;
-    sBoxHash[h] = (uint16_t)++sBoxN;
-    uint32_t *out = &sBoxPx[sBoxUsed];
-    sBoxUsed += (uint32_t)n;
-    box_row(out, n, px, t16, rowbase, uf, duf, tw, ws, mu, premul);
-    return out;
-}
 /* box_row_cached's rows averaged down the pixel's footprint too, for a sprite the game shrinks in both directions (text
  * at three quarters of its size): a point sample down left out every third or fourth row of the letters, so strokes went
  * missing and edges were stepped. Ocarina of Time has had it since the staff roll's E read as an F (issue 31), the
- * recompiled games since GoldenEye's folder screens. Colour weighted by alpha x coverage; each texel row is still
- * filtered across once and kept. OOT_HUDVBOX=0: one row. */
+ * recompiled games since GoldenEye's folder screens. Colour weighted by alpha x coverage; the result
+ * is kept across frames as a boxed row is (box_cached). OOT_HUDVBOX=0: one row. */
 static int sVBox SAVESTATE_EXCLUDE = -1;
-static inline int32_t to_fix16(float f); /* (below) */
-static const uint32_t *box_rows_v(uint32_t *out, int n, uint32_t texid, const void *px, bool t16, float vc, float dv,
-                                  int th, int wt, int mv, int32_t uf, int32_t duf, int tw, int ws, int mu, bool premul) {
+static void box_rows_v(uint32_t *out, int n, const void *px, bool t16, int32_t v, int32_t dv, int th, int wt, int mv,
+                       int32_t uf, int32_t duf, int tw, int ws, int mu, bool premul) {
     static uint32_t sr[BOX_MAX] SAVESTATE_EXCLUDE, sg[BOX_MAX] SAVESTATE_EXCLUDE, sb[BOX_MAX] SAVESTATE_EXCLUDE, sa[BOX_MAX] SAVESTATE_EXCLUDE;
-    static uint32_t tmp[BOX_MAX] SAVESTATE_EXCLUDE;
+    static uint32_t row[BOX_MAX] SAVESTATE_EXCLUDE;
+    const int32_t end = v + dv;
     uint32_t sw = 0;
-    int32_t v = to_fix16(vc - dv * 0.5f);
-    const int32_t end = v + to_fix16(dv);
     memset(sr, 0, (size_t)n * sizeof(*sr)); memset(sg, 0, (size_t)n * sizeof(*sg));
     memset(sb, 0, (size_t)n * sizeof(*sb)); memset(sa, 0, (size_t)n * sizeof(*sa));
     while (v < end) {
         int32_t next = (int32_t)(((uint32_t)(v >> 16) + 1u) << 16);
         if (next > end) next = end;
         const uint32_t w = (uint32_t)(next - v) >> 8; /* 8.8 coverage of this texel row */
-        const uint32_t *row = box_row_cached(tmp, n, texid, px, t16, wrapf(v >> 16, th, wt, mv) * tw, uf, duf, tw, ws, mu, premul);
-        for (int i = 0; i < n; i++) { /* used before the next call: row may be tmp */
+        box_row(row, n, px, t16, wrapf(v >> 16, th, wt, mv) * tw, uf, duf, tw, ws, mu, premul);
+        for (int i = 0; i < n; i++) {
             const uint32_t t = row[i], a = t >> 24, k = premul ? a * w : 255u * w;
             sr[i] += ((t >> 16) & 0xff) * k; sg[i] += ((t >> 8) & 0xff) * k; sb[i] += (t & 0xff) * k;
             sa[i] += a * w;
@@ -487,7 +444,57 @@ static const uint32_t *box_rows_v(uint32_t *out, int n, uint32_t texid, const vo
         const uint32_t kd = premul ? sa[i] : 255u * sw;
         out[i] = (sw == 0 || kd == 0) ? 0 : ((sa[i] / sw) << 24) | ((sr[i] / kd) << 16) | ((sg[i] / kd) << 8) | (sb[i] / kd);
     }
+}
+/* box_row through the cache: the row's texels (into tmp only when the cache is off). */
+static const uint32_t *box_cached(uint32_t *tmp, int n, uint32_t texid, const void *px, bool t16, int rowbase, int32_t uf, int32_t duf,
+                                  int tw, int ws, int mu, bool premul, int32_t dv, int th, int wt, int mv) {
+    /* dv != 0: box_rows_v's rows, rowbase = the first texel row's 16.16 coordinate */
+    if (sBoxState == 0) {
+        const char *e = getenv("OOT_BOXCACHE");
+        sBoxState = -1;
+        if (!(e && e[0] == '0')) {
+            sBoxPx = malloc(BOXC_PX * sizeof(*sBoxPx)); sBoxEnt = malloc(BOXC_ENTS * sizeof(*sBoxEnt));
+            sBoxHash = calloc(BOXC_HASH, sizeof(*sBoxHash));
+            if (sBoxPx && sBoxEnt && sBoxHash) sBoxState = 1;
+            else { free(sBoxPx); free(sBoxEnt); free(sBoxHash); sBoxPx = NULL; sBoxEnt = NULL; sBoxHash = NULL; }
+        }
+    }
+    if (sBoxState < 0) {
+        if (dv) box_rows_v(tmp, n, px, t16, rowbase, dv, th, wt, mv, uf, duf, tw, ws, mu, premul);
+        else box_row(tmp, n, px, t16, rowbase, uf, duf, tw, ws, mu, premul);
+        return tmp;
+    }
+    const uintptr_t key = (uintptr_t)px;
+    const uint32_t gen = texid < MAX_TEXTURES ? sTexGen[texid] : 0;
+    const uint32_t misc = (uint32_t)n | (uint32_t)ws << 10 | (uint32_t)premul << 12 | (uint32_t)t16 << 13 | (uint32_t)(dv ? wt : 0) << 14 | (uint32_t)tw << 16;
+    const uint32_t now = gfx_soft_frames_rendered;
+    uint32_t h = box_hash(key, rowbase, uf, duf, misc ^ (uint32_t)dv, gen);
+    for (uint32_t e; (e = sBoxHash[h]) != 0; h = (h + 1) & (BOXC_HASH - 1)) {
+        BoxEnt *b = &sBoxEnt[e - 1];
+        if (b->px == key && b->rowbase == rowbase && b->uf == uf && b->duf == duf && b->misc == misc && b->gen == gen && b->dv == dv) {
+            b->frame = now;
+            return &sBoxPx[b->off];
+        }
+    }
+    if (sBoxUsed + (uint32_t)n > BOXC_PX || sBoxN >= BOXC_ENTS) {
+        box_cache_compact(now, 1);
+        if (sBoxUsed + (uint32_t)n > BOXC_PX || sBoxN >= BOXC_ENTS) box_cache_compact(now, 0);
+        if (sBoxUsed + (uint32_t)n > BOXC_PX || sBoxN >= BOXC_ENTS) box_cache_clear();
+        h = box_hash(key, rowbase, uf, duf, misc ^ (uint32_t)dv, gen);
+        while (sBoxHash[h]) h = (h + 1) & (BOXC_HASH - 1);
+    }
+    BoxEnt *b = &sBoxEnt[sBoxN];
+    b->px = key; b->rowbase = rowbase; b->uf = uf; b->duf = duf; b->dv = dv; b->misc = misc; b->gen = gen; b->off = sBoxUsed; b->frame = now;
+    sBoxHash[h] = (uint16_t)++sBoxN;
+    uint32_t *out = &sBoxPx[sBoxUsed];
+    sBoxUsed += (uint32_t)n;
+    if (dv) box_rows_v(out, n, px, t16, rowbase, dv, th, wt, mv, uf, duf, tw, ws, mu, premul);
+    else box_row(out, n, px, t16, rowbase, uf, duf, tw, ws, mu, premul);
     return out;
+}
+static inline const uint32_t *box_row_cached(uint32_t *tmp, int n, uint32_t texid, const void *px, bool t16, int rowbase,
+                                             int32_t uf, int32_t duf, int tw, int ws, int mu, bool premul) {
+    return box_cached(tmp, n, texid, px, t16, rowbase, uf, duf, tw, ws, mu, premul, 0, 0, 0, 0);
 }
 static bool box_v_on(float dvdy) {
     if (sVBox < 0) { const char *e = getenv("OOT_HUDVBOX"); sVBox = !(e && e[0] == '0'); }
@@ -3941,7 +3948,8 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
             int32_t uf = uf_row;
             uint32_t boxtmp[BOX_MAX];
             const uint32_t *boxrow = boxc && box_v_on(dvdy)
-                                   ? box_rows_v(boxtmp, cx1 - cx0, sBoundTex[0], texpx, t16, v, dvdy, th, wt2, mv, uf_row, duf, tw, ws2, mu, use_alpha)
+                                   ? box_cached(boxtmp, cx1 - cx0, sBoundTex[0], texpx, t16, to_fix16(v - dvdy * 0.5f), uf_row, duf, tw, ws2, mu, use_alpha,
+                                                to_fix16(dvdy), th, wt2, mv)
                                    : boxc ? box_row_cached(boxtmp, cx1 - cx0, sBoundTex[0], texpx, t16, trow_base, uf_row,
                                                            duf, tw, ws2, mu, use_alpha)
                                           : NULL;
