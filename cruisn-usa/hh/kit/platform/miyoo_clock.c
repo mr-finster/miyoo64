@@ -195,10 +195,16 @@ static int boost_to(int mhz) {
     sWantSetspeed = get_long(SETSPEED);
     sBoostMHz = mhz;
     if (!p) { MIYOO_CLOCK_LOG("clock: governor and setspeed only (MIYOO_SYSFS_ROOT test, no PLL)\n"); return mhz; }
+    /* up in steps of 100 MHz, a millisecond each. A start that stood still for good here or just after it (Kirby 64 on a Mini,
+     * once: a black screen, no sound) left no line of it on the card: this one and the next are written through. */
+    MIYOO_CLOCK_LOG("clock: raising %d to %d MHz\n", was, mhz);
+    fsync(2);
+    for (int m = was + 100; was >= 400 && m < mhz; m += 100) { set_khz(p, (uint32_t) m * 1000); usleep(1000); }
     set_khz(p, (uint32_t) mhz * 1000);
     const int now = read_mhz(p);
     unmap_pll(p, fd);
     MIYOO_CLOCK_LOG("clock: %d -> %d MHz (model %d%s; %s=<MHz> to change, 0 to leave it)\n", was, now, id, flip ? ", Mini Flip" : "", MIYOO_CLOCK_ENV);
+    fsync(2);
     return now;
 }
 
