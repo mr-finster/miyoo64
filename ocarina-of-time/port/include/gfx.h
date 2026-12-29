@@ -134,20 +134,30 @@ void Port_FiSetTRYXZ(float x, float y, float z, const short* rot, const float* c
 void Port_FiToMtx(const float* cur, void* dest);
 void Port_FiMtxF(const float* src, void* dest);
 void Port_FiSkip(int d);
+void Port_FiKey(const void* key);
 int Port_FiCameraEpoch(void);
 void Port_FiCameraCheck(const float* eye, const float* at, const float* up, int pauseMode);
 void Port_FiDontInterpolateChild(const void* key);
 void Port_FiDontInterpolateFrame(void);
+void Port_FiFirstPerson(int on);
 void Port_FiSkinVtx(const void* key, const void* buf, int count);
+void Port_FiTrail(const void* key, const void* edge);
+void Port_FiVtxFrom(const void* vtx, int count, int start, const void* even, const void* odd);
 void Port_FiTexScroll(const void* cmd);
 void Port_FiCmd(const void* cmd, int kind);
+/* closed where the block ends, by a return in the middle too (EffectBlure_DrawSmooth has one: the child stayed open, and
+ * everything drawn after it was at another place in the tree than an update before) */
+static inline void Port_FiCloseDisps(s32* unused) {
+    (void)unused;
+    Port_FiCloseChild();
+}
 #define OPEN_DISPS(gfxCtx, file, line)      \
     {                                       \
         GraphicsContext* __gfxCtx = gfxCtx; \
-        s32 __dispPad = (Port_FiOpenChild(file, line), 0)
+        s32 __dispPad __attribute__((cleanup(Port_FiCloseDisps))) = (Port_FiOpenChild(file, line), 0)
 
 #define CLOSE_DISPS(gfxCtx, file, line) \
-        do { Port_FiCloseChild(); } while (0); \
+        (void)0;                        \
     }                                   \
     (void)0
 

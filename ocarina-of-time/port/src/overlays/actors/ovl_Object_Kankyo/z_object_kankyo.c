@@ -528,6 +528,7 @@ void ObjectKankyo_DrawFairies(Actor* thisx, PlayState* play2) {
         gSPDisplayList(POLY_XLU_DISP++, gKokiriDustMoteMaterialDL);
 
         for (i = 0; i < play->envCtx.precipitation[PRECIP_SNOW_MAX]; i++) {
+            Port_FiKey(&this->effects[i]); /* port: this one: put back at the other side, it is a new one */
             Matrix_Translate(this->effects[i].base.x + this->effects[i].pos.x,
                              this->effects[i].base.y + this->effects[i].pos.y,
                              this->effects[i].base.z + this->effects[i].pos.z, MTXMODE_NEW);
@@ -713,6 +714,7 @@ void ObjectKankyo_DrawSnow(Actor* thisx, PlayState* play2) {
             }
 
             if (1) {}
+            Port_FiKey(&this->effects[i]); /* port: this one: put back at the other side, it is a new one */
             Matrix_Translate(this->effects[i].base.x + this->effects[i].pos.x,
                              this->effects[i].base.y + this->effects[i].pos.y,
                              this->effects[i].base.z + this->effects[i].pos.z, MTXMODE_NEW);

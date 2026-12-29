@@ -1845,6 +1845,7 @@ void Environment_DrawRain(PlayState* play, View* view, GraphicsContext* gfxCtx) 
         }
 
         // draw rain drops
+        Port_FiSkip(1); /* port: each drop is put somewhere new by chance: nothing to blend */
         for (i = 0; i < play->envCtx.precipitation[PRECIP_RAIN_CUR]; i++) {
             temp2 = Rand_ZeroOne();
             temp1 = Rand_ZeroOne();
@@ -1899,6 +1900,7 @@ void Environment_DrawRain(PlayState* play, View* view, GraphicsContext* gfxCtx) 
             }
         }
 
+        Port_FiSkip(-1);
         CLOSE_DISPS(gfxCtx, "../z_kankyo.c", 2946);
     }
 }

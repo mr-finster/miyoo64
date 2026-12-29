@@ -477,6 +477,9 @@ void EffectBlure_DrawElemNoInterpolation(EffectBlure* this, EffectBlureElement* 
 
     if (1) {}
 
+    if (index == this->numElements - 2) {
+        Port_FiVtxFrom(vtx, 4, 2, &vtx[1], &vtx[0]); /* port: the newest piece grows out of the edge before */
+    }
     gSPVertex(POLY_XLU_DISP++, vtx, 4, 0);
     gSP2Triangles(POLY_XLU_DISP++, 0, 1, 2, 0, 0, 2, 3, 0);
 
@@ -644,6 +647,9 @@ void EffectBlure_DrawElemHermiteInterpolation(EffectBlure* this, EffectBlureElem
             vtx[j2].v.cn[3] = EffectSs_LerpU8(sp1A0.a, sp198.a, temp_f28);
         }
 
+        if (index == this->numElements - 2) {
+            Port_FiVtxFrom(vtx, 16, 2, &vtx[0], &vtx[1]); /* port: as above */
+        }
         gSPVertex(POLY_XLU_DISP++, vtx, 16, 0);
         gSP2Triangles(POLY_XLU_DISP++, 0, 1, 3, 0, 0, 3, 2, 0);
         gSP2Triangles(POLY_XLU_DISP++, 2, 3, 5, 0, 2, 5, 4, 0);
@@ -687,7 +693,9 @@ void EffectBlure_DrawSmooth(EffectBlure* this2, GraphicsContext* gfxCtx) {
     SkinMatrix_SetScale(&sp9C, 0.1f, 0.1f, 0.1f);
     SkinMatrix_MtxFMtxFMult(&spDC, &sp9C, &sp5C);
 
+    Port_FiSkip(1); /* port: only the origin its vertices are counted from: the oldest edge, another one when that goes */
     mtx = SkinMatrix_MtxFToNewMtx(gfxCtx, &sp5C);
+    Port_FiSkip(-1);
     if (mtx == NULL) {
         return;
     }
@@ -928,6 +936,11 @@ void EffectBlure_DrawSimple(EffectBlure* this2, GraphicsContext* gfxCtx) {
             }
         }
 
+        if (this->numElements >= 2) {
+            Vtx* last = &vtx[(this->numElements - 2) * 4];
+
+            Port_FiVtxFrom(last, 4, 2, &last[0], &last[1]); /* port: the newest piece grows out of the edge before */
+        }
         EffectBlure_DrawSimpleVertices(gfxCtx, this, vtx);
     }
 }
@@ -945,6 +958,7 @@ void EffectBlure_Draw(void* thisx, GraphicsContext* gfxCtx) {
     gSPMatrix(POLY_XLU_DISP++, &gIdentityMtx, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
 
     if (this->numElements != 0) {
+        Port_FiTrail(this, &this->elements[this->numElements - 1].p1); /* port: did this update add an edge? */
         if (this->flags == 0) {
             Gfx_SetupDL_38Xlu(gfxCtx);
             gDPPipeSync(POLY_XLU_DISP++);
@@ -1018,6 +1032,10 @@ void EffectBlure_Draw(void* thisx, GraphicsContext* gfxCtx) {
                     }
                 }
 
+                if ((j >= 4) && (this->elements[this->numElements - 1].state == 1) &&
+                    (this->elements[this->numElements - 2].state == 1)) {
+                    Port_FiVtxFrom(vtx, 32, j - 2, &vtx[j - 4], &vtx[j - 3]); /* port: as above */
+                }
                 flag = 0;
                 j = 0;
 
