@@ -110,6 +110,7 @@ static inline int rq_held(void) { return sRqN != sRqFrom; } /* something may sti
 /* the place for the next job, to be filled in and given with rq_push */
 static RqJob *rq_slot(void) {
     const unsigned n = sRqN;
+    unsigned spins = 0;
     int full = 0;
     if (__builtin_expect(n - sRqFrom >= RQ_JOBS, 0)) for (;;) { /* the band furthest behind must have been past the place */
         int b, worst = -1;
@@ -119,6 +120,7 @@ static RqJob *rq_slot(void) {
         if (!full) { full = 1; sRqLog[5]++; }
         if (!rq_band(worst, 0, &sRqPx)) for (b = 0; b < sRqNB; b++) if (rq_band(b, 0, &sRqPx)) break;
         rq_relax();
+        if ((++spins & 1023u) == 0) sched_yield(); /* (should the worker ever be on this core) */
     }
     return &sRqJob[n & (RQ_JOBS - 1)];
 }
@@ -142,6 +144,7 @@ static uint32_t rq_drain(void) {
     }
     if (sRqOpen) {
         u32 t0 = 0;
+        unsigned spins = 0;
         __atomic_store_n(&sRqEnd, 1, __ATOMIC_RELEASE);
         for (;;) {
             int did = 0, f;
@@ -150,6 +153,7 @@ static uint32_t rq_drain(void) {
             if (rq_left(&f) == 0) break;
             if (!t0) t0 = port_time_us() | 1u;
             rq_relax();
+            if ((++spins & 1023u) == 0) sched_yield();
         }
         if (!t0) t0 = port_time_us();
         miyoo_worker_wait();
