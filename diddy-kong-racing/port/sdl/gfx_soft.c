@@ -1385,6 +1385,13 @@ static uint32_t sky_lines_step(int y0, int y1, int ystep) { /* sky_flush_lines' 
     }
     return px;
 }
+/* the second core is free for a share of the drawing (gfx_sdl12.c gMiyooPresBlit) */
+static inline bool share_ok(void) {
+    extern volatile int gMiyooPresBlit;
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("DKR_PRESALONE"); on = !(e && e[0] == '0'); }
+    return miyoo_worker_ready() && !(on && gMiyooPresBlit);
+}
 typedef struct { int y0, y1; uint32_t px; uint64_t sk_spans, sk_px; } SkyJob;
 static void sky_job(void *arg) {
     SkyJob *const j = (SkyJob *)arg;
@@ -1399,7 +1406,7 @@ static void sky_flush_lines(int y0, int y1) {
 #if defined(MIYOO)
     {
         uint32_t px;
-        if (miyoo_worker_ready() && y1 - y0 >= SKY_SPLIT_LINES) {
+        if (y1 - y0 >= SKY_SPLIT_LINES && share_ok()) {
             SkyJob job = { y0 + 1, y1, 0, 0, 0 };
             miyoo_worker_run(sky_job, &job);
             px = sky_lines_step(y0, y1, 2);
@@ -2016,8 +2023,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
                 : sky_defer ? TR_SKY : cmt.lean ? TR_LEANNOZ : arows ? TR_NOZSKIP : TR_NOZ;
 #if defined(MIYOO)
         if (sTrMinPx < 0) { const char *e = getenv("DKR_SPLIT"); sTrMinPx = e && e[0] ? atoi(e) : TR_SPLIT_PX; }
-        if (miyoo_worker_ready() && trr.tgt != TR_SKY && maxy - miny >= TR_SPLIT_ROWS &&
-            (area < 0.0f ? -area : area) >= 2.0f * (float)sTrMinPx) {
+        if (trr.tgt != TR_SKY && maxy - miny >= TR_SPLIT_ROWS && (area < 0.0f ? -area : area) >= 2.0f * (float)sTrMinPx && share_ok()) {
             TrJob job; /* the worker's share: the odd rows, with its own CmTri (see TrJob) */
             job.trr = trr; job.cmt = cmt; job.trr.cmt = &job.cmt;
             job.flat = flat; job.y = miny + 1; job.maxy = maxy; job.px = 0; job.sk_spans = job.sk_px = 0;

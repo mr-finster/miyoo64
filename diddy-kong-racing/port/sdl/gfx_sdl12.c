@@ -743,6 +743,12 @@ static void blit_stage_to_screen(void) {
     if (SDL_MUSTLOCK(sScreen)) SDL_UnlockSurface(sScreen);
 }
 
+#if defined(MIYOO)
+/* 1 while the present thread enlarges a picture: it has core 1 for those 2 to 3 ms, the worker with it, and a triangle
+ * shared then left the game thread waiting for its other half. gfx_soft.c draws such a triangle on the game's core alone (as
+ * Super Mario 64's port: gfx_miyoo_job_try). DKR_PRESALONE=0: shared as before. */
+volatile int gMiyooPresBlit SAVESTATE_EXCLUDE;
+#endif
 static int present_thread(void *arg) {
     (void)arg;
     SDL_mutexP(sPresentLock);
@@ -761,10 +767,14 @@ static int present_thread(void *arg) {
 #if defined(MIYOO)
         lead_take();
         const int d32 = sStage32W > 0;
+        gMiyooPresBlit = 1;
         if (d32) miyoo_draw32(sStage32, sStage32W, sStage32H);
         else
 #endif
         if (!sPresentDirect) blit_stage_to_screen();
+#if defined(MIYOO)
+        gMiyooPresBlit = 0;
+#endif
         sPresentDirect = 0;
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
 #if defined(MIYOO)

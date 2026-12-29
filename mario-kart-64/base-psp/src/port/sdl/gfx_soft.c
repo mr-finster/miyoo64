@@ -899,6 +899,13 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
     RtShare sh = { 0, 1, 0, { 0, 0, 0 } };
     return raster_tri_rows(v0, v1, v2, use_z, &sh);
 }
+/* the second core is free for a share of the drawing (gfx_sdl12.c gMiyooPresBlit) */
+static inline bool share_ok(void) {
+    extern volatile int gMiyooPresBlit;
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("MK64_PRESALONE"); on = !(e && e[0] == '0'); }
+    return miyoo_worker_ready() && !(on && gMiyooPresBlit);
+}
 /* main.c's PERF line: this window's split triangles and the worker's jobs and sleeps */
 int gfx_soft_mt_line(char *buf, int n) {
     unsigned jobs = 0, sleeps = 0;
@@ -1145,7 +1152,7 @@ RASTER_TRI_DEF {
     if (!sh->worker) {
         sRtTris++;
         if (sRtMinPx < 0) { const char *e = getenv("MK64_SPLIT"); sRtMinPx = e && e[0] ? atoi(e) : RT_SPLIT_PX; }
-        rt_split = miyoo_worker_ready() && maxy - miny >= RT_SPLIT_ROWS && (area < 0.0f ? -area : area) >= 2.0f * (float)sRtMinPx;
+        rt_split = maxy - miny >= RT_SPLIT_ROWS && (area < 0.0f ? -area : area) >= 2.0f * (float)sRtMinPx && share_ok();
         if (rt_split) {
 #if defined(GFX_SOFT_NEON_SPAN)
             if (sSrMode[0] < 0) speed_round_read(); /* MK64_FASTROWS & co: read before the worker's setup reads them */
