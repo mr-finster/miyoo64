@@ -2226,7 +2226,7 @@ static void gfx_select_tex0(uint32_t id) {
  * OOT_TPE=0 turns it off. */
 extern bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int base_s, int base_t,
                                  int uls1, int ult1, int shs1, int sht1, const uint8_t m[8], const uint8_t k[9],
-                                 bool keep_alpha, bool filt1);
+                                 bool keep_alpha, int filt1);
 static int sTpeMode = -1;
 static bool tpe_rgb_in(uint8_t mux, int slot) { /* reads only tiles / constants (or is a literal) */
     switch (slot) {
@@ -2399,10 +2399,18 @@ static uint32_t gfx_tpe_tiles(int plan, uint32_t *bw, uint32_t *bh) {
     memcpy(&key[11], &k[4], 4);
     key[12] = n0->texture_id;
     key[13] = n1 != NULL ? n1->texture_id : 0;
-    /* tile 1 bilinear in the bake when the game filters and tile 1 is magnified (gfx_soft_eval_texels) */
-    const bool filt1 = n1 != NULL && (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT &&
-                       W * H <= 64 * 64; /* small bakes only: a scrolling one is redone every frame */
-    key[14] = filt1;
+    /* tile 1 bilinear in the bake when the game filters and tile 1 is coarser than tile 0 (gfx_soft_eval_texels), at
+     * both corners' quarter texels as gfx_blend_tiles has it (qfrac). OOT_TPEFILT=0: the nearest read (A/B) */
+    static int sTpeFilt SAVESTATE_EXCLUDE = -1;
+    if (sTpeFilt < 0) { const char *e = getenv("OOT_TPEFILT"); sTpeFilt = !(e && e[0] == '0'); }
+    int filt1 = 0;
+    if (n1 != NULL && sTpeFilt && (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT &&
+        ((gfx_tile1_shift(false) >= 1 && gfx_tile1_shift(false) <= 8) || (gfx_tile1_shift(true) >= 1 && gfx_tile1_shift(true) <= 8)))
+        filt1 = 1 | ((rdp.texture_tile.uls & 3) << 1) | ((rdp.texture_tile.ult & 3) << 3) | ((rdp.tiles[1].uls & 3) << 5) |
+                ((rdp.tiles[1].ult & 3) << 7) |
+                ((gfx_tile_cm(rdp.tiles[1].cms, rdp.tiles[1].masks, rdp.tiles[1].uls, rdp.tiles[1].lrs) & G_TX_CLAMP) ? 512 : 0) |
+                ((gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt) & G_TX_CLAMP) ? 1024 : 0);
+    key[14] = (uint32_t) filt1;
     key[15] = 0x54504531; /* 'TPE1' */
 
     for (i = 0; i < GFX_BLEND_CACHE; i++) {
