@@ -2964,7 +2964,7 @@ static void vis_job(void *arg) {
     VisJob *j = arg;
     uint32_t tris = 0, px = 0;
     const uint64_t t0 = sMtProf > 0 ? thread_ns() : 0;
-    sRowSplit = 1; sRowPar = j->par;
+    sRowSplit = j->par != 2; sRowPar = j->par; /* 2: every row (vis_alone) */
     for (uint32_t i = 0; i < j->n; i++) {
         sCutId = (uint16_t)(j->id0 + i + 1);
         const int p = raster_tri(&j->v[i * 3], &j->v[i * 3 + 1], &j->v[i * 3 + 2], true);
@@ -2979,6 +2979,18 @@ static uint32_t sVisFlushes SAVESTATE_EXCLUDE, sVisSplits SAVESTATE_EXCLUDE;
  * which sets raster_tri's lazily read switches (getenv) on this thread alone. */
 static bool vis_split_ok(void) {
     return sVisFlushes > 0 && miyoo_worker_ready();
+}
+/* While the present thread enlarges a picture it has the second core for 2 to 3 ms (gMiyooPresBlit): a batch shared then left this
+ * thread waiting for the odd rows. Drawn here alone, if it is no more than a couple of milliseconds' worth of pixels.
+ * FZX_PRESALONE=0: shared as before. The picture is the same either way. */
+static bool vis_alone(const SoftVtx *v, uint32_t n) {
+    extern volatile int gMiyooPresBlit;
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("FZX_PRESALONE"); on = e && e[0] == '0' ? 0 : e && e[0] == '2' ? 2 : 1; } /* 2 (tests): always */
+    if (on != 2 && (!on || !gMiyooPresBlit)) return false;
+    float a = 0.0f; /* twice the pixels, about: what is hidden or outside counts too */
+    for (uint32_t i = 0; i < n && a < 60000.0f; i++, v += 3) a += 60.0f + fabsf((v[1].x - v[0].x) * (v[2].y - v[0].y) - (v[2].x - v[0].x) * (v[1].y - v[0].y));
+    return a < 60000.0f;
 }
 /* port_main.c's MT line: the 3D flushes shared with the second core, out of all, since the last call. */
 void gfx_soft_split_counts(unsigned *split, unsigned *flushes) {
@@ -3070,9 +3082,12 @@ static void vis_flush(void) {
             odd.n = even.n = b->ntris;
             odd.id0 = even.id0 = id;
             odd.par = 1; even.par = 0;
-            miyoo_worker_run(vis_job, &odd);
-            vis_job(&even);
-            miyoo_worker_wait();
+            if (vis_alone(even.v, even.n)) { even.par = 2; vis_job(&even); odd.px = 0; odd.cpu_ns = 0; }
+            else {
+                miyoo_worker_run(vis_job, &odd);
+                vis_job(&even);
+                miyoo_worker_wait();
+            }
             if (sMtProf > 0) {
                 sMtEven += even.cpu_ns; sMtOdd += odd.cpu_ns;
                 sMtMax += even.cpu_ns > odd.cpu_ns ? even.cpu_ns : odd.cpu_ns;
