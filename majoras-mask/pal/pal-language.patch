@@ -11,6 +11,38 @@
      titleCtx->x = x;
      titleCtx->y = y;
      titleCtx->width = width;
+@@ -956,8 +958,8 @@ void TitleCard_Draw(GameState* gameState, TitleCardContext* titleCtx) {
+         }
+ #endif
+ 
+-        if (width * height > TMEM_SIZE) {
+-            height = TMEM_SIZE / width;
++        if (width * height / 2 > TMEM_SIZE) { // PAL: IA4 cards, half the size of the others' IA8
++            height = TMEM_SIZE * 2 / width;
+         }
+ 
+         titleY2 = titleY1 + (height * 4);
+@@ -967,8 +969,7 @@ void TitleCard_Draw(GameState* gameState, TitleCardContext* titleCtx) {
+         gDPSetPrimColor(OVERLAY_DISP++, 0, 0, (u8)titleCtx->intensity, (u8)titleCtx->intensity, (u8)titleCtx->intensity,
+                         (u8)titleCtx->alpha);
+ 
+-        gDPLoadTextureBlock(OVERLAY_DISP++, (uintptr_t)titleCtx->texture + textureLanguageOffset, G_IM_FMT_IA,
+-                            G_IM_SIZ_8b, width, height, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP,
++        gDPLoadTextureBlock_4b(OVERLAY_DISP++, (uintptr_t)titleCtx->texture + textureLanguageOffset, G_IM_FMT_IA, width, height, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP,
+                             G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+ 
+         gSPTextureRectangle(OVERLAY_DISP++, titleX1, titleY1, titleX2, titleY2 - 1, G_TX_RENDERTILE, 0, 0, 1 << 10,
+@@ -978,8 +979,8 @@ void TitleCard_Draw(GameState* gameState, TitleCardContext* titleCtx) {
+ 
+         // If texture is bigger than 0x1000, display the rest
+         if (height > 0) {
+-            gDPLoadTextureBlock(OVERLAY_DISP++, (uintptr_t)titleCtx->texture + TMEM_SIZE + textureLanguageOffset,
+-                                G_IM_FMT_IA, G_IM_SIZ_8b, width, height, 0, G_TX_NOMIRROR | G_TX_WRAP,
++            gDPLoadTextureBlock_4b(OVERLAY_DISP++, (uintptr_t)titleCtx->texture + TMEM_SIZE + textureLanguageOffset,
++                                   G_IM_FMT_IA, width, height, 0, G_TX_NOMIRROR | G_TX_WRAP,
+                                 G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+ 
+             gSPTextureRectangle(OVERLAY_DISP++, titleX1, titleY2, titleX2, titleY2 + (height * 4) - 1, G_TX_RENDERTILE,
 --- a/src/code/z_parameter.c
 +++ b/src/code/z_parameter.c
 @@ -166,8 +166,10 @@ s16 sBButtonDoActionTextureScale = 0;
@@ -120,3 +152,17 @@
                          22, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK,
                          G_TX_NOLOD, G_TX_NOLOD);
      BombersNotebook_DrawScisTexRect(
+--- a/src/overlays/kaleido_scope/ovl_kaleido_scope/z_kaleido_map.c
++++ b/src/overlays/kaleido_scope/ovl_kaleido_scope/z_kaleido_map.c
+@@ -159,8 +159,9 @@ void KaleidoScope_DrawDungeonMap(PlayState* play) {
+     gDPSetCombineMode(POLY_OPA_DISP++, G_CC_MODULATEIA, G_CC_MODULATEIA);
+ 
+     // QUAD_MAP_PAGE_DUNGEON_TITLE
+-    POLY_OPA_DISP = Gfx_DrawTexQuadIA8(
+-        POLY_OPA_DISP, sDungeonTitleTextures[((void)0, gSaveContext.dungeonSceneSharedIndex)], 128, 16, 0);
++    POLY_OPA_DISP = Gfx_DrawTexQuad4b(
++        POLY_OPA_DISP, sDungeonTitleTextures[((void)0, gSaveContext.dungeonSceneSharedIndex)], G_IM_FMT_IA, 128, 16,
++        0); // PAL: IA4, the others IA8
+ 
+     gDPPipeSync(POLY_OPA_DISP++);
+ 
