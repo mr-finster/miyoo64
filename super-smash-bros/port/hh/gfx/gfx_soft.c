@@ -2861,6 +2861,16 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
     }
     return true;
 }
+
+/* a pre-blended image (8888): alpha times eight, held at 255 (gfx_pc.c, the pre-blend's "solid") */
+void gfx_soft_alpha_solid(uint32_t id) {
+    if (id == 0 || id >= MAX_TEXTURES || !sTex[id].valid || sTex[id].is16) return;
+    uint32_t *const px = (uint32_t *)sTex[id].px;
+    for (int i = 0, n = sTex[id].w * sTex[id].h; i < n; i++) {
+        const uint32_t a = (px[i] >> 24) * 8;
+        px[i] = (px[i] & 0x00FFFFFFu) | (a > 255 ? 255u : a) << 24;
+    }
+}
 void gfx_scegu_sync_pending(void) { }
 void gfx_scegu_upload_texture(const uint8_t *buf, int w, int h, unsigned int type) { gfx_soft_upload_texture(buf, w, h, type); }
 int  gfx_vram_space_available(void) { return 1; }
