@@ -565,7 +565,7 @@ static uint32_t hh_between_second(OSTask *task)
     if (!hh_between_wanted()) return 0;
     n = hh_mp3_frame((uint32_t)(uintptr_t)task, &list, seg);
     if (n == 0) return 0; /* not a frame's last */
-    if (n < 0 || !hh_between_due(&since, &period)) { hh_between_reset(); hh_between_none(); return 0; }
+    if (n < 0 || !hh_between_due(&since, &period)) { hh_between_start(1); hh_between_reset(); hh_between_none(); return 0; }
     if (since >= 0 && hh_between_held()) { hh_between_reset(); hh_between_go(since, period); return 0; }
     all[0] = seg[0]; all[1] = seg[1]; /* the frame buffer's segment, and the lists as if they were one */
     for (i = 0; i < n; i++) { all[2 + 2 * i] = 0xDE000000u; all[3 + 2 * i] = list[i][0]; }

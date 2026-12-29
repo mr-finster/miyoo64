@@ -53,6 +53,7 @@ extern struct hh_between_game hh_between_game; /* (hh_between_due may set its li
 
 int hh_between_wanted(void);                        /* the switch */
 void hh_between_reset(void);                        /* forget the frame before (a state loaded, a picture left out, 60 a second) */
+void hh_between_start(int scene);                   /* 1: no such picture this time (5 in a row: a new scene), 0: a camera cut */
 int hh_between_held(void);                          /* 1: held at one picture a frame for some frames yet: the list need not be read */
 int hh_between_frame(const void *dl, int s2d);      /* read a frame's list; 1: a picture halfway can be drawn */
 void hh_between_read(uint32_t us);                  /* what that took */

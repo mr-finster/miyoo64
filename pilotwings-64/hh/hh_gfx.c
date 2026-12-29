@@ -533,7 +533,7 @@ static int hh_between_first(Gfx *dl)
     uint32_t t0, fence;
     sFirstFence = 0;
     if (!hh_between_wanted()) return 0;
-    if (!hh_between_due(&since, &period)) { hh_between_reset(); return 0; }
+    if (!hh_between_due(&since, &period)) { hh_between_start(1); hh_between_reset(); return 0; }
     if (since >= 0 && hh_between_held()) { hh_between_reset(); hh_between_go(since, period); return 0; }
     t0 = port_time_us();
     if (!hh_between_frame(dl, s2d)) { hh_between_none(); return 0; }

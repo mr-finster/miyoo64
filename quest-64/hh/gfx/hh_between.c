@@ -872,6 +872,7 @@ static void pair_rects(struct frame *a, struct frame *b, const Mat *move, const 
     }
 }
 
+static void cut(void) { sCount[3]++; hh_between_start(0); }
 int hh_between_frame(const void *dl, int s2d)
 {
     struct frame *a, *b;
@@ -905,7 +906,7 @@ int hh_between_frame(const void *dl, int s2d)
     k = sHave && a->ok; sHave = 1;
     if (!b->ok) { sCount[4]++; if (sLog & 1) port_log_always("between: vi %u not drawn twice (%d)\n", hh_vicount, R.bad); return 0; }
     if (!k) return 0;
-    if (a->scene != b->scene) { sCount[3]++; return 0; }
+    if (a->scene != b->scene) { cut(); return 0; }
     for (i = 0; i < a->n; i++) a->node[i].used = 0;
 
     /* the projections, and the cameras among them */
@@ -926,13 +927,13 @@ int hh_between_frame(const void *dl, int s2d)
             }
             if (j < i) continue;
         }
-        if (y->pair < 0) { if (y->persp) { sCount[3]++; if (sLog & 1) port_log_always("between: vi %u a new camera\n", hh_vicount); return 0; } continue; }
+        if (y->pair < 0) { if (y->persp) { cut(); if (sLog & 1) port_log_always("between: vi %u a new camera\n", hh_vicount); return 0; } continue; }
         m0 = a->mat[a->node[y->pair].m]; m1 = b->mat[y->m];
-        if (y->persp && is_affine(m0) != is_affine(m1)) { sCount[3]++; return 0; } /* (a shake of the picture that is one matrix more, as it begins and ends) */
+        if (y->persp && is_affine(m0) != is_affine(m1)) { cut(); return 0; } /* (a shake of the picture that is one matrix more, as it begins and ends) */
         if (y->load || !is_affine(m0) || !is_affine(m1)) {
             for (k = 0; k < 16; k++) sOut[y->m][k / 4][k % 4] = 0.5f * (m0[k / 4][k % 4] + m1[k / 4][k % 4]);
         } else {
-            if (y->persp && !(is_one(m0) && is_one(m1))) { in_proj = 1; if (is_cut(m0, m1)) { sCount[3]++; return 0; } }
+            if (y->persp && !(is_one(m0) && is_one(m1))) { in_proj = 1; if (is_cut(m0, m1)) { cut(); return 0; } }
             halfway_camera(sOut[y->m], m0, m1);
         }
         y->act = 1;
@@ -948,7 +949,7 @@ int hh_between_frame(const void *dl, int s2d)
         if (hh_between_game.behind) j = b->cam[i].from >= 0 ? b->cam[i].from : a->nc;
         else
         for (j = 0; j < a->nc && (a->cam[j].key != b->cam[i].key || nth-- > 0); j++) {}
-        if (j == a->nc || is_cut(a->cam[j].m, b->cam[i].m) || !aff_inv(ia, a->cam[j].m)) { sCount[3]++; return 0; }
+        if (j == a->nc || is_cut(a->cam[j].m, b->cam[i].m) || !aff_inv(ia, a->cam[j].m)) { cut(); return 0; }
         b->cam[i].from = j;
         mat_mul(sCamMove[i], ia, b->cam[i].m);
         halfway_camera(h, a->cam[j].m, b->cam[i].m);
@@ -962,9 +963,9 @@ int hh_between_frame(const void *dl, int s2d)
         Mat one, h;
         for (i = b->head[0], k = 0; i >= 0; i = b->node[i].next) k |= b->node[i].persp;
         if (k) {
-            if (!view_move(a, b, move)) { sCount[3]++; return 0; }
+            if (!view_move(a, b, move)) { cut(); return 0; }
             memset(one, 0, sizeof one); one[0][0] = one[1][1] = one[2][2] = one[3][3] = 1.0f;
-            if (is_cut(one, move)) { sCount[3]++; return 0; }
+            if (is_cut(one, move)) { cut(); return 0; }
             for (i = 0; i < a->n; i++) a->node[i].used = 0; /* again, with the camera's move known */
             for (i = b->head[0]; i >= 0; i = b->node[i].next) { b->node[i].pair = -1; b->node[i].used = 0; }
             pair_list(a, a->head[0], b, b->head[0], (const Mat *)&move);
@@ -1104,11 +1105,18 @@ void hh_between_back(int call) { if (call >= 0) sCursor = call; }
 /* ---------------------------------------------------------------- when */
 /* Both pictures have to fit into the frame's two refreshes. One that would not is drawn once, for both; the third such frame
  * within a second, and all are drawn once until there has been room for a while: 20 frames, and twice as long each time it
- * did not last 10 seconds, up to 160 (an even 30 looks better than one that jumps between the two). */
+ * did not last 10 seconds, up to 160 (an even 30 looks better than one that jumps between the two).
+ * A new scene or a camera cut starts afresh: its first pictures are slow (textures made for the first time) and say nothing
+ * about the rest. For its first 2 seconds what a picture takes is learnt faster, and once 4 frames with room are enough;
+ * without that a level began at 30 for up to 5 seconds. */
+#define FRESH 60       /* frames; and a new start counts only this long and half as long again after the last */
 #define SPARE_US 2700  /* what comes after the drawing: the sound, the game's other threads */
 #define BLIT_US 4500   /* the picture halfway has to be on the panel's side before its refresh */
 static int sOn SAVESTATE_EXCLUDE = -1;
 static int sTwoOn SAVESTATE_EXCLUDE = 1, sRoom SAVESTATE_EXCLUDE, sNeed SAVESTATE_EXCLUDE = 20, sLasted SAVESTATE_EXCLUDE = 1000;
+static int sSince SAVESTATE_EXCLUDE = 1000; /* frames since the last start */
+static int sSoon SAVESTATE_EXCLUDE, sWas SAVESTATE_EXCLUDE = 20; /* it may come back after 4 frames; what sNeed was before */
+static int sNone SAVESTATE_EXCLUDE;            /* frames in a row the game wanted no picture between */
 static float sMiss SAVESTATE_EXCLUDE;
 static uint32_t sPeak SAVESTATE_EXCLUDE, sUsual SAVESTATE_EXCLUDE; /* a picture's time to draw: the most lately, and about */
 static unsigned sTwo[5] SAVESTATE_EXCLUDE; /* the log: frames with two pictures, with one: a cut or a start, no room, held at 30; pictures too late */
@@ -1127,11 +1135,22 @@ static int fits(long since, long period, uint32_t draw, long more)
     if (hh_between_game.after) return since + (long)draw + SPARE_US + more <= period;
     return since + 2 * (long)draw + SPARE_US + more <= period && since + (long)draw + BLIT_US + more <= period * 3 / 4;
 }
+void hh_between_start(int scene)
+{
+    if (scene && ++sNone < 5) return; /* (a frame without one now and then is no new scene) */
+    if (sSince <= FRESH + FRESH / 2) { if (sSince < 2) sSince = 0; return; }
+    sSince = 0;
+    if (scene) { sWas = 20; if (sNeed > 20) sNeed = 20; } /* (a cut in the same scene: how that went so far still counts) */
+    sSoon = 1;
+    if (!sTwoOn && sNeed > 4) { sWas = sNeed; sNeed = 4; sSoon = 0; }
+}
 int hh_between_held(void) { return !sTwoOn && sRoom + 2 < sNeed; }
 int hh_between_go(long since, long period)
 {
     int two;
     if (since < 0) { sTwo[0]++; return 1; } /* (tests) no clock */
+    if (sSince < 1000) sSince++;
+    sNone = 0;
     if (sPeak == 0) { sTwo[1]++; return 0; }
     sMiss *= 0.97f;
     if (sTwoOn) {
@@ -1139,7 +1158,10 @@ int hh_between_go(long since, long period)
         if (sLasted < 1000) sLasted++;
         if (!two && (sMiss += 1.0f) > 2.5f) {
             sTwoOn = 0; sRoom = 0;
+            if (sNeed < 20) sNeed = sWas; /* (the quick way back didn't last: on from where it was) */
             sNeed = sLasted >= 300 ? 20 : sNeed < 160 ? sNeed * 2 : 160;
+            if (sSoon && sSince < FRESH) { sWas = sLasted >= 300 ? 20 : sNeed / 2; sNeed = 4; }
+            sSoon = 0;
         }
     } else {
         two = 0;
@@ -1154,8 +1176,9 @@ void hh_between_drawn(uint32_t us, int first)
     if (us >= 60000) return; /* (something was loaded) */
     sSum[0] += first ? us : 0; sSum[1] += first ? 1 : 0;
     /* one slow picture counts for a millisecond */
-    sPeak = us <= sPeak ? sPeak - (sPeak - us) / 8 : sPeak && us > sPeak + 1000 ? sPeak + 1000 : us;
-    sUsual = sUsual ? (uint32_t)((int32_t)sUsual + ((int32_t)us - (int32_t)sUsual) / 8) : us;
+    const int slow = sSince < FRESH ? 3 : 8;
+    sPeak = us <= sPeak ? sPeak - (sPeak - us) / (uint32_t)slow : sPeak && us > sPeak + 1000 ? sPeak + 1000 : us;
+    sUsual = sUsual ? (uint32_t)((int32_t)sUsual + ((int32_t)us - (int32_t)sUsual) / slow) : us;
 }
 void hh_between_read(uint32_t us) { sRead[0] += us; sRead[1]++; }
 void hh_between_late(void) { sTwo[4]++; }

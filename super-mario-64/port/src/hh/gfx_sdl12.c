@@ -506,6 +506,35 @@ unsigned gPortTwo[4] SAVESTATE_EXCLUDE; /* the log: frames with two pictures, wi
 static u32 frame_us(void) { return sLeadT2 ? (u32)((hh_host_ns() - sLeadT2) / 1000u) : 0; } /* since the frame's time */
 #endif
 
+/* A new scene or a camera cut starts afresh: its first pictures are slow (textures made for the first time) and say nothing about
+ * the rest. For its first 2 seconds what a picture takes is learnt faster, and once 4 frames with room are enough to come back;
+ * without that a level began at 30 for up to 5 seconds. After a cut in the same scene, how it went so far still counts. */
+#define TWO_FRESH 60 /* frames; a new start counts only this long and half as long again after the last */
+static int sTwoSince SAVESTATE_EXCLUDE = 1000, sTwoSoon SAVESTATE_EXCLUDE, sTwoNeedWas SAVESTATE_EXCLUDE = 20, sTwoNot SAVESTATE_EXCLUDE;
+static u32 sTwoAt SAVESTATE_EXCLUDE;
+static __attribute__((unused)) void two_ready(void) { /* there is a picture between this frame and the last; sTwoNot: for how many there was none */
+    const u32 now = port_time_us(), gap = now - sTwoAt;
+    sTwoAt = now;
+    if (gap > 150000) sTwoNot += 5; /* (something was loaded) */
+    if (sTwoNot) {
+        const int scene = sTwoNot >= 5; /* else a camera cut */
+        sTwoNot = 0;
+        if (sTwoSince > TWO_FRESH + TWO_FRESH / 2 || sTwoSince < 2) {
+            if (scene) { sTwoNeedWas = 20; if (sTwoNeed > 20) sTwoNeed = 20; }
+            sTwoSince = 0; sTwoSoon = 1;
+            if (!sTwoOn && sTwoNeed > 4) { sTwoNeedWas = sTwoNeed; sTwoNeed = 4; sTwoSoon = 0; }
+        }
+    }
+    if (sTwoSince < 1000) sTwoSince++;
+}
+static __attribute__((unused)) void two_hold(void) { /* one picture a frame from here, until there was room for sTwoNeed frames */
+    sTwoOn = 0; sTwoRoom = 0;
+    if (sTwoNeed < 20) sTwoNeed = sTwoNeedWas; /* (the quick way back didn't last: on from where it was) */
+    sTwoNeed = sTwoLasted >= 300 ? 20 : sTwoNeed < 160 ? sTwoNeed * 2 : 160;
+    if (sTwoSoon && sTwoSince < TWO_FRESH) { sTwoNeedWas = sTwoLasted >= 300 ? 20 : sTwoNeed / 2; sTwoNeed = 4; }
+    sTwoSoon = 0;
+}
+
 int port_gfx_two_pictures(const void *list) {
     extern int between_ready(const void *list), port_bench_any(void);
     static int nopace SAVESTATE_EXCLUDE = -1;
@@ -526,7 +555,9 @@ int port_gfx_two_pictures(const void *list) {
 #if defined(MIYOO)
     if (savestate_boot_load_pending()) return 0; /* (not shown) */
 #endif
-    if (!between_ready(list)) { gPortTwo[1]++; return 0; }
+    { extern unsigned gBetweenCount[4]; const unsigned cuts = gBetweenCount[3];
+      if (!between_ready(list)) { gPortTwo[1]++; sTwoNot += gBetweenCount[3] == cuts ? 5 : 1; return 0; } } /* (5: another level or area) */
+    two_ready();
     if (nopace) two = 1;
 #if defined(MIYOO)
     else if (__atomic_load_n(&sLeadBehind, __ATOMIC_RELAXED) >= 2) two = 0; /* every picture a refresh late: a frame with one catches up */
@@ -537,10 +568,7 @@ int port_gfx_two_pictures(const void *list) {
         if (sTwoOn) {
             two = need <= room;
             if (sTwoLasted < 1000) sTwoLasted++;
-            if (!two && (sTwoMiss += 1.0f) > 2.5f) {
-                sTwoOn = 0; sTwoRoom = 0;
-                sTwoNeed = sTwoLasted >= 300 ? 20 : sTwoNeed < 160 ? sTwoNeed * 2 : 160;
-            }
+            if (!two && (sTwoMiss += 1.0f) > 2.5f) two_hold();
         } else {
             sTwoRoom += rest + 2 * sDrawAvg + 2500 <= room ? 1 : sTwoRoom > 4 ? -4 : -sTwoRoom;
             if (sTwoRoom >= sTwoNeed) { sTwoOn = 1; sTwoMiss = 0.0f; sTwoLasted = 0; }
@@ -564,8 +592,9 @@ static void draw_timed(void) {
     const u32 us = port_time_us() - sDrawT0 + 600; /* and the copy */
     if (us >= 60000) return; /* (a load) */
     /* (one slow picture counts for a millisecond) */
-    sDrawUs = us <= sDrawUs ? sDrawUs - (sDrawUs - us) / 8 : sDrawUs && us > sDrawUs + 1000 ? sDrawUs + 1000 : us;
-    sDrawAvg = sDrawAvg ? (u32)((int32_t)sDrawAvg + ((int32_t)us - (int32_t)sDrawAvg) / 8) : us;
+    const int slow = sTwoSince < TWO_FRESH ? 3 : 8;
+    sDrawUs = us <= sDrawUs ? sDrawUs - (sDrawUs - us) / (u32)slow : sDrawUs && us > sDrawUs + 1000 ? sDrawUs + 1000 : us;
+    sDrawAvg = sDrawAvg ? (u32)((int32_t)sDrawAvg + ((int32_t)us - (int32_t)sDrawAvg) / slow) : us;
 }
 
 static bool gfx_sdl12_start_frame(void) {
