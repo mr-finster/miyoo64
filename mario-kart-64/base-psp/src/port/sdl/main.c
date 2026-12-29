@@ -270,6 +270,10 @@ static void prof_iteration_end(u32 iter_us, int rendered) {
         if (gPortTwo[0] | gPortTwo[1] | gPortTwo[2] | gPortTwo[3])
             port_log_always("TWO pictures: %u frames, one: %u (cut or start) %u (no room) %u (held at 30) | matrices halfway %u, new %u, too far %u, cuts %u\n",
                             gPortTwo[0], gPortTwo[1], gPortTwo[2], gPortTwo[3], gBetweenCount[0], gBetweenCount[1], gBetweenCount[2], gBetweenCount[3]);
+        { extern unsigned gTwoWhy[4];
+          if (gTwoWhy[0]) port_log_always("TWO no room: %u frames, %.1f ms that weren't drawing, %.1f ms a picture; back to 30 %u times\n",
+                                          gTwoWhy[0], gTwoWhy[1] / gTwoWhy[0] / 1000.0f, gTwoWhy[2] / gTwoWhy[0] / 1000.0f, gTwoWhy[3]);
+          memset(gTwoWhy, 0, sizeof(gTwoWhy)); }
         memset(gPortTwo, 0, sizeof(gPortTwo)); memset(gBetweenCount, 0, sizeof(gBetweenCount));
     }
 #endif

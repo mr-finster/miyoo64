@@ -69,6 +69,7 @@ static uint32_t audio_since(void) { return port_perf_audio_us >= sAudioT0 ? port
 /* A new scene or a camera cut starts afresh: its first pictures are slow (textures made for the first time) and say nothing about
  * the rest. For its first 2 seconds what a picture takes is learnt faster, and once 4 frames with room are enough to come back;
  * without that a level began at 30 for up to 5 seconds. After a cut in the same scene, how it went so far still counts. */
+unsigned gTwoWhy[4]; /* the log: the frames that had no room: how many, us that weren't drawing, a picture's us, how often 30 was gone back to */
 #define TWO_FRESH 60 /* frames; a new start counts only this long and half as long again after the last */
 static int sTwoSince = 1000, sTwoSoon, sTwoNeedWas = 20, sTwoNot;
 static uint32_t sTwoAt;
@@ -111,7 +112,8 @@ int port_video_two(int ready) {
         if (sTwoOn) {
             two = need <= room;
             if (sTwoLasted < 1000) sTwoLasted++;
-            if (!two && (sTwoMiss += 1.0f) > 2.5f) two_hold();
+            if (!two) { gTwoWhy[0]++; gTwoWhy[1] += rest; gTwoWhy[2] += sDrawUs; }
+            if (!two && (sTwoMiss += 1.0f) > 2.5f) { gTwoWhy[3]++; two_hold(); }
         } else {
             /* a frame counts for more the more room it has: where it is clear, 60 is back at once; where it is close, not */
             sTwoRoom += rest + 2 * sDrawAvg + 2500 > room ? (sTwoRoom > 4 ? -4 : -sTwoRoom) : need + 5000 <= room ? 8 : need + 3500 <= room ? 3 : 1;
@@ -130,9 +132,9 @@ void port_video_first_done(void) {
 static void draw_timed(void) {
     const uint32_t us = port_time_us() - sDrawT0 + 600; /* and the copy */
     if (!sDrawT0 || us >= 60000) return; /* (a load) */
-    /* (one slow picture counts for a millisecond) */
+    /* (one slow picture counts for a quarter of what it took more, a millisecond at most) */
     const int slow = sTwoSince < TWO_FRESH ? 3 : 8;
-    sDrawUs = us <= sDrawUs ? sDrawUs - (sDrawUs - us) / (uint32_t) slow : sDrawUs && us > sDrawUs + 1000 ? sDrawUs + 1000 : us;
+    sDrawUs = us <= sDrawUs ? sDrawUs - (sDrawUs - us) / (uint32_t) slow : sDrawUs ? sDrawUs + ((us - sDrawUs) / 4 < 1000 ? (us - sDrawUs) / 4 : 1000) : us;
     sDrawAvg = sDrawAvg ? (uint32_t) ((int32_t) sDrawAvg + ((int32_t) us - (int32_t) sDrawAvg) / slow) : us;
 }
 /* the main loop, where it waits for the next game frame (port_host.c): 1: waited for the frame's time on the panel's clock

@@ -528,6 +528,10 @@ int main(int argc, char **argv) {
                     static unsigned tw[4];
                     port_log("TWO pictures a frame: %u, one: %u (a cut or a menu), %u (no room), %u (held at 30)\n",
                              gPortTwo[0] - tw[0], gPortTwo[1] - tw[1], gPortTwo[2] - tw[2], gPortTwo[3] - tw[3]);
+                    { extern unsigned gTwoWhy[4];
+                      if (gTwoWhy[0]) port_log("TWO no room: %u frames, %.1f ms that weren't drawing, %.1f ms a picture; back to 30 %u times\n",
+                                               gTwoWhy[0], gTwoWhy[1] / gTwoWhy[0] / 1000.0f, gTwoWhy[2] / gTwoWhy[0] / 1000.0f, gTwoWhy[3]);
+                      memset(gTwoWhy, 0, sizeof gTwoWhy); }
                     memcpy(tw, gPortTwo, sizeof tw);
                 }
             }
