@@ -708,6 +708,61 @@ static int pw64_fill_on(void) {
     if (on < 0) { const char *e = getenv(HH_ENV("FILL")); on = e && e[0] == '1'; } /* Dr. Mario fills the 320x240 frame: off */
     return on;
 }
+/* crop_fill's rows: W panel pixels by the map (turned: from the right), four a step: they lie in four source pixels side by side, so one table
+ * look-up gives them. A source row goes to two or three panel rows: made once, then copied (the panel's memory is only written). */
+static void crop_rows(uint8_t *pix, int pitch, int W, int H, int rot, const uint32_t *stage, int sw, const uint16_t *xmap, const uint16_t *ymap) {
+    static uint32_t line[1280] __attribute__((aligned(16))) SAVESTATE_EXCLUDE;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    static uint16_t at[320] SAVESTATE_EXCLUDE;
+    static uint8_t ix[320][16] __attribute__((aligned(16))) SAVESTATE_EXCLUDE;
+    static uint32_t key SAVESTATE_EXCLUDE;
+    static int ok SAVESTATE_EXCLUDE;
+    uint32_t k = (uint32_t)(W * 2 + (rot != 0)) * 0x9E3779B1u + (uint32_t)sw;
+    for (int x = 0; x < W; x++) k = k * 31u + xmap[x];
+    if (k == 0) k = 1;
+    if (k != key) {
+        key = k; ok = (W & 3) == 0 && sw >= 4;
+        for (int x = 0; ok && x < W; x += 4) {
+            int a[4], lo = sw - 4;
+            for (int i = 0; i < 4; i++) { a[i] = xmap[rot ? W - 1 - x - i : x + i]; if (a[i] < lo) lo = a[i]; }
+            at[x / 4] = (uint16_t)lo;
+            for (int i = 0; i < 4; i++) {
+                if (a[i] - lo > 3) { ok = 0; break; }
+                for (int b = 0; b < 4; b++) ix[x / 4][i * 4 + b] = (uint8_t)((a[i] - lo) * 4 + b);
+            }
+        }
+    }
+#endif
+    int have = -1;
+    for (int y = 0; y < H; y++) {
+        uint32_t *dst = (uint32_t *)(pix + (rot ? H - 1 - y : y) * pitch);
+        if (have != ymap[y]) {
+            const uint32_t *src = stage + (have = ymap[y]) * sw;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+            if (ok) {
+                const uint32x4_t op = vdupq_n_u32(0xFF000000u);
+                const uint16_t *a = at;
+                const uint8_t *q = ix[0];
+                uint32_t *d = line;
+                for (int n = W / 4; n > 0; n--) {
+                    const uint32_t *f = src + *a++;
+                    __asm__ volatile(
+                        "vld1.32 {d0-d1}, [%[f]]\n\t"
+                        "vld1.8 {d16-d17}, [%[q]:128]!\n\t"
+                        "vtbl.8 d2, {d0-d1}, d16\n\t"
+                        "vtbl.8 d3, {d0-d1}, d17\n\t"
+                        "vorr q1, q1, %q[op]\n\t"
+                        "vst1.32 {d2-d3}, [%[d]:128]!\n\t"
+                        : [q] "+r" (q), [d] "+r" (d) : [f] "r" (f), [op] "w" (op) : "d0", "d1", "d2", "d3", "d16", "d17", "memory");
+                }
+            } else
+#endif
+            if (rot) { for (int x = 0; x < W; x++) line[W - 1 - x] = src[xmap[x]] | 0xFF000000u; }
+            else     { for (int x = 0; x < W; x++) line[x] = src[xmap[x]] | 0xFF000000u; }
+        }
+        memcpy(dst, line, (size_t)W * 4);
+    }
+}
 static void crop_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint32_t *stage, int sw, int sh) {
     static int mapW SAVESTATE_EXCLUDE, mapH SAVESTATE_EXCLUDE, mapSw SAVESTATE_EXCLUDE, mapSh SAVESTATE_EXCLUDE;
     static uint16_t xmap[1280] SAVESTATE_EXCLUDE, ymap[960] SAVESTATE_EXCLUDE;
@@ -729,12 +784,7 @@ static void crop_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint
 #endif
                 cw, ch, cx, cy, sw, sh, W, H);
     }
-    for (int y = 0; y < H; y++) {
-        uint32_t *dst = (uint32_t *)(pix + (rot ? H - 1 - y : y) * pitch);
-        const uint32_t *src = stage + ymap[y] * sw;
-        if (rot) { for (int x = 0; x < W; x++) dst[W - 1 - x] = src[xmap[x]] | 0xFF000000u; }
-        else     { for (int x = 0; x < W; x++) dst[x] = src[xmap[x]] | 0xFF000000u; }
-    }
+    crop_rows(pix, pitch, W, H, rot, stage, sw, xmap, ymap);
 #if defined(MP3) || defined(MM64) || defined(Q64)
 }
 
