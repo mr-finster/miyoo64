@@ -99,12 +99,16 @@ port has no walk or half-stick button. For the same reason the ocarina has no pi
 MENU > OPTIONS changes the controls' style, the fine aim, the dialog text, the HUD filter, the sound's fades and 30
 fps, and keeps them in `data/debug.cfg` ([SETTINGS.md](SETTINGS.md)). The variables below go in `launch.sh`.
 
-30 fps (off by default; MENU > OPTIONS > PICTURE > 30 FPS, or `fps30=1`): the game still updates 20 times a second,
-so its speed is the same, and the frames in between are drawn with everything that moves blended between two updates.
+30 fps (off by default; MENU > OPTIONS > PICTURE > 30 FPS, or `fps30=1`; it works at once, in the middle of the
+game): the game still updates 20 times a second, so its speed is the same, and the frames in between are drawn with
+everything that moves blended between two updates. Easiest to see when the camera turns or Link runs past a wall. The
+clock and the other flat signs, the textures that change and the pause menu look as before.
 Each picture is held by the panel's vsyncs, so it follows the panel's real rate (59.7 Hz on the Mini Plus). Where
-three pictures don't fit in two updates, it steps down gradually (26.7, 25, 24, 23.3 fps) and only then to 20;
-`OOT_FPS30STEPS=0` goes straight from 30 to 20. Majora's Mask has things Ocarina of Time doesn't: if something
-jumps or flickers out of place with 30 fps on while the camera moves, tell us where (place and time of day).
+three pictures don't fit in two updates, it steps down gradually (26.7, 25, 24, 23.3 fps) and only then to 20, and it
+is back at 30 within half a second when they fit again; `OOT_FPS30STEPS=0` goes straight from 30 to 20.
+`console.log` says how it goes: its `PERF fps` line, every 10 seconds, is near 30 with it on and near 20 with it off.
+A new camera angle, a thing that is put somewhere else and the change into first person are not blended. If something
+jumps or flickers out of place with 30 fps on, tell us where (place and time of day).
 
 - `MM_ROTATE=0`: draw the picture unturned, for an SDL that turns the panel itself (the MinUI launcher
   sets it).
@@ -144,6 +148,8 @@ jumps or flickers out of place with 30 fps on while the camera moves, tell us wh
     picture by picture over the same pad replay.
   - `MM_SCALARSTAT=1` (`2`: the fast rows too): which 3D pixels take which row kind, every 300 frames (`SCALAR`).
   - `MM_FIDIAG=1`: with 30 fps, each step change and the draw times every 300 pictures (`FISTEP`, `FISTAT`).
+  - `MM_FITEST=1`: with 30 fps, before each update's own picture the one halfway to it, whatever they cost (`OOT_DUMP`
+    writes `between_<n>.ppm` and `frame_<n>.ppm`); `MM_FITEST=2`: the usual pictures, but it never steps down.
   - `OOT_PROF=1` (or `prof=1` in `debug.cfg`): the sampling profiler; `OOT_PROF_OUT=<file>`, `OOT_PROF_FROM=<frame>`,
     `OOT_PROF_CORE=0` (only the samples on the game thread's core).
 - `MM_FLIPFILL=0`: on a Mini v4 or Mini Flip, keep the 2x picture with a border instead of the full height
