@@ -343,7 +343,7 @@ void miyoo_sleepsave_start(const char *env) {
     pthread_t t;
     pthread_attr_t a;
     pthread_attr_init(&a);
-    pthread_attr_setstacksize(&a, 32 * 1024);
+    pthread_attr_setstacksize(&a, 256 * 1024); /* a thread's own copies of the renderer's variables (__thread, 28 KB in Kirby 64) come out of this */
     if (pthread_create(&t, &a, reader_main, NULL) == 0) {
         pthread_detach(t);
         sOn = 1;
@@ -450,7 +450,7 @@ void miyoo_sleepsave_async(void (*fn)(void *), void *arg) {
     __sync_synchronize();
     pthread_attr_t a;
     pthread_attr_init(&a);
-    pthread_attr_setstacksize(&a, 64 * 1024);
+    pthread_attr_setstacksize(&a, 256 * 1024); /* a thread's own copies of the renderer's variables (__thread, 28 KB in Kirby 64) come out of this */
     if (pthread_create(&sAsync, &a, async_main, NULL) == 0) sAsyncJoinable = 1;
     else { fn(arg); sAsyncBusy = 0; }
     pthread_attr_destroy(&a);
