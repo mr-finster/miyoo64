@@ -63,6 +63,8 @@ static inline void st(volatile int *p, int v) { __atomic_store_n(p, v, __ATOMIC_
 static void fwait(volatile int *addr, int val) { syscall(SYS_futex, (int *) addr, FUTEX_WAIT_PRIVATE, val, NULL, NULL, 0); }
 static void fwake(volatile int *addr) { syscall(SYS_futex, (int *) addr, FUTEX_WAKE_PRIVATE, 1, NULL, NULL, 0); }
 static long long now_ns(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000000000LL + t.tv_nsec; }
+/* 1 while the present thread copies and enlarges a picture: it has core 1 for those 3 ms, the worker with it (gfx_sdl12.c, hh_rowq.h) */
+volatile int gMiyooPresBlit SAVESTATE_EXCLUDE;
 /* Spin until *p != v or about `ns` have passed; returns the spins. */
 static unsigned spin_while_eq(volatile int *p, int v, long long ns) {
     unsigned n = 0;
@@ -70,6 +72,7 @@ static unsigned spin_while_eq(volatile int *p, int v, long long ns) {
     while (ld(p) == v) {
         cpu_relax();
         if ((++n & 255) == 0) {
+            if (gMiyooPresBlit) sched_yield(); /* this core is the present thread's now */
             const long long t = now_ns();
             if (!end) end = t + ns;
             else if (t >= end) break;

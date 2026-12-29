@@ -106,18 +106,21 @@ static uint16_t sStage[SCREEN_W * SCREEN_H] SAVESTATE_EXCLUDE;
 static uint32_t sStage32[SCREEN_W * SCREEN_H] SAVESTATE_EXCLUDE;
 static int sStage32W SAVESTATE_EXCLUDE, sStage32H SAVESTATE_EXCLUDE;
 static volatile int sPinPresent SAVESTATE_EXCLUDE; /* the worker is on: the present thread moves to core 1 */
-/* SM64_PRESJOB (2026-10-12, default 1; with the worker on): the frame's copy-out and its doubling onto the panel run as
- * a job on the second core, which is idle while the next frame's game logic runs, instead of the copy on the game
- * thread (PERF pres: ~1.4 ms on the Mini Plus in GoldenEye) and the doubling on the present thread -- which shared the
- * second core with the worker, spinning there between a frame's triangles. The present thread then only flips. The
- * renderer touches its frame again only after gfx_miyoo_present_fence (gfx_soft_start_frame, and the menu's
- * present_acquire), which waits for the job: the copy is then taken, and the worker is free for the next frame's
- * triangles. The panel gets the same pixels (SM64_PANEL_CHECK); the frames don't change. 0: as before. */
+/* SM64_PRESJOB (with the worker on): who copies a picture out and doubles it onto the panel, both on the second core.
+ *  2 (default): the present thread, as in Diddy Kong Racing. The game's core hands the picture over as soon as the one before it is taken,
+ *     and never waits for a flip. While the thread copies (gMiyooPresBlit) the worker leaves the core to it.
+ *  1 (2026-10-12): a job of the worker, for one picture a frame, when that core was idle during the next frame's game logic. It draws into the
+ *     panel's free buffer, so the game's core had to wait first until the last picture was up: with two pictures a frame up to a refresh.
+ *  0: the copy on the game's core, the doubling on the present thread.
+ * The renderer draws the next picture into its other target meanwhile (gfx_soft.c nat_other); the menu's present_acquire waits for it. The panel
+ * gets the same pixels (SM64_PANEL_CHECK). */
 int gMiyooPresJob SAVESTATE_EXCLUDE = -1;
 /* gMiyooMt (the bench's "mt-off" windows set 0): the second core's work at all -- the row split, the crack scan, the
  * present and audio jobs -- 1 by default; 0 draws and runs everything on this core, as SM64_THREADS=1 does at start */
 int gMiyooMt SAVESTATE_EXCLUDE = 1;
 static volatile int sPresJobOut SAVESTATE_EXCLUDE;    /* a present job handed to the worker, not yet waited for */
+static volatile int sPresFbOut SAVESTATE_EXCLUDE;     /* (2) a picture handed to the present thread, not yet copied out */
+extern volatile int gMiyooPresBlit;                  /* miyoo_worker.c */
 volatile int gMiyooJobOut SAVESTATE_EXCLUDE;          /* any job handed to the worker not yet waited for (present, audio) */
 volatile int gMiyooJobBusy SAVESTATE_EXCLUDE;         /* that job is still running (it clears this, release, as it ends) */
 static const uint32_t *sPresJobFb SAVESTATE_EXCLUDE;
@@ -489,52 +492,18 @@ static uint32_t pace_wait_ms(uint32_t ms) {
 }
 
 /* Two pictures a frame (gfx/between.h): the one halfway from the frame before, then the frame's own, a refresh apart: 60 a
- * second, with the game at its 30. Only while both fit: a frame that would take more than the two refreshes it has is drawn
- * once, for both; the third such frame within a second, and they are all drawn once until there has been room for a while: 20
- * frames, and twice as long each time it didn't last 10 seconds, up to 80 (an even 30 a second looks better than one that
- * jumps between the two). The European game's frames are 40 ms, two refreshes or three by turns: its own picture has what the
+ * second, with the game at its 30. Only while both fit (the rule: hh_two.h). The European game's frames are 40 ms, two refreshes or three by turns: its own picture has what the
  * picture between leaves of them. fps=30 in sm64_display.cfg or SM64_BETWEEN=0: one picture a frame, as before. SM64_NOPACE=1
  * (tests): always two. */
-static int sTwo SAVESTATE_EXCLUDE = -1, sTwoOn SAVESTATE_EXCLUDE = 1, sTwoRoom SAVESTATE_EXCLUDE,
-           sTwoNeed SAVESTATE_EXCLUDE = 20, sTwoLasted SAVESTATE_EXCLUDE = 1000;
-static float sTwoMiss SAVESTATE_EXCLUDE;
-static u32 sDrawT0 SAVESTATE_EXCLUDE, sDrawUs SAVESTATE_EXCLUDE, sDrawAvg SAVESTATE_EXCLUDE; /* what one picture takes to draw: the most lately, and about */
+static int sTwo SAVESTATE_EXCLUDE = -1;
+static u32 sDrawT0 SAVESTATE_EXCLUDE;
+#include "hh_two.h"
 static int sIsFirst SAVESTATE_EXCLUDE;
 static int sTwoWas SAVESTATE_EXCLUDE; /* the last frame drawn had two (the longest lead, below) */
 unsigned gPortTwo[4] SAVESTATE_EXCLUDE; /* the log: frames with two pictures, with one: a cut, a menu or a start, no room, held at 30 */
 #if defined(MIYOO)
 static u32 frame_us(void) { return sLeadT2 ? (u32)((hh_host_ns() - sLeadT2) / 1000u) : 0; } /* since the frame's time */
 #endif
-
-/* A new scene or a camera cut starts afresh: its first pictures are slow (textures made for the first time) and say nothing about
- * the rest. For its first 2 seconds what a picture takes is learnt faster, and once 4 frames with room are enough to come back;
- * without that a level began at 30 for up to 5 seconds. After a cut in the same scene, how it went so far still counts. */
-unsigned gTwoWhy[4] SAVESTATE_EXCLUDE; /* the log: the frames that had no room: how many, us that weren't drawing, a picture's us, how often 30 was gone back to */
-#define TWO_FRESH 60 /* frames; a new start counts only this long and half as long again after the last */
-static int sTwoSince SAVESTATE_EXCLUDE = 1000, sTwoSoon SAVESTATE_EXCLUDE, sTwoNeedWas SAVESTATE_EXCLUDE = 20, sTwoNot SAVESTATE_EXCLUDE;
-static u32 sTwoAt SAVESTATE_EXCLUDE;
-static __attribute__((unused)) void two_ready(void) { /* there is a picture between this frame and the last; sTwoNot: for how many there was none */
-    const u32 now = port_time_us(), gap = now - sTwoAt;
-    sTwoAt = now;
-    if (gap > 150000) sTwoNot += 5; /* (something was loaded) */
-    if (sTwoNot) {
-        const int scene = sTwoNot >= 5; /* else a camera cut */
-        sTwoNot = 0;
-        if (sTwoSince > TWO_FRESH + TWO_FRESH / 2 || sTwoSince < 2) {
-            if (scene) { sTwoNeedWas = 20; if (sTwoNeed > 20) sTwoNeed = 20; }
-            sTwoSince = 0; sTwoSoon = 1;
-            if (!sTwoOn && sTwoNeed > 4) { sTwoNeedWas = sTwoNeed; sTwoNeed = 4; sTwoSoon = 0; }
-        }
-    }
-    if (sTwoSince < 1000) sTwoSince++;
-}
-static __attribute__((unused)) void two_hold(void) { /* one picture a frame from here, until there was room for sTwoNeed frames */
-    sTwoOn = 0; sTwoRoom = 0;
-    if (sTwoNeed < 20) sTwoNeed = sTwoNeedWas; /* (the quick way back didn't last: on from where it was) */
-    sTwoNeed = sTwoLasted >= 300 ? 20 : sTwoNeed < 80 ? sTwoNeed * 2 : 80;
-    if (sTwoSoon && sTwoSince < TWO_FRESH) { sTwoNeedWas = sTwoLasted >= 300 ? 20 : sTwoNeed / 2; sTwoNeed = 4; }
-    sTwoSoon = 0;
-}
 
 int port_gfx_two_pictures(const void *list) {
     extern int between_ready(const void *list), port_bench_any(void);
@@ -557,26 +526,11 @@ int port_gfx_two_pictures(const void *list) {
     if (savestate_boot_load_pending()) return 0; /* (not shown) */
 #endif
     { extern unsigned gBetweenCount[4]; const unsigned cuts = gBetweenCount[3];
-      if (!between_ready(list)) { gPortTwo[1]++; sTwoNot += gBetweenCount[3] == cuts ? 5 : 1; return 0; } } /* (5: another level or area) */
-    two_ready();
+      if (!between_ready(list)) { gPortTwo[1]++; two_none(gBetweenCount[3] == cuts ? 5 : 1); return 0; } } /* (5: another level or area) */
     if (nopace) two = 1;
 #if defined(MIYOO)
     else if (__atomic_load_n(&sLeadBehind, __ATOMIC_RELAXED) >= 2) two = 0; /* every picture a refresh late: a frame with one catches up */
-    else if (sLeadT2) {
-        const u32 room = (u32)(2.0 * sLeadP / 1000.0) - 1200, /* 1.2 ms for what isn't counted */
-                  rest = frame_us() + gPortProfLast[PROF_AUDIO], need = rest + 2 * sDrawUs;
-        sTwoMiss *= 0.97f;
-        if (sTwoOn) {
-            two = need <= room;
-            if (sTwoLasted < 1000) sTwoLasted++;
-            if (!two) { gTwoWhy[0]++; gTwoWhy[1] += rest; gTwoWhy[2] += sDrawUs; }
-            if (!two && (sTwoMiss += 1.0f) > 2.5f) { gTwoWhy[3]++; two_hold(); }
-        } else {
-            /* a frame counts for more the more room it has: where it is clear, 60 is back at once; where it is close, not */
-            sTwoRoom += rest + 2 * sDrawAvg + 2500 > room ? (sTwoRoom > 4 ? -4 : -sTwoRoom) : need + 5000 <= room ? 8 : need + 3500 <= room ? 3 : 1;
-            if (sTwoRoom >= sTwoNeed) { sTwoOn = 1; sTwoMiss = 0.0f; sTwoLasted = 0; }
-        }
-    }
+    else if (sLeadT2) two = two_rule(frame_us(), gPortProfLast[PROF_AUDIO], (u32)(2.0 * sLeadP / 1000.0));
 #endif
     gPortTwo[two ? 0 : sTwoOn ? 2 : 3]++;
     sIsFirst = sTwoWas = two;
@@ -591,14 +545,7 @@ void port_gfx_first_picture_done(void) {
     sDrawT0 = port_time_us();
 }
 /* a picture is drawn (before it waits for the screen) */
-static void draw_timed(void) {
-    const u32 us = port_time_us() - sDrawT0 + 600; /* and the copy */
-    if (us >= 60000) return; /* (a load) */
-    /* (one slow picture counts for a quarter of what it took more, a millisecond at most) */
-    const int slow = sTwoSince < TWO_FRESH ? 3 : 8;
-    sDrawUs = us <= sDrawUs ? sDrawUs - (sDrawUs - us) / (u32)slow : sDrawUs ? sDrawUs + ((us - sDrawUs) / 4 < 1000 ? (us - sDrawUs) / 4 : 1000) : us;
-    sDrawAvg = sDrawAvg ? (u32)((int32_t)sDrawAvg + ((int32_t)us - (int32_t)sDrawAvg) / slow) : us;
-}
+static void draw_timed(void) { two_drawn(port_time_us() - sDrawT0 + 600); } /* and the copy */
 
 static bool gfx_sdl12_start_frame(void) {
     if (sResEnabled) ladder_step();
@@ -746,6 +693,13 @@ static void blit_stage_to_screen(void) {
     if (SDL_MUSTLOCK(sScreen)) SDL_UnlockSurface(sScreen);
 }
 
+#if defined(MIYOO)
+static void pres_copy(void) { /* the picture handed over, into the stage */
+    const int w = sPresJobW, h = sPresJobH;
+    for (int y = 0; y < h; y++) memcpy(&sStage32[y * w], sPresJobFb + y * sPresJobRw + sPresJobX0, (size_t)w * 4);
+    sStage32W = w; sStage32H = h;
+}
+#endif
 static int present_thread(void *arg) {
     (void)arg;
     SDL_mutexP(sPresentLock);
@@ -755,10 +709,23 @@ static int present_thread(void *arg) {
         sPresentBusy = 1;
         if (sPinPresent) { sPinPresent = 0; miyoo_worker_pin_self(1); } /* core 1, beside the worker: core 0 is the game's */
         (void) blit_stage_to_screen; /* (the handheld's 16 bpp stage) */
+#if defined(MIYOO)
+        if (sPresFbOut) { /* SM64_PRESJOB=2 */
+            extern void gfx_soft_preclear_z(void);
+            lead_take();
+            gMiyooPresBlit = 1;
+            pres_copy();
+            miyoo_panel_present32(sStage32, sStage32W, sStage32H);
+            gfx_soft_preclear_z(); /* that target's depth, for the picture after the next */
+            __atomic_store_n(&sPresFbOut, 0, __ATOMIC_RELEASE);
+            gMiyooPresBlit = 0;
+        } else {
+#endif
         if (!sPresentDirect) miyoo_panel_present32(sStage32, sStage32W, sStage32H); /* doubled, turned, the notice drawn in */
 #if defined(MIYOO)
         lead_take();
         if (sPresentDirect) sUpTaken = sPresJobT; /* (the worker's copy and doubling count too) */
+        }
 #endif
         sPresentDirect = 0; /* (SM64_PRESJOB: the worker drew it already) */
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
@@ -783,10 +750,8 @@ static int present_thread(void *arg) {
  * the stage, as before), then the present thread is told to flip. */
 static void pres_job(void *unused) {
     (void)unused;
-    const int w = sPresJobW, h = sPresJobH;
-    for (int y = 0; y < h; y++) memcpy(&sStage32[y * w], sPresJobFb + y * sPresJobRw + sPresJobX0, (size_t)w * 4);
-    sStage32W = w; sStage32H = h;
-    miyoo_panel_present32(sStage32, w, h);
+    pres_copy();
+    miyoo_panel_present32(sStage32, sStage32W, sStage32H);
     { extern void gfx_soft_preclear_z(void); gfx_soft_preclear_z(); } /* the next frame's depth clear, here too */
     SDL_mutexP(sPresentLock);
     sPresentDirect = 1; /* drawn: the present thread only flips */
@@ -811,9 +776,15 @@ int gfx_miyoo_job_try(void) {
     gMiyooJobOut = 0; sPresJobOut = 0;
     return 1;
 }
+int gfx_miyoo_present_out(void) { return sPresJobOut || __atomic_load_n(&sPresFbOut, __ATOMIC_ACQUIRE); } /* the last picture handed over is still being copied out, or may be */
 /* The present job is done with the renderer's frame and the panel */
 void gfx_miyoo_present_fence(void) {
     if (sPresJobOut) gfx_miyoo_job_fence();
+    if (sPresFbOut && sPresentLock) { /* the present thread copies under the lock */
+        SDL_mutexP(sPresentLock);
+        while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock);
+        SDL_mutexV(sPresentLock);
+    }
 }
 #endif
 /* Game thread: wait for the previous frame to leave the staging buffer, then
@@ -840,7 +811,23 @@ static void present(void) {
 #if defined(MIYOO)
     { /* the frame as it is (320x240, or the boxed 240 of another mode's window) into the 32-bit stage */
         const int w = win_w <= SCREEN_W ? win_w : SCREEN_W, h = rh <= SCREEN_H ? rh : SCREEN_H;
-        if (gMiyooPresJob < 0) { const char *e = getenv("SM64_PRESJOB"); gMiyooPresJob = !(e && e[0] == '0'); }
+        if (gMiyooPresJob < 0) { const char *e = getenv("SM64_PRESJOB"); gMiyooPresJob = e && e[0] >= '0' && e[0] <= '2' ? e[0] - '0' : 2; }
+        if (gMiyooPresJob == 2 && gMiyooMt && miyoo_worker_ready()) { /* SM64_PRESJOB=2: the picture itself to the present thread */
+            extern void gfx_soft_present_given(void);
+            if (sPresJobOut) gfx_miyoo_job_fence(); /* (none out, but after the bench's windows) */
+            lead_ready();
+            SDL_mutexP(sPresentLock);
+            while (sPresentPending) SDL_CondWait(sPresentCond, sPresentLock); /* the last one still not taken */
+            lead_taken(); lead_due();
+            sPresJobFb = fb; sPresJobRw = rw; sPresJobX0 = x0; sPresJobW = w; sPresJobH = h;
+            gfx_soft_present_given();
+            __atomic_store_n(&sPresFbOut, 1, __ATOMIC_RELEASE);
+            sPresentPending = 1;
+            SDL_CondBroadcast(sPresentCond);
+            SDL_mutexV(sPresentLock);
+            PORT_PROF_ADD(PROF_PRES, port_time_us() - t0);
+            return;
+        }
         if (gMiyooPresJob > 0 && gMiyooMt && miyoo_worker_ready()) { /* SM64_PRESJOB: copy and doubling on the second core */
             gfx_miyoo_present_fence(); /* (normally done already, at this frame's start) */
             lead_ready();
@@ -850,6 +837,7 @@ static void present(void) {
             lead_taken(); lead_due(); sPresJobT = hh_host_ns(); /* (the present thread reads it once the job has told it to flip) */
             sPresJobFb = fb; sPresJobRw = rw; sPresJobX0 = x0; sPresJobW = w; sPresJobH = h;
             gfx_miyoo_job_fence(); /* (the worker takes one job at a time) */
+            { extern void gfx_soft_present_given(void); gfx_soft_present_given(); }
             sPresJobOut = 1; gMiyooJobOut = 1; gMiyooJobBusy = 1;
             miyoo_worker_run(pres_job, NULL);
             PORT_PROF_ADD(PROF_PRES, port_time_us() - t0);
