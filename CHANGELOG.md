@@ -48,9 +48,14 @@ Mini was used, the entry says so.
   1.1.16, where it is on: the pictures drawn between two of the game's are better. A rolling Goron, a wheel, an arm in a
   sword blow shrank in each of them. The sword's trail ran ahead of the blade. Snowflakes, blades of grass and footprints
   took each other's places for a moment when one of them left the picture. At a new camera angle the last one's was mixed
-  in, and going out of first person the camera was inside Link's head for one picture. That is fixed, and so is a wall you could see through for one picture. In both games
+  in, and going out of first person the camera was inside Link's head for one picture. That is fixed, and so is a wall you could see through for one picture.
+  Nor does a horse or a person flash up halfway when a cutscene puts them elsewhere (Epona in Majora's opening), and a
+  cut to a close-up of the same thing is a cut (Zelda in the crystal, in Ganondorf's hall). In both games
   30 FPS or its even pacing could also go off for the rest of the session, most likely after a heavy place. Both now stay
   on. The game itself runs the same with the option on and off.
+- Ocarina of Time 1.1.16 and Majora's Mask 1.0.21: some things made of two textures showed only the first one, where that
+  one is mirrored. The Like Like was striped purple instead of brown and yellow. The roof of the potion shop in the
+  Southern Swamp has its second texture as well.
 - Small text keeps all of its lines. Letters drawn smaller than they are stored had rows or columns of pixels missing or
   doubled. In Majora's Mask all messages are drawn that way. In Mario Kart 64 1.1.12 it was the small slanted text: "RACE
   DATA CANNOT BE SAVED FOR GHOST", the Controller Pak message, the best records. Both now look as on the N64. The same is
