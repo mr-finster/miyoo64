@@ -5061,8 +5061,48 @@ static inline int tpe_src_a(uint8_t mux, int slot, const uint8_t *k, int *kv) {
     }
     *kv = 0; return 4 + slot;
 }
+/* A tile 1 coarser than tile 0 (its shift divides its coordinates: Clock Town's painted walls, a 32x32 mural eight
+ * times as large as the bricks it is multiplied with; the title logo's flames at half rate), read bilinearly as the
+ * RDP filters it at its own scale. The bake is at tile 0's texels: a nearest read made every tile-1 texel a flat
+ * square of 2^shift texels, which the rasterizer's own filter only softens at the edges (the owner's shot of South
+ * Clock Town's zigzag wall). The same taps and lerps as gfx_soft_blend_textures (hh_tile_taps, the corners' quarter
+ * texels included), a row at a time: tile 1's two rows lerped once, then its two columns per output texel. */
+typedef struct { int *a, *b, *w; int fs, ft; bool ct; } TpeTaps; /* the columns' taps and weights; in T: the quarter texels, clamped */
+static uint32_t sTpeRowV[BLEND_MAXW] SAVESTATE_EXCLUDE, sTpeRowF[BLEND_MAXW] SAVESTATE_EXCLUDE;
+static const uint32_t *tpe_row_filt(const SoftTex *t, const TpeTaps *tp, int c, int sht1, int ult1, int W) {
+    static uint32_t sIn[2][BLEND_MAXW] SAVESTATE_EXCLUDE;
+    const int w1 = t->w;
+    int ra, rb, wt;
+    hh_tile_taps(c, tp->fs, sht1, ult1, tp->ft, t->h, true, &ra, &rb, &wt);
+    if (tp->ct && rb < ra) rb = ra; /* clamped: no first row after the last */
+    const uint32_t *pa = (const uint32_t *)t->px + ra * w1, *pb = (const uint32_t *)t->px + rb * w1, *v = pa;
+    if (t->is16) {
+        for (int i = 0; i < w1; i++) sIn[0][i] = texel_at(t->px, true, ra * w1 + i);
+        pa = v = sIn[0];
+        if (wt != 0) { for (int i = 0; i < w1; i++) sIn[1][i] = texel_at(t->px, true, rb * w1 + i); pb = sIn[1]; }
+    }
+    if (wt != 0) {
+        int i = 0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+        const uint8x8_t q = vdup_n_u8((uint8_t)wt), iq = vdup_n_u8((uint8_t)(255 - wt)); /* a * (256 - w) + b * w */
+        for (; i + 2 <= w1; i += 2) {
+            const uint8x8_t x = vreinterpret_u8_u32(vld1_u32(pa + i)), y = vreinterpret_u8_u32(vld1_u32(pb + i));
+            vst1_u32(sTpeRowV + i, vreinterpret_u32_u8(vshrn_n_u16(vaddw_u8(vmlal_u8(vmull_u8(x, iq), y, q), x), 8)));
+        }
+#endif
+        for (; i < w1; i++) sTpeRowV[i] = hh_lerp_argb(pa[i], pb[i], wt);
+        v = sTpeRowV;
+    }
+    {
+        const int *const ca = tp->a, *const cb = tp->b, *const cw = tp->w;
+        for (int x = 0; x < W; x++) sTpeRowF[x] = cw[x] ? hh_lerp_argb(v[ca[x]], v[cb[x]], cw[x]) : v[ca[x]];
+    }
+    return sTpeRowF;
+}
+/* tp: tile 1 filtered (tpe_row_filt); NULL: the nearest column col1[x] */
 static void tpe_eval_fast(uint32_t *out, const SoftTex *t0, const SoftTex *t1, int W, int H, int base_t, int ult1,
-                          int sht1, const int *col1, const uint8_t m[8], const uint8_t k[9], bool keep_alpha) {
+                          int sht1, const int *col1, const uint8_t m[8], const uint8_t k[9], bool keep_alpha,
+                          const TpeTaps *tp) {
     int sel[4][4], val[4][8]; /* [channel: r g b a][slot]: the source; [channel][4 + slot]: its constant */
     for (int ch = 0; ch < 4; ch++)
         for (int sl = 0; sl < 4; sl++) {
@@ -5114,7 +5154,7 @@ static void tpe_eval_fast(uint32_t *out, const SoftTex *t0, const SoftTex *t1, i
          * bursts (EffectSsKFire), 64x128 each. Taken when both rows fit BLEND_MAXW; OOT_TPEROWS=0: per texel. */
         static uint32_t sTpeRow0[BLEND_MAXW] SAVESTATE_EXCLUDE, sTpeRow1[BLEND_MAXW] SAVESTATE_EXCLUDE;
         const int n0 = W < w0 ? W : w0;
-        const bool rows = sTpeRows && n0 <= BLEND_MAXW && (t1 == NULL || t1->w <= BLEND_MAXW);
+        const bool rows = (sTpeRows || tp != NULL) && n0 <= BLEND_MAXW && (t1 == NULL || t1->w <= BLEND_MAXW);
         for (int y = 0; y < H; y++) {
             const int r0 = (y % h0) * w0;
             const int r1 = t1 != NULL ? hh_wrap(hh_tile_coord(base_t + y, sht1) - ult1, t1->h) * t1->w : 0;
@@ -5123,8 +5163,17 @@ static void tpe_eval_fast(uint32_t *out, const SoftTex *t0, const SoftTex *t1, i
             if (rows) {
                 const uint32_t *q0 = (const uint32_t *)px0 + r0, *q1 = t1 != NULL && !is16_1 ? (const uint32_t *)px1 + r1 : sTpeRow1;
                 if (is16_0) { for (int i = 0; i < n0; i++) sTpeRow0[i] = texel_at(px0, true, r0 + i); q0 = sTpeRow0; }
-                if (t1 != NULL && is16_1) { const int w1 = t1->w; for (int i = 0; i < w1; i++) sTpeRow1[i] = texel_at(px1, true, r1 + i); }
+                if (tp != NULL) q1 = tpe_row_filt(t1, tp, base_t + y, sht1, ult1, W);
+                else if (t1 != NULL && is16_1) { const int w1 = t1->w; for (int i = 0; i < w1; i++) sTpeRow1[i] = texel_at(px1, true, r1 + i); }
                 if (t1 == NULL) sTpeRow1[0] = 0;
+                if (tp != NULL) {
+                    for (int x = 0; x < W; x++) {
+                        const uint32_t p0 = q0[x0], p1 = q1[x];
+                        if (++x0 >= w0) x0 = 0;
+                        TPE_TEXEL_N
+                    }
+                    continue;
+                }
                 const int *const c1 = t1 != NULL ? col1 : NULL;
                 for (int x = 0; x < W; x++) {
                     const uint32_t p0 = q0[x0], p1 = q1[c1 != NULL ? c1[x] : 0];
@@ -5148,10 +5197,11 @@ static void tpe_eval_fast(uint32_t *out, const SoftTex *t0, const SoftTex *t1, i
         const int r0 = (y % h0) * w0;
         const int r1 = t1 != NULL ? hh_wrap(hh_tile_coord(base_t + y, sht1) - ult1, t1->h) * t1->w : 0;
         uint32_t *const orow = out + y * W;
+        const uint32_t *const qf = tp != NULL ? tpe_row_filt(t1, tp, base_t + y, sht1, ult1, W) : NULL;
         int x0 = 0; /* x % w0 */
         for (int x = 0; x < W; x++) {
             const uint32_t p0 = texel_at(px0, is16_0, r0 + x0);
-            const uint32_t p1 = t1 != NULL ? texel_at(px1, is16_1, r1 + col1[x]) : 0;
+            const uint32_t p1 = qf != NULL ? qf[x] : t1 != NULL ? texel_at(px1, is16_1, r1 + col1[x]) : 0;
             x0 = x0 + 1 == w0 ? 0 : x0 + 1;
             int c[4];
             for (int ch = 0; ch < 4; ch++) {
@@ -5166,7 +5216,8 @@ static void tpe_eval_fast(uint32_t *out, const SoftTex *t0, const SoftTex *t1, i
     }
 }
 bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int base_s, int base_t, int uls1,
-                          int ult1, int shs1, int sht1, const uint8_t m[8], const uint8_t k[9], bool keep_alpha) {
+                          int ult1, int shs1, int sht1, const uint8_t m[8], const uint8_t k[9], bool keep_alpha,
+                          int filt1) {
     if (dst == 0 || dst >= MAX_TEXTURES || id0 == 0 || id0 >= MAX_TEXTURES || id1 >= MAX_TEXTURES) return false;
     const SoftTex *t0 = &sTex[id0], *t1 = id1 != 0 ? &sTex[id1] : NULL;
     if (!t0->valid || (t1 != NULL && !t1->valid) || W <= 0 || H <= 0 || W * H > 256 * 256 || W > BLEND_MAXW) {
@@ -5188,14 +5239,27 @@ bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H
     if (t1 != NULL) {
         for (int x = 0; x < W; x++) sCol1[x] = hh_wrap(hh_tile_coord(base_s + x, shs1) - uls1, t1->w);
     }
-    if (sTpeFast) { tpe_eval_fast(out, t0, t1, W, H, base_t, ult1, sht1, sCol1, m, k, keep_alpha); return true; }
+    /* filt1: bit 0 = the draw filters and tile 1 is coarser than tile 0, bits 1-8 = the corners' quarter texels (tile 0's
+     * S and T, tile 1's S and T, as gfx_soft_blend_textures's qfrac), bits 9 and 10 = tile 1 clamps in S, T */
+    static int sCa1[BLEND_MAXW] SAVESTATE_EXCLUDE, sCb1[BLEND_MAXW] SAVESTATE_EXCLUDE, sCw1[BLEND_MAXW] SAVESTATE_EXCLUDE;
+    TpeTaps taps = { sCa1, sCb1, sCw1, (filt1 >> 3) & 3, (filt1 >> 7) & 3, (filt1 & 1024) != 0 };
+    const TpeTaps *tp = NULL;
+    if ((filt1 & 1) && t1 != NULL && t1->w <= BLEND_MAXW) {
+        for (int x = 0; x < W; x++) {
+            hh_tile_taps(base_s + x, (filt1 >> 1) & 3, shs1, uls1, (filt1 >> 5) & 3, t1->w, true, &sCa1[x], &sCb1[x], &sCw1[x]);
+            if ((filt1 & 512) && sCb1[x] < sCa1[x]) sCb1[x] = sCa1[x];
+        }
+        tp = &taps;
+    }
+    if (sTpeFast) { tpe_eval_fast(out, t0, t1, W, H, base_t, ult1, sht1, sCol1, m, k, keep_alpha, tp); return true; }
     for (int y = 0; y < H; y++) {
         const int r0 = (y % t0->h) * t0->w;
         const int r1 = t1 != NULL ? hh_wrap(hh_tile_coord(base_t + y, sht1) - ult1, t1->h) * t1->w : 0;
         uint32_t *const orow = out + y * W;
+        const uint32_t *const qf = tp != NULL ? tpe_row_filt(t1, tp, base_t + y, sht1, ult1, W) : NULL;
         for (int x = 0; x < W; x++) {
             const uint32_t p0 = texel_at(t0->px, t0->is16, r0 + x % t0->w);
-            const uint32_t p1 = t1 != NULL ? texel_at(t1->px, t1->is16, r1 + sCol1[x]) : 0;
+            const uint32_t p1 = qf != NULL ? qf[x] : t1 != NULL ? texel_at(t1->px, t1->is16, r1 + sCol1[x]) : 0;
             int c[4];
             for (int ch = 0; ch < 3; ch++) {
                 c[ch] = tpe_abcd(tpe_rgb(m[0], 0, p0, p1, k, ch), tpe_rgb(m[1], 1, p0, p1, k, ch),
