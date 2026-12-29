@@ -460,6 +460,7 @@ static const uint32_t *box_row_cached(uint32_t *tmp, int n, uint32_t texid, cons
  * recompiled games since GoldenEye's folder screens. Colour weighted by alpha x coverage; each texel row is still
  * filtered across once and kept. OOT_HUDVBOX=0: one row. */
 static int sVBox SAVESTATE_EXCLUDE = -1;
+static inline int32_t to_fix16(float f); /* (below) */
 static const uint32_t *box_rows_v(uint32_t *out, int n, uint32_t texid, const void *px, bool t16, float vc, float dv,
                                   int th, int wt, int mv, int32_t uf, int32_t duf, int tw, int ws, int mu, bool premul) {
     static uint32_t sr[BOX_MAX] SAVESTATE_EXCLUDE, sg[BOX_MAX] SAVESTATE_EXCLUDE, sb[BOX_MAX] SAVESTATE_EXCLUDE, sa[BOX_MAX] SAVESTATE_EXCLUDE;
