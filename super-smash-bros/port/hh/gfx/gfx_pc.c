@@ -1004,7 +1004,7 @@ static uint32_t gfx_midframe_resets;
  * same pool as the cache, so a cache reset drops them too. */
 #define GFX_BLEND_CACHE 32
 static struct {
-    uint32_t key[12];
+    uint32_t key[13];
     uint32_t texture_id;
     uint32_t last_used_frame;
     bool valid;
@@ -1915,7 +1915,7 @@ static bool gfx_cc1_uses_texel1(void) {
 
 extern bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int base_s, int base_t,
                                     int uls1, int ult1, int shs1, int sht1, int rgb_mode, int a_mode,
-                                    int krgb_src, const uint8_t krgb[3], int ka_src, uint8_t ka);
+                                    int krgb_src, const uint8_t krgb[3], int ka_src, uint8_t ka, int filt);
 
 /* Cycle 1 mixes TEXEL0 and TEXEL1 (OoT's room/water/effect combiners): bind a
  * cached pre-blend of both tiles as the one texture. Returns its id (0 = draw
@@ -1925,7 +1925,7 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     struct TextureHashmapNode *n0 = rendering_state.textures[0], *n1 = rendering_state.textures[1];
     uint8_t krgb[3] = { 0, 0, 0 }, ka = 0;
     int rgb_mode, a_mode, krgb_src = 0, ka_src = 0, i, pick = -1;
-    uint32_t w0, h0, w1, h1, W, H, key[12];
+    uint32_t w0, h0, w1, h1, W, H, key[13];
     int iw1, ih1;
 
     if (n0 == NULL || n1 == NULL || n0->mirror != 0 || n1->mirror != 0 || !gfx_tile1_importable()) {
@@ -1976,6 +1976,16 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     key[9] = n0->texture_id;
     key[10] = n1->texture_id;
     key[11] = 0x424c4e44;
+    /* a tile 1 coarser than tile 0 is baked bilinear when the draw filters (hh_blend_filtered), at both corners' quarter
+     * texels. SSB64_BLENDBIL=0: the nearest read (A/B) */
+    static int sBlendBil SAVESTATE_EXCLUDE = -1;
+    if (sBlendBil < 0) { const char *e = getenv("SSB64_BLENDBIL"); sBlendBil = !(e && e[0] == '0'); }
+    const uint32_t shs1 = rdp.tiles[1].shifts, sht1 = rdp.tiles[1].shiftt;
+    int filt = 0;
+    if (sBlendBil && (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT && ((shs1 >= 1 && shs1 <= 8) || (sht1 >= 1 && sht1 <= 8)))
+        filt = 1 | ((rdp.texture_tile.uls & 3) << 1) | ((rdp.texture_tile.ult & 3) << 3) | ((rdp.tiles[1].uls & 3) << 5) |
+               ((rdp.tiles[1].ult & 3) << 7) | ((rdp.tiles[1].cms & G_TX_CLAMP) ? 512 : 0) | ((rdp.tiles[1].cmt & G_TX_CLAMP) ? 1024 : 0);
+    key[12] = (uint32_t) filt;
 
     for (i = 0; i < GFX_BLEND_CACHE; i++) {
         if (gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
@@ -1997,7 +2007,7 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     if (!gfx_soft_blend_textures(gfx_blend_cache[pick].texture_id, n0->texture_id, n1->texture_id, (int) W, (int) H,
                                  rdp.texture_tile.uls >> 2, rdp.texture_tile.ult >> 2, rdp.tiles[1].uls >> 2,
                                  rdp.tiles[1].ult >> 2, rdp.tiles[1].shifts, rdp.tiles[1].shiftt, rgb_mode, a_mode,
-                                 krgb_src, krgb, ka_src, ka)) {
+                                 krgb_src, krgb, ka_src, ka, filt)) {
         gfx_blend_cache[pick].valid = false;
         return 0;
     }

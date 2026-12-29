@@ -4025,9 +4025,71 @@ static inline int hh_wrap(int c, int size) {
     return m < 0 ? m + size : m;
 }
 static inline int hh_lerp8(int a, int b, int k) { return a + ((b - a) * k) / 255; }
+/* A tile 1 COARSER than tile 0 (shift 1..8: one tile-1 texel spans 2^shift output texels) is read bilinearly when the
+ * draw filters, as the RDP filters it at its own scale. The nearest read baked each tile-1 texel into a flat 2^shift
+ * square (Ocarina's and Majora's renderer had the same: Lake Hylia's bed, Clock Town's painted walls). Positions in
+ * 1/256 of a tile-1 texel with both corners' quarter texels, a row at a time: tile 1's two rows lerped, then its two
+ * columns per output texel. filt: bit 0 on, bits 1-8 the quarter texels (tile 0's S, T, tile 1's S, T), bits 9 and 10
+ * tile 1 clamps in S, T. */
+static inline void hh_tile_taps(int c, int f0, int shift, int corner, int f1, int size, bool cl, int *i0, int *i1, int *w) {
+    if (shift >= 1 && shift <= 8) {
+        const int pos = ((((c << 2) + f0) << 6) >> shift) - ((corner << 8) + (f1 << 6));
+        *w = pos & 255;
+        *i0 = hh_wrap(pos >> 8, size);
+        *i1 = hh_wrap((pos >> 8) + 1, size);
+        if (cl && *i1 < *i0) *i1 = *i0; /* clamped: no first texel after the last */
+        return;
+    }
+    *i0 = *i1 = hh_wrap(hh_tile_coord(c, shift) - corner, size);
+    *w = 0;
+}
+static inline uint32_t hh_lerp_argb(uint32_t a, uint32_t b, int w) { /* w 0..255 of 256 toward b, all four bytes */
+    const uint32_t iw = 256u - (uint32_t)w, uw = (uint32_t)w;
+    const uint32_t rb = (((a & 0xff00ffu) * iw + (b & 0xff00ffu) * uw) >> 8) & 0xff00ffu;
+    return rb | ((((a >> 8) & 0xff00ffu) * iw + ((b >> 8) & 0xff00ffu) * uw) & 0xff00ff00u);
+}
+#define BLEND_FMAXW 1024
+static bool hh_blend_filtered(uint32_t *out, const SoftTex *t0, const SoftTex *t1, int W, int H, int base_s, int base_t,
+                              int uls1, int ult1, int shs1, int sht1, int rgb_mode, int a_mode, int krgb_src,
+                              const uint8_t krgb[3], int ka_src, uint8_t ka, int filt) {
+    static int sA[BLEND_FMAXW] SAVESTATE_EXCLUDE, sB[BLEND_FMAXW] SAVESTATE_EXCLUDE, sW[BLEND_FMAXW] SAVESTATE_EXCLUDE;
+    static uint32_t sRow[BLEND_FMAXW] SAVESTATE_EXCLUDE;
+    const bool lerp_rgb = rgb_mode >= 2, swap_rgb = rgb_mode == 1 || rgb_mode == 3;
+    const bool lerp_a = a_mode >= 2, swap_a = a_mode == 1 || a_mode == 3;
+    if (W > BLEND_FMAXW || t1->w > BLEND_FMAXW) return false;
+    for (int x = 0; x < W; x++)
+        hh_tile_taps(base_s + x, (filt >> 1) & 3, shs1, uls1, (filt >> 5) & 3, t1->w, (filt & 512) != 0, &sA[x], &sB[x], &sW[x]);
+    for (int y = 0; y < H; y++) {
+        int ra, rb, wt, x0 = 0; /* x0: x % t0->w */
+        const int r0 = (y % t0->h) * t0->w;
+        uint32_t *const orow = out + y * W;
+        hh_tile_taps(base_t + y, (filt >> 3) & 3, sht1, ult1, (filt >> 7) & 3, t1->h, (filt & 1024) != 0, &ra, &rb, &wt);
+        ra *= t1->w;
+        rb *= t1->w;
+        for (int i = 0; i < t1->w; i++)
+            sRow[i] = hh_lerp_argb(texel_at(t1->px, t1->is16, ra + i), texel_at(t1->px, t1->is16, rb + i), wt);
+        for (int x = 0; x < W; x++) {
+            const uint32_t p0 = texel_at(t0->px, t0->is16, r0 + x0);
+            const uint32_t p1 = hh_lerp_argb(sRow[sA[x]], sRow[sB[x]], sW[x]);
+            const int a0 = p0 >> 24, a1 = p1 >> 24;
+            const uint32_t p = swap_rgb ? p1 : p0, q = swap_rgb ? p0 : p1; /* mode 1/3: tile 1 first */
+            int cr = (p >> 16) & 0xff, cg = (p >> 8) & 0xff, cb = p & 0xff, ca = swap_a ? a1 : a0;
+            if (++x0 == t0->w) x0 = 0;
+            if (lerp_rgb) {
+                const int kt = krgb_src == 1 ? a0 : a1;
+                cr = hh_lerp8(cr, (q >> 16) & 0xff, krgb_src ? kt : krgb[0]);
+                cg = hh_lerp8(cg, (q >> 8) & 0xff, krgb_src ? kt : krgb[1]);
+                cb = hh_lerp8(cb, q & 0xff, krgb_src ? kt : krgb[2]);
+            }
+            if (lerp_a) ca = hh_lerp8(ca, swap_a ? a0 : a1, ka_src == 1 ? a0 : ka_src == 2 ? a1 : ka);
+            orow[x] = argb((uint8_t)cr, (uint8_t)cg, (uint8_t)cb, (uint8_t)ca);
+        }
+    }
+    return true;
+}
 bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int base_s, int base_t,
                              int uls1, int ult1, int shs1, int sht1, int rgb_mode, int a_mode,
-                             int krgb_src, const uint8_t krgb[3], int ka_src, uint8_t ka) {
+                             int krgb_src, const uint8_t krgb[3], int ka_src, uint8_t ka, int filt) {
     if (dst == 0 || dst >= MAX_TEXTURES || id0 >= MAX_TEXTURES || id1 >= MAX_TEXTURES) return false;
     vis_flush(); /* it may rewrite texels a recorded batch draws with */
     const SoftTex *t0 = &sTex[id0], *t1 = &sTex[id1];
@@ -4044,6 +4106,8 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
     { const uint32_t pct = (uint32_t)(sArenaUsed * 100u / TEXARENA_SZ); if (pct > gfx_soft_arena_peak) gfx_soft_arena_peak = pct; }
         sTex[dst].px = out; sTex[dst].is16 = false; sTex[dst].w = W; sTex[dst].h = H; sTex[dst].valid = true;
     }
+    if ((filt & 1) && hh_blend_filtered(out, t0, t1, W, H, base_s, base_t, uls1, ult1, shs1, sht1, rgb_mode, a_mode, krgb_src, krgb,
+                                        ka_src, ka, filt)) return true;
     for (int y = 0; y < H; y++) {
         const int r0 = (y % t0->h) * t0->w;
         const int r1 = hh_wrap(hh_tile_coord(base_t + y, sht1) - ult1, t1->h) * t1->w;
