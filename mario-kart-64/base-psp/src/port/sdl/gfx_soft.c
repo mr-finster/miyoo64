@@ -329,6 +329,7 @@ static void spanskip_census(void) {
                     (unsigned long long)gfx_soft_spanskip_spans, (unsigned long long)gfx_soft_spanskip_tried,
                     (unsigned long long)gfx_soft_spanskip_px, (unsigned long long)gfx_soft_spanskip_scans);
 }
+static void queue_drain(void); /* the picture queue (hh_rowq.h): everything given to it is drawn */
 static const AlphaRows *alpha_rows(uint32_t id, const SoftTex *t) {
     if (__builtin_expect(sSpanSkip < 0, 0)) {
         const char *e = getenv("MK64_SPANSKIP"); sSpanSkip = !(e && e[0] == '0');
@@ -337,6 +338,7 @@ static const AlphaRows *alpha_rows(uint32_t id, const SoftTex *t) {
     if (!sSpanSkip || id == 0 || id >= MAX_TEXTURES || t->w > 4096 || t->h > AROWS_H) return NULL;
     AlphaRows *r = &sARows[id % AROWS_N];
     if (r->id == id && r->gen == sTexGen[id] && r->w == t->w && r->h == t->h) return r->never ? NULL : r;
+    queue_drain(); /* (the picture queue may draw with the table in this place) */
     r->id = id; r->gen = sTexGen[id]; r->w = t->w; r->h = t->h;
     gfx_soft_spanskip_scans++;
     bool never = true; /* every row opaque from its first column to its last: no box can clear */
@@ -861,6 +863,35 @@ static const SoftTex *__attribute__((noinline, cold)) untextured(const SoftTex *
     }
     return NULL;
 }
+/* The state a triangle is drawn with, taken when it is given: the picture queue draws it later, and on the other core. In raster_tri the
+ * names of the renderer's state are its fields. */
+typedef struct {
+    uint32_t *fb; uint16_t *zb; int w, h;
+    const struct ShaderProgram *sh; const SoftTex *texp; SoftTex tex; uint32_t bound;
+    int scX0, scY0, scX1, scY1, vpX, vpY, vpW, vpH;
+    int lerpR, lerpG, lerpB, addR, addG, addB, fogR, fogG, fogB, fogA; float gate;
+    bool ua, dt, dm, dec, eo, own, tadd, tlerp, fogpx, p3;
+} RasterState;
+static void raster_state(RasterState *r) {
+    r->fb = sFB; r->zb = sZB; r->w = sW; r->h = sH;
+    r->sh = sCurShader; r->bound = sBoundTex[0];
+    r->texp = sCurShader && sCurShader->cc.used_textures[0] ? &sTex[sBoundTex[0]] : NULL;
+    r->scX0 = sScX0; r->scY0 = sScY0; r->scX1 = sScX1; r->scY1 = sScY1; r->vpX = sVpX; r->vpY = sVpY; r->vpW = sVpW; r->vpH = sVpH;
+    r->lerpR = sLerpR; r->lerpG = sLerpG; r->lerpB = sLerpB; r->addR = sAddR; r->addG = sAddG; r->addB = sAddB;
+    r->fogR = sFogR; r->fogG = sFogG; r->fogB = sFogB; r->fogA = sFogA; r->gate = sGateScale;
+    r->ua = sUseAlpha; r->dt = sDepthTest; r->dm = sDepthMask; r->dec = sZDecal; r->eo = sEdgeOpaque; r->own = sOwnTri;
+    r->tadd = sTexAdd; r->tlerp = sTexLerp; r->fogpx = sFogPx; r->p3 = sPhase3D;
+}
+#define RASTER_STATE_NAMES(R)                                                                                       \
+    uint32_t *const sFB = (R)->fb; uint16_t *const sZB = (R)->zb; const int sW = (R)->w, sH = (R)->h;                    \
+    const struct ShaderProgram *const sCurShader = (R)->sh; const uint32_t sBoundTex[1] = { (R)->bound };                 \
+    const int sScX0 = (R)->scX0, sScY0 = (R)->scY0, sScX1 = (R)->scX1, sScY1 = (R)->scY1;                                  \
+    const int sVpX = (R)->vpX, sVpY = (R)->vpY, sVpW = (R)->vpW, sVpH = (R)->vpH;                                          \
+    const int sLerpR = (R)->lerpR, sLerpG = (R)->lerpG, sLerpB = (R)->lerpB, sAddR = (R)->addR, sAddG = (R)->addG, sAddB = (R)->addB; \
+    const int sFogR = (R)->fogR, sFogG = (R)->fogG, sFogB = (R)->fogB, sFogA = (R)->fogA; const float sGateScale = (R)->gate; \
+    const bool sUseAlpha = (R)->ua, sDepthTest = (R)->dt, sDepthMask = (R)->dm, sZDecal = (R)->dec, sEdgeOpaque = (R)->eo; \
+    const bool sOwnTri = (R)->own, sTexAdd = (R)->tadd, sTexLerp = (R)->tlerp, sFogPx = (R)->fogpx, sPhase3D = (R)->p3;     \
+    (void)sBoundTex; (void)sH; (void)sPhase3D
 #if defined(MIYOO)
 /* The Mini's second core (miyoo_worker.c, the shared miyoo/kit KM2). A 3D triangle with enough rows
  * is drawn by both cores at once: this one draws its even rows (from miny), the worker the odd ones.
@@ -883,21 +914,24 @@ typedef struct {
     int y0, ystep;       /* the rows drawn: miny + y0, then every ystep-th */
     int worker;          /* 1: the worker's share (never splits again, logs nothing) */
     uint64_t sk[3];      /* the span skip's tried / spans / px counts of this share */
+    int ya, yb;          /* the picture queue's band: only the lines ya <= y < yb ... */
+    int band;            /* ... 1: such a call, 2: its line without the NEON rows (their groups write into the next line's or the last one's pixels) */
+    const AlphaRows *arows; /* ... and the texture's table, made when the triangle was given */
 } RtShare;
-typedef struct { const SoftVtx *v0, *v1, *v2; bool use_z; RtShare sh; int px; } RtJob;
+typedef struct { const RasterState *RS; const SoftVtx *v0, *v1, *v2; bool use_z; RtShare sh; int px; } RtJob;
 static int sRtMinPx SAVESTATE_EXCLUDE = -1;
 static uint32_t sRtTris SAVESTATE_EXCLUDE, sRtSplits SAVESTATE_EXCLUDE; /* the PERF line's split count */
 static uint64_t sRtPx SAVESTATE_EXCLUDE, sRtSplitPx SAVESTATE_EXCLUDE;    /* ... and its share of the span pixels */
-static int raster_tri_rows(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z, RtShare *sh);
+static int raster_tri_rows(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z, RtShare *sh);
 volatile int gMiyooStallWorker SAVESTATE_EXCLUDE; /* MK64_STALL_TEST=worker:<iteration>[:<s>] (main.c): the next split's worker share sleeps <s> s */
 static void rt_job(void *arg) {
     RtJob *const j = (RtJob *)arg;
     if (gMiyooStallWorker) { const int s = gMiyooStallWorker; gMiyooStallWorker = 0; for (int i = 0; i < s * 10; i++) usleep(100000); }
-    j->px = raster_tri_rows(j->v0, j->v1, j->v2, j->use_z, &j->sh);
+    j->px = raster_tri_rows(j->RS, j->v0, j->v1, j->v2, j->use_z, &j->sh);
 }
-static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z) {
-    RtShare sh = { 0, 1, 0, { 0, 0, 0 } };
-    return raster_tri_rows(v0, v1, v2, use_z, &sh);
+static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z) {
+    RtShare sh = { 0, 1, 0, { 0, 0, 0 }, 0, 0x7fffffff, 0, NULL };
+    return raster_tri_rows(RS, v0, v1, v2, use_z, &sh);
 }
 /* the second core is free for a share of the drawing (gfx_sdl12.c gMiyooPresBlit) */
 static inline bool share_ok(void) {
@@ -908,6 +942,7 @@ static inline bool share_ok(void) {
 }
 /* main.c's PERF line: this window's split triangles and the worker's jobs and sleeps */
 int gfx_soft_mt_line(char *buf, int n) {
+    { extern int gfx_soft_queue_line(char *buf, int n); const int r = gfx_soft_queue_line(buf, n); if (r) return r; }
     unsigned jobs = 0, sleeps = 0;
     unsigned long long spins = 0;
     miyoo_worker_stats(&jobs, &sleeps, &spins);
@@ -917,16 +952,18 @@ int gfx_soft_mt_line(char *buf, int n) {
     sRtPx = sRtSplitPx = 0;
     return r;
 }
-#define RASTER_TRI_DEF static int raster_tri_rows(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z, RtShare *sh)
+#define RASTER_TRI_DEF static int raster_tri_rows(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z, RtShare *sh)
 #define RT_UNTEXTURED(t) (sh->worker ? NULL : untextured(t))
+#define RT_AROWS(t) (sh->band ? sh->arows : alpha_rows(sBoundTex[0], t))
 #define RT_SK_TRIED sh->sk[0]
 #define RT_SK_SPANS sh->sk[1]
 #define RT_SK_PX    sh->sk[2]
 #define RT_Y0 + rt_y0
 #define RT_YNEXT y += rt_ystep
 #else
-#define RASTER_TRI_DEF static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z)
+#define RASTER_TRI_DEF static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z)
 #define RT_UNTEXTURED(t) untextured(t)
+#define RT_AROWS(t) alpha_rows(sBoundTex[0], t)
 #define RT_SK_TRIED gfx_soft_spanskip_tried
 #define RT_SK_SPANS gfx_soft_spanskip_spans
 #define RT_SK_PX    gfx_soft_spanskip_px
@@ -934,6 +971,7 @@ int gfx_soft_mt_line(char *buf, int n) {
 #define RT_YNEXT y++
 #endif
 RASTER_TRI_DEF {
+    RASTER_STATE_NAMES(RS);
     float area = edge(v0, v1, v2->x, v2->y);
     if (area == 0.0f) return -1; /* (winding cull happens in gfx_sp_tri1; the GE cull mode is never set here) */
 
@@ -958,13 +996,17 @@ RASTER_TRI_DEF {
     int maxx = imin(imin(imin(iceilf (fmax3(v0->x, v1->x, v2->x)), sScX1), vpx1), sW);
     int miny = imax(imax(imax((int)fmin3(v0->y, v1->y, v2->y), sScY0), vpy0), 0);
     int maxy = imin(imin(imin(iceilf (fmax3(v0->y, v1->y, v2->y)), sScY1), vpy1), sH);
+#if defined(MIYOO)
+    if (sh->ya > miny) miny = sh->ya;
+    if (sh->yb < maxy) maxy = sh->yb;
+#endif
     if (minx >= maxx || miny >= maxy) return -1;
     /* Barycentrics = edge/area with SIGNED area: inside is all-w >= 0 for
      * either winding, no separate sign handling needed. (Divide sits after
      * the bbox reject so off-screen triangles don't pay for it.) */
     const float inv_area = 1.0f / area;
 
-    const SoftTex *tex = (sCurShader && sCurShader->cc.used_textures[0]) ? &sTex[sBoundTex[0]] : NULL;
+    const SoftTex *tex = RS->texp;
     if (tex && !tex->valid) tex = RT_UNTEXTURED(tex);
     const int tmask_u = tex ? pow2mask(tex->w) : -1, tmask_v = tex ? pow2mask(tex->h) : -1;
     const bool tex_edge = sUseAlpha && sCurShader && sCurShader->cc.opt_texture_edge;
@@ -1074,7 +1116,7 @@ RASTER_TRI_DEF {
     const int ws = tex ? tex->wrap_s : 0, wt = tex ? tex->wrap_t : 0;
     /* the sprite span skip (span_clear): blended, the alpha from the texture, and no constant fog
      * alpha in its place; not tried under 24 px wide, where a span's check costs about what it saves */
-    const AlphaRows *const arows = (tex && !shrunk && sUseAlpha && a_tex && !(fogtri && fga >= 0) && maxx - minx >= 24) ? alpha_rows(sBoundTex[0], tex) : NULL;
+    const AlphaRows *const arows = (tex && !shrunk && sUseAlpha && a_tex && !(fogtri && fga >= 0) && maxx - minx >= 24) ? RT_AROWS(tex) : NULL;
 #if defined(GFX_SOFT_NEON_SPAN)
     if (sNeonMode < 0) {
         const char *e = getenv("MK64_NEON");
@@ -1157,8 +1199,8 @@ RASTER_TRI_DEF {
 #if defined(GFX_SOFT_NEON_SPAN)
             if (sSrMode[0] < 0) speed_round_read(); /* MK64_FASTROWS & co: read before the worker's setup reads them */
 #endif
-            job.v0 = v0; job.v1 = v1; job.v2 = v2; job.use_z = use_z; job.px = 0;
-            job.sh.y0 = 1; job.sh.ystep = 2; job.sh.worker = 1; job.sh.sk[0] = job.sh.sk[1] = job.sh.sk[2] = 0;
+            job.RS = RS; job.v0 = v0; job.v1 = v1; job.v2 = v2; job.use_z = use_z; job.px = 0;
+            job.sh.y0 = 1; job.sh.ystep = 2; job.sh.worker = 1; job.sh.ya = 0; job.sh.yb = 0x7fffffff; job.sh.band = 0; job.sh.arows = NULL; job.sh.sk[0] = job.sh.sk[1] = job.sh.sk[2] = 0;
             rt_y0 = 0; rt_ystep = 2;
             sRtSplits++;
             miyoo_worker_run(rt_job, &job);
@@ -1174,7 +1216,7 @@ RASTER_TRI_DEF {
     /* not for a triangle shared with the second core: the NEON rows write whole four-pixel groups (masked
      * read-modify-write), and a group at a row's end reaches into the next row, which the other core draws (the
      * worker-on sweep showed even rows lost pixels). A triangle drawn by one core alone takes them as usual. */
-    const bool fastrows = neon_cm && speed_round_on(SR_FASTROWS) && rt_ystep == 1;
+    const bool fastrows = neon_cm && speed_round_on(SR_FASTROWS) && rt_ystep == 1 && sh->band != 2;
 #else
     const bool fastrows = neon_cm && speed_round_on(SR_FASTROWS);
 #endif
@@ -1587,16 +1629,114 @@ static void pick_log(const SoftVtx *v, int phase) {
     port_log_always("PICK   pixel %s %u,%u,%u z %u\n", phase == 0 ? "before" : "after", (c >> 16) & 255, (c >> 8) & 255, c & 255,
                     (unsigned)sZB[sPickY * sW + sPickX]);
 }
+#if defined(MIYOO)
+/* What the picture queue holds: a triangle's vertices and where its state is. Its set-up is made for each band it is in: the job stays
+ * small, and the game thread only notes it. */
+typedef struct { SoftVtx v[3]; const RasterState *st; const AlphaRows *arows; short minx, maxx; } RqJob;
+#define RQ_ENV "MK64_QUEUE" /* 0: one triangle at a time shared, as before */
+#include "hh_rowq.h"
+static __thread uint64_t tRqSk[3]; /* the span skip's counts */
+static uint32_t rq_draw(RqJob *j, int y0, int y1) {
+    RtShare sh = { 0, 1, 1, { 0, 0, 0 }, y0, y1, 1, j->arows };
+    int px = 0, n;
+    /* The NEON rows end a line in groups of four pixels, masked: the lanes past the line's end are read and written back, and where that
+     * is the screen's side they are the next line's, or the last one's: another band's, which the other core may be drawing. Such a line
+     * at a band's edge is drawn by the scalar loop, the same pixels. */
+    if (y0 % RQ_BAND == 0 && y0 > 0 && j->minx < 4) {
+        sh.yb = y0 + 1; sh.band = 2;
+        if ((n = raster_tri_rows(j->st, &j->v[0], &j->v[1], &j->v[2], true, &sh)) > 0) px += n;
+        sh.ya = ++y0; sh.yb = y1; sh.band = 1;
+    }
+    const int last = y1 % RQ_BAND == 0 && j->maxx > j->st->w - 4 && y0 < y1;
+    sh.yb = y1 - last;
+    if (sh.ya < sh.yb && (n = raster_tri_rows(j->st, &j->v[0], &j->v[1], &j->v[2], true, &sh)) > 0) px += n;
+    if (last) {
+        sh.ya = y1 - 1; sh.yb = y1; sh.band = 2;
+        if ((n = raster_tri_rows(j->st, &j->v[0], &j->v[1], &j->v[2], true, &sh)) > 0) px += n;
+    }
+    for (int k = 0; k < 3; k++) tRqSk[k] += sh.sk[k];
+    return (uint32_t)px;
+}
+static uint64_t sRqSk[3] SAVESTATE_EXCLUDE;
+static void rq_done(int worker) { (void)worker; for (int k = 0; k < 3; k++) { sRqSk[k] = tRqSk[k]; tRqSk[k] = 0; } }
+#define RQ_STATES 1024
+static RasterState *sRqState SAVESTATE_EXCLUDE;
+static unsigned sRqStateN SAVESTATE_EXCLUDE, sRqStateOf SAVESTATE_EXCLUDE; /* the states in use, and since which drain */
+/* the queue takes the scenery while it goes straight to the native target */
+static inline bool queue_on(void) {
+    if (!rq_ready() || !sUnified || !sPhase3D || sFB != sNatFB || sH > RQ_BAND * RQ_BANDS || sPickF != -1) return false;
+    if (!sRqState && !(sRqState = (RasterState *)malloc(RQ_STATES * sizeof(RasterState)))) sRqOn = 0;
+    return sRqState != NULL;
+}
+static void queue_drain(void) {
+    if (!rq_held()) return;
+    const u32 t0 = port_time_us();
+    gMiyooWdGame = WD_WORKER_WAIT;
+    sRqSk[0] = sRqSk[1] = sRqSk[2] = 0;
+    gfx_soft_span_px += rq_drain();
+    gfx_soft_spanskip_tried += sRqSk[0] + tRqSk[0]; gfx_soft_spanskip_spans += sRqSk[1] + tRqSk[1]; gfx_soft_spanskip_px += sRqSk[2] + tRqSk[2];
+    tRqSk[0] = tRqSk[1] = tRqSk[2] = 0;
+    gMiyooWdGame = WD_RUN;
+    PORT_PROF_ADD(PROF_R3D, port_time_us() - t0);
+}
+static void queue_triangles(const SoftVtx *v, size_t num_tris) {
+    if (sSrMode[0] < 0) speed_round_read(); /* (read before the second core reads them) */
+    if (sRqStateOf != sRqEpoch) { sRqStateOf = sRqEpoch; sRqStateN = 0; }
+    if (sRqStateN >= RQ_STATES) { queue_drain(); sRqStateOf = sRqEpoch; sRqStateN = 0; }
+    RasterState *st = &sRqState[sRqStateN++];
+    raster_state(st);
+    if (st->texp) { /* as it is now: its entry may be another's before it is drawn */
+        st->tex = *st->texp; st->texp = &st->tex;
+        if (!st->tex.valid) { untextured(&sTex[st->bound]); st->texp = NULL; }
+    }
+    /* raster_tri's own bounds */
+    const bool vp_ok = sVpW > 0 && sVpH > 0;
+    const int ax0 = imax(imax(sScX0, vp_ok ? sVpX : 0), 0), ax1 = imin(imin(sScX1, vp_ok ? sVpX + sVpW : sW), sW);
+    const int ay0 = imax(imax(sScY0, vp_ok ? sVpY : 0), 0), ay1 = imin(imin(sScY1, vp_ok ? sVpY + sVpH : sH), sH);
+    const bool rows = st->texp && sUseAlpha && sCurShader && sCurShader->a_tex;
+    for (size_t i = 0; i < num_tris; i++, v += 3) {
+        if (edge(&v[0], &v[1], v[2].x, v[2].y) == 0.0f) continue;
+        const int minx = imax((int)fmin3(v[0].x, v[1].x, v[2].x), ax0), maxx = imin(iceilf(fmax3(v[0].x, v[1].x, v[2].x)), ax1);
+        const int miny = imax((int)fmin3(v[0].y, v[1].y, v[2].y), ay0), maxy = imin(iceilf(fmax3(v[0].y, v[1].y, v[2].y)), ay1);
+        if (minx >= maxx || miny >= maxy) continue;
+        const AlphaRows *const ar = rows && maxx - minx >= 24 ? alpha_rows(st->bound, st->texp) : NULL; /* (may draw the queue first) */
+        if (sRqStateOf != sRqEpoch) { sRqStateOf = sRqEpoch; if (st != sRqState) { sRqState[0] = *st; st = &sRqState[0]; if (st->texp) st->texp = &st->tex; } sRqStateN = 1; }
+        RqJob *const j = rq_slot();
+        j->v[0] = v[0]; j->v[1] = v[1]; j->v[2] = v[2];
+        j->st = st; j->arows = ar; j->minx = (short)minx; j->maxx = (short)maxx;
+        rq_push(miny, maxy, sH, (unsigned)((maxy - miny) * (maxx - minx)) / 2u);
+        gfx_soft_tris++;
+    }
+}
+/* the PERF line: the queue (how often it was drained, jobs, the second core's share of the pixels, how long the game thread waited at the ends
+ * in all, how often there was no place) */
+int gfx_soft_queue_line(char *buf, int n) {
+    if (!sRqLog[0]) return 0;
+    const int r = snprintf(buf, n, " | mt on queue %u jobs %u, second core %.0f%% px, waited %.1f ms, full %u", sRqLog[0], sRqLog[1],
+                           sRqLog[2] ? 100.0 * sRqLog[3] / sRqLog[2] : 0.0, sRqLog[4] / 1000.0, sRqLog[5]);
+    memset(sRqLog, 0, sizeof(sRqLog));
+    sRtSplits = sRtTris = 0; sRtPx = sRtSplitPx = 0;
+    return r;
+}
+#else
+static void queue_drain(void) { }
+#endif
 static void gfx_soft_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t num_tris) {
     (void)buf_vbo_len;
     PROF_BEGIN();
     const SoftVtx *v = (const SoftVtx *)buf_vbo;
     target_ready();
     if (!sUnified) { if (sPhase3D) sIntDirty = true; else sNatDirty = true; }
+#if defined(MIYOO)
+    if (queue_on()) { queue_triangles(v, num_tris); PROF_END(PROF_R3D); return; }
+    queue_drain();
+#endif
+    RasterState now;
+    raster_state(&now);
     for (size_t i = 0; i < num_tris; i++) {
         const bool pick = sPickF != -1 && pick_hit(&v[i*3+0], &v[i*3+1], &v[i*3+2]);
         if (pick) pick_log(&v[i*3], 0);
-        const int px = raster_tri(&v[i*3+0], &v[i*3+1], &v[i*3+2], true);
+        const int px = raster_tri(&now, &v[i*3+0], &v[i*3+1], &v[i*3+2], true);
         if (pick) pick_log(&v[i*3], 1);
         /* Profiling counters are 3D-only: this path also serves the ortho
          * (2D-phase) batches, whose time lands in PROF_R2D, and counting their
@@ -1802,6 +1942,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
     /* Normally the 2D phase (native); the opening full-screen fill of a race
      * frame lands on the internal target instead (gfx_pc gfx_rect_on_3d). */
     if (!sUnified && sPhase3D) sIntDirty = true; else sNatDirty = true;
+    queue_drain();
     PROF_BEGIN();
 
     for (size_t s = 0; s < num_sprites; s++) {
@@ -2014,7 +2155,7 @@ static void target_covered(void) {
     else { sIntStale = false; sIntFull = true; }
 }
 /* Presented image: always the native target (composited at end_frame). */
-uint32_t *gfx_soft_get_framebuffer(int *w, int *h) { if (w) *w = sNatW; if (h) *h = sNatH; return sNatFB; }
+uint32_t *gfx_soft_get_framebuffer(int *w, int *h) { queue_drain(); if (w) *w = sNatW; if (h) *h = sNatH; return sNatFB; }
 
 static void alloc_target(uint32_t **fb, uint16_t **zb, int *w, int *h, int nw, int nh) {
     if (*fb && *w == nw && *h == nh) return;
@@ -2105,6 +2246,7 @@ static void seed_internal_from_native(void) {
 void gfx_scegu_set_phase(int is3d) {
     if ((bool)is3d == sPhase3D) return;
     if (!sUnified) { /* unified: everything is already on native, nothing to move */
+        queue_drain();
         if (!is3d && sIntDirty) composite_internal();
         if (is3d && sNatDirty) seed_internal_from_native();
     }
@@ -2133,9 +2275,10 @@ static void gfx_soft_init(void) {
     }
     ensure_targets(); select_target(false);
 }
-static void gfx_soft_on_resize(void) { ensure_targets(); select_target(sPhase3D); }
+static void gfx_soft_on_resize(void) { queue_drain(); ensure_targets(); select_target(sPhase3D); }
 u32 gfx_soft_frames_rendered SAVESTATE_EXCLUDE; /* frames that reached end_frame (frameskip excluded) */
 static void gfx_soft_start_frame(void) {
+    queue_drain();
     ensure_targets();
     PROF_BEGIN();
     memset(sNatZB, 0xFF, (size_t)sNatW * sNatH * 2);
@@ -2150,6 +2293,7 @@ static void gfx_soft_start_frame(void) {
     select_target(true); /* frames open in the 3D phase; gfx_pc flips as needed */
 }
 static void gfx_soft_end_frame(void) {
+    queue_drain();
     if (!sUnified && sIntDirty) composite_internal();
     nat_ready(); /* nothing reached native this frame: present it cleared */
     gfx_soft_last_frame_had_3d = sHad3D;
@@ -2184,7 +2328,7 @@ int  texman_can_hold(unsigned int num, unsigned int bytes) {
     return sArenaUsed + (size_t) bytes * (tex32_expand(bytes / 2u) ? 2u : 1u) <= TEXARENA_SZ;
 }
 void texman_bind_tex(unsigned int num) { sBoundTex[sTexUploadTile] = num; }
-void texman_clear(void) { sArenaUsed = 0; memset(sTex, 0, sizeof(sTex)); sNextTexId = 1; box_cache_clear(); shrunk_clear(); }
+void texman_clear(void) { queue_drain(); sArenaUsed = 0; memset(sTex, 0, sizeof(sTex)); sNextTexId = 1; box_cache_clear(); shrunk_clear(); }
 
 /* Framebuffer readback (copy_framebuffer): the race-start wipe and the
  * stadium TV screens ask for small patches of the PREVIOUS frame at N64
@@ -2197,6 +2341,7 @@ void texman_clear(void) { sArenaUsed = 0; memset(sTex, 0, sizeof(sTex)); sNextTe
 void port_fb_copy_request(int x, int y, int w, int h, uint16_t *target) {
     /* Always read the NATIVE (presented, composited) target -- the internal
      * 3D buffer is cleared once composited and may be a different size. */
+    queue_drain();
     const uint32_t *fb = sNatFB; const int fw = sNatW, fh = sNatH;
     if (!fb || !target || w <= 0 || h <= 0 || w > 320 || h > 240 || fw <= 0 || fh <= 0) return;
     { extern void port_fb_tile_note(void *target, unsigned int bytes); port_fb_tile_note(target, (unsigned int)(w * h * 2)); } /* rewritten every frame: keeps its content hash */
@@ -2220,6 +2365,7 @@ void port_fb_copy_request(int x, int y, int w, int h, uint16_t *target) {
 /* Debug: dump the framebuffer as a binary PPM (for headless verification). */
 void gfx_soft_dump_ppm(const char *path) {
     if (!sNatFB) return;
+    queue_drain();
     FILE *f = fopen(path, "wb");
     if (!f) return;
     fprintf(f, "P6\n%d %d\n255\n", sNatW, sNatH);
