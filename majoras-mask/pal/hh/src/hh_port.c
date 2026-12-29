@@ -240,7 +240,8 @@ int port_pal_root(void) {
     if (!slash || strcmp(slash, "/mm")) return 0;
     *slash = 0;
     slash = strrchr(exe, '/');
-    if (!slash || strcmp(slash, "/MajorasMaskPALRC1") || chdir(exe)) return 0;
+    if (!slash || (strcmp(slash, "/MajorasMaskPALRC1") &&
+                   strcmp(slash, "/MajorasMaskPALReview")) || chdir(exe)) return 0;
     struct stat st;
     if (mkdir("data", 0755) && errno != EEXIST) return 0;
     return lstat("data", &st) == 0 && S_ISDIR(st.st_mode);
