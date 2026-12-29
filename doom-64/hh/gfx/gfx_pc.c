@@ -4919,12 +4919,14 @@ static void gfx_sp_line3d(uint8_t a_idx, uint8_t b_idx, int wd) {
         q[k]._x += sg * nx * src->_w; q[k]._y += sg * ny * src->_w;
     }
     const uint8_t i0 = MAX_VERTICES - 4;
+    for (int k = 0; k < 4; k++) sEmitV[i0 + k].gen = 0; /* (EMITKEEP: other vertices now) */
     const uint32_t gm = rsp.geometry_mode; /* a line has no back face */
     rsp.geometry_mode &= ~(uint32_t)G_CULL_BOTH;
     gfx_sp_tri1(i0, i0 + 1, i0 + 2);
     gfx_sp_tri1(i0 + 2, i0 + 1, i0 + 3);
     rsp.geometry_mode = gm;
     memcpy(q, save, sizeof(save));
+    for (int k = 0; k < 4; k++) sEmitV[i0 + k].gen = 0;
 }
 #endif
 

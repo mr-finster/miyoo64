@@ -5176,6 +5176,7 @@ static void gfx_sp_modify_vertex(uint32_t where, uint32_t idx, uint32_t val) {
     struct LoadedVertex *d;
     if (idx >= MAX_VERTICES) return;
     d = &rsp.loaded_vertices[idx];
+    sEmitV[idx].gen = 0; /* (EMITKEEP: its kept copy is an old one) */
     switch (where) {
     case 0x10: /* G_MWO_POINT_RGBA */
         d->color.r = val >> 24; d->color.g = val >> 16; d->color.b = val >> 8; d->color.a = val;
