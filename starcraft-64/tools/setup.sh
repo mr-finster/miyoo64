@@ -25,7 +25,9 @@ if [ -z "$R" ]; then
         fi
         make -C "$S" build-recompiler
     fi
+    # where that build leaves it: local/build/recompiler on macOS arm64, local/dist/recompiler/<system> everywhere
+    [ -x "$R" ] || R=$(ls -t "$S"/local/dist/recompiler/*/N64Recomp 2>/dev/null | head -1)
 fi
-[ -x "$R" ] || { echo "no N64Recomp at $R"; exit 1; }
+[ -x "$R" ] || { echo "no N64Recomp in $S/local"; exit 1; }
 python3 "$HERE/tools/sc64_gen.py" "$S/recipe/ntsc-u" "$ROM" "$DIR/gen" "$(readlink -f "$R")"
 echo "setup: $DIR/gen ready"
