@@ -3,6 +3,9 @@
  * (tests): every command by both, compared. */
 #include <arm_neon.h>
 
+#if defined(ASP_NATIVE) /* the game's memory as this machine has it (a decompiled game) */
+static inline void n_load16(int16_t *d, uint32_t a, int n) { memcpy(d, ram(a), (size_t)n * 2); }
+#else
 static inline void n_load16(int16_t *d, uint32_t a, int n)
 {
     int i = 0;
@@ -17,7 +20,7 @@ static inline void n_save16(uint32_t a, const int16_t *s, int n)
         for (; i + 8 <= n; i += 8) vst1q_s16((int16_t *)ram(a + 2 * i), vrev32q_s16(vld1q_s16(s + i)));
     for (; i < n; i++) wr16(a + 2 * i, s[i]);
 }
-
+#endif
 /* acc[k] += sum over l < k of h[k - 1 - l] * x[l], k 0-7 */
 #define N_TAPS(lo, hi, h, x)                                                                             \
     do {                                                                                                 \

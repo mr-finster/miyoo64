@@ -1361,24 +1361,26 @@ int gfx_wm_shutdown(void) {
     return sDone = 1;
 }
 
-#if defined(HH_XRAM)
 /* <GAME>_PICSUM=<file> (tests): a line for every picture, the halfway ones too: its retrace, which it is and a sum of its pixels; every 64th
  * of the frame's own also a sum of the N64's memory. Two builds that draw and play the same write the same file. */
+static const uint32_t *sPicsumOf SAVESTATE_EXCLUDE; /* (another picture than the renderer's) */
 static void picsum(int half) {
     static FILE *f SAVESTATE_EXCLUDE; static int init SAVESTATE_EXCLUDE; static unsigned n SAVESTATE_EXCLUDE;
     extern unsigned int hh_vicount;
     int w = 0, h = 0;
     if (!init) { const char *e = getenv(HH_ENV("PICSUM")); init = 1; if (e && e[0]) f = fopen(e, "w"); }
     if (!f) return;
-    const uint32_t *const p = gfx_soft_get_framebuffer(&w, &h);
+    const uint32_t *p = gfx_soft_get_framebuffer(&w, &h);
+    if (sPicsumOf) p = sPicsumOf;
     uint64_t s = 14695981039346656037ull, r = 0;
     for (int i = 0; p && i < w * h; i++) s = (s ^ (p[i] & 0xFFFFFFu)) * 1099511628211ull;
+#if defined(HH_XRAM)
     if (!half && (n & 63) == 0) { const uint32_t *const m = (const uint32_t *)(uintptr_t)0x80000000u; r = 1; for (int i = 0; i < 0x100000; i++) r = (r ^ m[i]) * 1099511628211ull; }
+#endif
     if (!half) n++;
     fprintf(f, "%u %s %016llx %llx\n", hh_vicount, half ? "half" : "own", (unsigned long long)s, (unsigned long long)r);
     fflush(f);
 }
-#endif
 static void gfx_sdl12_swap_buffers_begin(void) {
 #if defined(MIYOO)
     { /* BK_NOTICE_AT=<frame> (tests): a SAVED SLOT 1 notice from that presented frame on (the panel dumps' overlay) */
@@ -1395,7 +1397,6 @@ static void gfx_sdl12_swap_buffers_begin(void) {
        * Counts rendered frames -- dropped frames never reach the swap. */
         extern void gfx_soft_dump_ppm(const char *path);
         static const char *sDumpDir SAVESTATE_EXCLUDE; static long sEvery SAVESTATE_EXCLUDE = -1; static long sFrame SAVESTATE_EXCLUDE;
-#if defined(HH_XRAM)
         picsum(
 #if defined(HH_BETWEEN)
             hh_between_drawing != 0
@@ -1403,7 +1404,6 @@ static void gfx_sdl12_swap_buffers_begin(void) {
             0
 #endif
         );
-#endif
 #if defined(HH_BETWEEN)
         if (hh_between_drawing) return; /* (the pictures halfway: the PC build's POPDUMP, gfx_null.c) */
 #endif
