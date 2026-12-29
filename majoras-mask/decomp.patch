@@ -131,10 +131,10 @@ index 4a866c2..062ba87 100644
  
  #ifdef __GNUC__
 diff --git a/include/gfx.h b/include/gfx.h
-index eb9c680..3eba128 100644
+index eb9c680..a32ffab 100644
 --- a/include/gfx.h
 +++ b/include/gfx.h
-@@ -118,6 +118,38 @@ extern GfxMasterList D_0E000000;
+@@ -118,6 +118,47 @@ extern GfxMasterList D_0E000000;
  
  // __gfxCtx shouldn't be used directly.
  // Use the DISP macros defined above when writing to display buffers.
@@ -153,27 +153,36 @@ index eb9c680..3eba128 100644
 +void Port_FiToMtx(const float* cur, void* dest);
 +void Port_FiMtxF(const float* src, void* dest);
 +void Port_FiSkip(int d);
++void Port_FiKey(const void* key);
 +int Port_FiCameraEpoch(void);
 +void Port_FiCameraCheck(const float* eye, const float* at, const float* up, int pauseMode);
 +void Port_FiDontInterpolateChild(const void* key);
 +void Port_FiDontInterpolateFrame(void);
 +void Port_FiSkinVtx(const void* key, const void* buf, int count);
++void Port_FiTrail(const void* key, const void* edge);
++void Port_FiVtxFrom(const void* vtx, int count, int start, const void* even, const void* odd);
 +void Port_FiTexScroll(const void* cmd);
 +void Port_FiCmd(const void* cmd, int kind);
++/* closed where the block ends, by a return in the middle too (EffectBlure_DrawSmooth and func_80126BD0 have one: the child
++ * stayed open, and everything drawn after it was at another place in the tree than an update before) */
++static inline void Port_FiCloseDisps(s32* unused) {
++    (void)unused;
++    Port_FiCloseChild();
++}
 +#define OPEN_DISPS(gfxCtx)                  \
 +    {                                       \
 +        GraphicsContext* __gfxCtx = gfxCtx; \
-+        s32 __dispPad = (Port_FiOpenChild(__FILE__, __LINE__), 0)
++        s32 __dispPad __attribute__((cleanup(Port_FiCloseDisps))) = (Port_FiOpenChild(__FILE__, __LINE__), 0)
 +
 +#define CLOSE_DISPS(gfxCtx) \
-+    Port_FiCloseChild();    \
++    (void)0;                \
 +    }                       \
 +    (void)0
 +#else
  #define OPEN_DISPS(gfxCtx)                  \
      {                                       \
          GraphicsContext* __gfxCtx = gfxCtx; \
-@@ -127,6 +159,7 @@ extern GfxMasterList D_0E000000;
+@@ -127,6 +168,7 @@ extern GfxMasterList D_0E000000;
      (void)0;                \
      }                       \
      (void)0
@@ -1619,6 +1628,85 @@ index a99b37f..0eef616 100644
      } else {
          overlayEntry->numLoaded--;
          Actor_FreeOverlay(overlayEntry);
+diff --git a/src/code/z_eff_blure.c b/src/code/z_eff_blure.c
+index ebfe79b..9f17e10 100644
+--- a/src/code/z_eff_blure.c
++++ b/src/code/z_eff_blure.c
+@@ -472,6 +472,11 @@ void EffectBlure_DrawElemNoInterpolation(EffectBlure* this, EffectBlureElement*
+         vtx[3].v.cn[2] = sp78.b;
+         vtx[3].v.cn[3] = sp78.a;
+ 
++#ifdef TARGET_HANDHELD
++        if (index == this->numElements - 2) {
++            Port_FiVtxFrom(vtx, 4, 2, &vtx[1], &vtx[0]); /* port: the newest piece grows out of the edge before */
++        }
++#endif
+         gSPVertex(POLY_XLU_DISP++, vtx, 4, 0);
+         gSP2Triangles(POLY_XLU_DISP++, 0, 1, 2, 0, 0, 2, 3, 0);
+     }
+@@ -634,6 +639,11 @@ void EffectBlure_DrawElemHermiteInterpolation(EffectBlure* this, EffectBlureElem
+             vtx[j2].v.cn[3] = EffectSs_LerpU8(sp1A0.a, sp198.a, temp_f28);
+         }
+ 
++#ifdef TARGET_HANDHELD
++        if (index == this->numElements - 2) {
++            Port_FiVtxFrom(vtx, 16, 2, &vtx[0], &vtx[1]); /* port: as above */
++        }
++#endif
+         gSPVertex(POLY_XLU_DISP++, vtx, 16, 0);
+         gSP2Triangles(POLY_XLU_DISP++, 0, 1, 3, 0, 0, 3, 2, 0);
+         gSP2Triangles(POLY_XLU_DISP++, 2, 3, 5, 0, 2, 5, 4, 0);
+@@ -678,7 +688,13 @@ void EffectBlure_DrawSmooth(EffectBlure* this2, GraphicsContext* gfxCtx) {
+     SkinMatrix_SetScale(&sp9C, 0.1f, 0.1f, 0.1f);
+     SkinMatrix_MtxFMtxFMult(&spDC, &sp9C, &sp5C);
+ 
++#ifdef TARGET_HANDHELD
++    Port_FiSkip(1); /* port: only the origin its vertices are counted from: the oldest edge, another one when that goes */
++#endif
+     mtx = SkinMatrix_MtxFToNewMtx(gfxCtx, &sp5C);
++#ifdef TARGET_HANDHELD
++    Port_FiSkip(-1);
++#endif
+     if (mtx == NULL) {
+         //! @bug Skips CLOSE_DISPS
+         return;
+@@ -928,6 +944,13 @@ void EffectBlure_DrawSimple(EffectBlure* this2, GraphicsContext* gfxCtx) {
+             }
+         }
+ 
++#ifdef TARGET_HANDHELD
++        if (this->numElements >= 2) {
++            Vtx* last = &vtx[(this->numElements - 2) * 4];
++
++            Port_FiVtxFrom(last, 4, 2, &last[0], &last[1]); /* port: the newest piece grows out of the edge before */
++        }
++#endif
+         EffectBlure_DrawSimpleVertices(gfxCtx, this, vtx);
+     }
+ }
+@@ -945,6 +968,9 @@ void EffectBlure_Draw(void* thisx, GraphicsContext* gfxCtx) {
+     gSPMatrix(POLY_XLU_DISP++, &gIdentityMtx, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+ 
+     if (this->numElements != 0) {
++#ifdef TARGET_HANDHELD
++        Port_FiTrail(this, &this->elements[this->numElements - 1].p1); /* port: did this update add an edge? */
++#endif
+         if (this->flags == 0) {
+             Gfx_SetupDL38_Xlu(gfxCtx);
+             gDPPipeSync(POLY_XLU_DISP++);
+@@ -1020,6 +1046,12 @@ void EffectBlure_Draw(void* thisx, GraphicsContext* gfxCtx) {
+                     }
+                 }
+ 
++#ifdef TARGET_HANDHELD
++                if ((j >= 4) && (this->elements[this->numElements - 1].state == 1) &&
++                    (this->elements[this->numElements - 2].state == 1)) {
++                    Port_FiVtxFrom(vtx, 32, j - 2, &vtx[j - 4], &vtx[j - 3]); /* port: as above */
++                }
++#endif
+                 phi_t2 = 0;
+                 j = 0;
+ 
 diff --git a/src/code/z_effect_soft_sprite.c b/src/code/z_effect_soft_sprite.c
 index 614009c..c2c1627 100644
 --- a/src/code/z_effect_soft_sprite.c
@@ -1760,7 +1848,7 @@ index 053a032..a919d31 100644
          s32 i;
  
 diff --git a/src/code/z_kankyo.c b/src/code/z_kankyo.c
-index 5e5e288..1f438f2 100644
+index 5e5e288..fe29cdc 100644
 --- a/src/code/z_kankyo.c
 +++ b/src/code/z_kankyo.c
 @@ -532,7 +532,16 @@ void Environment_JumpForwardInTime(void);
@@ -1778,6 +1866,26 @@ index 5e5e288..1f438f2 100644
      sSunScreenDepth = SysCfb_GetZBufferPixel(sSunDepthTestX, sSunDepthTestY);
 +#endif
      Lights_GlowCheck(play);
+ }
+ 
+@@ -2118,6 +2127,9 @@ void Environment_DrawRainImpl(PlayState* play, View* view, GraphicsContext* gfxC
+     pitch = 0x4000 - Math_Vec3f_Pitch(&gZeroVec3f, &spD4);
+     yaw = Math_Vec3f_Yaw(&gZeroVec3f, &spD4) + 0x8000;
+ 
++#ifdef TARGET_HANDHELD
++    Port_FiSkip(1); /* port: each drop is put somewhere new by chance: nothing to blend */
++#endif
+     for (i = 0; i < precip; i++) {
+         Matrix_Translate(((Rand_ZeroOne() - 0.7f) * 100.0f) + spF0, ((Rand_ZeroOne() - 0.7f) * 100.0f) + spEC,
+                          ((Rand_ZeroOne() - 0.7f) * 100.0f) + spE8, MTXMODE_NEW);
+@@ -2147,6 +2159,9 @@ void Environment_DrawRainImpl(PlayState* play, View* view, GraphicsContext* gfxC
+         }
+     }
+ 
++#ifdef TARGET_HANDHELD
++    Port_FiSkip(-1);
++#endif
+     CLOSE_DISPS(gfxCtx);
  }
  
 diff --git a/src/code/z_lights.c b/src/code/z_lights.c
@@ -2043,7 +2151,7 @@ index f475016..d79b0d0 100644
      }
      gSPEndDisplayList(&masterGfx[i]);
 diff --git a/src/code/z_skelanime.c b/src/code/z_skelanime.c
-index 671ab8c6e..4d802675b 100644
+index 671ab8c..4d80267 100644
 --- a/src/code/z_skelanime.c
 +++ b/src/code/z_skelanime.c
 @@ -648,6 +648,15 @@ s16 Animation_GetLength(void* animation) {
@@ -2196,6 +2304,30 @@ index a4066b7..eb6f7e3 100644
  }
  
  void Skybox_Update(SkyboxContext* skyboxCtx) {
+diff --git a/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c b/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c
+index 3fd0b13..09900a4 100644
+--- a/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c
++++ b/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c
+@@ -519,6 +519,9 @@ void DemoKakyo_DrawLostWoodsSparkle(Actor* thisx, PlayState* play2) {
+             // checking if particle is on screen
+             if ((screenPos.x >= 0.0f) && (screenPos.x < SCREEN_WIDTH) && (screenPos.y >= 0.0f) &&
+                 (screenPos.y < SCREEN_HEIGHT)) {
++#ifdef TARGET_HANDHELD
++                Port_FiKey(&this->effects[i]); /* port: this one, whichever of them are on the screen */
++#endif
+                 Matrix_Translate(worldPos.x, worldPos.y, worldPos.z, MTXMODE_NEW);
+                 scaleAlpha = this->effects[i].alpha / 50.0f;
+                 if (scaleAlpha > 1.0f) {
+@@ -608,6 +611,9 @@ void DemoKankyo_DrawMoonAndGiant(Actor* thisx, PlayState* play2) {
+             // checking if effect is on screen
+             if ((screenPos.x >= 0.0f) && (screenPos.x < SCREEN_WIDTH) && (screenPos.y >= 0.0f) &&
+                 (screenPos.y < SCREEN_HEIGHT)) {
++#ifdef TARGET_HANDHELD
++                Port_FiKey(&this->effects[i]); /* port: this one, whichever of them are on the screen */
++#endif
+                 Matrix_Translate(worldPos.x, worldPos.y, worldPos.z, MTXMODE_NEW);
+                 alphaScale = this->effects[i].alpha / 50.0f;
+                 if (alphaScale > 1.0f) {
 diff --git a/src/overlays/actors/ovl_En_Dg/z_en_dg.c b/src/overlays/actors/ovl_En_Dg/z_en_dg.c
 index 4a23870..ba8221f 100644
 --- a/src/overlays/actors/ovl_En_Dg/z_en_dg.c
@@ -2366,6 +2498,73 @@ index c195622..3539b90 100644
  
      *upcomingCheckpoint = currentCheckpoint + 1;
      return currentCheckpoint;
+diff --git a/src/overlays/actors/ovl_Obj_Grass/z_obj_grass.c b/src/overlays/actors/ovl_Obj_Grass/z_obj_grass.c
+index 4a8a005..e23cbb8 100644
+--- a/src/overlays/actors/ovl_Obj_Grass/z_obj_grass.c
++++ b/src/overlays/actors/ovl_Obj_Grass/z_obj_grass.c
+@@ -465,6 +465,9 @@ void ObjGrass_DrawOpa(Actor* thisx, PlayState* play2) {
+                 grassElem = &grassGroup->elements[j];
+ 
+                 if ((grassElem->flags & OBJ_GRASS_ELEM_DRAW) && (grassElem->alpha == 255)) {
++#ifdef TARGET_HANDHELD
++                    Port_FiKey(grassElem); /* port: this blade, whichever of them are drawn */
++#endif
+                     rot.y = grassElem->rotY;
+                     Matrix_SetTranslateRotateYXZ(grassElem->pos.x, grassElem->pos.y, grassElem->pos.z, &rot);
+                     Matrix_Scale(this->actor.scale.x, this->actor.scale.y, this->actor.scale.z, MTXMODE_APPLY);
+@@ -504,6 +507,9 @@ void ObjGrass_DrawXlu(Actor* thisx, PlayState* play) {
+                 grassElem = &grassGroup->elements[j];
+ 
+                 if ((grassElem->flags & OBJ_GRASS_ELEM_DRAW) && (grassElem->alpha > 0) && (grassElem->alpha < 255)) {
++#ifdef TARGET_HANDHELD
++                    Port_FiKey(grassElem); /* port: this blade, whichever of them are drawn */
++#endif
+                     rot.y = grassElem->rotY;
+                     Matrix_SetTranslateRotateYXZ(grassElem->pos.x, grassElem->pos.y, grassElem->pos.z, &rot);
+                     Matrix_Scale(this->actor.scale.x, this->actor.scale.y, this->actor.scale.z, MTXMODE_APPLY);
+diff --git a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
+index 98d9350..e369e6c 100644
+--- a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
++++ b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
+@@ -555,6 +555,9 @@ void func_808DD3C8(Actor* thisx, PlayState* play2) {
+                 gSPSegment(POLY_XLU_DISP++, 0x08, Lib_SegmentedToVirtual(gEffDust5Tex));
+             }
+ 
++#ifdef TARGET_HANDHELD
++            Port_FiKey(&this->unk_14C[i]); /* port: this flake, whichever of them are on the screen */
++#endif
+             Matrix_Translate(worldPos.x, worldPos.y, worldPos.z, MTXMODE_NEW);
+             tempf = (i & 7) * 0.008f;
+             Matrix_Scale(0.05f + tempf, 0.05f + tempf, 0.05f + tempf, MTXMODE_APPLY);
+@@ -615,6 +618,9 @@ void func_808DD970(Actor* thisx, PlayState* play2) {
+ 
+         if ((screenPos.x >= 0.0f) && (screenPos.x < SCREEN_WIDTH) && (screenPos.y >= 0.0f) &&
+             (screenPos.y < SCREEN_HEIGHT)) {
++#ifdef TARGET_HANDHELD
++            Port_FiKey(&this->unk_14C[i]); /* port: this flake, whichever of them are on the screen */
++#endif
+             Matrix_Translate(worldPos.x, worldPos.y, worldPos.z, MTXMODE_NEW);
+             Matrix_Scale(0.03f, 0.03f, 0.03f, MTXMODE_APPLY);
+             temp_f0 = Math_Vec3f_DistXYZ(&worldPos, &play->view.eye);
+@@ -659,6 +665,9 @@ void func_808DDE9C(Actor* thisx, PlayState* play2) {
+ 
+     OPEN_DISPS(play->state.gfxCtx);
+ 
++#ifdef TARGET_HANDHELD
++    Port_FiSkip(1); /* port: each drop is put somewhere new by chance: nothing to blend */
++#endif
+     if (end) {
+         gDPPipeSync(POLY_XLU_DISP++);
+         gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 150, 255, 255, 25);
+@@ -715,5 +724,8 @@ void func_808DDE9C(Actor* thisx, PlayState* play2) {
+         }
+     }
+ 
++#ifdef TARGET_HANDHELD
++    Port_FiSkip(-1);
++#endif
+     CLOSE_DISPS(play->state.gfxCtx);
+ }
 diff --git a/src/overlays/actors/ovl_player_actor/z_player.c b/src/overlays/actors/ovl_player_actor/z_player.c
 index 817ce0a..a6f8c82 100644
 --- a/src/overlays/actors/ovl_player_actor/z_player.c

@@ -39,12 +39,15 @@ void Port_FiSetTRYXZ(float x, float y, float z, const int16_t* rot, const float*
 void Port_FiToMtx(const float* cur, void* dest);
 void Port_FiMtxF(const float* src, void* dest);
 void Port_FiSkip(int d);
+void Port_FiKey(const void* key); /* the next matrix is this thing's, wherever it comes among its place's */
 void Port_FiDontInterpolateCamera(void);
 void Port_FiDontInterpolateFrame(void);
 int Port_FiCameraEpoch(void);
 void Port_FiCameraCheck(const float* eye, const float* at, const float* up, int pauseMode);
 void Port_FiDontInterpolateChild(const void* key);
 void Port_FiSkinVtx(const void* key, const void* buf, int count);
+void Port_FiTrail(const void* key, const void* edge);
+void Port_FiVtxFrom(const void* vtx, int count, int start, const void* even, const void* odd);
 void Port_FiTexScroll(const void* cmd);
 void Port_FiCmd(const void* cmd, int kind); /* 0 = G_SETPRIMCOLOR, 1 = G_TEXRECT (+ RDPHALF_1/2), 2 = G_FILLRECT / G_SETSCISSOR */
 

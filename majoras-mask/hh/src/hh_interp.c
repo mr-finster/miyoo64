@@ -85,6 +85,7 @@ typedef struct {
     int ord;
     int data;
     int next;
+    const void* key; /* Port_FiKey: whose matrix this is; NULL: the ord-th of its place */
 } FiItem;
 
 typedef struct {
@@ -130,6 +131,7 @@ typedef struct {
         const void* key;
         const void* dest;
         int count, off;
+        int from; /* Port_FiVtxFrom: where the vertices come from in this same update (in skinVtx); -1: the last update's */
     } skin[FI_REC_SKIN];
     uint8_t skinVtx[FI_REC_SKINVTX * 16];
 
@@ -174,6 +176,7 @@ static float g_invActor[16] SAVESTATE_EXCLUDE;
 static int g_invActorDepth SAVESTATE_EXCLUDE;
 static int g_mtxDepth SAVESTATE_EXCLUDE;
 static int g_newMtxDepth SAVESTATE_EXCLUDE = -1;
+static const void* g_key SAVESTATE_EXCLUDE;
 
 static uint32_t g_camEpoch SAVESTATE_EXCLUDE, g_prevCamEpoch SAVESTATE_EXCLUDE;
 
@@ -244,7 +247,16 @@ static FiItem* add_item(FiRec* r, int type, int data) {
     p = &r->paths[pi];
     it = &r->items[r->nItems];
     it->type = (uint8_t)type;
-    it->ord = p->ord[type]++;
+    it->key = type == IT_TOMTX || type == IT_MTXF ? g_key : NULL;
+    if (it->key != NULL) {
+        g_key = NULL;
+        it->ord = 0; /* (drawn more than once: 1, 2...) */
+        while (it->ord < 8 && hfind(r->hItem, r->gen, pi, it->key, type, it->ord, 0) != NULL) {
+            it->ord++;
+        }
+    } else {
+        it->ord = p->ord[type]++;
+    }
     it->data = data;
     it->next = -1;
     if (p->last >= 0) {
@@ -255,7 +267,7 @@ static FiItem* add_item(FiRec* r, int type, int data) {
     p->last = r->nItems;
     r->nItems++;
     if (type != IT_CHILD) {
-        e = hfind(r->hItem, r->gen, pi, NULL, type, it->ord, 1);
+        e = hfind(r->hItem, r->gen, pi, it->key, type, it->ord, 1);
         if (e == NULL) {
             OVF(5);
             return NULL;
@@ -306,6 +318,7 @@ void Port_FiStartRecord(void) {
     g_hasInvActor = 0;
     g_nextActor = 0;
     g_fiSkip = 0;
+    g_key = NULL;
     g_cur = r;
 }
 
@@ -331,6 +344,7 @@ void Port_FiOpenChild(const void* a, int b) {
     if (r == NULL) {
         return;
     }
+    g_key = NULL;
     if (g_sp >= FI_DEPTH) {
 
         OVF(4);
@@ -371,6 +385,15 @@ void Port_FiCloseChild(void) {
 void Port_FiActorPosRot(void) {
     if (g_cur != NULL) {
         g_nextActor = 1;
+    }
+}
+
+/* A loop that draws some of an array's things and leaves others out (snow outside the picture, grass, sparks): the next
+ * matrix is this one's, wherever it comes in the loop. Matched by order, each took its neighbour's place when one
+ * before it came or went. */
+void Port_FiKey(const void* key) {
+    if (g_cur != NULL) {
+        g_key = key;
     }
 }
 
@@ -447,7 +470,7 @@ static void mtxf_mult(const float* a, const float* b, float* d) {
 void Port_FiToMtx(const float* cur, void* dest) {
     FiRec* r = g_cur;
     FiMtx* m;
-    if (r == NULL) {
+    if (r == NULL || g_fiSkip > 0) {
         return;
     }
     if (r->nMtx >= FI_MAX_MTX) {
@@ -495,9 +518,72 @@ void Port_FiSkinVtx(const void* key, const void* buf, int count) {
     r->skin[r->nSkin].dest = buf;
     r->skin[r->nSkin].count = count;
     r->skin[r->nSkin].off = r->nSkinVtx;
+    r->skin[r->nSkin].from = -1;
     memcpy(r->skinVtx + (size_t)r->nSkinVtx * 16u, buf, (size_t)count * 16u);
     r->nSkin++;
     r->nSkinVtx += count;
+}
+
+/* A trail in the air (a sword's, a thrown thing's) is made of edges that stay where they were put; an update adds one at
+ * its end. Its vertices are the game's own numbers in the world, so an in-between picture showed the whole of the new
+ * piece ahead of the blade. Port_FiTrail, before the trail is drawn: was an edge (two points, six s16) added in this
+ * update? Port_FiVtxFrom, for the vertices of the last piece as the display list loads them: those from start on grow
+ * out of the edge before, even ones from *even, odd ones from *odd. */
+static struct {
+    const void* key;
+    uint32_t rec;
+    int16_t p[6];
+    uint8_t grew;
+} sTrail[32] SAVESTATE_EXCLUDE;
+static int g_trailGrew SAVESTATE_EXCLUDE;
+
+void Port_FiTrail(const void* key, const void* edge) {
+    int i, k = 0;
+    g_trailGrew = 0;
+    if (g_cur == NULL) {
+        return;
+    }
+    for (i = 0; i < 32; i++) {
+        if (sTrail[i].key == key) {
+            k = i;
+            break;
+        }
+        if (sTrail[i].rec < sTrail[k].rec) {
+            k = i;
+        }
+    }
+    if (sTrail[k].key == key && sTrail[k].rec == g_recId) {
+        g_trailGrew = sTrail[k].grew;
+        return;
+    }
+    g_trailGrew = sTrail[k].key == key && sTrail[k].rec + 1 == g_recId && memcmp(sTrail[k].p, edge, sizeof sTrail[k].p) != 0;
+    sTrail[k].key = key;
+    sTrail[k].rec = g_recId;
+    sTrail[k].grew = (uint8_t)g_trailGrew;
+    memcpy(sTrail[k].p, edge, sizeof sTrail[k].p);
+}
+
+void Port_FiVtxFrom(const void* vtx, int count, int start, const void* even, const void* odd) {
+    FiRec* r = g_cur;
+    uint8_t* d;
+    int i;
+    if (r == NULL || !g_trailGrew || r->nSkin >= FI_REC_SKIN || r->nSkinVtx + 2 * count > FI_REC_SKINVTX) {
+        return;
+    }
+    r->skin[r->nSkin].key = NULL;
+    r->skin[r->nSkin].dest = vtx;
+    r->skin[r->nSkin].count = count;
+    r->skin[r->nSkin].off = r->nSkinVtx;
+    r->skin[r->nSkin].from = r->nSkinVtx + count;
+    d = r->skinVtx + (size_t)r->nSkinVtx * 16u;
+    memcpy(d, vtx, (size_t)count * 16u);
+    d += (size_t)count * 16u;
+    memcpy(d, vtx, (size_t)count * 16u);
+    for (i = start; i < count; i++) {
+        memcpy(d + (size_t)i * 16u, (i & 1) ? odd : even, 6);
+    }
+    r->nSkin++;
+    r->nSkinVtx += 2 * count;
 }
 
 void Port_FiTexScroll(const void* cmd) {
@@ -592,6 +678,8 @@ void Port_FiCameraCheck(const float* eye, const float* at, const float* up, int 
                 cv[3] = dirD;
             }
             Port_FiDontInterpolateCamera();
+            /* another shot: what follows the camera (the sun, the sky, every sprite turned to it) has no halfway either */
+            g_cur->noInterp = 1;
         }
     }
     memcpy(oe, eye, sizeof oe);
@@ -700,6 +788,125 @@ static void lerp16(const FiCtx* c, const float* a, const float* b, float* d) {
     int i;
     for (i = 0; i < 16; i++) {
         d[i] = c->w * a[i] + c->step * b[i];
+    }
+}
+
+/* A matrix's place and axes (lengths and directions, a turn as a quaternion) */
+static int mtx_split(const float* m, float len[3], float q[4]) {
+    float a[3][3], t;
+    int i;
+    for (i = 0; i < 3; i++) {
+        const float x = m[i * 4], y = m[i * 4 + 1], z = m[i * 4 + 2];
+        len[i] = sqrtf(x * x + y * y + z * z);
+        if (len[i] < 1e-6f || m[i * 4 + 3] != 0.0f) {
+            return 0;
+        }
+        a[i][0] = x / len[i];
+        a[i][1] = y / len[i];
+        a[i][2] = z / len[i];
+    }
+    if (fi_abs(a[0][0] * a[1][0] + a[0][1] * a[1][1] + a[0][2] * a[1][2]) > 0.05f ||
+        fi_abs(a[0][0] * a[2][0] + a[0][1] * a[2][1] + a[0][2] * a[2][2]) > 0.05f ||
+        fi_abs(a[1][0] * a[2][0] + a[1][1] * a[2][1] + a[1][2] * a[2][2]) > 0.05f) {
+        return 0; /* skewed */
+    }
+    if (a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
+            a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]) < 0.0f) { /* mirrored: the third axis turned round */
+        len[2] = -len[2];
+        a[2][0] = -a[2][0];
+        a[2][1] = -a[2][1];
+        a[2][2] = -a[2][2];
+    }
+    t = a[0][0] + a[1][1] + a[2][2];
+    if (t > 0.0f) {
+        const float s = sqrtf(t + 1.0f) * 2.0f;
+        q[3] = 0.25f * s;
+        q[0] = (a[1][2] - a[2][1]) / s;
+        q[1] = (a[2][0] - a[0][2]) / s;
+        q[2] = (a[0][1] - a[1][0]) / s;
+    } else {
+        const int k = a[0][0] > a[1][1] ? (a[0][0] > a[2][2] ? 0 : 2) : (a[1][1] > a[2][2] ? 1 : 2);
+        const int u = (k + 1) % 3, v = (k + 2) % 3;
+        const float s = sqrtf(1.0f + a[k][k] - a[u][u] - a[v][v]) * 2.0f;
+        if (s < 1e-4f) {
+            return 0;
+        }
+        q[k] = 0.25f * s;
+        q[u] = (a[u][k] + a[k][u]) / s;
+        q[v] = (a[v][k] + a[k][v]) / s;
+        q[3] = (a[u][v] - a[v][u]) / s;
+    }
+    return 1;
+}
+
+/* A matrix between the last update's a and this one's b. Small turns: number by number (Ship of Harkinian's way). Halfway
+ * through a big one that squeezes the thing (a limb in a sword blow, a rolling Goron, a wheel), so the turn is made as a
+ * turn. More than 110 degrees in an update: which way round is anyone's guess, this update's directions stay. view: the
+ * camera's matrix, whose place is the eye's, not the world's origin seen from it. */
+static void blend_mtx(const FiCtx* c, const float* a, const float* b, float* d, int view) {
+    float la[3], lb[3], qa[4], qb[4], q[4], dot, w0, w1, n, dd = 0.0f, aa = 0.0f, bb = 0.0f;
+    int i, k;
+    for (i = 0; i < 12; i += 4) {
+        const float ab = a[i] * b[i] + a[i + 1] * b[i + 1] + a[i + 2] * b[i + 2];
+        const float a2 = a[i] * a[i] + a[i + 1] * a[i + 1] + a[i + 2] * a[i + 2];
+        const float b2 = b[i] * b[i] + b[i + 1] * b[i + 1] + b[i + 2] * b[i + 2];
+        dd += ab <= 0.0f || ab * ab < 0.97f * a2 * b2; /* 10 degrees */
+        aa += a2;
+        bb += b2;
+    }
+    if (dd == 0.0f || aa == 0.0f || bb == 0.0f || !mtx_split(a, la, qa) || !mtx_split(b, lb, qb) || (la[2] < 0.0f) != (lb[2] < 0.0f)) {
+        lerp16(c, a, b, d);
+        return;
+    }
+    dot = qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3];
+    w0 = c->w;
+    w1 = c->step;
+    if (fi_abs(dot) < 0.574f) { /* cos 55 */
+        memcpy(q, qb, sizeof q);
+    } else {
+        if (dot < 0.0f) {
+            w1 = -w1;
+        }
+        for (k = 0; k < 4; k++) {
+            q[k] = w0 * qa[k] + w1 * qb[k];
+        }
+        /* (no slerp: at 55 degrees of half turn its thirds are less than a degree off) */
+        n = 1.0f / sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+        for (k = 0; k < 4; k++) {
+            q[k] *= n;
+        }
+    }
+    for (i = 0; i < 3; i++) {
+        la[i] = c->w * la[i] + c->step * lb[i];
+    }
+    {
+        const float x = q[0], y = q[1], z = q[2], s = q[3];
+        float t[16];
+        t[0] = (1.0f - 2.0f * (y * y + z * z)) * la[0];
+        t[1] = 2.0f * (x * y + z * s) * la[0];
+        t[2] = 2.0f * (x * z - y * s) * la[0];
+        t[4] = 2.0f * (x * y - z * s) * la[1];
+        t[5] = (1.0f - 2.0f * (x * x + z * z)) * la[1];
+        t[6] = 2.0f * (y * z + x * s) * la[1];
+        t[8] = 2.0f * (x * z + y * s) * la[2];
+        t[9] = 2.0f * (y * z - x * s) * la[2];
+        t[10] = (1.0f - 2.0f * (x * x + y * y)) * la[2];
+        t[3] = t[7] = t[11] = 0.0f;
+        for (i = 12; i < 16; i++) {
+            t[i] = c->w * a[i] + c->step * b[i];
+        }
+        if (view) {
+            float e[3];
+            for (i = 0; i < 3; i++) { /* the eye: -(the axes as rows) * the place */
+                const float ea = a[i * 4] * a[12] + a[i * 4 + 1] * a[13] + a[i * 4 + 2] * a[14];
+                const float eb = b[i * 4] * b[12] + b[i * 4 + 1] * b[13] + b[i * 4 + 2] * b[14];
+                e[i] = c->w * ea + c->step * eb;
+            }
+            for (i = 0; i < 3; i++) {
+                t[12 + i] = t[i] * e[0] + t[4 + i] * e[1] + t[8 + i] * e[2];
+            }
+        }
+        memcpy(d, t, sizeof t);
     }
 }
 
@@ -939,9 +1146,237 @@ const uint32_t* port_fi_cmd_lookup(const FiRepl* r, const void* cmd) {
     return NULL;
 }
 
+/* ---- things drawn in a loop, one place in the tree for all of them ----
+ * The k-th of this update is the k-th of the last only while none before it comes or goes (the oldest of a trail, a
+ * bubble that burst, a part cut off): each of the rest then took its neighbour's place, for one picture. Where the
+ * number changed, or the pairs by order are far apart, the two rows are laid beside each other in order with gaps
+ * for what came and went, so that the pairs lie closest together. */
+#define FI_AL_MAX 200  /* longer rows: by order */
+#define FI_AL_BAND 32  /* how far a thing may have moved in the row */
+#define FI_AL_GAP 40.0f /* world units: a pair more than two of these apart is two things */
+static int16_t sAlPair[FI_MAX_ITEMS] SAVESTATE_EXCLUDE; /* of a child's or matrix's item of this update: the partner's ord, -1 none */
+
+static float al_cost(const FiMtx* a, const FiMtx* b) {
+    float d = 0.0f, ax = 0.0f, l = 0.0f;
+    int i;
+    if (a == NULL || b == NULL || a->adjusted != b->adjusted) {
+        return 1e6f;
+    }
+    for (i = 12; i < 15; i++) {
+        d += (a->m[i] - b->m[i]) * (a->m[i] - b->m[i]);
+    }
+    for (i = 0; i < 11; i++) {
+        if ((i & 3) != 3) {
+            ax += (a->m[i] - b->m[i]) * (a->m[i] - b->m[i]);
+            l += a->m[i] * a->m[i] + b->m[i] * b->m[i];
+        }
+    }
+    return sqrtf(d) + (l > 0.0f ? 20.0f * sqrtf(ax / l) : 0.0f);
+}
+
+/* 1: out[j] = the partner of b[j] (-1: none); 0: by order */
+static int al_match(const FiMtx* const* a, int na, const FiMtx* const* b, int nb, int16_t* out) {
+    static float cost[2][FI_AL_MAX + 1] SAVESTATE_EXCLUDE;
+    static uint8_t way[FI_AL_MAX + 1][FI_AL_MAX + 1] SAVESTATE_EXCLUDE;
+    const int m = na < nb ? na : nb, band = FI_AL_BAND + abs(na - nb);
+    float s0 = 0.0f, sp = 0.0f;
+    int i, j, pairs = 0, moved = 0;
+    if (na < 1 || nb < 1 || na > FI_AL_MAX || nb > FI_AL_MAX || (na == 1 && nb == 1)) {
+        return 0;
+    }
+    for (j = 0; j < m; j++) {
+        s0 += al_cost(a[j], b[j]);
+    }
+    if (na == nb) { /* one of a resting row put elsewhere (the oldest footprint made the newest): that one alone is new */
+        int rest = 0, far = 0;
+        for (j = 0; j < nb; j++) {
+            const float k = al_cost(a[j], b[j]);
+            rest += k < 10.0f;
+            far += k > 2.0f * FI_AL_GAP;
+            out[j] = (int16_t)(k > 2.0f * FI_AL_GAP ? -1 : j);
+        }
+        if (far > 0 && 2 * rest >= nb && rest + far == nb) {
+            return 1;
+        }
+        if (s0 <= 6.0f * (float)nb) {
+            return 0;
+        }
+    }
+    for (i = 0; i <= na; i++) {
+        float* cur = cost[i & 1];
+        const float* up = cost[(i & 1) ^ 1];
+        for (j = 0; j <= nb; j++) {
+            float best = 1e9f;
+            uint8_t w = 0;
+            if (i == 0 && j == 0) {
+                cur[0] = 0.0f;
+                continue;
+            }
+            if (abs(i - j) > band) {
+                cur[j] = 1e9f;
+                way[i][j] = 0;
+                continue;
+            }
+            if (i > 0 && j > 0 && up[j - 1] < 1e8f) {
+                const float k = al_cost(a[i - 1], b[j - 1]);
+                if (k < 2.0f * FI_AL_GAP) {
+                    best = up[j - 1] + k;
+                    w = 1;
+                }
+            }
+            if (i > 0 && up[j] + FI_AL_GAP < best) {
+                best = up[j] + FI_AL_GAP;
+                w = 2;
+            }
+            if (j > 0 && cur[j - 1] + FI_AL_GAP < best) {
+                best = cur[j - 1] + FI_AL_GAP;
+                w = 3;
+            }
+            cur[j] = best;
+            way[i][j] = w;
+        }
+    }
+    for (j = 0; j < nb; j++) {
+        out[j] = -1;
+    }
+    for (i = na, j = nb; i > 0 || j > 0;) {
+        const int w = way[i][j];
+        if (w == 1) {
+            i--;
+            j--;
+            out[j] = (int16_t)i;
+            sp += al_cost(a[i], b[j]);
+            pairs++;
+            moved += i != j;
+        } else if (w == 2) {
+            i--;
+        } else if (w == 3) {
+            j--;
+        } else {
+            return 0;
+        }
+    }
+    /* as many as before: a row that moved as a whole (with the camera, a thrown thing's parts) stays in its order */
+    if (na == nb && (2 * pairs < m || moved == 0 || sp + 2.0f * FI_AL_GAP * (float)(nb - pairs) > 0.6f * s0)) {
+        return 0;
+    }
+    return 1;
+}
+
+static const FiMtx* first_mtx(const FiRec* r, int p) {
+    int ii;
+    for (ii = r->paths[p].first; ii >= 0; ii = r->items[ii].next) {
+        const FiItem* it = &r->items[ii];
+        if (it->type == IT_TOMTX || it->type == IT_MTXF) {
+            return &r->mtx[it->data];
+        }
+        if (it->type == IT_CHILD) {
+            const FiMtx* m = first_mtx(r, it->data);
+            if (m != NULL) {
+                return m;
+            }
+        }
+    }
+    return NULL;
+}
+
+/* the matrices of one type of a place, without a key */
+static int al_row(const FiRec* r, int p, int type, const FiMtx** row, int* item) {
+    int ii, n = 0;
+    for (ii = r->paths[p].first; ii >= 0; ii = r->items[ii].next) {
+        const FiItem* it = &r->items[ii];
+        if (it->type == type && it->key == NULL) {
+            if (n >= FI_AL_MAX) {
+                return FI_AL_MAX + 1;
+            }
+            if (item != NULL) {
+                item[n] = ii;
+            }
+            row[n++] = &r->mtx[it->data];
+        }
+    }
+    return n;
+}
+
+static int al_mtx(const FiCtx* c, int op, int np, int type) {
+    const FiMtx *a[FI_AL_MAX], *b[FI_AL_MAX];
+    int16_t out[FI_AL_MAX];
+    int item[FI_AL_MAX], na, nb, j;
+    if (c->o->paths[op].ord[type] == 0 || c->n->paths[np].ord[type] == 0 ||
+        (c->o->paths[op].ord[type] == 1 && c->n->paths[np].ord[type] == 1)) {
+        return 0;
+    }
+    na = al_row(c->o, op, type, a, NULL);
+    nb = al_row(c->n, np, type, b, item);
+    if (!al_match(a, na, b, nb, out)) {
+        return 0;
+    }
+    for (j = 0; j < nb; j++) {
+        sAlPair[item[j]] = out[j];
+    }
+    return 1;
+}
+
+/* the same block opened several times under one parent (a function called in a loop): the partner's occ for this one */
+static int al_child(const FiCtx* c, int op, const FiPath* ch, int ii) {
+    const FiRec *o = c->o, *n = c->n;
+    const FiHashE *eo, *en;
+    if (ch->occ == 0) {
+        const FiMtx *a[FI_AL_MAX], *b[FI_AL_MAX];
+        int16_t out[FI_AL_MAX];
+        int item[FI_AL_MAX], na, nb, j, k, ok = 1;
+        eo = hfind((FiHashE*)o->hCount, o->gen, op, ch->ka, ch->kb, -1, 0);
+        en = hfind((FiHashE*)n->hCount, n->gen, ch->parent, ch->ka, ch->kb, -1, 0);
+        na = eo != NULL ? eo->val : 0;
+        nb = en != NULL ? en->val : 0;
+        if ((na == nb && nb < 2) || na < 1 || na > FI_AL_MAX || nb > FI_AL_MAX) {
+            return 0;
+        }
+        for (j = 0; j < na && ok; j++) {
+            eo = hfind((FiHashE*)o->hChild, o->gen, op, ch->ka, ch->kb, j, 0);
+            ok = eo != NULL && (a[j] = first_mtx(o, eo->val)) != NULL;
+        }
+        for (j = 0, k = ii; j < nb && ok; j++) {
+            for (; k >= 0; k = n->items[k].next) {
+                const FiItem* it = &n->items[k];
+                if (it->type == IT_CHILD && n->paths[it->data].ka == ch->ka && n->paths[it->data].kb == ch->kb) {
+                    break;
+                }
+            }
+            ok = k >= 0 && (b[j] = first_mtx(n, n->items[k].data)) != NULL;
+            if (ok) {
+                item[j] = k;
+                k = n->items[k].next;
+            }
+        }
+        ok = ok && al_match(a, na, b, nb, out);
+        for (j = 0, k = ii; k >= 0; k = n->items[k].next) {
+            const FiItem* it = &n->items[k];
+            if (it->type == IT_CHILD && n->paths[it->data].ka == ch->ka && n->paths[it->data].kb == ch->kb) {
+                sAlPair[k] = ok ? out[j] : (int16_t)j;
+                j++;
+            }
+        }
+        (void)item;
+    } else if (ch->occ > FI_AL_MAX) {
+        return ch->occ;
+    } else {
+        en = hfind((FiHashE*)n->hCount, n->gen, ch->parent, ch->ka, ch->kb, -1, 0);
+        eo = hfind((FiHashE*)o->hCount, o->gen, op, ch->ka, ch->kb, -1, 0);
+        if (en == NULL || eo == NULL || en->val > FI_AL_MAX || eo->val > FI_AL_MAX || eo->val < 1) {
+            return ch->occ;
+        }
+    }
+    return sAlPair[ii];
+}
+
 static void walk(FiCtx* c, int op, int np) {
     const FiRec *o = c->o, *n = c->n;
-    int ii;
+    int ii, al[2] = { 0, 0 };
+    if (op >= 0) {
+        al[0] = al_mtx(c, op, np, IT_TOMTX);
+        al[1] = al_mtx(c, op, np, IT_MTXF);
+    }
     for (ii = n->paths[np].first; ii >= 0; ii = n->items[ii].next) {
         const FiItem* it = &n->items[ii];
         const FiHashE* e;
@@ -949,7 +1384,8 @@ static void walk(FiCtx* c, int op, int np) {
             const FiPath* ch = &n->paths[it->data];
             if (op >= 0 && !dont_interp(ch->ka, n->id)) {
 
-                e = hfind((FiHashE*)o->hChild, o->gen, op, ch->ka, ch->kb, ch->occ, 0);
+                const int occ = al_child(c, op, ch, ii);
+                e = occ < 0 ? NULL : hfind((FiHashE*)o->hChild, o->gen, op, ch->ka, ch->kb, occ, 0);
                 if (e != NULL) {
                     walk(c, e->val, it->data);
                 } else if (c->diag) {
@@ -970,7 +1406,10 @@ static void walk(FiCtx* c, int op, int np) {
         if (op < 0) {
             continue;
         }
-        e = hfind((FiHashE*)o->hItem, o->gen, op, NULL, it->type, it->ord, 0);
+        {
+            const int ord = it->key == NULL && ((it->type == IT_TOMTX && al[0]) || (it->type == IT_MTXF && al[1])) ? sAlPair[ii] : it->ord;
+            e = ord < 0 ? NULL : hfind((FiHashE*)o->hItem, o->gen, op, it->key, it->type, ord, 0);
+        }
         if (e == NULL) {
             port_fi_diag.mtxNoItem += c->diag && (it->type == IT_TOMTX || it->type == IT_MTXF);
             continue;
@@ -987,6 +1426,12 @@ static void walk(FiCtx* c, int op, int np) {
             const FiTrs *to = &o->trs[e->val], *tn = &n->trs[it->data];
             if (to->hasMtx && tn->hasMtx) {
                 int16_t r3[3];
+                if (fi_abs(to->x - tn->x) + fi_abs(to->y - tn->y) + fi_abs(to->z - tn->z) > 600.0f) {
+                    /* put somewhere else (the fastest, an arrow, goes 225 units an update): nothing of it is between */
+                    port_fi_diag.chDont += c->diag;
+                    op = -1;
+                    continue;
+                }
                 r3[0] = interp_angle(c, to->rot[0], tn->rot[0]);
                 r3[1] = interp_angle(c, to->rot[1], tn->rot[1]);
                 r3[2] = interp_angle(c, to->rot[2], tn->rot[2]);
@@ -996,12 +1441,15 @@ static void walk(FiCtx* c, int op, int np) {
         } else {
             const FiMtx *mo = &o->mtx[e->val], *mn = &n->mtx[it->data];
             float t[16];
+            if (it->key != NULL && al_cost(mo, mn) > 100.0f) {
+                continue; /* its slot used again, or put back at the other side (snow) */
+            }
             if (mo->adjusted && mn->adjusted) {
-                lerp16(c, mo->m, mn->m, t);
+                blend_mtx(c, mo->m, mn->m, t, 0);
                 mtxf_mult(c->actor, t, t);
                 repl_put(c->out, mn->dest, t);
             } else if (!mo->adjusted && !mn->adjusted) {
-                lerp16(c, mo->m, mn->m, t);
+                blend_mtx(c, mo->m, mn->m, t, it->type == IT_MTXF && n->paths[np].ka == NULL);
                 repl_put(c->out, mn->dest, t);
             } else {
                 port_fi_diag.adjMis += c->diag;
@@ -1103,7 +1551,7 @@ static void skin_build(FiCtx* c) {
         const int cnt = n->skin[i].count;
         int pj = -1;
 
-        for (k = 0; k < o->nSkin; k++) {
+        for (k = 0; k < o->nSkin && n->skin[i].from < 0; k++) {
             j = (hint + k) % o->nSkin;
             if (o->skin[j].key == n->skin[i].key && o->skin[j].count == cnt) {
                 pj = j;
@@ -1113,12 +1561,14 @@ static void skin_build(FiCtx* c) {
         if (c->diag) {
             port_fi_diag.skinCur++;
         }
-        if (pj < 0 || dont_interp(n->skin[i].key, n->id) || out->nSkin >= FI_SKIN_MAX || used + cnt > FI_SKIN_VTX) {
+        if ((pj < 0 && n->skin[i].from < 0) || dont_interp(n->skin[i].key, n->id) || out->nSkin >= FI_SKIN_MAX || used + cnt > FI_SKIN_VTX) {
             continue;
         }
-        hint = pj + 1;
+        if (pj >= 0) {
+            hint = pj + 1;
+        }
         {
-            const uint8_t* a = o->skinVtx + (size_t)o->skin[pj].off * 16u;
+            const uint8_t* a = pj >= 0 ? o->skinVtx + (size_t)o->skin[pj].off * 16u : n->skinVtx + (size_t)n->skin[i].from * 16u;
             const uint8_t* b = n->skinVtx + (size_t)n->skin[i].off * 16u;
             uint8_t* d = out->vtx + (size_t)used * 16u;
             const uintptr_t dest = (uintptr_t)n->skin[i].dest;
@@ -1132,6 +1582,9 @@ static void skin_build(FiCtx* c) {
                     od[j] = (int16_t)fi_round(c->w * (float)oa[j] + c->step * (float)ob[j]);
                 }
                 memcpy(d, od, 6);
+                if (pj < 0) {
+                    continue; /* coloured, not lit */
+                }
 
                 nx = c->w * (float)(int8_t)a[12] + c->step * (float)(int8_t)b[12];
                 ny = c->w * (float)(int8_t)a[13] + c->step * (float)(int8_t)b[13];
