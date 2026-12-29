@@ -2149,7 +2149,8 @@ static bool gfx_detail_tiles_mode(bool mul) {
     es = gfx_shift_exp(rdp.tiles[1].shifts) - gfx_shift_exp(rdp.tiles[G_TX_RENDERTILE].shifts);
     et = gfx_shift_exp(rdp.tiles[1].shiftt) - gfx_shift_exp(rdp.tiles[G_TX_RENDERTILE].shiftt);
     shared = !gfx_tile1_importable() && gfx_lt_find(rdp.tiles[1].tmem, false) == gfx_lt_find(rdp.texture_tile.tmem, false);
-    if (!mul && !shared && es <= 0 && et <= 0 && !gfx_tile0_overrun()) return false; /* the pre-blend holds a tile 1 no finer than tile 0 */
+    /* (over a mirrored tile 0 the pre-blend is refused and tile 0 drawn alone, whole models of it: not half of one here) */
+    if (!mul && !shared && es <= 0 && et <= 0 && (n0->mirror != 0 || !gfx_tile0_overrun())) return false; /* the pre-blend holds a tile 1 no finer than tile 0 */
     gfx_detail_cand = true;
     gfx_detail_why = 2;
     if (!sDetailMode) return false;
