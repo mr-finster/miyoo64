@@ -2286,10 +2286,17 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
         uint32_t p = sh == 0 ? h1 : sh <= 10 ? h1 << sh : (h1 >> (16 - sh));
         if (p > H) H = p;
     }
-    if (rgb_mode == 4 && gfx_blendmirror) { /* a tile 1 of an odd size (a glider's sail of 31 rows, clamped): all of it, not tile 0's 2 rows */
+    int ends = 0;
+    if (rgb_mode == 4 && gfx_blendmirror && !same && !(gfx_is_pow2(w1) && gfx_is_pow2(h1)) && gfx_is_pow2(w0) && gfx_is_pow2(h0)) {
+        /* a tile 1 of an odd size (a glider's sail of 31 rows, clamped): all of it, not tile 0's 2 rows, and past its ends the
+         * colour of the end, not its start again: the image is twice as long, its last quarter stands for what lies before 0 */
         const uint32_t ss = gfx_tile1_shift(false), st = gfx_tile1_shift(true);
-        if (gfx_is_pow2(w0) && !gfx_is_pow2(w1) && ss <= 10) while (W < (w1 << ss)) W <<= 1;
-        if (gfx_is_pow2(h0) && !gfx_is_pow2(h1) && st <= 10) while (H < (h1 << st)) H <<= 1;
+        if (ss <= 10) while (W < (w1 << ss)) W <<= 1;
+        if (st <= 10) while (H < (h1 << st)) H <<= 1;
+        if (ss <= 10 && st <= 10) {
+            if ((rdp.tiles[1].cms & G_TX_CLAMP) && W <= 128) { W <<= 1; ends |= 8; }
+            if ((rdp.tiles[1].cmt & G_TX_CLAMP) && H <= 128) { H <<= 1; ends |= 16; }
+        }
     }
     if (W * H > 256 * 256) {
         return 0;
@@ -2308,7 +2315,7 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     key[10] = n1->texture_id;
     /* tile 1 filtered as the RDP filters it (bilinear unless G_TF_POINT), clamped as it says */
     const int filt1 = ((rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT ? 1 : 0) |
-                      ((rdp.tiles[1].cms & G_TX_CLAMP) ? 2 : 0) | ((rdp.tiles[1].cmt & G_TX_CLAMP) ? 4 : 0);
+                      ((rdp.tiles[1].cms & G_TX_CLAMP) ? 2 : 0) | ((rdp.tiles[1].cmt & G_TX_CLAMP) ? 4 : 0) | ends;
     if (gfx_blendfrac < 0) { const char *e = getenv("PW64_BLENDFRAC"); gfx_blendfrac = !(e && e[0] == '0'); }
     if (gfx_blendfrac && (filt1 & 1) && gfx_tile1_shift(false) == 0 && gfx_tile1_shift(true) == 0) {
         dq_s = (int) (rdp.texture_tile.uls & 3) - (int) (rdp.tiles[1].uls & 3);

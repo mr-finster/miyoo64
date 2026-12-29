@@ -9842,7 +9842,7 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
         if (sTex[dst].nlev > 1) sTex[dst].nlev = 1; /* its levels were another size's */
     }
     /* filt1: bit 0 = sample tile 1 bilinearly (the RDP filters; only worth it where a shift
-     * makes tile 1 coarser than tile 0), bits 1/2 = tile 1 clamps s/t */
+     * makes tile 1 coarser than tile 0), bits 1/2 = tile 1 clamps s/t, bits 3/4 = the last quarter in s/t lies before 0 */
     if (dq_s != 0 || dq_t != 0) {
         /* tile 1 unshifted, a fixed fraction past the whole-texel corner: the RDP's bilinear
          * taps floor(s1), floor(s1) + 1 weighted by the quarter left over -- hh_tile1_bilerp's
@@ -9899,15 +9899,15 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
             }
         }
     } else {
-        const bool bil1 = (filt1 & 1) && ((shs1 >= 1 && shs1 <= 10) || (sht1 >= 1 && sht1 <= 10));
+        const bool bil1 = (filt1 & 1) && ((shs1 >= 1 && shs1 <= 10) || (sht1 >= 1 && sht1 <= 10) || (filt1 & 24));
         const float sc_s = hh_tile_scale(shs1), sc_t = hh_tile_scale(sht1);
         for (int y = 0; y < H; y++) {
             const int r0 = (y % t0->h) * t0->w;
             const int r1 = hh_wrap(hh_tile_coord(base_t + y, sht1) - ult1, t1->h) * t1->w;
-            const float v1f = ((float)(base_t + y) + 0.5f) * sc_t - (float)ult1;
+            const float v1f = ((float)(base_t + ((filt1 & 16) && y >= H - H / 4 ? y - H : y)) + 0.5f) * sc_t - (float)ult1;
             for (int x = 0; x < W; x++) {
                 const uint32_t p0 = texel_at(t0->px, t0->is16, r0 + x % t0->w);
-                const uint32_t p1 = bil1 ? hh_tile1_bilerp(t1, ((float)(base_s + x) + 0.5f) * sc_s - (float)uls1, v1f, filt1 & 2, filt1 & 4)
+                const uint32_t p1 = bil1 ? hh_tile1_bilerp(t1, ((float)(base_s + ((filt1 & 8) && x >= W - W / 4 ? x - W : x)) + 0.5f) * sc_s - (float)uls1, v1f, filt1 & 2, filt1 & 4)
                                          : texel_at(t1->px, t1->is16, r1 + hh_wrap(hh_tile_coord(base_s + x, shs1) - uls1, t1->w));
                 out[y * W + x] = hh_blend_px(p0, p1, rgb_mode, a_mode, krgb_src, krgb, ka_src, ka);
             }
