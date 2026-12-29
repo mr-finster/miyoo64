@@ -1055,7 +1055,18 @@ int hh_between_frame(const void *dl, int s2d)
 void hh_between_reset(void) { sHave = 0; }
 
 /* ---------------------------------------------------------------- while it is drawn */
-void hh_between_begin(void) { hh_between_drawing = 1; sCursor = 0; }
+/* The commands that have a note only sometimes (vertices, rectangles), as bits by their address: most have none, and were looked for through
+ * all the notes left */
+static uint32_t sMaybe[32] SAVESTATE_EXCLUDE;
+#define MAYBE(c) (((uint32_t)(uintptr_t)(c) >> 3) & 1023)
+void hh_between_begin(void)
+{
+    const struct frame *f = sF[1];
+    hh_between_drawing = 1; sCursor = 0;
+    memset(sMaybe, 0, sizeof sMaybe);
+    for (int i = 0; i < f->n; i++) if (f->node[i].kind == K_VTX || f->node[i].kind == K_RECT) sMaybe[MAYBE(f->node[i].cmd) >> 5] |= 1u << (MAYBE(f->node[i].cmd) & 31);
+}
+static inline int maybe(void) { return sMaybe[MAYBE(hh_between_at) >> 5] >> (MAYBE(hh_between_at) & 31) & 1; }
 void hh_between_end(void) { hh_between_drawing = 0; }
 /* the note of the command being run: at the cursor, or after what this picture left out */
 static struct node *find(int sure)
@@ -1074,6 +1085,7 @@ void hh_between_matrix(Mat m)
 const void *hh_between_vertices(const void *vertices, int n)
 {
     static Vtx out[64] SAVESTATE_EXCLUDE;
+    if (!maybe()) return vertices;
     const int c = sCursor;
     const struct node *y = find(0);
     int i;
@@ -1085,6 +1097,7 @@ const void *hh_between_vertices(const void *vertices, int n)
 }
 void hh_between_rect(int32_t *ulx, int32_t *uly, int32_t *lrx, int32_t *lry)
 {
+    if (!maybe()) return;
     const int c = sCursor;
     const struct node *n = find(0);
     if (n && n->kind == K_RECT) {
