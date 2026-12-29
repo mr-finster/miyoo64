@@ -49,8 +49,8 @@ static const char *image_port_status(int code) {
  {"ROM missing or unreadable.","ROM fehlt oder ist nicht lesbar.","ROM absente ou illisible.","ROM ausente o ilegible."},
  {"Wrong ROM revision.","Falsche ROM-Version.","Mauvaise version ROM.","Version ROM incorrecta."},
  {"sha256sum unavailable.","sha256sum fehlt.","sha256sum absent.","Falta sha256sum."},
- {"Converter missing or not executable.","Konverter fehlt oder ist nicht ausfuehrbar.","Convertisseur absent.","Falta el conversor."},
- {"Image generation failed or incomplete.","Bilderzeugung fehlgeschlagen oder unvollstaendig.","Generation echouee ou incomplete.","Generacion fallida o incompleta."}};
+ {"Converter missing or not executable.","Konverter fehlt oder ist nicht ausführbar.","Convertisseur absent.","Falta el conversor."},
+ {"Image generation failed or incomplete.","Bilderzeugung fehlgeschlagen oder unvollständig.","Génération échouée ou incomplète.","Generación fallida o incompleta."}};
  return messages[code>=0&&code<=6?code:6][guide_language];
 }
 
@@ -932,7 +932,7 @@ again:
                 }
 #endif
                 if(count && k==SDLK_LALT && port_image_action) {
-                    static const char *const waitmsg[]={"Creating images...","Bilder werden ergaenzt...","Creation des images...","Creando imagenes..."};
+                    static const char *const waitmsg[]={"Creating images...","Bilder werden ergänzt...","Création des images...","Creando imágenes..."};
                     ui_notice(surface,f,gs(GS_IMAGE_TITLE),waitmsg[guide_language],NULL);show();
                     int code=port_image_action(port_image_context);
                     ui_notice(surface,f,gs(GS_IMAGE_TITLE),image_port_status(code),gs(GS_CONFIRM));show();
@@ -949,7 +949,7 @@ again:
 #if !defined(MIYOO)
             if(count && p[selected].automatic && getenv("GUIDE_HOST_IMAGE_PREVIEW"))extra=gs(GS_IMAGE_PREVIEW);
 #endif
-            if(count && port_image_action){static const char *const label[]={"Y: Add images","Y: Bilder ergaenzen","Y: Ajouter images","Y: Anadir imagenes"};
+            if(count && port_image_action){static const char *const label[]={"Y: Add images","Y: Bilder ergänzen","Y: Ajouter images","Y: Añadir imágenes"};
               extra=label[guide_language];
             }
             ui_footer(surface,f,count?gs(GS_CHOOSE_KEYS):gs(GS_CHOOSE_EMPTY_KEYS),extra);
