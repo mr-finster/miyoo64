@@ -7,7 +7,7 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
 New: Cruis'n USA, made by yughias, which makes 25 games. Eleven games are shown at up to 60 pictures a second, the MENU
 button leaves MENU+POWER to the system's screenshot, and four pull requests are in. Every game is rebuilt. Save states
-from the versions before do not load. The games' own saves do. These changes were checked in an emulator on a PC; where a
+from the versions before may not load. The games' own saves do. These changes were checked in an emulator on a PC; where a
 Mini was used, the entry says so.
 
 - New: Cruis'n USA (USA ROM, V1.2, also called Rev 2), 1.0.0, a beta (`CruisnUSA-miyoo.zip`, `App/CruisnUSA`), made by
