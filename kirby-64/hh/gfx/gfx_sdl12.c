@@ -923,7 +923,70 @@ static void fill_map(uint16_t *idx, uint8_t *wt, int n, int b0, int bn) {
         idx[o] = (uint16_t)(b0 + i); wt[o] = (uint8_t)w;
     }
 }
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+/* fill_row's pixels, four a step: they lie in four source pixels side by side, so two table look-ups give a pixel's two neighbours. The
+ * steps repeat along the row (300 to 640: every 32 pixels), so the tables stay in the cache. ok 0: a scale where this does not hold */
+static struct FillTab { const uint16_t *xi; uint32_t sum; int n, ok, period, shift; uint16_t at[320]; uint8_t t[320][64]; } sFillTab SAVESTATE_EXCLUDE;
+static void fill_tab(struct FillTab *T, const uint16_t *xi, const uint8_t (*xw)[8], int n, uint32_t sum) {
+    T->xi = xi; T->n = n; T->sum = sum; T->ok = (n & 3) == 0 && n <= 1280; T->period = n / 4; T->shift = 0;
+    for (int g = 0; T->ok && g < n / 4; g++) {
+        int lo = xi[g * 4], hi = lo;
+        for (int k = 1; k < 4; k++) { const int v = xi[g * 4 + k]; if (v < lo) lo = v; if (v > hi) hi = v; }
+        if (lo > BASE_W - 4) lo = BASE_W - 4;
+        if (hi + 1 - lo > 3) { T->ok = 0; break; }
+        T->at[g] = (uint16_t)lo;
+        for (int k = 0; k < 4; k++) for (int c = 0; c < 4; c++) {
+            const int a = (xi[g * 4 + k] - lo) * 4 + c;
+            T->t[g][k * 4 + c] = (uint8_t)a; T->t[g][16 + k * 4 + c] = (uint8_t)(a + 4);
+            T->t[g][32 + k * 4 + c] = xw[g * 4 + k][0]; T->t[g][48 + k * 4 + c] = xw[g * 4 + k][4];
+        }
+    }
+    for (int p = 1; T->ok && p < n / 8; p++) {
+        const int sh = T->at[p] - T->at[0]; int g = 0;
+        for (; g + p < n / 4; g++) if (T->at[g + p] - T->at[g] != sh || memcmp(T->t[g], T->t[g + p], 64) != 0) break;
+        if (g + p == n / 4) { T->period = p; T->shift = sh; break; }
+    }
+}
+static int fill_row4(uint32_t *d, const uint32_t *s, const uint16_t *xi, const uint8_t (*xw)[8], int n) {
+    struct FillTab *const T = &sFillTab;
+    const uint32_t sum = xi[0] | (uint32_t)xi[n - 1] << 10 | (uint32_t)xi[n / 2] << 20;
+    if (T->xi != xi || T->n != n || T->sum != sum) fill_tab(T, xi, xw, n, sum);
+    if (!T->ok) return 0;
+    const uint8x16_t op = vreinterpretq_u8_u32(vdupq_n_u32(0xFF000000u));
+    /* (inline: this compiler copies the pair of a table look-up about) */
+    const int period = T->period, shift = T->shift;
+    for (int left = n / 4; left > 0; left -= period, s += shift) {
+        const uint16_t *at = T->at; const uint8_t *q = T->t[0];
+        int k = left < period ? left : period;
+        do {
+            const uint32_t *f = s + *at++;
+            __asm__ volatile(
+                "vld1.32 {d0-d1}, [%[f]]\n\t"
+                "vld1.8 {d16-d19}, [%[q]]!\n\t"
+                "vld1.8 {d20-d23}, [%[q]]!\n\t"
+                "vtbl.8 d2, {d0-d1}, d16\n\t"
+                "vtbl.8 d3, {d0-d1}, d17\n\t"
+                "vtbl.8 d4, {d0-d1}, d18\n\t"
+                "vtbl.8 d5, {d0-d1}, d19\n\t"
+                "vmull.u8 q12, d2, d20\n\t"
+                "vmull.u8 q13, d3, d21\n\t"
+                "vmlal.u8 q12, d4, d22\n\t"
+                "vmlal.u8 q13, d5, d23\n\t"
+                "vrshrn.i16 d24, q12, #7\n\t"
+                "vrshrn.i16 d25, q13, #7\n\t"
+                "vorr q12, q12, %q[op]\n\t"
+                "vst1.32 {d24-d25}, [%[d]]!\n\t"
+                : [q] "+r" (q), [d] "+r" (d) : [f] "r" (f), [op] "w" (op)
+                : "d0", "d1", "d2", "d3", "d4", "d5", "d16", "d17", "d18", "d19", "d20", "d21", "d22", "d23", "d24", "d25", "d26", "d27", "memory");
+        } while (--k);
+    }
+    return 1;
+}
+#endif
 static void fill_row(uint32_t *d, const uint32_t *s, const uint16_t *xi, const uint8_t (*xw)[8], int n) {
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    if (fill_row4(d, s, xi, xw, n)) return;
+#endif
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
     const uint8x8_t a = vreinterpret_u8_u32(vdup_n_u32(0xFF000000u));
     for (int x = 0; x < n; x++) {
@@ -1473,6 +1536,24 @@ int gfx_wm_shutdown(void) {
     return sDone = 1;
 }
 
+#if defined(HH_XRAM)
+/* <GAME>_PICSUM=<file> (tests): a line for every picture, the halfway ones too: its retrace, which it is and a sum of its pixels; every 64th
+ * of the frame's own also a sum of the N64's memory. Two builds that draw and play the same write the same file. */
+static void picsum(int half) {
+    static FILE *f SAVESTATE_EXCLUDE; static int init SAVESTATE_EXCLUDE; static unsigned n SAVESTATE_EXCLUDE;
+    extern unsigned int hh_vicount;
+    int w = 0, h = 0;
+    if (!init) { const char *e = getenv(HH_ENV("PICSUM")); init = 1; if (e && e[0]) f = fopen(e, "w"); }
+    if (!f) return;
+    const uint32_t *const p = gfx_soft_get_framebuffer(&w, &h);
+    uint64_t s = 14695981039346656037ull, r = 0;
+    for (int i = 0; p && i < w * h; i++) s = (s ^ (p[i] & 0xFFFFFFu)) * 1099511628211ull;
+    if (!half && (n & 63) == 0) { const uint32_t *const m = (const uint32_t *)(uintptr_t)0x80000000u; r = 1; for (int i = 0; i < 0x100000; i++) r = (r ^ m[i]) * 1099511628211ull; }
+    if (!half) n++;
+    fprintf(f, "%u %s %016llx %llx\n", hh_vicount, half ? "half" : "own", (unsigned long long)s, (unsigned long long)r);
+    fflush(f);
+}
+#endif
 static void gfx_sdl12_swap_buffers_begin(void) {
 #if defined(MIYOO)
     { /* BK_NOTICE_AT=<frame> (tests): a SAVED SLOT 1 notice from that presented frame on (the panel dumps' overlay) */
@@ -1489,6 +1570,15 @@ static void gfx_sdl12_swap_buffers_begin(void) {
        * Counts rendered frames -- dropped frames never reach the swap. */
         extern void gfx_soft_dump_ppm(const char *path);
         static const char *sDumpDir SAVESTATE_EXCLUDE; static long sEvery SAVESTATE_EXCLUDE = -1; static long sFrame SAVESTATE_EXCLUDE;
+#if defined(HH_XRAM)
+        picsum(
+#if defined(HH_BETWEEN)
+            hh_between_drawing != 0
+#else
+            0
+#endif
+        );
+#endif
 #if defined(HH_BETWEEN)
         if (hh_between_drawing) return; /* (the pictures halfway: the PC build's POPDUMP, gfx_null.c) */
 #endif
