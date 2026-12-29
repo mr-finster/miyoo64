@@ -84,7 +84,7 @@ index d5303a7..7fddc99 100644
  // .bss
  u8 D_803AF8E0_54FCF0[0x250];
 diff --git a/src/app_level/player.c b/src/app_level/player.c
-index bdca3b8..be35be8 100644
+index bdca3b8..cdf52d2 100644
 --- a/src/app_level/player.c
 +++ b/src/app_level/player.c
 @@ -177,7 +177,12 @@ s32 D_803AE474_54E884;
@@ -100,6 +100,26 @@ index bdca3b8..be35be8 100644
  u8 D_803AE4A5_54E8B5;
  u16 D_803AE4A6_54E8B6;
  u8 D_803AE4A8_54E8B8[0x30];
+@@ -2947,10 +2952,19 @@ GObj* createMainCameras(s32 bgColor) {
+     gMainCamera = cam;
+     cam->flags |= CAMERA_FLAG_1 | CAMERA_FLAG_4;
+     cam->bgColor = bgColor;
++#ifdef SNAP_PORT /* PORT: a course opens on the whole screen, as it is played (resetMainCameraSettings). The game draws the
++                  * opening into 14,12-304,232, a black border a TV's edges hid; a handheld's screen shows it. The same
++                  * camera (4:3) on a larger viewport: drawn at that size, not a zoomed picture */
++    MainCameraViewport[0] = 0;
++    MainCameraViewport[1] = 0;
++    MainCameraViewport[2] = 320;
++    MainCameraViewport[3] = 240;
++#else
+     MainCameraViewport[0] = 14;
+     MainCameraViewport[1] = 12;
+     MainCameraViewport[2] = 304;
+     MainCameraViewport[3] = 232;
++#endif
+     syRdpSetViewport(&cam->vp, MainCameraViewport[0], MainCameraViewport[1], MainCameraViewport[2], MainCameraViewport[3]);
+     setMainCameraViewport(cam->vp.vp.vtrans[0] / 4 - cam->vp.vp.vscale[0] / 4,
+                           cam->vp.vp.vtrans[1] / 4 - cam->vp.vp.vscale[1] / 4,
 diff --git a/src/app_level/pokemon_detect.c b/src/app_level/pokemon_detect.c
 index be633c0..b847932 100644
 --- a/src/app_level/pokemon_detect.c
