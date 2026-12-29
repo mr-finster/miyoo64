@@ -551,7 +551,7 @@
  /*
   * File: z_kaleido_scope_NES.c
   * Overlay: ovl_kaleido_scope
-@@ -252,16 +254,16 @@
+@@ -252,16 +254,16 @@ u8 gAreaGsFlags[] = {
  s16 sGameOverRectPosY = 66;
  
  void Kaleido_LoadMapNameStatic(void* segment, u32 texIndex) {
@@ -571,7 +571,7 @@
  }
  
  void KaleidoScope_MoveCursorToSpecialPos(PlayState* play, s16 cursorSpecialPos) {
-@@ -401,6 +403,26 @@
+@@ -401,6 +403,26 @@ void KaleidoScope_HandlePageToggles(PlayState* play, Input* input) {
  }
  
  // Draw 15 (PAGE_BG_QUADS) quads with IA8 80x32 textures
@@ -598,7 +598,7 @@
  Gfx* KaleidoScope_DrawPageSections(Gfx* gfx, Vtx* vertices, TexturePtr* textures) {
      s32 i;
      s32 j;
-@@ -412,7 +434,7 @@
+@@ -412,7 +434,7 @@ Gfx* KaleidoScope_DrawPageSections(Gfx* gfx, Vtx* vertices, TexturePtr* textures
      // Draw first 8/15 background textures
      while (j < 32) {
          gDPPipeSync(gfx++);
@@ -607,7 +607,7 @@
                              G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
          gSP1Quadrangle(gfx++, j, j + 2, j + 3, j + 1, 0);
  
-@@ -426,7 +448,7 @@
+@@ -426,7 +448,7 @@ Gfx* KaleidoScope_DrawPageSections(Gfx* gfx, Vtx* vertices, TexturePtr* textures
      // Draw last 7/15 background textures
      while (j < 28) {
          gDPPipeSync(gfx++);
@@ -616,7 +616,7 @@
                              G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
          gSP1Quadrangle(gfx++, j, j + 2, j + 3, j + 1, 0);
  
-@@ -1005,14 +1027,14 @@
+@@ -1005,14 +1027,14 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
  
              pauseCtx->infoPanelVtx[17].v.tc[0] = pauseCtx->infoPanelVtx[19].v.tc[0] = 24 * (1 << 5);
  
@@ -634,7 +634,7 @@
  
          } else if (pauseCtx->cursorSpecialPos != 0) {
              if ((pauseCtx->state == PAUSE_STATE_MAIN) && (pauseCtx->mainState == PAUSE_MAIN_STATE_IDLE)) {
-@@ -1029,10 +1051,10 @@
+@@ -1029,10 +1051,10 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
  
                  if (pauseCtx->cursorSpecialPos == PAUSE_CURSOR_PAGE_LEFT) {
                      POLY_OPA_DISP =
@@ -647,7 +647,7 @@
                  }
              }
          } else if ((!pauseCtx->pageIndex || (pauseCtx->pageIndex == PAUSE_MASK)) &&
-@@ -1050,14 +1072,14 @@
+@@ -1050,14 +1072,14 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
  
              pauseCtx->infoPanelVtx[17].v.tc[0] = pauseCtx->infoPanelVtx[19].v.tc[0] = 48 * (1 << 5);
  
@@ -664,7 +664,7 @@
          } else if ((pauseCtx->pageIndex == PAUSE_MAP) && sInDungeonScene) {
              // No code in this case
          } else if ((pauseCtx->pageIndex == PAUSE_QUEST) &&
-@@ -1077,14 +1099,14 @@
+@@ -1077,14 +1099,14 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
  
                  pauseCtx->infoPanelVtx[17].v.tc[0] = pauseCtx->infoPanelVtx[19].v.tc[0] = 24 * (1 << 5);
  
@@ -681,7 +681,7 @@
              }
          } else if ((pauseCtx->pageIndex == PAUSE_QUEST) && (pauseCtx->cursorSlot[PAUSE_QUEST] >= QUEST_SONG_SONATA) &&
                     (pauseCtx->cursorSlot[PAUSE_QUEST] <= QUEST_SONG_SUN) && (pauseCtx->namedItem != PAUSE_ITEM_NONE)) {
-@@ -1102,14 +1124,14 @@
+@@ -1102,14 +1124,14 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
  
              pauseCtx->infoPanelVtx[17].v.tc[0] = pauseCtx->infoPanelVtx[19].v.tc[0] = 24 * (1 << 5);
  
@@ -698,42 +698,7 @@
          }
      }
  
-@@ -2747,29 +2769,11 @@
- }
- 
- void KaleidoScope_GrayOutTextureRGBA32(u32* texture, u16 pixelCount) {
--    u32 rgb;
--    u32 gray;
--    u16 i;
--    s32 j;
--
--    //! FAKE
--    if (texture == NULL) {}
--
--    for (i = 0; i < pixelCount; i++) {
--        //! FAKE
--        j = i;
--        if ((texture[j] & 0xFFFFFF00) != 0) {
--            rgb = texture[j] >> 8;
--            gray = ((((rgb & 0xFF0000) >> 16) + ((rgb & 0xFF00) >> 7) + (rgb & 0xFF)) / 7) & 0xFF;
--
--            rgb = gray;
--            rgb <<= 8;
--            rgb |= gray;
--            rgb <<= 8;
--            rgb |= gray;
--
--            texture[j] = (rgb << 8) | (texture[j] & 0xFF);
--        }
-+    /* YAR icons are still RGBA byte streams. Keep alpha in byte 3 on ARM. */
-+    u8* pixel = (u8*)texture;
-+    for (u16 i = 0; i < pixelCount; ++i, pixel += 4) {
-+        u8 gray = (pixel[0] + 2 * pixel[1] + pixel[2]) / 7;
-+        pixel[0] = pixel[1] = pixel[2] = gray;
-     }
- }
- 
-@@ -2909,8 +2913,8 @@
+@@ -2891,8 +2913,8 @@ void KaleidoScope_Update(PlayState* play) {
              }
  
              pauseCtx->iconItemLangSegment = iconItemLangSegment;
@@ -744,7 +709,7 @@
  
              pauseCtx->nameSegment = (void*)ALIGN16((uintptr_t)pauseCtx->iconItemLangSegment + size2);
              Interface_SetAButtonDoAction(play, DO_ACTION_INFO);
-@@ -3216,8 +3220,8 @@
+@@ -3198,8 +3220,8 @@ void KaleidoScope_Update(PlayState* play) {
              DmaMgr_RequestSync(pauseCtx->iconItemAltSegment, SEGMENT_ROM_START(icon_item_gameover_static), size2);
  
              pauseCtx->iconItemLangSegment = (void*)ALIGN16((uintptr_t)pauseCtx->iconItemAltSegment + size2);
@@ -755,7 +720,7 @@
  
              gSaveContext.timerStates[TIMER_ID_MOON_CRASH] = TIMER_STATE_OFF;
  
-@@ -3462,8 +3466,8 @@
+@@ -3444,8 +3466,8 @@ void KaleidoScope_Update(PlayState* play) {
              DmaMgr_RequestSync(pauseCtx->iconItemAltSegment, SEGMENT_ROM_START(icon_item_field_static), size1);
  
              pauseCtx->iconItemLangSegment = (void*)ALIGN16((uintptr_t)pauseCtx->iconItemAltSegment + size1);
