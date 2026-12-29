@@ -44,6 +44,18 @@ static inline int16_t *S(uint32_t a) { return (int16_t *)(dmem + (a & 0xFFE)); }
  * mid-frame from it. Before TEST3 (and pw64 ALPHA11) the frames went at the output address itself, so every pull of every voice read
  * its sound 16 samples early and ended on up to 16 stale DMEM samples: a click per voice per audio frame (60+ a
  * second), heard as a buzzing, "distorted" low end. A header scale over 12 saturates there (the microcode's shift). */
+#if defined(Q64)
+/* Where a sound loops, libultra lays the packed bytes at the end of the buffer the samples are unpacked into, and the
+ * last frames' samples land on packed bytes not read yet (the RSP has them in registers by then): unpacked from the
+ * DMEM itself, up to 16 samples of each such loop came out as noise. So the bytes are taken out first. */
+static uint8_t adpcm_in[0x1000];
+static void adpcm_take(void)
+{
+    const int nb = (st.count + 31) / 32 * 9;
+    int i;
+    for (i = 0; i < nb && i < 0x1000; i++) adpcm_in[i] = dmem[((st.in + i) & 0xFFF) ^ 1];
+}
+#endif
 static void adpcm(uint32_t flags, uint32_t state)
 {
     int16_t *hist = ram(state), last[16];
@@ -53,17 +65,26 @@ static void adpcm(uint32_t flags, uint32_t state)
     if (flags & 1) memset(last, 0, sizeof last);
     else if (flags & 2) load16(last, st.loop, 16);
     else memcpy(last, hist, sizeof last);
+#if defined(Q64)
+    adpcm_take();
+#endif
     for (k = 0; k < 16; k++) S(out + 2 * k)[0] = last[k];
     o = S(out + 32);
     int16_t p2 = last[14], p1 = last[15];
+#if defined(Q64)
+    in = 0;
+#define PACKED() adpcm_in[in++ & 0xFFF]
+#else
+#define PACKED() dmem[(in++ & 0xFFF) ^ 1]
+#endif
     for (i = 0; i < n; i++) {
-        uint8_t hdr = dmem[(in++ & 0xFFF) ^ 1];
+        uint8_t hdr = PACKED();
         int scale = 1 << ((hdr >> 4) > 12 ? 12 : (hdr >> 4));
         const int16_t *bk = st.book[hdr & 0xF];
         for (j = 0; j < 2; j++) {
             int32_t ins[8], acc;
             for (k = 0; k < 8; k += 2) {
-                uint8_t b = dmem[(in++ & 0xFFF) ^ 1];
+                uint8_t b = PACKED();
                 int a0 = (b >> 4) & 0xF, a1 = b & 0xF;
                 if (a0 >= 8) a0 -= 16;
                 if (a1 >= 8) a1 -= 16;
@@ -196,6 +217,12 @@ static void polef(uint32_t flags, int16_t gain, uint32_t state)
     memcpy(sv, dst - 4, 8);
 }
 
+#if defined(Q64) && (defined(__ARM_NEON) || defined(__ARM_NEON__))
+#include "hh_aspneon.h"
+#define ASP_NEON 1
+#else
+#define ASP_NEON 0
+#endif
 static uint64_t rs_fnv(uint32_t a, int n)
 {
     uint64_t h = 0xcbf29ce484222325ULL;
@@ -218,20 +245,74 @@ static void hh_resample_find(void)
     fprintf(stderr, "[audio] resample filter not found in N64 RAM\n");
 }
 
+#if ASP_NEON
+static int asp_neon = -1;
+#include <stdlib.h>
+static void asp_run(const uint32_t *cmd, int count);
+/* <GAME>_ASPCHECK=1 (tests): each command by the C loops and by NEON from the same state; what differs is printed */
+static void asp_check(const uint32_t *cmd, int count)
+{
+    static uint8_t d0[sizeof dmem], d1[sizeof dmem];
+    static unsigned n, bad, kind[16];
+    int k;
+    for (k = 0; k < count; k++, cmd += 2) {
+        const uint32_t op = cmd[0] >> 24;
+        const int hasstate = op == 1 || op == 3 || op == 5 || op == 14 || op == 6;
+        uint8_t s0[4096], s1[4096];
+        const size_t sn = op == 6 ? sizeof s0 : 80;
+        memcpy(d0, dmem, sizeof dmem);
+        if (hasstate) memcpy(s0, ram(cmd[1]), sn);
+        asp_neon = 0; asp_run(cmd, 1);
+        memcpy(d1, dmem, sizeof dmem);
+        if (hasstate) { memcpy(s1, ram(cmd[1]), sn); memcpy(ram(cmd[1]), s0, sn); }
+        memcpy(dmem, d0, sizeof dmem);
+        asp_neon = 1; asp_run(cmd, 1);
+        n++; kind[op & 15]++;
+        if (memcmp(dmem, d1, sizeof dmem) || (hasstate && memcmp(ram(cmd[1]), s1, sn))) {
+            if (bad++ < 20) {
+                unsigned i, nd = 0;
+                printf("ASPCHECK: command %08x %08x differs: in %x out %x count %x loop %08x;", (unsigned)cmd[0], (unsigned)cmd[1], st.in, st.out, st.count, (unsigned)st.loop);
+                for (i = 0; i < sizeof dmem / 2; i++) if (((int16_t *)dmem)[i] != ((int16_t *)d1)[i] && nd++ < 6) printf(" %x: C %d N %d", 2 * i, ((int16_t *)d1)[i], ((int16_t *)dmem)[i]);
+                printf(" (%u)\n", nd);
+            }
+            memcpy(dmem, d1, sizeof dmem);
+            if (hasstate) memcpy(ram(cmd[1]), s1, sn);
+        }
+        if (n % 200000 == 0) {
+            printf("ASPCHECK: %u commands, %u differ; adpcm %u env %u load %u resample %u save %u mix %u interleave %u pole %u\n", n, bad, kind[1], kind[3], kind[4], kind[5], kind[6], kind[12], kind[13], kind[14]);
+            fflush(stdout);
+        }
+    }
+}
+#endif
 void hh_aspclassic_run(const uint32_t *cmd, int count)
 {
     if (resample_ready == 0) hh_resample_find();
+#if ASP_NEON
+    static int check = -1;
+    if (check < 0) { const char *e = getenv(HH_ENV("ASPCHECK")), *f = getenv(HH_ENV("ASPNEON")); check = e && e[0] == '1'; asp_neon = !(f && f[0] == '0'); }
+    if (check) { asp_check(cmd, count); return; }
+    asp_run(cmd, count);
+}
+static void asp_run(const uint32_t *cmd, int count)
+{
+#endif
     int k, i;
     for (k = 0; k < count; k++, cmd += 2) {
         const uint32_t w0 = cmd[0], w1 = cmd[1];
         const uint32_t flags = (w0 >> 16) & 0xFF;
         switch (w0 >> 24) {
-        case 1: adpcm(flags, w1); break;
+        #if ASP_NEON
+#define ASP(fast, slow) if (asp_neon) fast; else slow
+#else
+#define ASP(fast, slow) slow
+#endif
+        case 1: ASP(n_adpcm(flags, w1), adpcm(flags, w1)); break;
         case 2: memset(dmem + (w0 & 0xFFF), 0, ((w1 & 0xFFFF) + 15) & ~15); break;
-        case 3: envmixer(flags, w1); break;
-        case 4: load16(S(st.in), w1, ((st.count + 7) & ~7) / 2); break;
-        case 5: resample(flags, w0 & 0xFFFF, w1); break;
-        case 6: save16(w1, S(st.out), ((st.count + 7) & ~7) / 2); break;
+        case 3: ASP(n_envmixer(flags, w1), envmixer(flags, w1)); break;
+        case 4: ASP(n_load16(S(st.in), w1, ((st.count + 7) & ~7) / 2), load16(S(st.in), w1, ((st.count + 7) & ~7) / 2)); break;
+        case 5: ASP(n_resample(flags, w0 & 0xFFFF, w1), resample(flags, w0 & 0xFFFF, w1)); break;
+        case 6: ASP(n_save16(w1, S(st.out), ((st.count + 7) & ~7) / 2), save16(w1, S(st.out), ((st.count + 7) & ~7) / 2)); break;
         case 8:
             if (flags & 8) { st.dry_right = w0 & 0xFFFF; st.wet_left = w1 >> 16; st.wet_right = w1 & 0xFFFF; }
             else { st.in = w0 & 0xFFFF; st.out = w1 >> 16; st.count = w1 & 0xFFFF; }
@@ -247,18 +328,21 @@ void hh_aspclassic_run(const uint32_t *cmd, int count)
         case 11: load16(&st.book[0][0], w1, ((w0 & 0xFFFF) > sizeof st.book ? sizeof st.book : (w0 & 0xFFFF)) / 2); break;
         case 12: {
             int16_t g = (int16_t)w0, *in = S(w1 >> 16), *out = S(w1 & 0xFFFF);
-            for (i = 0; i < st.count / 2; i++) out[i] = clamp16(out[i] + ((in[i] * g) >> 15));
+            ASP(n_mix(g, in, out, st.count / 2), for (i = 0; i < st.count / 2; i++) out[i] = clamp16(out[i] + ((in[i] * g) >> 15)));
             break;
         }
         case 13: {
             int16_t *l = S(w1 >> 16), *r = S(w1 & 0xFFFF), tmp[0x800];
             int n = st.count / 2;
+#if ASP_NEON
+            if (asp_neon) { n_interleave(l, r, S(st.out), n); break; }
+#endif
             for (i = 0; i < n && 2 * i + 1 < 0x800; i++) { tmp[2 * i] = l[i]; tmp[2 * i + 1] = r[i]; }
             memcpy(S(st.out), tmp, (size_t)n * 4);
             break;
         }
         case 15: st.loop = w1; break;
-        case 14: polef(flags, (int16_t)w0, w1); break;
+        case 14: ASP(n_polef(flags, (int16_t)w0, w1), polef(flags, (int16_t)w0, w1)); break;
         default: break; /* SPNOOP, SEGMENT */
         }
     }
