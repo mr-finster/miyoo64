@@ -5,7 +5,7 @@
  * A C port of StarCraft64-recomp's renderer (native/gfx_core: interpreter.cpp, software.cpp, tmem.cpp), which is
  *
  *   MIT License. Copyright (c) 2026 StarCraft 64 native port contributors
- *   (github.com/n0madic/StarCraft64-recomp; its LICENSE has the full text)
+ *   (github.com/n0madic/StarCraft64-recomp; the full text is in LICENSE.StarCraft64-recomp here)
  *
  * Differences from the original, for a 32-bit handheld with an older compiler: C, not C++20; the RDP work is drawn as
  * it is read (the original builds a draw list from a RAM snapshot, then rasterizes it, and refuses a texture load
