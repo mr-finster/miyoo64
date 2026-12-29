@@ -2598,7 +2598,7 @@ static bool gfx_vtx_fast(size_t n, size_t at, const Vtx *vertices) {
             const float32x2_t xy = vmul_f32(ol, mzl); /* ((x m02 + y m12) + z m22) + m32 */
             const float32x2_t z = vadd_f32(vmla_lane_f32(vpadd_f32(xy, xy), oh, mzh, 0), vdup_lane_f32(mzh, 1));
             vst1q_f32(&d->_x, P);
-            vst1q_f32(&d->x, vsetq_lane_f32(0.0f, vsetq_lane_f32(0.0f, vsetq_lane_f32(0.0f, vcombine_f32(z, vneg_f32(z)), 0), 1), 2));
+            vst1q_f32(&d->x, vsetq_lane_f32(0.0f, vsetq_lane_f32(0.0f, vsetq_lane_f32(0.0f, vcombine_f32(z, vdup_lane_f32(vneg_f32(z), 0)), 0), 1), 2)); /* w: lane 0 alone holds the sum (z is lanes 0 and 1) */
         }
     }
     { /* the texture coordinates, and the colour where it is the vertex's own */
