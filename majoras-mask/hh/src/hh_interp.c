@@ -1168,7 +1168,7 @@ const uint32_t* port_fi_cmd_lookup(const FiRepl* r, const void* cmd) {
  * for what came and went, so that the pairs lie closest together. */
 #define FI_AL_MAX 200  /* longer rows: by order */
 #define FI_AL_BAND 32  /* how far a thing may have moved in the row */
-#define FI_AL_GAP 40.0f /* world units: a pair more than two of these apart is two things */
+#define FI_AL_GAP 30.0f /* world units: a pair more than two of these apart is two things */
 static int16_t sAlPair[FI_MAX_ITEMS] SAVESTATE_EXCLUDE; /* of a child's or matrix's item of this update: the partner's ord, -1 none */
 
 static float al_cost(const FiMtx* a, const FiMtx* b) {
@@ -1272,7 +1272,7 @@ static int al_match(const FiMtx* const* a, int na, const FiMtx* const* b, int nb
         }
     }
     /* as many as before: a row that moved as a whole (with the camera, a thrown thing's parts) stays in its order */
-    if (na == nb && (2 * pairs < m || moved == 0 || sp + 2.0f * FI_AL_GAP * (float)(nb - pairs) > 0.6f * s0)) {
+    if (na == nb && (2 * pairs < m || (moved == 0 && pairs == nb) || sp + 2.0f * FI_AL_GAP * (float)(nb - pairs) > 0.6f * s0)) {
         return 0;
     }
     return 1;
@@ -1456,8 +1456,11 @@ static void walk(FiCtx* c, int op, int np) {
         } else {
             const FiMtx *mo = &o->mtx[e->val], *mn = &n->mtx[it->data];
             float t[16];
-            if (it->key != NULL && al_cost(mo, mn) > 100.0f) {
+            if (it->key != NULL && al_cost(mo, mn) > 60.0f) {
                 continue; /* its slot used again, or put back at the other side (snow) */
+            }
+            if (!mo->adjusted && it->type == IT_TOMTX && fi_abs(mo->m[12] - mn->m[12]) + fi_abs(mo->m[13] - mn->m[13]) + fi_abs(mo->m[14] - mn->m[14]) > 600.0f) {
+                continue; /* as for an actor: put somewhere else (Twinmold's hindmost pieces, a cloud of dust used again) */
             }
             if (mo->adjusted && mn->adjusted) {
                 blend_mtx(c, mo->m, mn->m, t, 0);
