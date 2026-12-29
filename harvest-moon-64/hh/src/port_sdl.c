@@ -258,7 +258,13 @@ static int present_thread(void *arg) {
         while (!sPresPending) SDL_CondWait(sPresCond, sPresLock);
         lead_take();
         if (!pinned && miyoo_worker_ready()) { pinned = 1; miyoo_worker_pin_self(1); } /* core 1, beside the worker */
-        stage_present();
+        {
+            extern volatile int gMiyooPresBlit; extern void miyoo_worker_let(void); /* miyoo_worker.c */
+            gMiyooPresBlit = 1;
+            miyoo_worker_let();
+            stage_present();
+            gMiyooPresBlit = 0;
+        }
         panel_dump(sStageFrame);
         sPresPending = 0;
         sPresFlipping = 1;

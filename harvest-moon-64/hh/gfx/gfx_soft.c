@@ -1509,6 +1509,14 @@ static void tr_job(void *arg) {
     TrJob *const j = (TrJob *)arg;
     j->px = j->flat ? tri_rows_f(&j->trr, j->y, j->maxy, 2) : tri_rows_s(&j->trr, j->y, j->maxy, 2);
 }
+/* The second core is free for a share of a triangle of about px pixels. Not while a picture is enlarged there, 2 to 3 ms (port_sdl.c
+ * gMiyooPresBlit): the game thread waited for its half. It draws the triangle alone then, unless that takes longer than the wait. */
+static bool share_ok(float px) {
+    extern volatile int gMiyooPresBlit; /* miyoo_worker.c */
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("HM64_PRESALONE"); on = e && e[0] >= '0' && e[0] <= '2' ? e[0] - '0' : 1; } /* 0: shared as before, 2 (tests): never */
+    return miyoo_worker_ready() && on != 2 && (!on || !gMiyooPresBlit || px >= 30000.0f);
+}
 static int sTrMinPx SAVESTATE_EXCLUDE = -1, sTrMinRows SAVESTATE_EXCLUDE = TR_SPLIT_ROWS, sTrStarted SAVESTATE_EXCLUDE;
 static uint32_t sTrTris SAVESTATE_EXCLUDE, sTrSplits SAVESTATE_EXCLUDE;  /* the PERF line's split count */
 static uint64_t sTrPx SAVESTATE_EXCLUDE, sTrSplitPx SAVESTATE_EXCLUDE;   /* the PERF line's split share of the 3D pixels */
@@ -1808,7 +1816,8 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
         }
         if (!sTrStarted) { sTrStarted = 1; miyoo_worker_start(); } /* here, on the game thread, after the sound's thread exists */
         sTrTris++;
-        if (miyoo_worker_ready() && maxy - miny >= sTrMinRows && (area < 0.0f ? -area : area) >= 2.0f * (float)sTrMinPx) {
+        if (maxy - miny >= sTrMinRows && (area < 0.0f ? -area : area) >= 2.0f * (float)sTrMinPx &&
+            share_ok(fminf(fabsf(area) * 0.5f, (float)((maxx - minx) * (maxy - miny))))) {
             TrJob job; /* the worker's share: the odd rows, with its own CmTri (see TrJob) */
             job.trr = trr; job.cmt = cmt; job.trr.k = &job.cmt;
             job.flat = flat; job.y = miny + 1; job.maxy = maxy; job.px = 0;
