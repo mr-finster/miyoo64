@@ -39,10 +39,10 @@ Mini was used, the entry says so.
   volume, doesn't open the menu either.
 - Every game: a texture the game changes while it runs is always drawn as it is now. If two of its pixels changed by the
   same small step of colour, the program could miss it and draw the texture from before. Found in a battle of Paper Mario.
-- Majora's Mask 1.0.21: a large texture painted over a fine one is smooth, as on the N64. The painted walls of Clock Town
-  (the green and white zigzag, the arch) and the town wall seen from Termina Field were made of hard blocks. No slower: the
-  same change makes the game's flames cheaper to draw. The same drawing is in Ocarina of Time, Star Fox 64, F-Zero X and
-  Super Smash Bros., where nothing in the scenes compared needed it.
+- Majora's Mask 1.0.21: the painted walls look as on the N64. Clock Town's murals (the green and white zigzag, the arch)
+  and the town wall seen from Termina Field were made of hard blocks, and the red wall under the painted band was smeared
+  into stripes. It costs 1 to 2 percent more work in Clock Town. Ocarina of Time, Star Fox 64, F-Zero X and Super Smash
+  Bros. have the first of the two changes as well. No scene was found there that looks different.
 - Small text keeps all of its lines. Letters drawn smaller than they are stored had rows or columns of pixels missing or
   doubled. In Majora's Mask all messages are drawn that way. In Mario Kart 64 1.1.12 it was the small slanted text: "RACE
   DATA CANNOT BE SAVED FOR GHOST", the Controller Pak message, the best records. Both now look as on the N64. The same is
