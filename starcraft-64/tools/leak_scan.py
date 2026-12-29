@@ -24,6 +24,7 @@ def blocks(raw):
 
 def inflated_assets(rom):
     out, i = [], 0x1000
+    rom = memoryview(rom) # no copy of 2 MB at each of the 2 million places tried: 7 minutes, not 80
     while i < len(rom):
         try:
             z = zlib.decompressobj(-15)
