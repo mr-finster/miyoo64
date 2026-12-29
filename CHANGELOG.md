@@ -13,12 +13,13 @@ Mini was used, the entry says so.
 - New: Cruis'n USA (USA ROM, V1.2, also called Rev 2), 1.0.0, a beta (`CruisnUSA-miyoo.zip`, `App/CruisnUSA`), made by
   yughias ([PR #75](https://github.com/mr-finster/miyoo64/pull/75)). Static recompilation of the player's ROM with
   [N64Recomp](https://github.com/N64Recomp/N64Recomp). It makes 25 games. The whole Cruise the USA, 14 races and the
-  ending, at the game's own 30 pictures a second. The intro and all 14 tracks were compared against an exact N64 renderer,
-  and yughias played the version before these last changes on a Mini v4. On top of the pull request: the game no longer
-  stops for good when two sounds wait for one slow picture, each picture stays up for the same number of the screen's
-  refreshes, the lines on the road stay clear in the distance as on the N64, START goes on from the pause with the gas
-  held, the dashboard reaches the edges of the screen, and EXIT GAME and RESUME GAME work as in the other new games. Its icon is new, drawn for this port. Known: no two
-  player race (it needs a second controller), and the Hot Times go back to the game's own at the next start.
+  ending, at the game's own 30 pictures a second. The intro and all 14 tracks were compared against an exact N64
+  renderer, and yughias played the version before these last changes on a Mini v4. On top of the pull request: the
+  game no longer stops for good when two sounds wait for one slow picture, each picture stays up for the same number
+  of the screen's refreshes, the lines on the road stay clear in the distance as on the N64, START goes on from the
+  pause with the gas held, the dashboard reaches the edges of the screen, and EXIT GAME and RESUME GAME work as in the
+  other new games. Its icon is new, drawn for this port. Known: no two player race (it needs a second controller), and
+  the Hot Times go back to the game's own at the next start.
 - Up to 60 pictures a second in ten games that run at 30 on the N64: Mario Kart 64 1.1.12, Star Fox 64 1.1.10, Diddy
   Kong Racing 1.1.11, Super Mario 64 1.1.11, Paper Mario 1.1.12, Kirby 64 1.0.1, Mario Party 3 1.0.1, Pokemon Snap 1.0.2,
   Mega Man 64 1.0.1 and Quest 64 1.0.1, and the European versions of Star Fox 64 (Lylat Wars), Diddy
@@ -27,39 +28,43 @@ Mini was used, the entry says so.
   and the game itself keeps its own speed and its own times.
   - Where: one-player races in Mario Kart 64; the levels, maps and mini-games in Kirby 64; the courses in Pokemon Snap;
     nearly all of the play in the others.
-  - Where not: when both pictures don't fit, the game goes back to an even 30 until they do. Expect that in many scenes of
-    Paper Mario, the busier minigames of Mario Party 3, Quest 64's villages and battles and Mega Man 64's market. Split screen, some menus, texts, faces and moving textures stay at 30.
-  - The European versions of Super Mario 64 and Diddy Kong Racing run at 25 frames a second, as on the N64, and show up to
-    50.
-  - Diddy Kong Racing, Super Mario 64, Mario Kart 64 and Star Fox 64: a frame that takes a little too long costs one picture
-    now, not seconds at 30, and a level or a race begins at 60. Only a scene that is too heavy as a whole goes back to an even 30.
+  - Where not: when both pictures don't fit, the game goes back to an even 30 until they do. Expect that in many
+    scenes of Paper Mario, the busier minigames of Mario Party 3, Quest 64's villages and battles and Mega Man 64's
+    market. Split screen, some menus, texts, faces and moving textures stay at 30.
+  - The European versions of Super Mario 64 and Diddy Kong Racing run at 25 frames a second, as on the N64, and show
+    up to 50.
+  - Diddy Kong Racing, Super Mario 64, Mario Kart 64 and Star Fox 64: a frame that takes a little too long costs one
+    picture now, not seconds at 30, and a level or a race begins at 60. Only a scene that is too heavy as a whole goes
+    back to an even 30.
   - Off: `fps=30` in the game's settings file (each README says where).
-- Diddy Kong Racing 1.1.11, Super Mario 64 1.1.11, Mario Kart 64 1.1.12 and Star Fox 64 1.1.10, with their European versions:
-  the Mini's two cores draw at the same time for a whole picture. Before, they shared one triangle after another, and the
-  second core waited while the first worked out the next one. The pictures are the same.
-- Pilotwings 64 1.0.5: a flight that can't hold 60 pictures a second holds an even 30 to its end and no longer tries 60 again
-  on the way. `fps=60` in `data/debug.cfg` goes for 60 wherever there is time, now with a second picture for each frame at 30 as
-  in the games above, but the flight then changes between the two.
-- Majora's Mask 1.0.21: 30 FPS is on by default (MENU > OPTIONS > PICTURE), as in Ocarina of Time. The game's own speed is the same.
-  If you have set it yourself before, your setting stays.
+- Diddy Kong Racing 1.1.11, Super Mario 64 1.1.11, Mario Kart 64 1.1.12 and Star Fox 64 1.1.10, with their European
+  versions: the Mini's two cores draw at the same time for a whole picture. Before, they shared one triangle after
+  another, and the second core waited while the first worked out the next one. The pictures are the same.
+- Pilotwings 64 1.0.5: a flight that can't hold 60 pictures a second holds an even 30 to its end and no longer tries
+  60 again on the way. `fps=60` in `data/debug.cfg` goes for 60 wherever there is time, now with a second picture for
+  each frame at 30 as in the games above, but the flight then changes between the two.
+- Majora's Mask 1.0.21: 30 FPS is on by default (MENU > OPTIONS > PICTURE), as in Ocarina of Time. The game's own
+  speed is the same. If you have set it yourself before, your setting stays.
 - Every game: the game menu opens as you let go of MENU, not as you press it. So MENU+POWER, Onion's screenshot, takes a
   picture of the game and not of the menu. MENU held with another button, as Allium has it for the brightness and the
   volume, doesn't open the menu either.
-- Every game: a texture the game changes while it runs is always drawn as it is now. If two of its pixels changed by the
-  same small step of colour, the program could miss it and draw the texture from before. Found in a battle of Paper Mario.
+- Every game: a texture the game changes while it runs is always drawn as it is now. If two of its pixels changed by
+  the same small step of colour, the program could miss it and draw the texture from before. Found in a battle of
+  Paper Mario.
 - Majora's Mask 1.0.21: the painted walls look as on the N64. Clock Town's murals (the green and white zigzag, the arch)
   and the town wall seen from Termina Field were made of hard blocks, and the red wall under the painted band was smeared
   into stripes. It costs no speed. Ocarina of Time, Star Fox 64, F-Zero X and Super Smash Bros. have the first of the two
   changes as well. No scene was found there that looks different. Ocarina of Time has the second one
   too. Its data calls for it mostly in the flames of Twinrova's brooms, which were not looked at.
-- Majora's Mask 1.0.21 and Ocarina of Time 1.1.16 at 30 FPS: the pictures drawn between two of the game's are better. A rolling Goron, a wheel, an arm in a
-  sword blow shrank in each of them. The sword's trail ran ahead of the blade. Snowflakes, blades of grass and footprints
-  took each other's places for a moment when one of them left the picture. At a new camera angle the last one's was mixed
-  in, and going out of first person the camera was inside Link's head for one picture. That is fixed, and so is a wall you could see through for one picture.
-  Nor does a horse or a person flash up halfway when a cutscene puts them elsewhere (Epona in Majora's opening), and a
-  cut to a close-up of the same thing is a cut (Zelda in the crystal, in Ganondorf's hall). In both games
-  30 FPS or its even pacing could also go off for the rest of the session, most likely after a heavy place. Both now stay
-  on. The game itself runs the same with the option on and off.
+- Majora's Mask 1.0.21 and Ocarina of Time 1.1.16 at 30 FPS: the pictures drawn between two of the game's are better.
+  A rolling Goron, a wheel, an arm in a sword blow shrank in each of them. The sword's trail ran ahead of the blade.
+  Snowflakes, blades of grass and footprints took each other's places for a moment when one of them left the picture.
+  At a new camera angle the last one's was mixed in, and going out of first person the camera was inside Link's head
+  for one picture. That is fixed, and so is a wall you could see through for one picture. Nor does a horse or a person
+  flash up halfway when a cutscene puts them elsewhere (Epona in Majora's opening), and a cut to a close-up of the
+  same thing is a cut (Zelda in the crystal, in Ganondorf's hall). In both games 30 FPS or its even pacing could also
+  go off for the rest of the session, most likely after a heavy place. Both now stay on. The game itself runs the same
+  with the option on and off.
 - Ocarina of Time 1.1.16 and Majora's Mask 1.0.21: some things made of two textures showed only the first one, where that
   one is mirrored. The Keese were yellow like the fire Keese instead of dark blue, the Like Like was striped
   purple instead of brown and yellow, and the top of the mountain over the Southern Swamp was grey and purple instead of
@@ -77,23 +82,24 @@ Mini was used, the entry says so.
   #68](https://github.com/mr-finster/miyoo64/pull/68)): while the game runs, the system's sound server and the game's own
   sound thread go before the drawing, so the sound should no longer break up when the frame rate drops. The server gets
   its own priority back at every way out of the game. `PD_AUDSRV=0` and `PD_AUDPRIO=0` in `launch.sh` turn the two off.
-- Paper Mario PAL 1.0.1, from SunnyBoon ([PR #71](https://github.com/mr-finster/miyoo64/pull/71)): two small tables of the
-  game (the sound's filter and the pieces of a breaking light bulb) are built from your ROM at the first start instead of
-  coming with the program, and debug texts the game never shows are gone. A new release check compares every file in the
-  zip with the whole ROM, byte by byte and in every byte order, and stops at anything that isn't on a reviewed list. The
-  game looks and sounds the same. Save states from 1.0.0 do not load. The game's own save does.
+- Paper Mario PAL 1.0.1, from SunnyBoon ([PR #71](https://github.com/mr-finster/miyoo64/pull/71)): two small tables of
+  the game (the sound's filter and the pieces of a breaking light bulb) are built from your ROM at the first start
+  instead of coming with the program, and debug texts the game never shows are gone. A new release check compares
+  every file in the zip with the whole ROM, byte by byte and in every byte order, and stops at anything that isn't on
+  a reviewed list. The game looks and sounds the same. Save states from 1.0.0 do not load. The game's own save does.
 - Paper Mario (USA) 1.1.12: the same clean-up of the program as in the European version, from SunnyBoon's work in [PR
-  #71](https://github.com/mr-finster/miyoo64/pull/71). The two small tables are built from your ROM at the first start and
-  the debug texts are gone. The game looks and sounds the same. Save states from 1.1.11 do not load. The game's own save
-  does.
+  #71](https://github.com/mr-finster/miyoo64/pull/71). The two small tables are built from your ROM at the first start
+  and the debug texts are gone. The game looks and sounds the same. Save states from 1.1.11 do not load. The game's
+  own save does.
 - Ocarina of Time PAL (alpha) 1.1.16, from SunnyBoon ([PR #69](https://github.com/mr-finster/miyoo64/pull/69)): MENU >
   GUIDE, a guide to all 36 heart pieces and 100 gold skulltulas in English, German and French, without a network. Each
-  entry gives a hint first and the full answer when you ask for it, and what you already have is ticked off by itself from
-  your save. Its pictures are made on the Mini from your own ROM, if you want them. The American version has no guide.
-- Banjo-Kazooie 1.0.8, Doom 64 1.0.1, Kirby 64 1.0.1, Mario Party 3 1.0.1, Mega Man 64 1.0.1, Pilotwings 64 1.0.5, Pokemon
-  Snap 1.0.2, Quest 64 1.0.1, The New Tetris 1.0.4 and Yoshi's Story 1.0.1 have the palettes of 16 colours side by side,
-  from alondero, that Wave Race 64 1.0.1 had first ([PR #77](https://github.com/mr-finster/miyoo64/pull/77)). No picture
-  that was compared changes.
+  entry gives a hint first and the full answer when you ask for it, and what you already have is ticked off by itself
+  from your save. Its pictures are made on the Mini from your own ROM, if you want them. The American version has no
+  guide.
+- Banjo-Kazooie 1.0.8, Doom 64 1.0.1, Kirby 64 1.0.1, Mario Party 3 1.0.1, Mega Man 64 1.0.1, Pilotwings 64 1.0.5,
+  Pokemon Snap 1.0.2, Quest 64 1.0.1, The New Tetris 1.0.4 and Yoshi's Story 1.0.1 have the palettes of 16 colours
+  side by side, from alondero, that Wave Race 64 1.0.1 had first ([PR
+  #77](https://github.com/mr-finster/miyoo64/pull/77)). No picture that was compared changes.
 - The other games are changed only by the lines above that say every game: Dr. Mario 64 1.0.3, F-Zero X 1.1.9, GoldenEye
   007 1.1.12, Harvest Moon 64 1.0.8, Majora's Mask 1.0.21, Super Smash Bros. 1.1.12, Wave Race 64 1.0.2, and the American
   Ocarina of Time 1.1.16.
