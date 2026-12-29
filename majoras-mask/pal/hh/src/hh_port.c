@@ -240,7 +240,7 @@ int port_pal_root(void) {
     if (!slash || strcmp(slash, "/mm")) return 0;
     *slash = 0;
     slash = strrchr(exe, '/');
-    if (!slash || (strcmp(slash, "/MajorasMaskPALRC1") &&
+    if (!slash || (strcmp(slash, "/MajorasMaskPAL") &&
                    strcmp(slash, "/MajorasMaskPALReview")) || chdir(exe)) return 0;
     struct stat st;
     if (mkdir("data", 0755) && errno != EEXIST) return 0;

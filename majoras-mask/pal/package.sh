@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
-folder=${MM_APP_FOLDER:-MajorasMaskPALRC1}
-case "$folder" in MajorasMaskPALRC1|MajorasMaskPALReview) ;; *) echo 'Unsupported isolated PAL app folder' >&2; exit 1;; esac
+folder=${MM_APP_FOLDER:-MajorasMaskPAL}
+case "$folder" in MajorasMaskPAL|MajorasMaskPALReview) ;; *) echo 'Unsupported isolated PAL app folder' >&2; exit 1;; esac
 app="App/$folder"
 dest="private/release/$app"
 tpl=$PAL_ROOT/miyoo
@@ -22,7 +22,7 @@ g={'id':'mmpal','title':title,'folder':folder,'exe':'mm','files':['mm','mm_recip
    'system':'MAJORASMASKPAL','minui_tag':'MMPALREVIEW' if folder.endswith('Review') else 'MMPAL'}
 Path('private/package/game.json').write_text(json.dumps(g,indent=2)+'\n')
 PY
-name=${MM_ARCHIVE:-MajorasMaskPALRC1.zip}
+name=${MM_ARCHIVE:-MajorasMaskPAL-miyoo.zip}
 case "$name" in */*|*\\*|'') echo 'Expected a local ZIP name' >&2; exit 1;; *.zip) ;; *) exit 1;; esac
 python3 "$tpl/tools/miyoo_pack.py" private/package/game.json --build "$dest" -o "private/package/generated.zip" --check
 python3 - "$folder" "$name" <<'PY'

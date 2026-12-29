@@ -11,7 +11,7 @@ bash majoras-mask/pal/build.sh "$PAL_ROM" /path/to/new-source-cache /path/to/new
 
 The offline build verifies both source archives before use. It applies the MM port and PAL patches, derives the DMA list and text metadata, corrects the PAL XML layouts, builds ZAPD, extracts and converts assets, compiles ARM resources and audio tables, then builds the pack, recipe, executable and private ZIP. The build directory must be new. A second build in another new directory can use the same verified archives.
 
-The launcher requires App/MajorasMaskPALRC1 and looks for a ROM in the app, its data folder or the card's Roms tree. Older states are rejected by build ID. Keep old data in the original app. For the gate, set MM_PAL_TEST_ZIP to the absolute package path and run the policy tests in this directory. Use pal_rom_gate.py with the archive, ROM, report path, --policy pal_rom_ranges.tsv, --elf and --pack pointing to the private build outputs. A failed gate blocks release.
+The launcher requires App/MajorasMaskPAL and looks for a ROM in the app, its data folder or the card's Roms tree. Older states are rejected by build ID. Keep old data in the original app. For the gate, set MM_PAL_TEST_ZIP to the absolute package path and run the policy tests in this directory. Use pal_rom_gate.py with the archive, ROM, report path, --policy pal_rom_ranges.tsv, --elf and --pack pointing to the private build outputs. A failed gate blocks release.
 
 The original miyoo64 port is MIT. Keep the project's notices and check the separate terms for upstream code, guide content, graphics and data. The PAL layout files are fetched from the pinned 2Ship archive. They are used locally. The source archives and generated outputs are outside the repository.
 
@@ -21,7 +21,7 @@ Run from the repository root with OUT set to the absolute build directory.
 
 ```sh
 pal=majoras-mask/pal
-export MM_PAL_TEST_ZIP="$OUT/private/MajorasMaskPALRC1.zip"
+export MM_PAL_TEST_ZIP="$OUT/private/MajorasMaskPAL-miyoo.zip"
 (cd "$pal" && python3 -B -m unittest -q test_pal_rom_review)
 python3 -B "$pal/pal_rom_gate.py" "$MM_PAL_TEST_ZIP" "$PAL_ROM" "$OUT/exact.json" \
   --policy "$pal/pal_rom_ranges.tsv" --elf "$OUT/private/mm/build/hh-miyoo/mm" \

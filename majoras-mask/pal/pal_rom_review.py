@@ -7,7 +7,7 @@ import zlib
 
 import rom_scan
 
-APP = "App/MajorasMaskPALRC1/"
+APP = "App/MajorasMaskPAL/"
 FR = "guide/translations-fr.tsv"
 RECIPE = "mm_recipes.bin"
 RECIPE_SHA256 = "41b6bf25cfac8875a0670750bf374a37075334af619b173c65c5da12848a5710"

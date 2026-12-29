@@ -32,6 +32,7 @@ done
 mkdir private/file-select-base
 cp "$mm"/src/overlays/gamestates/ovl_file_choose/z_file_{choose,nameset}_NES.c private/file-select-base/
 patch --batch --fuzz=0 -d "$mm" -p1 <"$pal/m2.patch"
+patch --batch --fuzz=0 -d "$mm" -p1 <"$pal/pal-language.patch"
 python3 "$mm/hh/tools/mm_pack.py" --pal11-text "$rom" private/reference private/stage
 cmp private/stage/banks.inc "$mm/hh/src/pal_banks.inc"
 (cd "$mm"
@@ -62,4 +63,5 @@ cmp "$mm/hh/src/pal_file.h" "$pal/hh/src/pal_file.h"
  make -j4 -f hh/Makefile.handheld PYTHON=python3 all MM_LINK_MAP=-Wl,-Map=../analysis/rc1.map
 )
 bash "$pal/package.sh"
-sha256sum private/MajorasMaskPALRC1.zip private/release/App/MajorasMaskPALRC1/mm private/stage/{mm_recipes,pack}.bin >SHA256SUMS
+python3 "$pal/gates.py" private/MajorasMaskPAL-miyoo.zip "$rom" "$mm"
+sha256sum private/MajorasMaskPAL-miyoo.zip private/release/App/MajorasMaskPAL/mm private/stage/{mm_recipes,pack}.bin >SHA256SUMS

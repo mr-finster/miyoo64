@@ -90,7 +90,7 @@ class PolicyTests(unittest.TestCase):
 
     def test_recipe_change_before_reviewed_range_blocks_it(self):
         with ZipFile(os.environ["MM_PAL_TEST_ZIP"]) as archive:
-            recipe = archive.read("App/MajorasMaskPALRC1/mm_recipes.bin")
+            recipe = archive.read("App/MajorasMaskPAL/mm_recipes.bin")
         self.assertTrue(policy.recipe_valid(recipe))
         hit = row(policy.RECIPE, recipe, 1000, 1032)
         self.add(hit, recipe)

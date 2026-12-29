@@ -127,7 +127,7 @@ def main():
         review = Review(args.policy, args.elf, args.pack, args.link_map)
         members = dict(rom_scan.files(args.zip))
         if APP + "mm" not in members:
-            parser.error("missing RC1 ELF")
+            parser.error("missing ELF")
         _, sections, _ = rom_scan.elf_locator(members[APP + "mm"])
         review.establish_elf(members[APP + "mm"], sections)
     result = rom_scan.scan(args.zip, found)
