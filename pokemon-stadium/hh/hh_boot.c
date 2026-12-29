@@ -16,6 +16,9 @@
 #include <signal.h>
 #include <ucontext.h>
 #include <sys/mman.h>
+#ifndef MAP_FIXED_NOREPLACE
+#define MAP_FIXED_NOREPLACE 0x100000
+#endif
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <pthread.h>
@@ -72,6 +75,13 @@ static void hh_map_dram(void)
         exit(1);
     }
     close(fd);
+    /* the rest of KSEG0: the N64 has nothing there (it reads 0, a write is gone). The code fragments' addresses as linked are
+     * in it, and a few of the game's functions name a fragment that is not loaded: the Gallery's camera writes a word at
+     * 0x8250A304. Pages of zeros, made only where they are touched; without them it goes on as before */
+    p = mmap((void *)(uintptr_t)(HH_DRAM_BASE + HH_DRAM_SIZE), 0x90000000u - (HH_DRAM_BASE + HH_DRAM_SIZE), PROT_READ | PROT_WRITE,
+             MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+    if (p != MAP_FAILED && p != (void *)(uintptr_t)(HH_DRAM_BASE + HH_DRAM_SIZE))
+        munmap(p, 0x90000000u - (HH_DRAM_BASE + HH_DRAM_SIZE)); /* taken (an old kernel takes the flag for a hint) */
     /* the RCP's registers, plain memory: the game reads PI_STATUS (0: idle) and AI_LEN (hh_pks.c keeps it) itself */
     p = mmap((void *)(uintptr_t)0xA4000000u, 0x900000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED, -1, 0);
     if (p != (void *)(uintptr_t)0xA4000000u) {

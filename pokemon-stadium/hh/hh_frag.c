@@ -63,6 +63,9 @@ void hle_pks_frag_set(uint8_t *rdram, recomp_context *ctx)
     for (i = 0; i < FRAGS; i++) /* what was there is gone, told or not */
         if (sSize[i] != 0 && a < sBase[i] + sSize[i] && sBase[i] < a + n)
             sSize[i] = 0;
+    for (i = 0; i < FRAGS; i++) /* the game relocates the new one now: what it names in a fragment that is not loaded stays as linked, not where that one was last */
+        if (sSize[i] == 0)
+            hh_frag_delta[i] = 0;
     sBase[id] = a;
     sSize[id] = n;
     hh_frag_delta[id] = (int32_t)(a - LINK(id));
