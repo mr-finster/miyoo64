@@ -13,7 +13,49 @@
      titleCtx->width = width;
 --- a/src/code/z_parameter.c
 +++ b/src/code/z_parameter.c
-@@ -938,7 +938,8 @@ void Interface_NewDay(PlayState* play, s32 day) {
+@@ -166,8 +166,10 @@ s16 sBButtonDoActionTextureScale = 0;
+ f32 sBButtonDoActionTextureScales[] = {
+     // 100 is 1:1 scale, > 100 magnifies
+     100.0f, // LANGUAGE_JPN
+-    109.0f, // LANGUAGE_ENG
+-    // Data missing for other languages?
++    99.0f,  // LANGUAGE_ENG (PAL: as in the European game, here and below)
++    99.0f,  // LANGUAGE_GER
++    99.0f,  // LANGUAGE_FRE
++    99.0f,  // LANGUAGE_SPA
+ };
+ s16 sItemIconTextureScales[] = {
+     (s16)(1.074219f * (1 << 10)) >> 1, // EQUIP_SLOT_B
+@@ -177,18 +179,24 @@ s16 sItemIconTextureScales[] = {
+ };
+ s16 sBButtonDoActionXPositions[] = {
+     158, // LANGUAGE_JPN
+-    155, // LANGUAGE_ENG
+-    // Data missing for other languages?
++    158, // LANGUAGE_ENG
++    158, // LANGUAGE_GER
++    158, // LANGUAGE_FRE
++    158, // LANGUAGE_SPA
+ };
+ s16 sBButtonDoActionYPositions[] = {
+     23, // LANGUAGE_JPN
+     22, // LANGUAGE_ENG
+-    // Data missing for other languages?
++    22, // LANGUAGE_GER
++    22, // LANGUAGE_FRE
++    22, // LANGUAGE_SPA
+ };
+ f32 sAButtonDoActionTexScales[] = {
+     -380.0f, // LANGUAGE_JPN
+     -350.0f, // LANGUAGE_ENG
+-    // Data missing for other languages?
++    -350.0f, // LANGUAGE_GER
++    -350.0f, // LANGUAGE_FRE
++    -350.0f, // LANGUAGE_SPA
+ };
+ s16 sBCButtonXPositions[] = {
+     167, // EQUIP_SLOT_B
+@@ -938,7 +946,8 @@ void Interface_NewDay(PlayState* play, s32 day) {
  
      // Loads day number from week_static for the three-day clock
      DmaMgr_RequestSync(play->interfaceCtx.doActionSegment + DO_ACTION_OFFSET_DAY_NUMBER,
