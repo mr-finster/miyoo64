@@ -132,7 +132,7 @@ Environment variables for testing (set them in `launch.sh`): `SF64_MIYOO_MODE=<w
 `SF64_ROTATE=0` draws the picture unturned (the MinUI launcher sets it: MinUI's SDL turns the panel itself);
 `SF64_THREADS=1`; `SF64_CPUCLOCK=<MHz>`; `SF64_SPLITPX=<px>` / `SF64_SPLITROWS=<n>`, the smallest triangle
 shared with the second core one at a time (1600 px of bounding box, 8 rows), as `SF64_QUEUE=0` does it: normally both cores draw
-the scenery together from a queue, by bands of 16 lines, while the display list is still being read (`hh_rowq.h`; the same pictures); `SF64_PANEL=0` paces the game by the CPU's
+the scenery and the flat 2D pictures (`SF64_QUEUE2D=0`: not these) together from a queue, by bands of 16 lines, while the display list is still being read (`hh_rowq.h`; the same pictures); `SF64_ROW8=0` draws textured rows one pixel after the other as before, not eight at a time (`hh_row8.h`; the same pictures); `SF64_PANEL=0` paces the game by the CPU's
 clock and shows a picture as soon as it is drawn, for more or fewer refreshes of the panel by turns (on, the
 default, each picture stays up for two refreshes, an even 30, and the buttons are read just before the frame is
 played, not one frame earlier); `SF64_LOADPIC=0` shows the game's boot frames

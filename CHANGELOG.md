@@ -33,13 +33,17 @@ Mini was used, the entry says so.
     market. Split screen, some menus, texts, faces and moving textures stay at 30.
   - The European versions of Super Mario 64 and Diddy Kong Racing run at 25 frames a second, as on the N64, and show
     up to 50.
-  - Diddy Kong Racing, Super Mario 64, Mario Kart 64 and Star Fox 64: a frame that takes a little too long costs one
-    picture now, not seconds at 30, and a level or a race begins at 60. Only a scene that is too heavy as a whole goes
-    back to an even 30.
+  - A frame that takes a little too long costs one picture, not seconds at 30, and a level or a race begins at 60. Only
+    a scene that is too heavy as a whole goes back to an even 30, and after a short heavy moment (an explosion, a crowd)
+    60 is back as soon as there is room again.
   - Off: `fps=30` in the game's settings file (each README says where).
 - Diddy Kong Racing 1.1.11, Super Mario 64 1.1.11, Mario Kart 64 1.1.12 and Star Fox 64 1.1.10, with their European
   versions: the Mini's two cores draw at the same time for a whole picture. Before, they shared one triangle after
   another, and the second core waited while the first worked out the next one. The pictures are the same.
+- Star Fox 64 1.1.10 and Lylat Wars: explosions, smoke and smart bombs take much less time to draw. They lay sheet over
+  sheet of see-through texture over the picture, up to three times the whole screen while a bomb goes off. These are now
+  drawn eight pixels at a time. The pictures are the same.
+- Mario Kart 64 1.1.12: the race display and the menus' flat pictures are drawn by both cores as well.
 - Pilotwings 64 1.0.5: the game holds an even 30 pictures a second. Before, it changed between 30 and 60 as it went.
   `fps=60` in `data/debug.cfg` goes for 60 wherever there is time, now with a second picture for each frame at 30 as
   in the games above, but the flight then changes between the two.

@@ -117,7 +117,7 @@ the Mini:
 | `PM64_STRETCH` | 1 | `0` keeps the N64's black frame around the field and battle scenes (the bordered picture of the first Miyoo build) |
 | `PM64_FLIPFILL` | 1 | `0`: on a Mini v4 or Mini Flip, the 640x480 picture with a border |
 | `PM64_FIRECHEAP` | 1 | `0`: Bowser's fire breath with all its flames, as on the N64 (slower) |
-| `fps` | 60 | `fps=30`: one picture for each frame of the game, as on the N64 (`PM64_BETWEEN=0` is the same). At `60` there are two where there is time for both |
+| `fps` | 60 | `fps=30`: one picture for each frame of the game, as on the N64 (`PM64_BETWEEN=0` is the same). At `60` there are two where there is time for both; a single frame that takes too long only has one, and a scene that is too heavy as a whole goes back to an even 30 |
 | `PM64_PANEL` | 1 | `0`: the game goes by the CPU's clock and a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` a frame's two pictures stay up for one refresh each, or a single one for two (an even 30) |
 | `PM64_LOADPIC` | 1 | `0` shows the game's boot frames before a resumed auto save loads, as before |
 | `PM64_SPLIT` | 64 | the smallest triangle (in pixels) that both cores share |
