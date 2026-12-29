@@ -9,7 +9,8 @@
  * Here the loop runs on the panel: each frame's picture has its own refresh (sLeadUp), one, two or three after the one before
  * as the game asks, and the frame begins sLead before it. The present thread holds the picture for that refresh, so it is up
  * for exactly the game's step.
- *  - sLead is what the last few seconds' pictures took from the frame's time to the flip, and 1.5 ms (at most 0.85 of a
+ *  - sLead is what the last few seconds' pictures took from the frame's time to the flip, and 1.5 ms (2.5 with two pictures
+ *    a frame, where one late picture makes the next ones late as well; at most 0.85 of a
  *    refresh over the step: the present thread has to have taken the picture before): no longer than the game needs, and no
  *    picture that is a millisecond or two slower than the others misses its refresh.
  *  - A frame that begins late by less than a refresh keeps its refresh and catches up; by more, it takes the next one free
@@ -57,7 +58,7 @@ static int64_t lead_late(void)
         sLeadTook = 0;
         sLeadPeak -= 20000;
         if (t > sLeadPeak) sLeadPeak = t < sLeadPeak + 1000000 ? t : sLeadPeak + 1000000;
-        const int64_t to = sLeadPeak + 1500000, d = (to < sLeadMost ? to : sLeadMost) - sLead;
+        const int64_t to = sLeadPeak + (sLeadTwo ? 2500000 : 1500000), d = (to < sLeadMost ? to : sLeadMost) - sLead;
         sLead += d > 500000 ? 500000 : d > 0 ? d : d / 64;
     }
     if (sLeadUp && __atomic_load_n(&sLeadBehind, __ATOMIC_RELAXED) >= (sLeadTwo ? 6 : 3) && sLead < sLeadMost - (int64_t)(p / 2)) {
