@@ -53,13 +53,14 @@ def main(path, rom, tree):
                 bad.append("metadata or a host path in " + name)
             if name == APP + "mm_recipes.bin":
                 data = data[:64] + zlib.decompress(data[64:])  # the op stream too
-            hits = 0
+            hits = 0  # known is sorted (np.unique)
             for o in range(8):
                 m = (len(data) - o) // 8
                 if m < 4:
                     continue
                 w = np.frombuffer(data[o:o + m * 8], "<u8")
-                hits += int(np.isin(h4(np.stack([w[i:len(w) - 3 + i] for i in range(4)], 1)), known).sum())
+                x = h4(np.stack([w[i:len(w) - 3 + i] for i in range(4)], 1))
+                hits += int((known[np.minimum(np.searchsorted(known, x), len(known) - 1)] == x).sum())
             budget = 1024 if name == APP + "mm" else 0
             if hits or budget:
                 print("  %s: %d ROM blocks (budget %d)" % (name, hits, budget))

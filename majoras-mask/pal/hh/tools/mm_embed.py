@@ -135,15 +135,9 @@ def entries(elf, n64elf, pack):
     return out
 
 
-def zapd_ranges(obj, section, kind, native, packed):
-    """Restore a complete generated structure except for ARM pointer relocations."""
+def pointer_words(obj, section, size):
+    """Where a generated structure holds pointers (its object's relocations): the linker's addresses, not ROM data."""
     from mm_pin_ld import elf_sections
-    import rom_scan
-    size = len(native)
-    stride = {"u64": 8, "AnimatedMatTexScrollParams": 4, "Vtx": 16, "Gfx": 8, "Vec3s": 6, "SurfaceType": 8, "CollisionHeader": 44,
-              "AnimationHeader": 16, "AnimatedMaterial": 8}[kind]
-    if not size or size % stride or size % 4 or len(packed) != size:
-        raise ValueError(f"{section}: unexpected {kind} dimensions")
     sections = elf_sections(obj)
     (length, _, _, _), = sections[section]
     if length != size or ".rela" + section in sections:
@@ -154,6 +148,26 @@ def zapd_ranges(obj, section, kind, native, packed):
             if info & 255 != 2 or at % 4 or at >= size or at in pointers:
                 raise ValueError(f"{section}: expected aligned R_ARM_ABS32")
             pointers.add(at)
+    return pointers
+
+
+def without_pointers(native, pointers):
+    """For the ledger's SHA-256: the addresses change with every link, the rest does not."""
+    out = bytearray(native)
+    for at in pointers:
+        out[at:at+4] = bytes(4)
+    return bytes(out)
+
+
+def zapd_ranges(obj, section, kind, native, packed):
+    """Restore a complete generated structure except for ARM pointer relocations."""
+    import rom_scan
+    size = len(native)
+    stride = {"u64": 8, "AnimatedMatTexScrollParams": 4, "Vtx": 16, "Gfx": 8, "Vec3s": 6, "SurfaceType": 8, "CollisionHeader": 44,
+              "AnimationHeader": 16, "AnimatedMaterial": 8}[kind]
+    if not size or size % stride or size % 4 or len(packed) != size:
+        raise ValueError(f"{section}: unexpected {kind} dimensions")
+    pointers = pointer_words(obj, section, size)
     views = [perm(packed) for perm in
              (bytes, rom_scan.swap16, rom_scan.swap32, rom_scan.shape211, rom_scan.shape112)]
     start = 0
@@ -174,6 +188,38 @@ def zapd_ranges(obj, section, kind, native, packed):
         start = stop
 
 
+def local_statics(rows, by_name, native):
+    """The input section each ledger row means. GCC numbers a function's own static arrays (.rodata.sVecScales.36935), and
+    any change to a header moves the numbers: those are found again by object, name and bytes, every row of a name by its
+    SHA-256, equal ones in their order. Other names stay as they are."""
+    import re
+    stem = lambda name: re.fullmatch(r"(.*)\.(\d+)", name)
+    wanted = {}
+    for row in rows:
+        if stem(row["input_section"]):
+            wanted.setdefault((row["object"], row["input_section"]), []).append(row)
+    number = lambda key: int(stem(key[1])[2])
+    linked = {}
+    for key in by_name:
+        if stem(key[1]):
+            linked.setdefault((key[0], stem(key[1])[1]), []).append(key)
+    found, used = {}, set()
+    for key in sorted(wanted, key=number):
+        for cand in sorted(linked.get((key[0], stem(key[1])[1]), []), key=number):
+            if cand in used or len(by_name[cand]) != 1:
+                continue
+            addr, length = by_name[cand][0]
+            if all(int(r["input_offset"], 0) + int(r["size"], 0) <= length and
+                   hashlib.sha256(native(addr + int(r["input_offset"], 0), int(r["size"], 0))).hexdigest() == r["sha256"]
+                   for r in wanted[key]):
+                found[key] = cand[1]
+                used.add(cand)
+                break
+        else:
+            raise ValueError(f"{key[1]} of {key[0]}: no local array with these bytes")
+    return found
+
+
 def reviewed_ranges(elf, pack, ledger, link_map):
     """Verify each additional native range against its local PAL pack source."""
     from mm_pin_ld import read_map
@@ -185,8 +231,14 @@ def reviewed_ranges(elf, pack, ledger, link_map):
     for output, name, addr, size, obj in inputs:
         if size and output in (".rodata", ".data", ".game_data"):
             by_name.setdefault((obj, name), []).append((addr, size))
+    def native_bytes(addr, size):
+        off, _ = file_off(secs, addr, size)
+        return b"" if off is None else data[off:off+size]
     with open(ledger, newline="") as stream:
-        for row in csv.DictReader(stream, delimiter="\t"):
+        rows = list(csv.DictReader(stream, delimiter="\t"))
+        found = local_statics(rows, by_name, native_bytes)
+        for row in rows:
+            row["input_section"] = found.get((row["object"], row["input_section"]), row["input_section"])
             within, size, pos = (int(row[key], 0) for key in ("input_offset", "size", "pack_offset"))
             slot, = by_name[row["object"], row["input_section"]]
             addr = slot[0] + within
@@ -200,7 +252,7 @@ def reviewed_ranges(elf, pack, ledger, link_map):
                 obj = Path(elf).parents[2] / row["object"]
                 native = data[off:off+size]
                 if (within or size != slot[1] or pos % 4 or not 0 <= pos <= len(pk) - size
-                        or hashlib.sha256(native).hexdigest() != row["sha256"]):
+                        or hashlib.sha256(without_pointers(native, pointer_words(obj, row["input_section"], size))).hexdigest() != row["sha256"]):
                     raise ValueError(f"invalid ZAPD input {row['input_section']}")
                 kind = row["transform"].split(":")[1]
                 for lo, hi, method in zapd_ranges(obj, row["input_section"], kind, native, pk[pos:pos+size]):
