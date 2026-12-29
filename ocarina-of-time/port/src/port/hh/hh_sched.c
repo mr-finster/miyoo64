@@ -301,6 +301,10 @@ extern int gfx_sdl12_hold_ok(void);
 static FiRepl* sFiRepl;
 static int sFiNextA = 1, sFiStepN = 1, sFiStepB = 1, sFiSteps = -1, sFiStall;
 static float sFiDrawMs = 15.0f, sFiLastMs = 15.0f;
+/* OOT_FITEST=1 (tests, qemu; as MM_FITEST in Majora's Mask): before every update's own picture the one halfway to it,
+ * whatever they cost and without the steps, so each can be held against the pictures either side; OOT_DUMP then writes
+ * between_<n>.ppm and frame_<n>.ppm. 2: the usual rhythm, and never a step. */
+int hh_fi_test = -1;
 
 static void SchedPsp_FiDraw(OSScTask* task, const FiRepl* repl, int hold) {
     extern uint32_t gfx_sdl12_present_wait_us(void);
@@ -365,7 +369,12 @@ static int SchedPsp_FiTask(OSScTask* task) {
 
             sFiSteps = !(e != NULL && e[0] == '0');
         }
-        while (n <= 5 && P > lim[n - 1]) {
+        if (hh_fi_test < 0) {
+            const char* e = getenv("OOT_FITEST");
+
+            hh_fi_test = e != NULL ? atoi(e) : 0;
+        }
+        while (n <= 5 && P > lim[n - 1] && hh_fi_test != 2) {
             n++;
         }
         if (!sFiSteps && n > 1) {
@@ -376,7 +385,11 @@ static int SchedPsp_FiTask(OSScTask* task) {
         } else if (n < sFiStepN && (P < lim[n - 1] - 2.0f || sFiLastMs < lim[n - 1] - 6.0f)) {
             sFiStepN = n;
         }
-        if (sFiNextA && sFiStepN <= 5) {
+        if (hh_fi_test == 1) {
+            port_fi_build(cs, ps, 0.5f, sFiRepl);
+            SchedPsp_FiDraw(task, sFiRepl, 1);
+            SchedPsp_FiDraw(task, NULL, 2);
+        } else if (sFiNextA && sFiStepN <= 5) {
             /* tick A: the 1/3 point (vsync 0 of the tick) and the update (vsync 2); a tick B always follows */
             port_fi_build(cs, ps, 1.0f / 3.0f, sFiRepl);
             SchedPsp_FiDraw(task, sFiRepl, 2);

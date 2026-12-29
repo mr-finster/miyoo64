@@ -129,7 +129,8 @@ static int fb_vsync_wait(void) {
 }
 /* Present thread, before the flip of a picture with a hold: the vsyncs the shown one still has to stay */
 static void hold_wait(void) {
-    if (sShownHold <= 1 || sLastFlipUs == 0 || sHoldBroken) return;
+    extern int hh_fi_test; /* OOT_FITEST: no panel to wait for */
+    if (hh_fi_test > 0 || sShownHold <= 1 || sLastFlipUs == 0 || sHoldBroken) return;
     const int passed = (int) ((float) (port_time_us() - sLastFlipUs) / sVsyncUs);
     for (int k = passed; k < sShownHold - 1; k++) {
         const uint32_t a = port_time_us();
@@ -965,12 +966,15 @@ static void gfx_sdl12_swap_buffers_begin(void) {
             sEvery = e ? atol(e) : 60;
             if (sEvery <= 0) sEvery = 60;
         }
+        extern int hh_fi_test;
+        extern const void *gHhFiRepl;
+        const bool between = hh_fi_test == 1 && gHhFiRepl != NULL; /* OOT_FITEST: the picture before frame_<n> */
         if (sDumpDir && (sFrame % sEvery) == 0) {
             char path[512];
-            snprintf(path, sizeof(path), "%s/frame_%06ld.ppm", sDumpDir, sFrame);
+            snprintf(path, sizeof(path), "%s/%s_%06ld.ppm", sDumpDir, between ? "between" : "frame", sFrame);
             gfx_soft_dump_ppm(path);
         }
-        sFrame++;
+        if (!between) sFrame++;
     }
 }
 
