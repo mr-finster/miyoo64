@@ -1077,6 +1077,9 @@ void gfx_soft_set_own_edges(bool on) { PEND_ONLY(); sOwnTri = on; }
  * crowns, TEXEL0 x PRIM/SHADE alpha in G_RM_AA_ZB_TEX_EDGE, came out see-through). */
 static RTL bool sEdgeOpaque RTX;
 void gfx_soft_set_edge_opaque(bool on) { PEND_ONLY(); sEdgeOpaque = on; }
+/* gfx_soft_set_line_aa: a flat draw on the ground without the z-buffer (G_RM_AA_OPA_SURF), drawn by line_aa_batch */
+static RTL bool sLineAA RTX;
+void gfx_soft_set_line_aa(bool on) { PEND_ONLY(); sLineAA = on; }
 extern int gfx_trace_frames;
 static bool sSkyPass; /* half-resolution sky (gfx_scegu_set_sky_pass) */
 static int sSkyFull[8];  /* the full-resolution viewport/scissor the pass stands in for */
@@ -6771,10 +6774,10 @@ typedef struct { /* every render-state global raster_tri reads (the rest are fix
     int bilinear, magbilin, max_level;
     float gate_scale, mip_scale;
     struct ShaderProgram *shader;
-    bool edge_opaque;
+    bool edge_opaque, line_aa;
 } RastState;
 static void rs_save(RastState *r) {
-    r->edge_opaque = sEdgeOpaque;
+    r->edge_opaque = sEdgeOpaque; r->line_aa = sLineAA;
     r->depth_test = sDepthTest; r->depth_mask = sDepthMask; r->zdecal = sZDecal; r->use_alpha = sUseAlpha;
     r->tex_add = sTexAdd; r->tex_lerp = sTexLerp; r->force_in = sForceIn; r->ui_mode = sUiMode;
     r->n64_filter = sN64Filter; r->tex_lod = sTexLod; r->own = sOwnTri; r->max_level = sMaxLevel;
@@ -6785,7 +6788,7 @@ static void rs_save(RastState *r) {
     r->gate_scale = sGateScale; r->mip_scale = sMipScale; r->shader = sCurShader;
 }
 static void rs_load(const RastState *r) {
-    sEdgeOpaque = r->edge_opaque;
+    sEdgeOpaque = r->edge_opaque; sLineAA = r->line_aa;
     sDepthTest = r->depth_test; sDepthMask = r->depth_mask; sZDecal = r->zdecal; sUseAlpha = r->use_alpha;
     sTexAdd = r->tex_add; sTexLerp = r->tex_lerp; sForceIn = r->force_in; sUiMode = r->ui_mode;
     sN64Filter = r->n64_filter; sTexLod = r->tex_lod; sOwnTri = r->own; sMaxLevel = r->max_level;
@@ -7432,6 +7435,120 @@ static void stencil_tri(const SoftVtx *a, const SoftVtx *b, const SoftVtx *c, in
         }
     }
 }
+/* Lines painted on the ground (PKS_LINEAA; =0: as before). The white line around Pokemon Stadium's arena is a flat strip
+ * 12 units wide; at the arena's far side it is a third of a pixel high, and a renderer that asks each pixel's centre drew a
+ * few dashes of it, which jumped along the line as the camera moved. The N64 writes a pixel the strip only touches with
+ * that part as its coverage, and the picture's output mixes it with its neighbours by it: a thin soft line. Here the part
+ * each pixel is covered is worked out and the strip's colour laid over the ground by it.
+ * The parts of a batch's triangles are added first, then drawn once, so where two of them meet there is no seam. A row
+ * depends on nothing but the triangles: the two cores draw their own rows (pq_batch). A flat triangle is measured along
+ * the columns (its height at each pixel's middle), a steep one along the rows. */
+#define LINEAA_PX 12000.0f /* a bigger batch is a floor, not a line: as before */
+static bool line_aa_wanted(const SoftVtx *v, size_t n) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    float px = 0.0f;
+    if (on < 0) { const char *e = getenv(HH_ENV("LINEAA")); on = !(e && e[0] == '0'); }
+    if (!on || !sLineAA || n == 0 || sW > 640 || sUseAlpha || sDepthTest || sDepthMask || sSkyPass ||
+        !sCurShader || sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1]) return false;
+    for (size_t i = 0; i < n * 3; i++) {
+        if (v[i].r != v[0].r || v[i].g != v[0].g || v[i].b != v[0].b) return false;
+        if (!(fabsf(v[i].x) < 4096.0f) || !(fabsf(v[i].y) < 4096.0f)) return false;
+    }
+    for (size_t i = 0; i < n * 3; i += 3)
+        px += fabsf((v[i + 1].x - v[i].x) * (v[i + 2].y - v[i].y) - (v[i + 2].x - v[i].x) * (v[i + 1].y - v[i].y));
+    return px * 0.5f <= LINEAA_PX;
+}
+/* one triangle's part of the pixels x0..x1-1 of row y, 256 = all, added to cov; *lo, *hi: the pixels it touched */
+static void line_aa_row(const SoftVtx *t, int y, int x0, int x1, uint16_t *cov, int *lo, int *hi) {
+    const float ya = fmin3(t[0].y, t[1].y, t[2].y), yb = fmax3(t[0].y, t[1].y, t[2].y), top = (float)y, bot = top + 1.0f;
+    float far2 = 0.0f; bool flat = true;
+    if (yb <= top || ya >= bot) return;
+    for (int i = 0; i < 3; i++) { /* the longest side says how it lies */
+        const float dx = t[(i + 1) % 3].x - t[i].x, dy = t[(i + 1) % 3].y - t[i].y, d = dx * dx + dy * dy;
+        if (d > far2) { far2 = d; flat = fabsf(dx) >= fabsf(dy); }
+    }
+    if (flat) {
+        const SoftVtx *a = &t[0], *b = &t[1], *c = &t[2], *q;
+        if (a->x > b->x) { q = a; a = b; b = q; }
+        if (b->x > c->x) { q = b; b = c; c = q; }
+        if (a->x > b->x) { q = a; a = b; b = q; }
+        if (!(c->x > a->x)) return;
+        const float k = (c->y - a->y) / (c->x - a->x);
+        const float k0 = b->x > a->x ? (b->y - a->y) / (b->x - a->x) : 0.0f, k1 = c->x > b->x ? (c->y - b->y) / (c->x - b->x) : 0.0f;
+        /* the columns the triangle has in this row */
+        float l = 1e9f, r = -1e9f;
+        for (int i = 0; i < 3; i++) {
+            const SoftVtx *p = &t[i], *e = &t[(i + 1) % 3];
+            if (p->y > e->y) { q = p; p = e; e = q; }
+            if (e->y < top || p->y > bot) continue;
+            const float s = e->y > p->y ? (e->x - p->x) / (e->y - p->y) : 0.0f;
+            const float xa = p->y < top ? p->x + (top - p->y) * s : p->x, xb = e->y > bot ? p->x + (bot - p->y) * s : e->x;
+            l = fminf(l, fminf(xa, xb)); r = fmaxf(r, fmaxf(xa, xb));
+        }
+        l = fmaxf(l, a->x); r = fminf(r, c->x);
+        int xs = iceilf(l - 0.5f), xe = iceilf(r - 0.5f); /* middles in [l, r) */
+        if (xs < x0) xs = x0;
+        if (xe > x1) xe = x1;
+        for (int x = xs; x < xe; x++) {
+            const float m = (float)x + 0.5f, y0 = a->y + (m - a->x) * k;
+            const float y1 = m < b->x ? a->y + (m - a->x) * k0 : b->y + (m - b->x) * k1;
+            const float u = fmaxf(fminf(y0, y1), top), d = fminf(fmaxf(y0, y1), bot);
+            if (d > u) cov[x] += (uint16_t)((d - u) * 256.0f + 0.5f);
+        }
+        if (xs < xe) { if (xs < *lo) *lo = xs; if (xe > *hi) *hi = xe; }
+    } else {
+        const float m = top + 0.5f;
+        float l = 1e9f, r = -1e9f;
+        if (m < ya || m >= yb) return;
+        for (int i = 0; i < 3; i++) {
+            const SoftVtx *p = &t[i], *e = &t[(i + 1) % 3], *q;
+            if (p->y > e->y) { q = p; p = e; e = q; }
+            if (m < p->y || m >= e->y) continue;
+            const float x = p->x + (m - p->y) * (e->x - p->x) / (e->y - p->y);
+            l = fminf(l, x); r = fmaxf(r, x);
+        }
+        l = fmaxf(l, (float)x0); r = fminf(r, (float)x1);
+        if (!(r > l)) return;
+        const int xs = (int)l, xe = iceilf(r);
+        for (int x = xs; x < xe; x++) {
+            const float u = fmaxf(l, (float)x), d = fminf(r, (float)x + 1.0f);
+            if (d > u) cov[x] += (uint16_t)((d - u) * 256.0f + 0.5f);
+        }
+        if (xs < *lo) *lo = xs;
+        if (xe > *hi) *hi = xe;
+    }
+}
+static uint32_t line_aa_batch(const SoftVtx *v, size_t n, int ylo, int yhi) {
+    uint16_t cov[640];
+    float a = v[0].y, b = v[0].y;
+    const uint32_t col = 0xFF000000u | (uint32_t)v[0].r << 16 | (uint32_t)v[0].g << 8 | v[0].b;
+    const int x0 = sScX0 > 0 ? sScX0 : 0, x1 = sScX1 < sW ? sScX1 : sW;
+    uint32_t px = 0;
+    for (size_t i = 1; i < n * 3; i++) { if (v[i].y < a) a = v[i].y; if (v[i].y > b) b = v[i].y; }
+    if (sScY0 > ylo) ylo = sScY0;
+    if (sScY1 < yhi) yhi = sScY1;
+    if (yhi > sH) yhi = sH;
+    if (ylo < 0) ylo = 0;
+    if (b <= 0.0f || a >= (float)sH) return 0;
+    if (a > (float)ylo) ylo = (int)a;
+    if (b < (float)yhi) yhi = iceilf(b);
+    memset(cov, 0, sizeof cov);
+    for (int y = ylo; y < yhi; y++) {
+        int lo = x1, hi = x0;
+        for (size_t i = 0; i < n; i++) line_aa_row(&v[i * 3], y, x0, x1, cov, &lo, &hi);
+        uint32_t *const d = sFB + (size_t)y * sW;
+        for (int x = lo; x < hi; x++) {
+            const uint32_t c = cov[x], p = d[x];
+            cov[x] = 0;
+            if (c == 0) continue;
+            px++;
+            if (c >= 255) { d[x] = col; continue; }
+            const uint32_t rb = ((p & 0xFF00FFu) * (256 - c) + (col & 0xFF00FFu) * c) >> 8, g = ((p & 0x00FF00u) * (256 - c) + (col & 0x00FF00u) * c) >> 8;
+            d[x] = 0xFF000000u | (rb & 0xFF00FFu) | (g & 0x00FF00u);
+        }
+    }
+    return px;
+}
 static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, size_t num_tris) {
     (void)buf_vbo_len;
     PROF_BEGIN();
@@ -7472,6 +7589,14 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
      * Round 43: OFF by default (the user, 2026-09-30: "half res sky causes more issues than it solves"):
      * the Dam's backdrop cliffs went through it too, stair-stepped against the sky with a dotted crack
      * line across the mountains (IMG_0225). Unset/0 = full resolution everywhere; BK_HALFSKY=2 or 1 to opt in. */
+    if (sPhase3D && line_aa_wanted(v, num_tris)) {
+        def_resolve_batch(v, num_tris);
+        tj_mark_batch(v, num_tris, 0);
+        gfx_soft_span_px += line_aa_batch(v, num_tris, 0, sH);
+        gfx_soft_tris += (uint32_t)num_tris;
+        PROF_END(PROF_R3D);
+        return;
+    }
     static int sHalfSky SAVESTATE_EXCLUDE = -1;
     if (sHalfSky < 0) { const char *e = getenv(HH_ENV("HALFSKY")); sHalfSky = !e || !e[0] || e[0] == '0' ? 0 : e[0] == '2' ? 2 : 1; }
     
@@ -8581,7 +8706,7 @@ void gfx_soft_state_loaded(void) {
     RastState now;
     rs_save(&now);
     sRsKept.shader = now.shader; sRsKept.own = now.own;
-    sRsKept.edge_opaque = now.edge_opaque;
+    sRsKept.edge_opaque = now.edge_opaque; sRsKept.line_aa = now.line_aa;
     sRsKept.bilinear = now.bilinear; sRsKept.magbilin = now.magbilin; sRsKept.gate_scale = now.gate_scale; sRsKept.mip_scale = now.mip_scale;
     rs_load(&sRsKept);
 }
@@ -9330,6 +9455,12 @@ static void pq_batch(const PqCmd *c) {
     sBoundTex[0] = c->tex0; sBoundTex[1] = c->tex1;
     tlSplit->arows = c->arows;
     sTexOverride = c->has_tex ? &c->tex : NULL;
+    if (line_aa_wanted(v, (size_t)n)) { /* its own rows only: def_resolve_batch and line_aa_batch keep to them */
+        def_resolve_batch(v, (size_t)n);
+        tj_mark_batch(v, (size_t)n, 0);
+        tlPqPx += line_aa_batch(v, (size_t)n, tlRowLo, tlRowHi);
+        return;
+    }
     if (gfx_soft_defer) { /* as gfx_soft_draw_triangles_now */
         if (!sUseAlpha && !sDepthTest && !sDepthMask && def_record(v, (size_t)n)) { sTexOverride = NULL; return; }
         if (sDefN) {
