@@ -4390,6 +4390,51 @@ static bool gfx_cull_proj(void) {
     return rsp.is_persp || on;
 }
 
+static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx);
+
+/* The dashboard's two sides are flat pieces that end one pixel short of the screen, at x = 1 and x = 319. A TV hid the
+ * outermost columns (the N64's picture is black there); a panel shows them, and the race ran through as a line beside
+ * the dashboard. A flat triangle with two corners exactly on such a line gets a strip one pixel wide next to it, with
+ * the texture's outermost column in it; the piece itself stays as it is. CUSA_SEAMFIX=0: off. */
+static void gfx_edge_strip(const uint8_t idx[3]) {
+    static bool busy SAVESTATE_EXCLUDE;
+    if (busy || rsp.is_persp || rdp.viewport.width <= 0 || !gfx_seamfix()) return;
+    const float half = 0.5f * (float) rdp.viewport.width, px = (float) gfx_current_dimensions.width / (float) SCREEN_WIDTH;
+    float x[3];
+    for (int i = 0; i < 3; i++) {
+        const struct LoadedVertex *v = &rsp.loaded_vertices[idx[i]];
+        if (!(v->_w > 0.0f)) return;
+        x[i] = ((float) rdp.viewport.x + half + v->_x / v->_w * half) / px;
+    }
+    for (int side = 0; side < 2; side++) {
+        const float at = side ? SCREEN_WIDTH - 1.0f : 1.0f;
+        for (int i = 0; i < 3; i++) {
+            const int a = i, b = (i + 1) % 3, c = (i + 2) % 3;
+            if (fabsf(x[a] - at) > 0.02f || fabsf(x[b] - at) > 0.02f || (side ? x[c] >= at - 1.0f : x[c] <= at + 1.0f)) continue;
+            enum { T = MAX_VERTICES - 4 };
+            struct LoadedVertex keep[4], q[4];
+            q[0] = q[3] = rsp.loaded_vertices[idx[a]];
+            q[1] = q[2] = rsp.loaded_vertices[idx[b]];
+            const float uc = rsp.loaded_vertices[idx[c]].u;
+            for (int k = 0; k < 4; k++) {
+                q[k].u += uc > q[k].u ? 16.0f : uc < q[k].u ? -16.0f : 0.0f; /* the middle of the outermost texel (S10.5) */
+                q[k].clip_rej = 0;
+            }
+            const float d = (side ? px : -px) / half;
+            q[0]._x += d * q[0]._w;
+            q[1]._x += d * q[1]._w;
+            memcpy(keep, &rsp.loaded_vertices[T], sizeof(keep));
+            memcpy(&rsp.loaded_vertices[T], q, sizeof(q));
+            busy = true;
+            gfx_sp_tri1(T, T + 1, T + 2);
+            gfx_sp_tri1(T, T + 2, T + 3);
+            busy = false;
+            memcpy(&rsp.loaded_vertices[T], keep, sizeof(keep));
+            return;
+        }
+    }
+}
+
 static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
 #if defined(PW64)
     /* Pilotwings 64's projected shadows (uvGfxStateDrawDL): the shadow volume's back faces are drawn into the depth
@@ -4419,6 +4464,7 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
      * read whatever DMEM follows its buffer: here the triangle is dropped rather than read past loaded_vertices. */
     if (vtx1_idx >= MAX_VERTICES || vtx2_idx >= MAX_VERTICES || vtx3_idx >= MAX_VERTICES) return;
     { extern const void *gfx_cur_cmd, *gfx_last_tri_cmd; gfx_last_tri_cmd = gfx_cur_cmd; }
+    if (!rsp.is_persp) gfx_edge_strip((const uint8_t[3]) { vtx1_idx, vtx2_idx, vtx3_idx });
 #if defined(PW64)
     { /* CUSA_BIGTRI=1 (debug): the state of each triangle spanning most of the screen */
         static int on = -1;
