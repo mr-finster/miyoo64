@@ -15,9 +15,9 @@ Mini v4, and Onion's Ports list, MinUI, Allium and spruce, still need a first ru
 - **Screen:** the game draws at 320x240, the N64's own size. On a Mini each frame is doubled to fill the
   640x480 panel. On a Mini v4 or Mini Flip it is drawn at the panel's full height. Either way it is
   turned 180 degrees, as the panel is mounted.
-- **Frame rate:** gameplay runs at 20 fps and the pause menu at 30, as on the N64 (MENU > OPTIONS >
-  PICTURE > 30 FPS draws frames in between, off by default). Frames go to the panel on its refresh,
-  so they come out evenly.
+- **Frame rate:** gameplay runs at 20 updates a second and the pause menu at 30, as on the N64. Frames are drawn in
+  between, so that it shows at 30 fps (on by default; MENU > OPTIONS > PICTURE > 30 FPS turns that off). Frames go to
+  the panel on its refresh, so they come out evenly.
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the
   auto save and quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or 50 s with no button, writes the auto save first
@@ -99,8 +99,8 @@ port has no walk or half-stick button. For the same reason the ocarina has no pi
 MENU > OPTIONS changes the controls' style, the fine aim, the dialog text, the HUD filter, the sound's fades and 30
 fps, and keeps them in `data/debug.cfg` ([SETTINGS.md](SETTINGS.md)). The variables below go in `launch.sh`.
 
-30 fps (off by default; MENU > OPTIONS > PICTURE > 30 FPS, or `fps30=1`; it works at once, in the middle of the
-game): the game still updates 20 times a second, so its speed is the same, and the frames in between are drawn with
+30 fps (on by default since 1.0.21; MENU > OPTIONS > PICTURE > 30 FPS, or `fps30=0` for the N64's 20; it works at once, in the
+middle of the game; what you had set there before still counts): the game still updates 20 times a second, so its speed is the same, and the frames in between are drawn with
 everything that moves blended between two updates. Easiest to see when the camera turns or Link runs past a wall. The
 clock and the other flat signs, the textures that change and the pause menu look as before.
 Each picture is held by the panel's vsyncs, so it follows the panel's real rate (59.7 Hz on the Mini Plus). Where
@@ -108,7 +108,7 @@ three pictures don't fit in two updates, it steps down gradually (26.7, 25, 24, 
 is back at 30 within half a second when they fit again; `OOT_FPS30STEPS=0` goes straight from 30 to 20.
 `console.log` says how it goes: its `PERF fps` line, every 10 seconds, is near 30 with it on and near 20 with it off.
 A new camera angle, a thing that is put somewhere else and the change into first person are not blended. If something
-jumps or flickers out of place with 30 fps on, tell us where (place and time of day).
+jumps or flickers out of place, tell us where (place and time of day).
 
 - `MM_ROTATE=0`: draw the picture unturned, for an SDL that turns the panel itself (the MinUI launcher
   sets it).

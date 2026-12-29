@@ -51,11 +51,20 @@ static u64 sKey SAVESTATE_EXCLUDE;
 static int sView SAVESTATE_EXCLUDE, sAxis SAVESTATE_EXCLUDE;
 static float sPeriod SAVESTATE_EXCLUDE;
 static Matrix* sViewAt SAVESTATE_EXCLUDE;
-static u8 sLife[1024] SAVESTATE_EXCLUDE;
+/* How often something was made at an address: another thing there later is not the same one. By the address itself, each with a place of
+ * its own: when two things shared a counter, a shot fired took the picture halfway from whatever it shared it with. */
+#define LIVES 2048 /* a power of two */
+static struct { u32 who, born; u8 life; } sLife[LIVES] SAVESTATE_EXCLUDE; /* born: the frame it was made in */
+static int sLives SAVESTATE_EXCLUDE;
 unsigned gBetweenCount[4] SAVESTATE_EXCLUDE; /* the log: matrices halfway, new ones, too far apart; cuts */
 
 static inline int pool_now(void) { return gGfxPool == &gGfxPools[1]; }
-static inline u32 life_of(uintptr_t who) { return ((u32) (who >> 2) * 2654435761u) >> 22; }
+static int life_at(u32 who) { /* its place, or a free one */
+    u32 h = ((who >> 2) * 2654435761u) >> 21;
+    while (sLife[h].who != 0 && sLife[h].who != who) h = (h + 1) & (LIVES - 1);
+    return (int) h;
+}
+static inline u32 life_of(u32 who) { return who > 0xFFFF ? sLife[life_at(who)].life : 0; }
 
 void between_frame(void) {
     Frame* f = &sF[pool_now()];
@@ -69,12 +78,21 @@ void between_reset(void) {
     sF[0].frame = sF[1].frame = 0;
     sFrame += 2;
 }
-void between_born(const void* who) { sLife[life_of((uintptr_t) who)]++; }
+void between_born(const void* who) {
+    static u8 sNo SAVESTATE_EXCLUDE;
+    const u32 w = (u32) (uintptr_t) who;
+    int h = life_at(w);
+    if (sLife[h].who == 0) {
+        if (sLives >= LIVES * 3 / 4) { memset(sLife, 0, sizeof(sLife)); sLives = 0; h = life_at(w); } /* (everything is new for one frame) */
+        sLives++; sLife[h].who = w; sLife[h].life = sNo++;
+    }
+    sLife[h].life++; sLife[h].born = sFrame;
+}
 
 void between_is(int kind, uintptr_t who) {
     sKey = kind == BTW_NONE ? 0
          : KEY(kind) | ((u64) (gPlayerNum & 3) << 40) | ((u64) (gReflectY < 0) << 42) |
-               ((u64) (who > 0xFFFF ? sLife[life_of(who)] : 0) << 48) | (u32) who;
+               ((u64) life_of((u32) who) << 48) | (u32) who;
 }
 void between_period(int axis, float length) { sAxis = axis; sPeriod = length; }
 

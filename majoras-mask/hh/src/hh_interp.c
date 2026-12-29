@@ -168,7 +168,7 @@ FiDiag port_fi_diag SAVESTATE_EXCLUDE;
 const FiRepl* gHhFiRepl SAVESTATE_EXCLUDE; /* the renderer's swaps for the frame being drawn (hh_sched.c sets it) */
 #define OVF(k) (g_overflow = 1, port_fi_diag.ovf[k]++)
 
-int port_fi_enabled SAVESTATE_EXCLUDE = 0; /* OOT_FPS30 / fps30 in debug.cfg (hh_sched.c) */
+int port_fi_enabled SAVESTATE_EXCLUDE = 0; /* OOT_FPS30 / fps30 in debug.cfg; hh_sched.c switches it on, without a setting too */
 static int g_fiSkip SAVESTATE_EXCLUDE;
 
 static int g_nextActor SAVESTATE_EXCLUDE;

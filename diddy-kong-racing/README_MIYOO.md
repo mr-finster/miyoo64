@@ -192,23 +192,18 @@ Unzip `DiddyKongRacing-miyoo-PERSONAL.zip` onto the card's root. It contains you
 
 ## The second core
 
-`gfx_soft.c` shares each 3D triangle that goes to the NEON rows (`tri_rows`, nearly every 3D
-pixel) and has at least 4 rows and 64 pixels of area between both cores: the game thread (core
-0) draws its even rows, the worker (core 1) its odd rows, and the triangle is finished before the
-next one starts. The held sky (drawn in one go when something first needs what is under it) is
-shared the same way, by screen line. Exact, frame for frame: `tri_rows` computes each row from the
-triangle's constants and its own row number alone (the edge and interpolant bases are recomputed
-per row; nothing steps from one row to the next), so a row is drawn the same by either core, and
-the halves write different rows of the colour and depth buffers. All of the triangle's setup is
-done before the handoff and the worker only reads it; what the rows write besides pixels is kept
-per core: the worker has its own copy of the triangle's row state (DKR_ZSKIP's run of misses,
-which only decides which spans get tested), its own span skip counts and pixel count. The present
-thread moves to core 1 too, so core 0 is the game's alone.
+Both cores draw a picture together while the game thread (core 0) is still reading its display list. What
+is to be drawn, triangles, sprites and the held sky, goes into a queue (`hh_rowq.h`), in the display list's order, and the
+screen is divided into bands of 16 lines. The worker (core 1) takes a band nobody has, draws in it what has come since it was
+last looked at, and goes on to the next; the game thread does the same once the display list is read, or when the queue is
+full. A pixel is in one band, so it is written in the same order as on one core, by the same code from the same
+values: the pictures are the same to the bit. The present thread is on core 1 too; while it doubles a picture onto the panel the
+worker leaves that core to it. Before 1.1.11 one triangle at a time was shared, and one core waited for the other at each.
 
-The PERF lines in `console.log` end with the counts, e.g. `| mt on split 2627/18096 tris 98% px,
-jobs 2627, sleeps 73`: split triangles out of all, the share of the pixels drawn that both cores
-drew, the worker's jobs (triangles and sky flushes) and how often the game thread had to sleep
-waiting for it. `threads=1` (or `DKR_THREADS=1`) prints `mt off` and draws exactly the same frames.
+The PERF lines in `console.log` end with the counts, e.g. `| mt on queue 1500 jobs 990000, second core 62% px, waited 180.0 ms,
+full 12`: how often the queue was emptied (once a picture, or a little more), what went through it, the worker's share of the pixels, how long
+the game thread waited for it at those ends in all, and how often there was no place left. `threads=1` (or `DKR_THREADS=1`) prints
+`mt off` and draws exactly the same frames. `DKR_QUEUE=0` shares one triangle at a time as before; `DKR_SPLIT` counts only then.
 
 ## Speed
 
@@ -231,7 +226,7 @@ waiting for it. `threads=1` (or `DKR_THREADS=1`) prints `mt off` and draws exact
   blended, so nothing ghosts, and the game itself still runs at 30: its speed, its physics and its times
   are the same. The race display and the menus' text, colors, fades and moving textures still step 30
   times a second. A camera cut gets one picture, and where there isn't time for both pictures the game
-  goes back to an even 30 until there is. `fps=30` in the settings file (or `DKR_BETWEEN=0`) turns the
+  goes back to an even 30 until there is; a single frame that takes too long only has one picture. `fps=30` in the settings file (or `DKR_BETWEEN=0`) turns the
   second picture off; the TWO line in `console.log` counts the frames of each kind.
 - **Both cores** draw the 3D (see "The second core" above).
 

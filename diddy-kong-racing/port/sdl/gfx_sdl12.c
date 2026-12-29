@@ -571,51 +571,17 @@ static bool gfx_sdl12_start_frame(void) {
 }
 
 /* Two pictures for a frame of two fields (../gfx/between.h): the one halfway from the frame before, then the frame's own, a
- * refresh apart: 60 a second, with the game at its 30. Only while both fit: a frame that would take more than the two refreshes
- * it has is drawn once, for both; the third such frame within a second, and they are all drawn once until there has been room
- * for a while: 20 frames, and twice as long each time it didn't last 10 seconds, up to 80 (an even 30 a second looks better
- * than one that jumps between the two). The European game's frames are 40 ms, two refreshes or three: its own picture has what
+ * refresh apart: 60 a second, with the game at its 30. Only while both fit (the rule: hh_two.h). The European game's frames are 40 ms, two refreshes or three: its own picture has what
  * the picture between leaves of them. fps=30 in dkr_display.cfg or DKR_BETWEEN=0: one picture a frame, as before; fps=60 (the
  * game itself without its hold): the same. DKR_FAST=1 (tests): always two. */
-static int sTwo SAVESTATE_EXCLUDE = -1, sTwoOn SAVESTATE_EXCLUDE = 1, sTwoRoom SAVESTATE_EXCLUDE,
-           sTwoNeed SAVESTATE_EXCLUDE = 20, sTwoLasted SAVESTATE_EXCLUDE = 1000;
-static float sTwoMiss SAVESTATE_EXCLUDE;
-static u32 sDrawT0 SAVESTATE_EXCLUDE, sDrawUs SAVESTATE_EXCLUDE, sDrawAvg SAVESTATE_EXCLUDE; /* what one picture takes to draw: the most lately, and about */
+static int sTwo SAVESTATE_EXCLUDE = -1;
+static u32 sDrawT0 SAVESTATE_EXCLUDE;
+#include "hh_two.h"
 static int sIsFirst SAVESTATE_EXCLUDE;
 unsigned gPortTwo[4] SAVESTATE_EXCLUDE; /* the log: frames of two fields with two pictures, with one: a cut or a start, no room, held at 30 */
 #if defined(MIYOO)
 static u32 frame_us(void) { return sLeadT2 ? (u32)((hh_host_ns() - sLeadT2) / 1000u) : 0; } /* since the frame's time */
 #endif
-
-/* A new scene or a camera cut starts afresh: its first pictures are slow (textures made for the first time) and say nothing about
- * the rest. For its first 2 seconds what a picture takes is learnt faster, and once 4 frames with room are enough to come back;
- * without that a level began at 30 for up to 5 seconds. After a cut in the same scene, how it went so far still counts. */
-unsigned gTwoWhy[4] SAVESTATE_EXCLUDE; /* the log: the frames that had no room: how many, us that weren't drawing, a picture's us, how often 30 was gone back to */
-#define TWO_FRESH 60 /* frames; a new start counts only this long and half as long again after the last */
-static int sTwoSince SAVESTATE_EXCLUDE = 1000, sTwoSoon SAVESTATE_EXCLUDE, sTwoNeedWas SAVESTATE_EXCLUDE = 20, sTwoNot SAVESTATE_EXCLUDE;
-static u32 sTwoAt SAVESTATE_EXCLUDE;
-static __attribute__((unused)) void two_ready(void) { /* there is a picture between this frame and the last; sTwoNot: for how many there was none */
-    const u32 now = port_time_us(), gap = now - sTwoAt;
-    sTwoAt = now;
-    if (gap > 150000) sTwoNot += 5; /* (something was loaded) */
-    if (sTwoNot) {
-        const int scene = sTwoNot >= 5; /* else a camera cut */
-        sTwoNot = 0;
-        if (sTwoSince > TWO_FRESH + TWO_FRESH / 2 || sTwoSince < 2) {
-            if (scene) { sTwoNeedWas = 20; if (sTwoNeed > 20) sTwoNeed = 20; }
-            sTwoSince = 0; sTwoSoon = 1;
-            if (!sTwoOn && sTwoNeed > 4) { sTwoNeedWas = sTwoNeed; sTwoNeed = 4; sTwoSoon = 0; }
-        }
-    }
-    if (sTwoSince < 1000) sTwoSince++;
-}
-static __attribute__((unused)) void two_hold(void) { /* one picture a frame from here, until there was room for sTwoNeed frames */
-    sTwoOn = 0; sTwoRoom = 0;
-    if (sTwoNeed < 20) sTwoNeed = sTwoNeedWas; /* (the quick way back didn't last: on from where it was) */
-    sTwoNeed = sTwoLasted >= 300 ? 20 : sTwoNeed < 80 ? sTwoNeed * 2 : 80;
-    if (sTwoSoon && sTwoSince < TWO_FRESH) { sTwoNeedWas = sTwoLasted >= 300 ? 20 : sTwoNeed / 2; sTwoNeed = 4; }
-    sTwoSoon = 0;
-}
 
 int port_gfx_two_pictures(void) {
     extern int between_ready(int task), port_fps60(void);
@@ -633,33 +599,20 @@ int port_gfx_two_pictures(void) {
         fprintf(stderr, "between: %s\n", sTwo ? "two pictures a frame while there is time (fps=30: one)" : "one picture a frame");
     }
     sDrawT0 = port_time_us();
-    if (!sTwo || port_fps60() || gPortRate < 2) { sTwoNot++; return 0; }
+    if (!sTwo || port_fps60() || gPortRate < 2) { two_none(1); return 0; }
 #if defined(MIYOO)
     { extern int port_bench_on(void); if (port_bench_on()) return 0; } /* (the Bench measures one picture a frame) */
     if (savestate_boot_load_pending()) return 0; /* (not shown) */
 #endif
-    if (!between_ready((int)gSPTaskNum)) { gPortTwo[1]++; sTwoNot++; return 0; }
-    two_ready();
+    if (!between_ready((int)gSPTaskNum)) { gPortTwo[1]++; two_none(1); return 0; }
     if (nopace) two = 1;
 #if defined(MIYOO)
     else if (__atomic_load_n(&sLeadBehind, __ATOMIC_RELAXED) >= 2) two = 0; /* every picture a refresh late: a frame with one catches up */
     else if (sLeadT2) {
         /* the drawing comes first in the loop: what the rest took in the last frame is still to come */
         const u32 busy = gPortProfLast[PROF_SLEEP] + gPortProfLast[PROF_GFX],
-                  other = gPortProfLast[PROF_ITER] > busy ? gPortProfLast[PROF_ITER] - busy : 0,
-                  room = (u32)(2.0 * sLeadP / 1000.0) - 1200, /* 1.2 ms for what isn't counted */
-                  rest = frame_us() + other, need = rest + 2 * sDrawUs;
-        sTwoMiss *= 0.97f;
-        if (sTwoOn) {
-            two = need <= room;
-            if (sTwoLasted < 1000) sTwoLasted++;
-            if (!two) { gTwoWhy[0]++; gTwoWhy[1] += rest; gTwoWhy[2] += sDrawUs; }
-            if (!two && (sTwoMiss += 1.0f) > 2.5f) { gTwoWhy[3]++; two_hold(); }
-        } else {
-            /* a frame counts for more the more room it has: where it is clear, 60 is back at once; where it is close, not */
-            sTwoRoom += rest + 2 * sDrawAvg + 2500 > room ? (sTwoRoom > 4 ? -4 : -sTwoRoom) : need + 5000 <= room ? 8 : need + 3500 <= room ? 3 : 1;
-            if (sTwoRoom >= sTwoNeed) { sTwoOn = 1; sTwoMiss = 0.0f; sTwoLasted = 0; }
-        }
+                  other = gPortProfLast[PROF_ITER] > busy ? gPortProfLast[PROF_ITER] - busy : 0;
+        two = two_rule(frame_us(), other, (u32)(2.0 * sLeadP / 1000.0));
     }
 #endif
     gPortTwo[two ? 0 : sTwoOn ? 2 : 3]++;
@@ -675,14 +628,7 @@ void port_gfx_first_picture_done(void) {
     sDrawT0 = port_time_us();
 }
 /* a picture is drawn (before it waits for the screen) */
-static void draw_timed(void) {
-    const u32 us = port_time_us() - sDrawT0 + 600; /* and the copy */
-    if (us >= 60000) return; /* (a load) */
-    /* (one slow picture counts for a quarter of what it took more, a millisecond at most) */
-    const int slow = sTwoSince < TWO_FRESH ? 3 : 8;
-    sDrawUs = us <= sDrawUs ? sDrawUs - (sDrawUs - us) / (u32)slow : sDrawUs ? sDrawUs + ((us - sDrawUs) / 4 < 1000 ? (us - sDrawUs) / 4 : 1000) : us;
-    sDrawAvg = sDrawAvg ? (u32)((int32_t)sDrawAvg + ((int32_t)us - (int32_t)sDrawAvg) / slow) : us;
-}
+static void draw_timed(void) { two_drawn(port_time_us() - sDrawT0 + 600); } /* and the copy */
 
 /* ARGB8888 -> RGB565 for one contiguous row of n pixels. NEON on the device
  * (8 px/iter, no gather): the per-frame present conversion was ~2 ms scalar. */
@@ -917,8 +863,23 @@ int gfx_wm_shutdown(void) {
     return sDone = 1;
 }
 
+/* DKR_PICSUM=<file> (tests): a line for every picture, the halfway ones too: which it is and a sum of its pixels. Two builds that
+ * draw the same write the same file. */
+static void picsum(void) {
+    static FILE *f SAVESTATE_EXCLUDE; static int init SAVESTATE_EXCLUDE; static unsigned n SAVESTATE_EXCLUDE;
+    if (!init) { const char *e = getenv("DKR_PICSUM"); init = 1; if (e && e[0]) f = fopen(e, "w"); }
+    if (!f) return;
+    int w = 0, h = 0;
+    const uint32_t *p = gfx_soft_get_framebuffer(&w, &h);
+    uint64_t s = 14695981039346656037ull;
+    for (int i = 0; p && i < w * h; i++) s = (s ^ (p[i] & 0xFFFFFFu)) * 1099511628211ull;
+    fprintf(f, "%u %s %016llx\n", n, sIsFirst ? "half" : "own", (unsigned long long)s);
+    if (!sIsFirst) n++;
+    fflush(f);
+}
 static void gfx_sdl12_swap_buffers_begin(void) {
     draw_timed();
+    picsum();
 #if defined(MIYOO)
     {   /* DKR_LOADPIC (the handheld ports' round of 2026-10-10): a start that resumes the auto save loads it a few
          * frames in (savestate.c BOOT_LOAD_FRAME), and those frames -- the game's boot and title -- flashed up

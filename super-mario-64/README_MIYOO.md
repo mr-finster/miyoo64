@@ -19,7 +19,7 @@ GoldenEye: their folders in this repository) with the modules of the shared Miyo
   the frame before, then as the game made it. Nothing is blended, so nothing ghosts. Text, the
   counters, screen wipes, blinking eyes and the frames of flames and smoke still change 30 times a
   second, and the file select and the star select stay at 30. When there isn't time for both pictures, the game goes back to an
-  even 30 until there is; `fps=30` keeps it there (see Settings). A frame that takes longer than
+  even 30 until there is, and a single frame that takes too long only has one picture; `fps=30` keeps it there (see Settings). A frame that takes longer than
   that plays a little slower, as on the console.
 - **Power:** when the OS shuts the game down (the power button, or any
   kill), the game writes the auto save and quits, and the next start asks RESUME GAME or NEW GAME,
@@ -129,16 +129,17 @@ read just before the frame is played);
 `SM64_OUTFREQ=<Hz>` is the sound's output rate (default 48000, the OS mixer's own rate, so the game's
 32 kHz mix is resampled once, in the game; `32000` hands it to the OS as before).
 
-The PERF lines in `console.log` (every 25 s) end with the second core's counts, e.g. `| mt on split
-1200/5000 tris 90% px, jobs 1500, sleeps 30, refs 0/0`: split triangles out of all, the share of the 3D
-pixels drawn by both cores, the worker's jobs, how often the game thread had to wait for it, and the
-rows a share handed back to the game thread (and shares that stopped early). The line starts with
+Both cores draw the scenery together from a queue, by bands of 16 lines, while the display list is still being read
+(`hh_rowq.h`; the same pictures). The PERF lines in `console.log` (every 25 s) end with its counts, e.g. `| mt on queue 1500 jobs
+990000, second core 62% px, waited 180.0 ms, full 12`: how often it was emptied, the triangles that went through it, the second core's share
+of the pixels, how long the game thread waited for it in all, and how often there was no place left. The line starts with
 `work X ms avg (iter Y ...) rendered N/M`: work is the time a frame takes without the pacing sleep, so
 under 33.3 ms means 30 fps with room, over it means the game plays a little slower. The `TWO pictures`
 line below it counts the frames drawn twice and those drawn once, and why.
 
 Each part of the second core's work has its own switch (`=0`: as before, for an A/B):
-`SM64_PRESJOB` (the copy, doubling and depth clear on the second core), `SM64_AUDIOJOB` (the frame's
+`SM64_QUEUE` (the queue; `0`: one triangle at a time), `SM64_TWOFB` (two targets, so that a picture begins while the last
+one is copied out), `SM64_PRESJOB` (the copy, doubling and depth clear on the second core; `1`: by the worker), `SM64_AUDIOJOB` (the frame's
 sound there), `SM64_CRACKSPLIT` (the crack scan on both cores), `SM64_SPLITREF` (a share that hands a
 row back goes on with its other rows), `SM64_SPLITEDGE` (keeps two cores from ever writing the same
 pixel: leave it on).
