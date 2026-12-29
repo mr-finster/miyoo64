@@ -232,7 +232,7 @@ int main(int argc, char **argv)
     {
         extern const uint32_t port_build_stamp;
         extern const char port_build_version[], port_build_release[];
-        printf("SESSION sc64 StarCraft 64 %s version %s build %08X\n", port_build_release, port_build_version, (unsigned)port_build_stamp);
+        printf("SESSION sc64 %s version %s build %08X\n", port_build_release, port_build_version, (unsigned)port_build_stamp);
         fflush(stdout);
     }
     { /* kit k1.6: nice -10 before any thread or child exists, so all inherit it (an OS helper script
