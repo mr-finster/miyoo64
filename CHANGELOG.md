@@ -39,6 +39,15 @@ Mini was used, the entry says so.
   volume, doesn't open the menu either.
 - Every game: a texture the game changes while it runs is always drawn as it is now. If two of its pixels changed by the
   same small step of colour, the program could miss it and draw the texture from before. Found in a battle of Paper Mario.
+- Majora's Mask 1.0.21: a large texture painted over a fine one is smooth, as on the N64. The painted walls of Clock Town
+  (the green and white zigzag, the arch) and the town wall seen from Termina Field were made of hard blocks. No slower: the
+  same change makes the game's flames cheaper to draw. The same drawing is in Ocarina of Time, Star Fox 64, F-Zero X and
+  Super Smash Bros., where nothing in the scenes compared needed it.
+- Small text keeps all of its lines. Letters drawn smaller than they are stored had rows or columns of pixels missing or
+  doubled. In Majora's Mask all messages are drawn that way. In Mario Kart 64 1.1.12 it was the small slanted text: "RACE
+  DATA CANNOT BE SAVED FOR GHOST", the Controller Pak message, the best records. Both now look as on the N64. The same is
+  in Star Fox 64, F-Zero X, Diddy Kong Racing and Super Mario 64 for whatever they draw smaller.
+- Pokemon Snap 1.0.2: the opening of every course fills the screen. The N64 draws it inside a black border that a TV hid.
 - Perfect Dark 1.0.12, and its European (PAL) version: menus are lighter. The blurred picture behind a menu was drawn
   again for every picture, three times over the whole screen, and it was the largest part of the work while a menu is
   open. It is now drawn once and kept until something in it changes. The menus look the same. The idea is from
