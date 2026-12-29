@@ -10,7 +10,9 @@
  *    than ten ms, so the next frame has two again: one picture of the race stays up for two refreshes, and that is all;
  *  - when that happens again and again (more than about once a second), the scene does not fit: then all frames have one, an even 30.
  *    Back to two when the average frame has had room for a while (20 frames, twice as many each time it did not last ten
- *    seconds, up to 320), and only when it takes clearly less than when it was given up (that is forgotten bit by bit);
+ *    seconds, up to 320), and only when it takes clearly less than when it was given up (that is forgotten bit by bit). A frame with
+ *    2.5 ms of room counts for three, with 3.5 ms for eight: after an explosion or a crowd that was too much for a second, 30 is
+ *    over with it, while a scene that only just does not fit still waits (before, a few explosions in a row meant ten seconds at 30);
  *  - a new scene begins with two: how the last one went says nothing about it, and its first pictures are slow (textures made for the
  *    first time), which says little: what is left out in the first second and a half counts for less than half, and the way
  *    back is short. */
@@ -81,7 +83,7 @@ static int two_rule(u32 late, u32 other, u32 frame) {
     } else {
         const u32 avg = other + 2 * sDrawAvg;
         const int room = late + avg + TWO_SPARE <= frame && (!sTwoGaveUp || avg + TWO_LESS <= sTwoGaveUp);
-        sTwoRoom = room ? sTwoRoom + 1 : sTwoRoom > 4 ? sTwoRoom - 4 : 0;
+        sTwoRoom = room ? sTwoRoom + (late + avg + 3500 <= frame ? 8 : late + avg + 2500 <= frame ? 3 : 1) : sTwoRoom > 4 ? sTwoRoom - 4 : 0;
         if (sTwoGaveUp) sTwoGaveUp += 10;
         if (sTwoRoom >= sTwoNeed) { sTwoOn = 1; sTwoMiss = 0.0f; sTwoLasted = 0; }
     }
