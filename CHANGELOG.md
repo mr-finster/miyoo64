@@ -42,7 +42,14 @@ Mini was used, the entry says so.
 - Majora's Mask 1.0.21: the painted walls look as on the N64. Clock Town's murals (the green and white zigzag, the arch)
   and the town wall seen from Termina Field were made of hard blocks, and the red wall under the painted band was smeared
   into stripes. It costs no speed. Ocarina of Time, Star Fox 64, F-Zero X and Super Smash Bros. have the first of the two
-  changes as well. No scene was found there that looks different.
+  changes as well. No scene was found there that looks different. Ocarina of Time has the second one
+  too: there it is only in the flames of Twinrova's brooms.
+- Majora's Mask 1.0.21, with its 30 FPS option on (MENU > OPTIONS > PICTURE, still off by default), and Ocarina of Time
+  1.1.16, where it is on: the pictures drawn between two of the game's are better. A rolling Goron, a wheel, an arm in a
+  sword blow shrank in each of them. The sword's trail ran ahead of the blade. Snowflakes, blades of grass and footprints
+  took each other's places for a moment when one of them left the picture. At a new camera angle the last one's was mixed
+  in, and going out of first person the camera was inside Link's head for one picture. All of that is gone. The game
+  itself runs the same with the option on and off.
 - Small text keeps all of its lines. Letters drawn smaller than they are stored had rows or columns of pixels missing or
   doubled. In Majora's Mask all messages are drawn that way. In Mario Kart 64 1.1.12 it was the small slanted text: "RACE
   DATA CANNOT BE SAVED FOR GHOST", the Controller Pak message, the best records. Both now look as on the N64. The same is
