@@ -43,7 +43,7 @@ Mini was used, the entry says so.
   and the town wall seen from Termina Field were made of hard blocks, and the red wall under the painted band was smeared
   into stripes. It costs no speed. Ocarina of Time, Star Fox 64, F-Zero X and Super Smash Bros. have the first of the two
   changes as well. No scene was found there that looks different. Ocarina of Time has the second one
-  too: there it is only in the flames of Twinrova's brooms.
+  too. Its data calls for it mostly in the flames of Twinrova's brooms, which were not looked at.
 - Majora's Mask 1.0.21, with its 30 FPS option on (MENU > OPTIONS > PICTURE, still off by default), and Ocarina of Time
   1.1.16, where it is on: the pictures drawn between two of the game's are better. A rolling Goron, a wheel, an arm in a
   sword blow shrank in each of them. The sword's trail ran ahead of the blade. Snowflakes, blades of grass and footprints
