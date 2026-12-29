@@ -68,6 +68,7 @@ typedef struct HhThread {
     OSMesgQueue *wait_q;    /* blocked in osRecvMesg (wait_send 0) or osSendMesg (1) */
     int wait_send;
     u64 wake_at;            /* hh_os_sleep_until deadline, 0 = none */
+    int spins;              /* that wait is a busy-wait's (hhSpinWait), no event of its own */
     OSPri pri;              /* copy of t->priority, to catch game writes over OSThreads */
     OSId id;
 } HhThread;
@@ -979,8 +980,21 @@ void hh_os_sleep_until(u64 count)
  * N64 an interrupt lets the other thread in; here the waiter sleeps to the next event. */
 void hhSpinWait(void)
 {
-    if (g_cur != NULL)
-        hh_os_sleep_until(hh_next_event_time());
+    /* not another busy-waiter's wake: two of them at the same event would each wait for the other's, for ever */
+    if (g_cur != NULL) {
+        HhThread *self = g_cur;
+        u64 at = g_next_vi;
+        int i;
+        for (i = 0; i < HH_MAX_TIMERS; i++)
+            if (g_timer[i] != NULL && g_timer_at[i] < at)
+                at = g_timer_at[i];
+        for (i = 0; i < HH_MAX_THREADS; i++)
+            if (g_thr[i].wake_at != 0 && !g_thr[i].spins && g_thr[i].wake_at < at)
+                at = g_thr[i].wake_at;
+        self->spins = 1;
+        hh_os_sleep_until(at > g_vnow ? at : g_vnow + 1); /* always through the kernel */
+        self->spins = 0;
+    }
 }
 
 /* waitForNextFrame (PORT): sleep until the count register reads 'count' (wrap-safe). */
