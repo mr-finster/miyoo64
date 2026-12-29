@@ -863,7 +863,7 @@ static void blend_mtx(const FiCtx* c, const float* a, const float* b, float* d, 
         aa += a2;
         bb += b2;
     }
-    if (dd == 0.0f || aa == 0.0f || bb == 0.0f || !mtx_split(a, la, qa) || !mtx_split(b, lb, qb) || (la[2] < 0.0f) != (lb[2] < 0.0f)) {
+    if ((dd == 0.0f && !view) || aa == 0.0f || bb == 0.0f || !mtx_split(a, la, qa) || !mtx_split(b, lb, qb) || (la[2] < 0.0f) != (lb[2] < 0.0f)) {
         lerp16(c, a, b, d);
         return;
     }

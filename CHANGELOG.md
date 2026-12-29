@@ -48,7 +48,7 @@ Mini was used, the entry says so.
   1.1.16, where it is on: the pictures drawn between two of the game's are better. A rolling Goron, a wheel, an arm in a
   sword blow shrank in each of them. The sword's trail ran ahead of the blade. Snowflakes, blades of grass and footprints
   took each other's places for a moment when one of them left the picture. At a new camera angle the last one's was mixed
-  in, and going out of first person the camera was inside Link's head for one picture. All of that is gone. In both games
+  in, and going out of first person the camera was inside Link's head for one picture. That is fixed, and so is a wall you could see through for one picture. In both games
   30 FPS or its even pacing could also go off for the rest of the session, most likely after a heavy place. Both now stay
   on. The game itself runs the same with the option on and off.
 - Small text keeps all of its lines. Letters drawn smaller than they are stored had rows or columns of pixels missing or
