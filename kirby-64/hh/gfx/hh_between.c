@@ -1104,10 +1104,10 @@ void hh_between_back(int call) { if (call >= 0) sCursor = call; }
 
 /* ---------------------------------------------------------------- when */
 /* Both pictures have to fit into the frame's two refreshes. One that would not is drawn once, for both; the third such frame
- * within a second, and all are drawn once until there has been room for a while: 20 frames, and twice as long each time it
- * did not last 10 seconds, up to 160 (an even 30 looks better than one that jumps between the two).
+ * within a second, and all are drawn once until there has been room for a while: 20 frames (3 if there is much), and twice as long each time it
+ * did not last 10 seconds, up to 80 (an even 30 looks better than one that jumps between the two).
  * A new scene or a camera cut starts afresh: its first pictures are slow (textures made for the first time) and say nothing
- * about the rest. For its first 2 seconds what a picture takes is learnt faster, and once 4 frames with room are enough;
+ * about the rest. For its first 2 seconds what a picture takes is learnt faster, and the way back is short once;
  * without that a level began at 30 for up to 5 seconds. */
 #define FRESH 60       /* frames; and a new start counts only this long and half as long again after the last */
 #define SPARE_US 2700  /* what comes after the drawing: the sound, the game's other threads */
@@ -1144,7 +1144,7 @@ void hh_between_start(int scene)
     sSoon = 1;
     if (!sTwoOn && sNeed > 4) { sWas = sNeed; sNeed = 4; sSoon = 0; }
 }
-int hh_between_held(void) { return !sTwoOn && sRoom + 2 < sNeed; }
+int hh_between_held(void) { return !sTwoOn && sRoom + 16 < sNeed; }
 int hh_between_go(long since, long period)
 {
     int two;
@@ -1159,13 +1159,15 @@ int hh_between_go(long since, long period)
         if (!two && (sMiss += 1.0f) > 2.5f) {
             sTwoOn = 0; sRoom = 0;
             if (sNeed < 20) sNeed = sWas; /* (the quick way back didn't last: on from where it was) */
-            sNeed = sLasted >= 300 ? 20 : sNeed < 160 ? sNeed * 2 : 160;
+            sNeed = sLasted >= 300 ? 20 : sNeed < 80 ? sNeed * 2 : 80;
             if (sSoon && sSince < FRESH) { sWas = sLasted >= 300 ? 20 : sNeed / 2; sNeed = 4; }
             sSoon = 0;
         }
     } else {
         two = 0;
-        sRoom += fits(since, period, sUsual, 1300) && fits(since, period, sPeak, 0) ? 1 : sRoom > 4 ? -4 : -sRoom;
+        /* a frame counts for more the more room it has: where it is clear, 60 is back at once; where it is close, not */
+        sRoom += !(fits(since, period, sUsual, 1300) && fits(since, period, sPeak, 0)) ? (sRoom > 4 ? -4 : -sRoom)
+               : fits(since, period, sPeak, 3000) ? 8 : fits(since, period, sPeak, 1500) ? 3 : 1;
         if (sRoom >= sNeed) { sTwoOn = 1; sMiss = 0.0f; sLasted = 0; }
     }
     sTwo[two ? 0 : sTwoOn ? 2 : 3]++;

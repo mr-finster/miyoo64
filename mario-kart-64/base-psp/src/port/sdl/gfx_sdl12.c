@@ -533,7 +533,7 @@ static uint32_t pace_wait_ms(uint32_t ms) {
 /* Two pictures a frame in a race (../gfx/between.h): the one halfway from the frame before, then the frame's own, a refresh
  * apart: 60 a second, with the game at its 30. Only while both fit: a frame that would take more than the two refreshes it
  * has is drawn once, for both; the third such frame within a second, and they are all drawn once until there has been room for
- * a while: 20 frames, and twice as long each time it didn't last 10 seconds, up to 160 (an even 30 a second looks better than
+ * a while: 20 frames, and twice as long each time it didn't last 10 seconds, up to 80 (an even 30 a second looks better than
  * one that jumps between the two). fps=30 in mk64_display.cfg or
  * MK64_BETWEEN=0: one picture a frame, as before. MK64_NOPACE=1 (tests): always two. */
 static int sTwo SAVESTATE_EXCLUDE = -1, sTwoOn SAVESTATE_EXCLUDE = 1, sTwoRoom SAVESTATE_EXCLUDE,
@@ -572,7 +572,7 @@ static __attribute__((unused)) void two_ready(void) { /* there is a picture betw
 static __attribute__((unused)) void two_hold(void) { /* one picture a frame from here, until there was room for sTwoNeed frames */
     sTwoOn = 0; sTwoRoom = 0;
     if (sTwoNeed < 20) sTwoNeed = sTwoNeedWas; /* (the quick way back didn't last: on from where it was) */
-    sTwoNeed = sTwoLasted >= 300 ? 20 : sTwoNeed < 160 ? sTwoNeed * 2 : 160;
+    sTwoNeed = sTwoLasted >= 300 ? 20 : sTwoNeed < 80 ? sTwoNeed * 2 : 80;
     if (sTwoSoon && sTwoSince < TWO_FRESH) { sTwoNeedWas = sTwoLasted >= 300 ? 20 : sTwoNeed / 2; sTwoNeed = 4; }
     sTwoSoon = 0;
 }
@@ -603,7 +603,8 @@ int port_gfx_two_pictures(void) {
             if (sTwoLasted < 1000) sTwoLasted++;
             if (!two && (sTwoMiss += 1.0f) > 2.5f) two_hold();
         } else {
-            sTwoRoom += rest + 2 * sDrawAvg + 2500 <= room ? 1 : sTwoRoom > 4 ? -4 : -sTwoRoom;
+            /* a frame counts for more the more room it has: where it is clear, 60 is back at once; where it is close, not */
+            sTwoRoom += rest + 2 * sDrawAvg + 2500 > room ? (sTwoRoom > 4 ? -4 : -sTwoRoom) : need + 5000 <= room ? 8 : need + 3500 <= room ? 3 : 1;
             if (sTwoRoom >= sTwoNeed) { sTwoOn = 1; sTwoMiss = 0.0f; sTwoLasted = 0; }
         }
     }
