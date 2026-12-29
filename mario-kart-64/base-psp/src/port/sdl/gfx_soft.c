@@ -632,10 +632,91 @@ static inline bool own_px(const OwnTri *t, int x, float py) {
  * texture axis and none on the other samples nearest; gfx_pc.c puts these on whole pixels (hud_snap).
  * MK64_HUDPIXEL=0: bilinear and the unsnapped placement, as before. */
 static bool sPhase3D SAVESTATE_EXCLUDE; /* this batch goes to the 3D target (see the frame section) */
+int gfx_soft_hud_box SAVESTATE_EXCLUDE = -1;     /* MK64_HUDFILTER (box_row) */
 int gfx_soft_hud_pixel(void) {
     static int on SAVESTATE_EXCLUDE = -1;
     if (on < 0) { const char *e = getenv("MK64_HUDPIXEL"); on = !(e && e[0] == '0'); }
     return on;
+}
+
+/* 2D quads drawn smaller than their texture (the text of a time trial's "RACE DATA CANNOT BE SAVED FOR GHOST" at 0.45, the
+ * ghost messages and records at 0.6 to 0.8, zoomed menu pictures). More than 2x smaller by area they were read nearest
+ * (gfx_soft_magbilin, meant for the distant road): at 2.2 texels a pixel more than half of a letter's columns and rows
+ * were left out, strokes missing, others doubled, stepped edges. The N64 filters them. Such a quad reads a copy of its
+ * texture in which each texel is the average over the pixel's footprint (its size less what the bilinear read adds), so
+ * every column counts, as in the 2D sprites (box_row). Alpha is premultiplied: transparent texels do not darken an edge.
+ * Copies are kept by texture, step and format (texture data never changes in place; texman_clear empties this too). 1:1
+ * and enlarged quads and everything in 3D are untouched. MK64_QUADBOX=0: off. */
+#define SHRUNK_PX (96 * 1024)
+#define SHRUNK_N  512
+typedef struct { const void *px; uint32_t key; int off; } Shrunk;
+static uint32_t *sShrunkPx SAVESTATE_EXCLUDE;
+static Shrunk sShrunk[SHRUNK_N] SAVESTATE_EXCLUDE; /* open addressing on the pointer and key */
+static int sShrunkUsed SAVESTATE_EXCLUDE, sShrunkCnt SAVESTATE_EXCLUDE, sShrunkOn SAVESTATE_EXCLUDE = -1;
+static void shrunk_clear(void) { sShrunkUsed = sShrunkCnt = 0; memset(sShrunk, 0, sizeof(sShrunk)); }
+/* One axis: texel i of n averages [i + 0.5 - bw / 2, i + 0.5 + bw / 2), weights of 256ths summing to 256. */
+static int shrunk_taps(int i, float bw, int n, int ws, int *idx, int *wgt) {
+    const float a = (float)i + 0.5f - bw * 0.5f, b = a + bw;
+    const int i0 = ifloorf(a), i1 = iceilf(b);
+    int k = 0, sum = 0, big = 0;
+    for (int t = i0; t < i1 && k < 10; t++) {
+        const float lo = a > (float)t ? a : (float)t, hi = b < (float)(t + 1) ? b : (float)(t + 1);
+        const int w = (int)((hi - lo) / bw * 256.0f + 0.5f);
+        if (w <= 0) continue;
+        idx[k] = ws == WRAP_REPEAT ? ((t % n) + n) % n : t < 0 ? 0 : t >= n ? n - 1 : t;
+        wgt[k] = w; sum += w;
+        if (w > wgt[big]) big = k;
+        k++;
+    }
+    if (k == 0) { idx[0] = i; wgt[0] = 256; return 1; }
+    wgt[big] += 256 - sum;
+    return k;
+}
+static const uint32_t *tex_shrunk(const SoftTex *t, float su, float sv, bool premul) {
+    const int qu = su > 1.05f ? (int)(su * 16.0f + 0.5f) : 16, qv = sv > 1.05f ? (int)(sv * 16.0f + 0.5f) : 16; /* steps of 1/16 */
+    const uint32_t key = (uint32_t)qu | (uint32_t)qv << 8 | (uint32_t)premul << 16 | (uint32_t)(t->wrap_s & 3) << 17 | (uint32_t)(t->wrap_t & 3) << 19;
+    const int w = t->w, h = t->h;
+    if (sShrunkOn < 0) { const char *e = getenv("MK64_QUADBOX"); sShrunkOn = !(e && e[0] == '0'); }
+    if (!sShrunkOn || w * h > 128 * 128 || w > 512 || h > 512 || (qu <= 16 && qv <= 16)) return NULL;
+    if (!sShrunkPx) { sShrunkPx = malloc(SHRUNK_PX * sizeof(*sShrunkPx)); if (!sShrunkPx) { sShrunkOn = 0; return NULL; } }
+    uint32_t i = (((uint32_t)(uintptr_t)t->px >> 4) * 0x9E3779B1u ^ key * 0x85EBCA77u) >> 23; /* 9 bits: SHRUNK_N */
+    while (sShrunk[i].px) {
+        if (sShrunk[i].px == t->px && sShrunk[i].key == key) return sShrunkPx + sShrunk[i].off;
+        i = (i + 1) & (SHRUNK_N - 1);
+    }
+    if (sShrunkUsed + w * h > SHRUNK_PX || sShrunkCnt >= SHRUNK_N / 2) return shrunk_clear(), tex_shrunk(t, su, sv, premul);
+    uint32_t *const out = sShrunkPx + sShrunkUsed;
+    static uint16_t row[512][4]; /* one output row's columns averaged down the texture: B G R A, 8.8 */
+    const float bu = qu > 21 ? (float)qu / 16.0f - 1.0f : 0.3f, bv = qv > 21 ? (float)qv / 16.0f - 1.0f : 0.3f; /* 1 texel: the bilinear read's */
+    for (int y = 0; y < h; y++) {
+        int iy[10], wy[10];
+        const int ny = qv > 16 ? shrunk_taps(y, bv, h, t->wrap_t, iy, wy) : (iy[0] = y, wy[0] = 256, 1);
+        for (int x = 0; x < w; x++) {
+            uint32_t c[4] = { 0, 0, 0, 0 };
+            for (int k = 0; k < ny; k++) {
+                const uint32_t p = texel_at(t->px, t->is16, iy[k] * w + x), a = p >> 24, m = premul ? a + (a >> 7) : 256u;
+                c[0] += (p & 0xff) * m / 256u * (uint32_t)wy[k]; c[1] += ((p >> 8) & 0xff) * m / 256u * (uint32_t)wy[k];
+                c[2] += ((p >> 16) & 0xff) * m / 256u * (uint32_t)wy[k]; c[3] += a * (uint32_t)wy[k];
+            }
+            for (int k = 0; k < 4; k++) row[x][k] = (uint16_t)c[k];
+        }
+        for (int x = 0; x < w; x++) {
+            int ix[10], wx[10];
+            const int nx = qu > 16 ? shrunk_taps(x, bu, w, t->wrap_s, ix, wx) : (ix[0] = x, wx[0] = 256, 1);
+            uint32_t c[4] = { 0, 0, 0, 0 };
+            for (int k = 0; k < nx; k++) for (int ch = 0; ch < 4; ch++) c[ch] += (uint32_t)row[ix[k]][ch] * (uint32_t)wx[k];
+            const uint32_t a = (c[3] + 32768u) >> 16;
+            uint32_t o = a << 24;
+            for (int ch = 0; ch < 3; ch++) {
+                uint32_t v = !premul ? (c[ch] + 32768u) >> 16 : c[3] < 256u ? 0 : (uint32_t)(((uint64_t)c[ch] * 255u + (c[3] >> 1)) / c[3]);
+                o |= (v > 255u ? 255u : v) << (8 * ch);
+            }
+            out[y * w + x] = o;
+        }
+    }
+    sShrunk[i].px = t->px; sShrunk[i].key = key; sShrunk[i].off = sShrunkUsed;
+    sShrunkUsed += w * h; sShrunkCnt++;
+    return out;
 }
 
 /* Span rasterizer. Per row: solve the three half-plane constraints for an
@@ -905,7 +986,7 @@ RASTER_TRI_DEF {
     const bool rgb_tex = tex && sCurShader && sCurShader->rgb_tex, rgb_in = !sCurShader || sCurShader->rgb_in;
     const bool a_tex = tex && sCurShader && sCurShader->a_tex, a_in = !sCurShader || sCurShader->a_in;
     const bool rgb_texa = sCurShader && sCurShader->rgb_texa, rgb_decal = sCurShader && sCurShader->rgb_decal;
-    const void *texpx = tex ? tex->px : NULL; const bool t16 = tex && tex->is16;
+    const void *texpx = tex ? tex->px : NULL; bool t16 = tex && tex->is16, shrunk = false;
     /* Flat shade (one vertex colour) skips the per-pixel colour stepping. */
     const bool flat = v0->r == v1->r && v1->r == v2->r && v0->g == v1->g && v1->g == v2->g &&
                       v0->b == v1->b && v1->b == v2->b && v0->a == v1->a && v1->a == v2->a;
@@ -941,11 +1022,19 @@ RASTER_TRI_DEF {
     const float uwdx = w0dx*uw0 + w1dx*uw1 + w2dx*uw2;
     const float vwdx = w0dx*vw0 + w1dx*vw1 + w2dx*vw2;
     const float swdx = w0dx*iw0 + w1dx*iw1 + w2dx*iw2;
-    if (use_bilin && !sPhase3D && iw0 == iw1 && iw1 == iw2 && gfx_soft_hud_pixel()) { /* a 1:1 HUD quad: nearest (X27) */
+    if (gfx_soft_bilinear && tex && !sPhase3D && iw0 == iw1 && iw1 == iw2 && gfx_soft_hud_pixel()) { /* a 1:1 HUD quad: nearest (X27) */
         const float k = persp ? 1.0f / iw0 : 1.0f;
         const float su = fabsf(uwdx * k * (float)tex->w), sv = fabsf(vwdx * k * (float)tex->h);
         if ((fabsf(su - 1.0f) <= 0.02f && sv < 1.0f / 64.0f) || (fabsf(sv - 1.0f) <= 0.02f && su < 1.0f / 64.0f))
             use_bilin = false;
+        else if (gfx_soft_hud_box != 0 && (su > 1.05f || sv > 1.05f || su < 1.0f / 64.0f)) { /* drawn smaller, upright: tex_shrunk */
+            const float w0dy = (v1->x - v2->x) * inv_area, w1dy = (v2->x - v0->x) * inv_area, w2dy = (v0->x - v1->x) * inv_area;
+            const float tu = fabsf((w0dy*uw0 + w1dy*uw1 + w2dy*uw2) * k * (float)tex->w), tv = fabsf((w0dy*vw0 + w1dy*vw1 + w2dy*vw2) * k * (float)tex->h);
+            const uint32_t *p = NULL;
+            if (sv < 1.0f / 64.0f && tu < 1.0f / 64.0f && su <= 8.0f && tv <= 8.0f) p = tex_shrunk(tex, su, tv, sUseAlpha);
+            else if (su < 1.0f / 64.0f && tv < 1.0f / 64.0f && tu <= 8.0f && sv <= 8.0f) p = tex_shrunk(tex, tu, sv, sUseAlpha); /* turned by 90 degrees */
+            if (p) { texpx = p; t16 = false; shrunk = use_bilin = true; }
+        }
     }
     if (flat) { crdx = cgdx = cbdx = cadx = 0.0f; } /* flat: no per-pixel colour step */
     /* Fixed-point deltas are invariant too (were rebuilt every 16-px span). */
@@ -978,7 +1067,7 @@ RASTER_TRI_DEF {
     const int ws = tex ? tex->wrap_s : 0, wt = tex ? tex->wrap_t : 0;
     /* the sprite span skip (span_clear): blended, the alpha from the texture, and no constant fog
      * alpha in its place; not tried under 24 px wide, where a span's check costs about what it saves */
-    const AlphaRows *const arows = (tex && sUseAlpha && a_tex && !(fogtri && fga >= 0) && maxx - minx >= 24) ? alpha_rows(sBoundTex[0], tex) : NULL;
+    const AlphaRows *const arows = (tex && !shrunk && sUseAlpha && a_tex && !(fogtri && fga >= 0) && maxx - minx >= 24) ? alpha_rows(sBoundTex[0], tex) : NULL;
 #if defined(GFX_SOFT_NEON_SPAN)
     if (sNeonMode < 0) {
         const char *e = getenv("MK64_NEON");
@@ -1532,7 +1621,7 @@ typedef struct __attribute__((aligned(16))) {
  * every column counts, edges antialias. Alpha is premultiplied so transparent
  * texels do not darken the average. MK64_HUDFILTER=0 restores nearest (A/B).
  * (From the F-Zero X port ca8ef33.) */
-int gfx_soft_hud_box SAVESTATE_EXCLUDE = -1;
+/* (gfx_soft_hud_box: defined above) */
 /* A sprite row at a time: pixel i covers texels [u0 + i*duf, u0 + (i+1)*duf),
  * u0 = uf - duf/2 (uf is the first pixel's centre). Walked once left to right,
  * each texel is fetched and unpacked once -- not once per pixel it touches --
@@ -2048,7 +2137,7 @@ int  texman_can_hold(unsigned int num, unsigned int bytes) {
     return sArenaUsed + (size_t) bytes * (tex32_expand(bytes / 2u) ? 2u : 1u) <= TEXARENA_SZ;
 }
 void texman_bind_tex(unsigned int num) { sBoundTex[sTexUploadTile] = num; }
-void texman_clear(void) { sArenaUsed = 0; memset(sTex, 0, sizeof(sTex)); sNextTexId = 1; box_cache_clear(); }
+void texman_clear(void) { sArenaUsed = 0; memset(sTex, 0, sizeof(sTex)); sNextTexId = 1; box_cache_clear(); shrunk_clear(); }
 
 /* Framebuffer readback (copy_framebuffer): the race-start wipe and the
  * stadium TV screens ask for small patches of the PREVIOUS frame at N64
