@@ -3540,23 +3540,12 @@ void KaleidoScope_Draw(PlayState* play) {
 }
 
 void KaleidoScope_GrayOutTextureRGBA32(u32* texture, u16 pixelCount) {
-    u32 rgb;
-    u16 gray;
-    u16 i;
+    /* the icons are the ROM's RGBA bytes: by bytes, not as a word (that made them red ghosts, alpha with the colours) */
+    u8* pixel = (u8*)texture;
 
-    for (i = 0; i < pixelCount; i++) {
-        if ((texture[i] & 0xFFFFFF00) != 0) {
-            rgb = texture[i] >> 8;
-            gray = ((((rgb & 0xFF0000) >> 16) + ((rgb & 0xFF00) >> 7) + (rgb & 0xFF)) / 7) & 0xFF;
-
-            rgb = gray;
-            rgb <<= 8;
-            rgb |= gray;
-            rgb <<= 8;
-            rgb |= gray;
-
-            texture[i] = (rgb << 8) | (texture[i] & 0xFF);
-        }
+    for (u16 i = 0; i < pixelCount; i++, pixel += 4) {
+        u8 gray = (pixel[0] + 2 * pixel[1] + pixel[2]) / 7;
+        pixel[0] = pixel[1] = pixel[2] = gray;
     }
 }
 
