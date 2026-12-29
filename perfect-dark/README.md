@@ -59,7 +59,7 @@ Switches for `App/PerfectDark/launch.sh`, as `export <switch>` lines before the 
 
 ## Known issues
 
-- The busiest rooms and the menus can run slower.
+- The busiest rooms can run slower.
 
 ## Building the Miyoo zip
 

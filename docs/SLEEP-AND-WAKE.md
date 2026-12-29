@@ -93,7 +93,8 @@ all with the MENU overlay open. Now the resume state is written before the sleep
 - After 50 s with no button (Onion's shortest idle sleep is 1 minute), the game writes the same state once,
   for Onion's idle sleep. It does this again only after a button is pressed and released and the game is idle
   again. A wake never saves at once.
-- MENU+POWER is Onion's screenshot, not a sleep: no save.
+- MENU+POWER is Onion's screenshot, not a sleep: no save. The menu opens as MENU is let go, and not after such a press, so the
+  picture shows the game. MENU held with another button (Allium's brightness and volume) doesn't open it either.
 
 Each save logs one line:
 

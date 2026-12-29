@@ -5,37 +5,73 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
 
 ## Next release (not out yet)
 
-- New: Cruis'n USA (USA ROM, V1.2, also called Rev 2), 1.0.0, a beta (`CruisnUSA-miyoo.zip`, `App/CruisnUSA`), made by yughias
-  ([PR #75](https://github.com/mr-finster/miyoo64/pull/75)). Static recompilation of the player's ROM with
+New: Cruis'n USA, made by yughias, which makes 25 games. Eleven games are shown at up to 60 pictures a second, the MENU
+button leaves MENU+POWER to the system's screenshot, and four pull requests are in. Every game is rebuilt. Save states
+from the versions before do not load. The games' own saves do. These changes were checked in an emulator on a PC; where a
+Mini was used, the entry says so.
+
+- New: Cruis'n USA (USA ROM, V1.2, also called Rev 2), 1.0.0, a beta (`CruisnUSA-miyoo.zip`, `App/CruisnUSA`), made by
+  yughias ([PR #75](https://github.com/mr-finster/miyoo64/pull/75)). Static recompilation of the player's ROM with
   [N64Recomp](https://github.com/N64Recomp/N64Recomp). It makes 25 games. The whole Cruise the USA, 14 races and the
-  ending, at the game's own 30 pictures a second. The intro and all 14 tracks were compared against an exact N64
-  renderer, and yughias played it on a Mini v4. On top of the pull request: the game no longer stops for good when
-  two sounds wait for one slow picture, each picture stays up for the same number of the screen's refreshes, the lines
-  on the road stay clear in the distance as on the N64, START goes on from the pause with the gas held, and EXIT GAME
-  and RESUME GAME work as in the other new games. Known: no two player race (it needs a second controller), and the Hot
-  Times go back to the game's own at the next start.
-- Ocarina of Time PAL (alpha) 1.1.16, from SunnyBoon ([PR #69](https://github.com/mr-finster/miyoo64/pull/69)): MENU > GUIDE, a
-  guide to all 36 heart pieces and 100 gold skulltulas in English, German and French, without a network. Each entry gives a
-  hint first and the full answer when you ask for it, and what you already have is ticked off by itself from your save. Its
-  pictures are made on the Mini from your own ROM, if you want them. The American version has no guide.
+  ending, at the game's own 30 pictures a second. The intro and all 14 tracks were compared against an exact N64 renderer,
+  and yughias played the version before these last changes on a Mini v4. On top of the pull request: the game no longer
+  stops for good when two sounds wait for one slow picture, each picture stays up for the same number of the screen's
+  refreshes, the lines on the road stay clear in the distance as on the N64, START goes on from the pause with the gas
+  held, and EXIT GAME and RESUME GAME work as in the other new games. Its icon is new, drawn for this port. Known: no two
+  player race (it needs a second controller), and the Hot Times go back to the game's own at the next start.
+- Up to 60 pictures a second in eleven games that run at 30 on the N64: Mario Kart 64 1.1.12, Star Fox 64 1.1.10, Diddy
+  Kong Racing 1.1.11, Super Mario 64 1.1.11, Paper Mario 1.1.12, Kirby 64 1.0.1, Mario Party 3 1.0.1, Pokemon Snap 1.0.2,
+  Pilotwings 64 1.0.5, Mega Man 64 1.0.1 and Quest 64 1.0.1, and the European versions of Star Fox 64 (Lylat Wars), Diddy
+  Kong Racing, Super Mario 64 and Paper Mario. Where there is time, each frame is drawn twice: first with the camera and
+  everything in the scene halfway from the frame before, then as the game made it. Nothing is blended, so nothing ghosts,
+  and the game itself keeps its own speed and its own times.
+  - Where: one-player races in Mario Kart 64; the levels, maps and mini-games in Kirby 64; the courses in Pokemon Snap;
+    nearly all of the play in the others. In Pilotwings 64, which already makes 60 itself where it can, only the scenes
+    held at 30.
+  - Where not: when both pictures don't fit, the game goes back to an even 30 until they do. Expect that in many scenes of
+    Paper Mario, most flights over Pilotwings 64's big islands, the busier minigames of Mario Party 3, Quest 64's villages
+    and battles and Mega Man 64's market. Split screen, some menus, texts, faces and moving textures stay at 30.
+  - The European versions of Super Mario 64 and Diddy Kong Racing run at 25 frames a second, as on the N64, and show up to
+    50.
+  - Off: `fps=30` in the game's settings file (each README says where).
+- Every game: the game menu opens as you let go of MENU, not as you press it. So MENU+POWER, Onion's screenshot, takes a
+  picture of the game and not of the menu. MENU held with another button, as Allium has it for the brightness and the
+  volume, doesn't open the menu either.
+- Every game: a texture the game changes while it runs is always drawn as it is now. If two of its pixels changed by the
+  same small step of colour, the program could miss it and draw the texture from before. Found in a battle of Paper Mario.
+- Perfect Dark 1.0.12, and its European (PAL) version: menus are lighter. The blurred picture behind a menu was drawn
+  again for every picture, three times over the whole screen, and it was the largest part of the work while a menu is
+  open. It is now drawn once and kept until something in it changes. The menus look the same. The idea is from
+  cacuracaptors (Kooky, [PR #67](https://github.com/mr-finster/miyoo64/pull/67)).
+- Perfect Dark 1.0.12, and its European (PAL) version, from cacuracaptors (Kooky) ([PR
+  #68](https://github.com/mr-finster/miyoo64/pull/68)): while the game runs, the system's sound server and the game's own
+  sound thread go before the drawing, so the sound should no longer break up when the frame rate drops. The server gets
+  its own priority back at every way out of the game. `PD_AUDSRV=0` and `PD_AUDPRIO=0` in `launch.sh` turn the two off.
 - Paper Mario PAL 1.0.1, from SunnyBoon ([PR #71](https://github.com/mr-finster/miyoo64/pull/71)): two small tables of the
   game (the sound's filter and the pieces of a breaking light bulb) are built from your ROM at the first start instead of
-  coming with the program, and debug texts the game never shows are gone. A new release check compares every file in the zip with
-  the whole ROM, byte by byte and in every byte order, and stops at anything that isn't on a reviewed list. The game
-  looks and sounds the same. Save states from 1.0.0 do not load. The game's own save does.
-- Paper Mario (USA) 1.1.12: the same clean-up of the program as in the European version, from SunnyBoon's work in
-  [PR #71](https://github.com/mr-finster/miyoo64/pull/71). The two small tables are built from your ROM at the first start and
-  the debug texts are gone. The game looks and sounds the same. Save states from 1.1.11 do not load. The game's own save does.
-- Perfect Dark 1.0.12, and its European (PAL) version, from cacuracaptors (Kooky)
-  ([PR #68](https://github.com/mr-finster/miyoo64/pull/68)): while the game runs, the system's sound server and the game's own
-  sound thread go before the drawing, so the sound should no longer break up when the frame rate drops. The server gets its own
-  priority back at every way out of the game. `PD_AUDSRV=0` and `PD_AUDPRIO=0` in `launch.sh` turn the two off.
-- Perfect Dark 1.0.12, and its European (PAL) version: menus are lighter. The blurred picture behind a menu was drawn again for
-  every picture, three times over the whole screen, and it was the largest part of the work while a menu is open. It is now drawn
-  once and kept until something in it changes. The menus look the same. The idea is from cacuracaptors (Kooky,
-  [PR #67](https://github.com/mr-finster/miyoo64/pull/67)).
-- Every game: a texture the game changes while it runs is always drawn as it is now. If two of its pixels changed by the same
-  small step of colour, the program could miss it and draw the texture from before. Found in a battle of Paper Mario.
+  coming with the program, and debug texts the game never shows are gone. A new release check compares every file in the
+  zip with the whole ROM, byte by byte and in every byte order, and stops at anything that isn't on a reviewed list. The
+  game looks and sounds the same. Save states from 1.0.0 do not load. The game's own save does.
+- Paper Mario (USA) 1.1.12: the same clean-up of the program as in the European version, from SunnyBoon's work in [PR
+  #71](https://github.com/mr-finster/miyoo64/pull/71). The two small tables are built from your ROM at the first start and
+  the debug texts are gone. The game looks and sounds the same. Save states from 1.1.11 do not load. The game's own save
+  does.
+- Ocarina of Time PAL (alpha) 1.1.16, from SunnyBoon ([PR #69](https://github.com/mr-finster/miyoo64/pull/69)): MENU >
+  GUIDE, a guide to all 36 heart pieces and 100 gold skulltulas in English, German and French, without a network. Each
+  entry gives a hint first and the full answer when you ask for it, and what you already have is ticked off by itself from
+  your save. Its pictures are made on the Mini from your own ROM, if you want them. The American version has no guide.
+- Banjo-Kazooie 1.0.8, Doom 64 1.0.1, Kirby 64 1.0.1, Mario Party 3 1.0.1, Mega Man 64 1.0.1, Pilotwings 64 1.0.5, Pokemon
+  Snap 1.0.2, Quest 64 1.0.1, The New Tetris 1.0.4 and Yoshi's Story 1.0.1 have the palettes of 16 colours side by side,
+  from alondero, that Wave Race 64 1.0.1 had first ([PR #77](https://github.com/mr-finster/miyoo64/pull/77)). No picture
+  that was compared changes.
+- The other games are changed only by the lines above that say every game: Dr. Mario 64 1.0.3, F-Zero X 1.1.9, GoldenEye
+  007 1.1.12, Harvest Moon 64 1.0.8, Majora's Mask 1.0.21, Super Smash Bros. 1.1.12, Wave Race 64 1.0.2, and the American
+  Ocarina of Time 1.1.16.
+- Not in this repository, its releases or the All Game Pack: Automobili Lamborghini for the Mini by alondero, built on
+  this project's handheld layer. It is its own
+  [download](https://github.com/alondero/automobililamborghini-recomp/releases/latest).
+- For people who build it: the PC builds of Yoshi's Story and Kirby 64 have the sound check they were missing
+  (`tools/test/rspcheck.c`).
 
 ## 1.7.0, updated 2026-12-28 (Wave Race 64 1.0.1)
 

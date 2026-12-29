@@ -25,7 +25,9 @@
 
 Native ports of 25 N64 games to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip). No emulation: each game's C code, rebuilt by its decompilation community (for Dr. Mario 64, Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64, Yoshi's Story and Cruis'n USA, recompiled from your own ROM by N64Recomp), runs on the Mini's ARM CPU and is drawn by a software renderer that uses both of its cores. Every game has save states (9 slots and an auto save), the same in-game menu (MENU: resume, save, load, controls, exit; a few games add an item of their own), and picks up where you left off after a power-off.
 
-Miyoo64 is made together with other people who port N64 games to the Mini. mr-finster started it and made the [website](https://miyoo-n64.pages.dev), and works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project. [cacuracaptors](https://github.com/cacuracaptors) (Kooky), who made the first Mario Kart 64 for the Mini and their own Ocarina of Time port ([oot-miyoomini](https://github.com/cacuracaptors/oot-miyoomini)), brought Ocarina of Time's 30 fps, its modern controls and the two-core drawing ideas the other games now share. SunnyBoon brought all six European versions and many fixes, and ksielick the fix for the sound's crackle in every game. yughias brought Cruis'n USA. See [Contributors](#contributors); pull requests are welcome.
+Eleven games that run at 30 frames a second on the N64 are shown at up to 60 pictures a second: Mario Kart 64, Star Fox 64, Diddy Kong Racing, Super Mario 64, Paper Mario, Kirby 64, Mario Party 3, Pokemon Snap, Pilotwings 64, Mega Man 64 and Quest 64. Where the Mini has time for it, each frame is drawn twice, first with everything halfway from the frame before. The game itself keeps its own speed, and busy scenes stay at an even 30. `fps=30` in the game's settings file turns it off (each game's README says where).
+
+Miyoo64 is made together with other people who port N64 games to the Mini. mr-finster started it and made the [website](https://miyoo-n64.pages.dev), and works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project. [cacuracaptors](https://github.com/cacuracaptors) (Kooky), who made the first Mario Kart 64 for the Mini and their own Ocarina of Time port ([oot-miyoomini](https://github.com/cacuracaptors/oot-miyoomini)), brought Ocarina of Time's 30 fps, its modern controls and the two-core drawing ideas the other games now share. SunnyBoon brought all six European versions and many fixes, ksielick the fix for the sound's crackle in every game, yughias Cruis'n USA, and alondero Automobili Lamborghini and renderer fixes. See [Contributors](#contributors); pull requests are welcome.
 
 Downloads: the [latest release](https://github.com/mr-finster/miyoo64/releases/latest), or https://miyoo-n64.pages.dev. What changed in each release: [Changelog](CHANGELOG.md).
 
@@ -36,30 +38,31 @@ European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong R
 | Game | State | Highlights |
 |---|---|---|
 | Perfect Dark | ✅ Playable | The full solo campaign, checked mission by mission against the N64; fills the Mini v4 and Flip screens; a European (PAL) version too |
-| Mario Kart 64 | ✅ Playable | Course fog, mirror mode and chrome reflections drawn as on the N64 |
-| Diddy Kong Racing | ✅ Playable | Steady 30 fps; ground lighting, fog bands and HUD icons fixed; a European (PAL) version too |
+| Mario Kart 64 | ✅ Playable | One-player races at up to 60 pictures a second; course fog, mirror mode and chrome reflections drawn as on the N64 |
+| Diddy Kong Racing | ✅ Playable | Up to 60 pictures a second, with the game at its own 30; ground lighting, fog bands and HUD icons fixed; a European (PAL) version too |
 | Ocarina of Time | ✅ Playable | 30 fps and modern controls from cacuracaptors' (Kooky's) port; shop backgrounds, torch flames and Lake Hylia's water fixed (USA 1.0 ROM); a European (PAL) alpha too |
 | GoldenEye 007 | ✅ Playable | Fills the screen, smooth real-time motion, about 53 fps on the Dam on a Mini; the busiest views (Jungle) are heavier |
 | F-Zero X | ✅ Playable | Fills the screen; full speed with fog, sparks and the energy aura |
-| Star Fox 64 | ✅ Playable | Fills the screen; motion-blur warps, fog and explosions as on the N64; a European (PAL) version too, Lylat Wars |
-| Paper Mario | ✅ Playable | Fills the screen; battle swirls, title cards and Tidal Wave drawn; a European (PAL) version too |
+| Star Fox 64 | ✅ Playable | Fills the screen, at up to 60 pictures a second; motion-blur warps, fog and explosions as on the N64; a European (PAL) version too, Lylat Wars |
+| Paper Mario | ✅ Playable | Fills the screen, at up to 60 pictures a second in lighter scenes; battle swirls, title cards and Tidal Wave drawn; a European (PAL) version too |
 | Super Smash Bros. | ✅ Playable | Hit flashes, shields and costume colours as on the N64 |
-| Super Mario 64 | ✅ Playable | Metal Mario, coloured fog and the castle window fixed, both cores drawing; a European (PAL) version too |
-| Majora's Mask | 🧪 Beta (1.0.20) | The whole game, compared scene by scene against the N64; optional 30 fps and modern controls (MENU > OPTIONS) from cacuracaptors; known issues in its [README](majoras-mask/README.md#known-issues) |
-| Harvest Moon 64 | ✅ Playable (1.0.7) | The whole game, the diary saves and the farm's days as on the N64; known issues in its [README](harvest-moon-64/README.md#known-issues) |
-| Banjo-Kazooie | 🧪 Beta (1.0.7) | The whole game, the intro compared scene by scene against the N64; known issues in its [README](banjo-kazooie/README.md#known-issues) |
-| Pilotwings 64 | 🧪 Beta (1.0.4) | Hang glider, rocket belt, gyrocopter and the bonus games, the title music and flight sounds checked against the N64 |
-| The New Tetris | 🧪 Beta (1.0.3) | Every single-player mode, vs CPU, the Wonders and their 3D scenes, the music |
-| Dr. Mario 64 | 🧪 Beta (1.0.2) | Every single-player mode, Vs. Computer and the 4-player game; made by static recompilation of your ROM, no decompilation |
-| Doom 64 | 🧪 Beta (1.0.0) | New: all 32 maps, the ending and the cast, compared against the N64; passwords, Controller Pak saves, and your options remembered; known issues in its [README](doom-64/README.md#known-issues) |
-| Mario Party 3 | 🧪 Beta (1.0.0) | New: the boards, Story Mode and the minigames, you against the computer players; static recompilation, no decompilation; known issues in its [README](mario-party-3/README.md#known-issues) |
-| Mega Man 64 | 🧪 Beta (1.0.0) | New: 93 of its 151 areas compared against the N64, the special weapons, the game's own saves; static recompilation, no decompilation; known issues in its [README](mega-man-64/README.md#known-issues) |
-| Pokemon Snap | 🧪 Beta (1.0.1) | New: the seven courses, Professor Oak's scoring, the report and the album; known issues in its [README](pokemon-snap/README.md#known-issues) |
-| Quest 64 | 🧪 Beta (1.0.0) | New: the towns, fields, battles and spells, saves at the inns; static recompilation, no decompilation; known issues in its [README](quest-64/README.md#known-issues) |
-| Wave Race 64 | 🧪 Beta (1.0.1) | New: all eight courses, the championship, time trials and stunt mode; races at 30 fps where the N64 draws 20, at the game's own speed; static recompilation, no decompilation; known issues in its [README](wave-race-64/README.md#known-issues) |
-| Kirby 64 | 🧪 Beta (1.0.0) | New: the levels, every ability and mix, the map, the mini-games and the theatre; static recompilation, no decompilation; known issues in its [README](kirby-64/README.md#known-issues) |
-| Yoshi's Story | 🧪 Beta (1.0.0) | New: the whole story, trial mode and practice; levels at 60 fps, as on the N64; static recompilation, no decompilation; known issues in its [README](yoshis-story/README.md#known-issues) |
+| Super Mario 64 | ✅ Playable | Up to 60 pictures a second, with the game at its own 30; Metal Mario, coloured fog and the castle window fixed, both cores drawing; a European (PAL) version too |
+| Majora's Mask | 🧪 Beta (1.0.21) | The whole game, compared scene by scene against the N64; optional 30 fps and modern controls (MENU > OPTIONS) from cacuracaptors; known issues in its [README](majoras-mask/README.md#known-issues) |
+| Harvest Moon 64 | ✅ Playable (1.0.8) | The whole game, the diary saves and the farm's days as on the N64; known issues in its [README](harvest-moon-64/README.md#known-issues) |
+| Banjo-Kazooie | 🧪 Beta (1.0.8) | The whole game, the intro compared scene by scene against the N64; known issues in its [README](banjo-kazooie/README.md#known-issues) |
+| Pilotwings 64 | 🧪 Beta (1.0.5) | Hang glider, rocket belt, gyrocopter and the bonus games, the title music and flight sounds checked against the N64 |
+| The New Tetris | 🧪 Beta (1.0.4) | Every single-player mode, vs CPU, the Wonders and their 3D scenes, the music |
+| Dr. Mario 64 | 🧪 Beta (1.0.3) | Every single-player mode, Vs. Computer and the 4-player game; made by static recompilation of your ROM, no decompilation |
+| Doom 64 | 🧪 Beta (1.0.1) | All 32 maps, the ending and the cast, compared against the N64; passwords, Controller Pak saves, and your options remembered; known issues in its [README](doom-64/README.md#known-issues) |
+| Mario Party 3 | 🧪 Beta (1.0.1) | The boards, Story Mode and the minigames, you against the computer players; up to 60 pictures a second; static recompilation, no decompilation; known issues in its [README](mario-party-3/README.md#known-issues) |
+| Mega Man 64 | 🧪 Beta (1.0.1) | 93 of its 151 areas compared against the N64, the special weapons, the game's own saves; up to 60 pictures a second in the lighter places; static recompilation, no decompilation; known issues in its [README](mega-man-64/README.md#known-issues) |
+| Pokemon Snap | 🧪 Beta (1.0.2) | The seven courses, Professor Oak's scoring, the report and the album; courses at up to 60 pictures a second; known issues in its [README](pokemon-snap/README.md#known-issues) |
+| Quest 64 | 🧪 Beta (1.0.1) | The towns, fields, battles and spells, saves at the inns; up to 60 pictures a second in the lighter places; static recompilation, no decompilation; known issues in its [README](quest-64/README.md#known-issues) |
+| Wave Race 64 | 🧪 Beta (1.0.2) | All eight courses, the championship, time trials and stunt mode; races at 30 fps where the N64 draws 20, at the game's own speed; static recompilation, no decompilation; known issues in its [README](wave-race-64/README.md#known-issues) |
+| Kirby 64 | 🧪 Beta (1.0.1) | The levels, every ability and mix, the map, the mini-games and the theatre; up to 60 pictures a second in the levels; static recompilation, no decompilation; known issues in its [README](kirby-64/README.md#known-issues) |
+| Yoshi's Story | 🧪 Beta (1.0.1) | The whole story, trial mode and practice; levels at 60 fps, as on the N64; static recompilation, no decompilation; known issues in its [README](yoshis-story/README.md#known-issues) |
 | Cruis'n USA | 🧪 Beta (1.0.0) | New, by yughias: the whole tour of 14 races with its ending, all 14 tracks compared against the N64; races at 30 fps on a Mini v4, the game's own rate; static recompilation, no decompilation; known issues in its [README](cruisn-usa/README.md#known-issues) |
+| Automobili Lamborghini | 🧪 Its own download, by alondero | Not in this repository, its releases or the All Game Pack: get it from [alondero's page](https://github.com/alondero/automobililamborghini-recomp/releases/latest), with its controls and known limits. Built on this project's handheld layer; it needs your own USA ROM |
 
 Every game has 9 save-state slots plus an auto save, and picks up where you left off after a power-off, also when the Mini sleeps and then powers itself off ([Sleep and wake](docs/SLEEP-AND-WAKE.md)). Super Smash Bros. can take a save from an emulator or a flash cart ([how](super-smash-bros/README_MIYOO.md#bringing-a-save-from-an-emulator-or-a-flash-cart)).
 
@@ -166,12 +169,13 @@ game's `data/` folder if they found the ROM anywhere else, so keep that file.
 
 | Button | Every game |
 |---|---|
-| <kbd>MENU</kbd> | Game menu: resume, save state, load state, controls, exit. Ocarina of Time and Majora's Mask also have OPTIONS there, Wave Race 64 and Yoshi's Story have FRAME RATE, the six European versions have LANGUAGE and RESET GAME, and Ocarina of Time's has a GUIDE |
+| <kbd>MENU</kbd> | Game menu, as you let go of the button: resume, save state, load state, controls, exit. Ocarina of Time and Majora's Mask also have OPTIONS there, Wave Race 64 and Yoshi's Story have FRAME RATE, the six European versions have LANGUAGE and RESET GAME, and Ocarina of Time's has a GUIDE |
 | <kbd>Up</kbd> / <kbd>Down</kbd> | Pick a menu entry |
 | <kbd>Left</kbd> / <kbd>Right</kbd> | Change the save slot |
 | <kbd>A</kbd> / <kbd>START</kbd> | Select |
 | <kbd>B</kbd> / <kbd>MENU</kbd> | Close the menu |
 | <kbd>Power</kbd> | Saves the auto save on the way out, and before the Mini sleeps |
+| <kbd>MENU</kbd> + <kbd>Power</kbd> | On Onion, a screenshot of the game: the menu stays closed |
 
 Each game's own button layout is in its folder's README:
 [Perfect Dark](perfect-dark/README.md#controls),
@@ -291,17 +295,21 @@ are kept next to it.
   modern controls and the two-core water composite, from their own port
   [oot-miyoomini](https://github.com/cacuracaptors/oot-miyoomini) (MIT, notice kept in each file); the idea of the two
   cores taking a frame's rows from both ends, in Ocarina of Time and Majora's Mask, and in GoldenEye 007 and Perfect
-  Dark until 1.7.0
-  ([PRs #18, #20, #22](https://github.com/mr-finster/miyoo64/pulls?q=is%3Apr+author%3Acacuracaptors))
+  Dark until 1.7.0; in Perfect Dark the idea for its lighter menus, and the sound's turn before the drawing
+  ([PRs #18, #20, #22, #67, #68](https://github.com/mr-finster/miyoo64/pulls?q=is%3Apr+author%3Acacuracaptors))
 - **SunnyBoon** ([SunnyBoon](https://github.com/SunnyBoon)): the European (PAL) versions of Paper Mario, Super
   Mario 64, Ocarina of Time, Diddy Kong Racing, Perfect Dark and Star Fox 64 (Lylat Wars), and many fixes, Lava Piranha's fight and the
-  save-slot fix among them
+  save-slot fix among them, and the offline guide in Ocarina of Time's European version
   ([PRs](https://github.com/mr-finster/miyoo64/pulls?q=is%3Apr+author%3ASunnyBoon))
 - **ksielick** ([ksielick](https://github.com/ksielick)): the end of the sound's crackle in every game
   ([PR #11](https://github.com/mr-finster/miyoo64/pull/11))
 - **yughias** ([yughias](https://github.com/yughias)): Cruis'n USA, a recompilation of their own
   ([PR #75](https://github.com/mr-finster/miyoo64/pull/75)), and Wave Race 64's full screen without the stretch
   ([PR #78](https://github.com/mr-finster/miyoo64/pull/78))
+- **alondero** ([alondero](https://github.com/alondero)): Automobili Lamborghini for the Mini, its own download
+  ([automobililamborghini-recomp](https://github.com/alondero/automobililamborghini-recomp/releases/latest)), and the
+  16-colour palettes fix in the renderer 12 games share
+  ([PRs #74, #77](https://github.com/mr-finster/miyoo64/pulls?q=is%3Apr+author%3Aalondero))
 - Everyone who reports bugs with logs and save states, MajoraGuy, zwillan and Canadadry among them, and
   Successful-Engine-11 for the CRT overlay's idea
 

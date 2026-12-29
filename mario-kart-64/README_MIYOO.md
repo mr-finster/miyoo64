@@ -5,7 +5,7 @@ software renderer, save states and an in-game menu. **There is no game data in i
 everything from your own US ROM the first time you run it.
 
 **Status:** version 1.1.12; what changed in each version is in the [changelog](../CHANGELOG.md). It
-plays well on a Mini Plus with Onion. One-player races show 60 pictures a second, the rest 30.
+plays well on a Mini Plus with Onion. One-player races show up to 60 pictures a second, the rest 30.
 
 ## How it works on the Mini
 
