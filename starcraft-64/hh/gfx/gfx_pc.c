@@ -6793,6 +6793,7 @@ void gfx_start_frame(void) {
  * the picture to the present, whose thread takes it at once on the Mini's second core (loaded after gfx_run, the
  * screen got the empty frame: black menus on the device, right in every dump of the target). */
 uint32_t hh_half_addr;
+float hh_half_yscale; /* 0: halved; else a 320-wide image with this vertical scale */
 #endif
 void gfx_run(Gfx *commands) {
 #if defined(HH_XRAM)
@@ -6831,7 +6832,10 @@ void gfx_run(Gfx *commands) {
     if (hh_half_addr != 0) {
         extern void gfx_soft_cimg_load_half(uint32_t addr, int width, int height);
         gfx_flush();
-        gfx_soft_cimg_load_half(hh_half_addr, 640, 480);
+        extern void gfx_soft_cimg_load_scaled(uint32_t addr, int width, float scale);
+        if (hh_half_yscale > 0) gfx_soft_cimg_load_scaled(hh_half_addr, 320, hh_half_yscale);
+        else gfx_soft_cimg_load_half(hh_half_addr, 640, 480);
+        hh_half_yscale = 0;
         hh_half_addr = 0;
         hh_cimg_addr = 0; /* never written back over the game's buffer */
         hh_cimg_w = 320;  /* a frame that ends on a 320-wide image is shown */

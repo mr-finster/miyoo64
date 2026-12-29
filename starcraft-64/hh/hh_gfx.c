@@ -502,7 +502,16 @@ void hh_gfx_run_task(OSTask *task)
         gfx_start_frame();
         if (fb != 0) {
             const uint32_t list = 0x800002E0u; /* low RAM nothing uses: 2 Gfx */
-            if (sc64_s2dex_width == 640) {
+            const float ys = hh_vi_yscale; /* the films: fewer lines than the screen, stretched by the video interface */
+            if (sc64_s2dex_width == 320 && ys > 0.1f && ys < 0.99f) {
+                extern uint32_t hh_half_addr;
+                extern float hh_half_yscale;
+                hh_wr32(list + 0, 0xDF000000u);
+                hh_wr32(list + 4, 0);
+                hh_half_yscale = ys;
+                hh_half_addr = 0x80000000u | fb;
+                gfx_run((Gfx *)(uintptr_t)list);
+            } else if (sc64_s2dex_width == 640) {
                 /* a 640x480 frame (the title, the menus): only halved into the 320x240 picture. Never loaded as a
                  * 320-wide image first: the Mini's present thread doubles straight from the picture (sPresSrc), and
                  * caught that wrong in-between image (both halves of each row overlaid, every other line dark).

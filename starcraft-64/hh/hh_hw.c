@@ -717,7 +717,10 @@ int hh_vi_black_game; /* the game's own osViBlack (the start value above is the 
 void osViBlack(u8 active) { hh_vi_black = active; hh_vi_black_game = active; }
 void osViSetSpecialFeatures(u32 func) { hh_vi_features = func; }
 void osViSetXScale(f32 value) { hh_vi_xscale = value; }
-void osViSetYScale(f32 value) { hh_vi_yscale = value; }
+void osViSetYScale(f32 value) {
+    if (value != hh_vi_yscale) fprintf(stderr, "vi yscale %.3f\n", (double)value);
+    hh_vi_yscale = value;
+}
 void osViRepeatLine(u8 active) { (void)active; }
 void osViSwapBuffer(void *frameBufPtr) {
     static uint32_t last[4]; static int n;

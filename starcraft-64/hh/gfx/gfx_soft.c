@@ -5899,6 +5899,27 @@ void gfx_soft_cimg_load_half(uint32_t addr, int width, int height) {
     }
     sNatStale = false;
 }
+/* a 320-wide image into the picture with the video interface's vertical scale (osViSetYScale: the intro and briefing
+ * films are 168 lines, shown over the whole height), between two lines a mix of both as the N64's filter makes it */
+void gfx_soft_cimg_load_scaled(uint32_t addr, int width, float scale) {
+    PEND_FLUSH();
+    def_resolve_all();
+    if (!sNatFB || width <= 0) return;
+    const uint32_t step = (uint32_t)(scale * 1024.0f);
+    for (int y = 0; y < sNatH; y++) {
+        uint32_t *d = sNatFB + (size_t)y * sNatW;
+        const uint32_t pos = (uint32_t)y * step;
+        const uint32_t f = (pos >> 5) & 31, r0 = addr + (pos >> 10) * (uint32_t)width * 2, r1 = r0 + (uint32_t)width * 2;
+        for (int x = 0; x < sNatW && x < width; x++) {
+            const uint32_t p = hh_rd16(r0 + 2 * x), q = hh_rd16(r1 + 2 * x);
+            const uint32_t r = ((p >> 11) & 31) * (32 - f) + ((q >> 11) & 31) * f;
+            const uint32_t g = ((p >> 6) & 31) * (32 - f) + ((q >> 6) & 31) * f;
+            const uint32_t b = ((p >> 1) & 31) * (32 - f) + ((q >> 1) & 31) * f;
+            d[x] = 0xFF000000u | (r * 255 / 992) << 16 | (g * 255 / 992) << 8 | (b * 255 / 992);
+        }
+    }
+    sNatStale = false;
+}
 void gfx_soft_cimg_store(uint32_t addr, int width) {
     PEND_FLUSH();
     def_resolve_all();
