@@ -54,8 +54,8 @@ Mini was used, the entry says so.
   30 FPS or its even pacing could also go off for the rest of the session, most likely after a heavy place. Both now stay
   on. The game itself runs the same with the option on and off.
 - Ocarina of Time 1.1.16 and Majora's Mask 1.0.21: some things made of two textures showed only the first one, where that
-  one is mirrored. The Like Like was striped purple instead of brown and yellow. The roof of the potion shop in the
-  Southern Swamp has its second texture as well.
+  one is mirrored. The Like Like was striped purple instead of brown and yellow, and the top of the mountain over
+  the Southern Swamp was grey and purple instead of pink.
 - Small text keeps all of its lines. Letters drawn smaller than they are stored had rows or columns of pixels missing or
   doubled. In Majora's Mask all messages are drawn that way. In Mario Kart 64 1.1.12 it was the small slanted text: "RACE
   DATA CANNOT BE SAVED FOR GHOST", the Controller Pak message, the best records. Both now look as on the N64. The same is
