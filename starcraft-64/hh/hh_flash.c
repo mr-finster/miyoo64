@@ -1,7 +1,11 @@
 /* hh_flash.c: the cartridge's 128 KiB FlashRAM (StarCraft 64's save chip, at PI 0x08000000), as StarCraft64-recomp's
  * FlashDevice models it: the Macronix command set at 0x08010000, array / page / status / silicon-ID read modes, and a
- * program or erase written straight to the card (data/flash.bin: a temporary file, synced, then renamed over the old
- * one, so a cut-off write leaves the previous save).
+ * program or erase kept on the card (data/flash.bin: a temporary file, synced, then renamed over the old one, so a
+ * cut-off write leaves the previous save). A thread of its own writes it: SAVE THIS GAME programs some 390 pages one
+ * after the other, and each used to write, sync and rename the whole file, with the game standing still.
+ *
+ * The chip's contents are not part of a save state: loading an old state and saving after it put that state's old saved
+ * games over the newer ones on the card.
  *
  * Commands (the top byte of a word written to 0x08010000):
  *   4B <sector>  pick a sector to erase      3C  pick the whole chip      78  erase what was picked
@@ -10,11 +14,14 @@
  */
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include "hh_xram.h"
+#include "savestate.h" /* SAVESTATE_EXCLUDE */
 
 #define FLASH_SIZE 0x20000u
 #define FLASH_PAGE 128u
@@ -23,10 +30,11 @@
 enum { M_ARRAY, M_PAGE, M_STATUS, M_SILICON };
 enum { E_NONE, E_SECTOR, E_CHIP };
 
-static uint8_t sData[FLASH_SIZE];
+static uint8_t sData[FLASH_SIZE] SAVESTATE_EXCLUDE;
 static uint8_t sPage[FLASH_PAGE];
-static char sPath[512];
-static int sMode = M_ARRAY, sErase = E_NONE, sPendingStatus, sReady;
+static char sPath[512] SAVESTATE_EXCLUDE;
+static int sMode = M_ARRAY, sErase = E_NONE, sPendingStatus;
+static int sReady SAVESTATE_EXCLUDE;
 static unsigned sSector;
 static const uint8_t kSilicon[8] = { 0x11, 0x11, 0x80, 0x01, 0x00, 0xC2, 0x00, 0x1D };
 
@@ -54,28 +62,85 @@ void hh_flash_init(const char *path)
 }
 
 /* the whole image, to a temporary file next to the save, synced, then renamed over it */
-static void flash_commit(void)
+static void flash_store(const uint8_t *img)
 {
-    char tmp[600];
+    extern void handheld_menu_notify(const char *text) __attribute__((weak));
+    static char tmp[600] SAVESTATE_EXCLUDE;
+    const char *stage = "open";
     int fd;
-    ssize_t w;
     snprintf(tmp, sizeof(tmp), "%s.pending", sPath);
     fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (fd < 0) {
-        fprintf(stderr, "flash: cannot write %s: %s\n", tmp, strerror(errno));
-        return;
-    }
-    w = write(fd, sData, sizeof(sData));
-    if (w != (ssize_t)sizeof(sData) || fsync(fd) != 0) {
-        fprintf(stderr, "flash: short write to %s\n", tmp);
+    if (fd >= 0) {
+        stage = write(fd, img, FLASH_SIZE) != (ssize_t)FLASH_SIZE ? "write" : fsync(fd) != 0 ? "sync" : NULL;
         close(fd);
-        unlink(tmp);
-        return;
+        if (stage == NULL && rename(tmp, sPath) != 0) stage = "rename";
     }
-    close(fd);
-    if (rename(tmp, sPath) != 0)
-        fprintf(stderr, "flash: cannot rename %s: %s\n", tmp, strerror(errno));
-    sync();
+    if (stage == NULL) { sync(); return; }
+    fprintf(stderr, "flash: saving %s failed at %s: %s; the last save is kept\n", sPath, stage, strerror(errno));
+    unlink(tmp);
+    if (handheld_menu_notify != NULL) handheld_menu_notify("GAME SAVE FAILED");
+}
+
+/* The writer: sDirty counts the changes, sStored is the count the card has. It waits a moment first, for the rest of a
+ * save. All of it outside save states, as the EEPROM games' writer (hh_hw.c). */
+static pthread_mutex_t sMu SAVESTATE_EXCLUDE = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t sCv SAVESTATE_EXCLUDE = PTHREAD_COND_INITIALIZER, sDone SAVESTATE_EXCLUDE = PTHREAD_COND_INITIALIZER;
+static unsigned sDirty SAVESTATE_EXCLUDE, sStored SAVESTATE_EXCLUDE;
+static int sWriter SAVESTATE_EXCLUDE, sExit SAVESTATE_EXCLUDE;
+static uint8_t sImg[FLASH_SIZE] SAVESTATE_EXCLUDE;
+
+static void *flash_writer(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        unsigned n;
+        int hurry;
+        pthread_mutex_lock(&sMu);
+        while (sDirty == sStored) pthread_cond_wait(&sCv, &sMu);
+        hurry = sExit;
+        pthread_mutex_unlock(&sMu);
+        if (!hurry) usleep(100000);
+        pthread_mutex_lock(&sMu);
+        n = sDirty;
+        memcpy(sImg, sData, sizeof(sImg));
+        pthread_mutex_unlock(&sMu);
+        flash_store(sImg);
+        pthread_mutex_lock(&sMu);
+        fprintf(stderr, "flash: saved (%u changes)\n", n - sStored);
+        sStored = n;
+        pthread_cond_broadcast(&sDone);
+        pthread_mutex_unlock(&sMu);
+    }
+    return NULL;
+}
+
+/* at exit: the last save reaches the card */
+static void flash_wait(void)
+{
+    pthread_mutex_lock(&sMu);
+    sExit = 1;
+    while (sDirty != sStored) pthread_cond_wait(&sDone, &sMu);
+    pthread_mutex_unlock(&sMu);
+}
+
+/* sData changed (the caller holds sMu) */
+static void flash_changed(void)
+{
+    if (!sWriter) {
+        pthread_t t;
+        pthread_attr_t a;
+        pthread_attr_init(&a);
+        pthread_attr_setstacksize(&a, 256 * 1024);
+        if (pthread_create(&t, &a, flash_writer, NULL) == 0) {
+            pthread_detach(t);
+            sWriter = 1;
+            atexit(flash_wait);
+        }
+        pthread_attr_destroy(&a);
+    }
+    if (!sWriter) { flash_store(sData); return; } /* no thread: here, as it was */
+    sDirty++;
+    pthread_cond_signal(&sCv);
 }
 
 static void flash_command(uint32_t v)
@@ -87,18 +152,22 @@ static void flash_command(uint32_t v)
     case 0x3C: sErase = E_CHIP; break;
     case 0x4B: sErase = E_SECTOR; sSector = (v & 0x3FFu) >> 7; break;
     case 0x78:
+        pthread_mutex_lock(&sMu);
         if (sErase == E_CHIP) memset(sData, 0xFF, sizeof(sData));
         else if (sErase == E_SECTOR && sSector < FLASH_SIZE / FLASH_SECTOR)
             memset(sData + sSector * FLASH_SECTOR, 0xFF, FLASH_SECTOR);
-        if (sErase != E_NONE) { flash_commit(); sMode = M_STATUS; }
+        if (sErase != E_NONE) { flash_changed(); sMode = M_STATUS; }
+        pthread_mutex_unlock(&sMu);
         sErase = E_NONE;
         break;
     case 0xA5: {
         const unsigned base = (v & 0x3FFu) * FLASH_PAGE;
         unsigned i;
         if (base + FLASH_PAGE <= FLASH_SIZE) {
+            pthread_mutex_lock(&sMu);
             for (i = 0; i < FLASH_PAGE; i++) sData[base + i] &= sPage[i];
-            flash_commit();
+            flash_changed();
+            pthread_mutex_unlock(&sMu);
         }
         memset(sPage, 0xFF, sizeof(sPage));
         sMode = M_STATUS;
