@@ -5217,7 +5217,9 @@ static void tpe_eval_fast(uint32_t *out, const SoftTex *t0, const SoftTex *t1, i
 }
 bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int base_s, int base_t, int uls1,
                           int ult1, int shs1, int sht1, const uint8_t m[8], const uint8_t k[9], bool keep_alpha,
-                          int filt1) {
+                          int filt1, int os, int ot, int run) {
+    /* run: bit 0 / 1 = the bake runs past a clamped tile 0 in S / T, from os / ot (<= 0) on (gfx_pc's gfx_tile0_overrun):
+     * tile 0's edge texels go on while tile 1 repeats. Tile 0 is laid out at that size first; the rest is as ever. */
     if (dst == 0 || dst >= MAX_TEXTURES || id0 == 0 || id0 >= MAX_TEXTURES || id1 >= MAX_TEXTURES) return false;
     const SoftTex *t0 = &sTex[id0], *t1 = id1 != 0 ? &sTex[id1] : NULL;
     if (!t0->valid || (t1 != NULL && !t1->valid) || W <= 0 || H <= 0 || W * H > 256 * 256 || W > BLEND_MAXW) {
@@ -5234,6 +5236,21 @@ bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H
         out = (uint32_t *)&sTexArena[sArenaUsed];
         sArenaUsed += bytes;
         sTex[dst].px = out; sTex[dst].is16 = false; sTex[dst].w = W; sTex[dst].h = H; sTex[dst].valid = true;
+    }
+    SoftTex t0r;
+    if (run != 0) {
+        static uint32_t *sRun SAVESTATE_EXCLUDE;
+        if (sRun == NULL && (sRun = malloc(256 * 256 * sizeof(*sRun))) == NULL) return false;
+        for (int y = 0; y < H; y++) {
+            const int ty = !(run & 2) ? y % t0->h : ot + y < 0 ? 0 : ot + y >= t0->h ? t0->h - 1 : ot + y;
+            for (int x = 0; x < W; x++) {
+                const int tx = !(run & 1) ? x % t0->w : os + x < 0 ? 0 : os + x >= t0->w ? t0->w - 1 : os + x;
+                sRun[y * W + x] = texel_at(t0->px, t0->is16, ty * t0->w + tx);
+            }
+        }
+        t0r = *t0; t0r.px = sRun; t0r.is16 = false; t0r.w = W; t0r.h = H;
+        t0 = &t0r;
+        base_s += os; base_t += ot;
     }
     static int sCol1[BLEND_MAXW] SAVESTATE_EXCLUDE;
     if (t1 != NULL) {

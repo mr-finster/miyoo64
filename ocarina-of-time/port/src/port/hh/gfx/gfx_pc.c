@@ -2051,6 +2051,42 @@ static int32_t gfx_detail_offset(uint16_t lo0, uint16_t lo1, int e, int64_t half
     return (int32_t) (uint32_t) ((uint64_t) o & 0xffffffffu);
 }
 
+/* Tile 0 is clamped on an axis, tile 1 repeats there, and the vertices just loaded run past tile 0: the RDP goes on
+ * repeating tile 1 over tile 0's last row of texels, but a bake covers tile 0's size only and was clamped as a whole,
+ * so tile 1's edge row was drawn on and on (first seen in Majora's Mask: South Clock Town's red wall under the painted
+ * pattern in vertical stripes where the N64 has the brick). The bake of cycle 1 (gfx_tpe_tiles) is made as large as the
+ * vertices need then, in steps of 32 texels, tile 0's edge texels going on; for the lerps of gfx_blend_tiles tile 1 is
+ * sampled per pixel (the detail layer). Asked again for every vertex load of such a material (gfx_overrun_ask).
+ * OOT_CLAMPRUN=0: the bake, as before. */
+static uint16_t gfx_vtx_first, gfx_vtx_count; /* the last G_VTX */
+static float gfx_tile_shift_scale(uint8_t shift);
+static bool gfx_overrun_ask SAVESTATE_EXCLUDE;
+static int gfx_run_s0, gfx_run_s1, gfx_run_t0, gfx_run_t1; /* its answer: the texels past tile 0's start (<= 0) and end (>= 0) */
+static bool gfx_tile0_overrun(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    const bool cs = (rdp.texture_tile.cms & G_TX_CLAMP) && rdp.tiles[1].masks != 0 &&
+                    !(gfx_tile_cm(rdp.tiles[1].cms, rdp.tiles[1].masks, rdp.tiles[1].uls, rdp.tiles[1].lrs) & G_TX_CLAMP);
+    const bool ct = (rdp.texture_tile.cmt & G_TX_CLAMP) && rdp.tiles[1].maskt != 0 &&
+                    !(gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt) & G_TX_CLAMP);
+    uint32_t w0, h0;
+    if (on < 0) { const char *e = getenv("OOT_CLAMPRUN"); on = !(e && e[0] == '0'); }
+    if (!on || (!cs && !ct)) return false;
+    gfx_overrun_ask = true;
+    gfx_tile_size(0, &w0, &h0);
+    const float ks = gfx_tile_shift_scale(rdp.tiles[G_TX_RENDERTILE].shifts) / 32.0f, kt = gfx_tile_shift_scale(rdp.tiles[G_TX_RENDERTILE].shiftt) / 32.0f;
+    const float s0 = rdp.texture_tile.uls * 0.25f, t0 = rdp.texture_tile.ult * 0.25f;
+    float smin = 0.0f, smax = (float) w0, tmin = 0.0f, tmax = (float) h0;
+    for (int i = gfx_vtx_first; i < gfx_vtx_first + gfx_vtx_count && i < MAX_VERTICES; i++) {
+        const float s = rsp.loaded_vertices[i].u * ks - s0, t = rsp.loaded_vertices[i].v * kt - t0;
+        if (cs) { if (s < smin) smin = s; if (s > smax) smax = s; }
+        if (ct) { if (t < tmin) tmin = t; if (t > tmax) tmax = t; }
+    }
+    gfx_run_s0 = smin < -1.0f ? -(int) ((-smin + 32.0f) / 32.0f) * 32 : 0;
+    gfx_run_t0 = tmin < -1.0f ? -(int) ((-tmin + 32.0f) / 32.0f) * 32 : 0;
+    gfx_run_s1 = smax > (float) w0 + 1.0f ? (int) ((smax - (float) w0 + 32.0f) / 32.0f) * 32 : 0;
+    gfx_run_t1 = tmax > (float) h0 + 1.0f ? (int) ((tmax - (float) h0 + 32.0f) / 32.0f) * 32 : 0;
+    return (gfx_run_s0 | gfx_run_s1 | gfx_run_t0 | gfx_run_t1) != 0;
+}
 /* Cycle 1 is a detail-layer draw (above): set the rasterizer's detail layer. False = no
  * (the pre-blend as before); gfx_detail_why says why. */
 static bool gfx_detail_tiles(void) {
@@ -2072,7 +2108,8 @@ static bool gfx_detail_tiles(void) {
     es = gfx_shift_exp(rdp.tiles[1].shifts) - gfx_shift_exp(rdp.tiles[G_TX_RENDERTILE].shifts);
     et = gfx_shift_exp(rdp.tiles[1].shiftt) - gfx_shift_exp(rdp.tiles[G_TX_RENDERTILE].shiftt);
     shared = !gfx_tile1_importable() && gfx_lt_find(rdp.tiles[1].tmem, false) == gfx_lt_find(rdp.texture_tile.tmem, false);
-    if (!shared && es <= 0 && et <= 0) return false; /* the pre-blend holds a tile 1 no finer than tile 0 */
+    /* (over a mirrored tile 0 the pre-blend is refused and tile 0 drawn alone, whole models of it: not half of one here) */
+    if (!shared && es <= 0 && et <= 0 && (n0->mirror != 0 || !gfx_tile0_overrun())) return false; /* the pre-blend holds a tile 1 no finer than tile 0 */
     gfx_detail_cand = true;
     gfx_detail_why = 2;
     if (!sDetailMode) return false;
@@ -2176,7 +2213,7 @@ static void gfx_select_tex0(uint32_t id) {
  * OOT_TPE=0 turns it off. */
 extern bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int base_s, int base_t,
                                  int uls1, int ult1, int shs1, int sht1, const uint8_t m[8], const uint8_t k[9],
-                                 bool keep_alpha, int filt1);
+                                 bool keep_alpha, int filt1, int os, int ot, int run);
 static int sTpeMode = -1;
 static bool tpe_rgb_in(uint8_t mux, int slot) { /* reads only tiles / constants (or is a literal) */
     switch (slot) {
@@ -2329,6 +2366,9 @@ static uint32_t gfx_tpe_tiles(int plan, uint32_t *bw, uint32_t *bh) {
             if (p > H) H = p;
         }
     }
+    const int os = gfx_run_s0, ot = gfx_run_t0; /* gfx_tile0_overrun: past a clamped tile 0 */
+    W += (uint32_t) (gfx_run_s1 - os);
+    H += (uint32_t) (gfx_run_t1 - ot);
     if (W * H > 256 * 256) return 0;
     memcpy(&k[0], &rdp.prim_color, 4);
     memcpy(&k[4], &rdp.env_color, 4);
@@ -2359,7 +2399,7 @@ static uint32_t gfx_tpe_tiles(int plan, uint32_t *bw, uint32_t *bh) {
                 ((rdp.tiles[1].ult & 3) << 7) |
                 ((gfx_tile_cm(rdp.tiles[1].cms, rdp.tiles[1].masks, rdp.tiles[1].uls, rdp.tiles[1].lrs) & G_TX_CLAMP) ? 512 : 0) |
                 ((gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt) & G_TX_CLAMP) ? 1024 : 0);
-    key[14] = (uint32_t) filt1;
+    key[14] = (uint32_t) filt1 | (uint32_t) -os << 11 | (uint32_t) -ot << 21; /* (up to 1023: W * H is capped) */
     key[15] = 0x54504531; /* 'TPE1' */
 
     for (i = 0; i < GFX_BLEND_CACHE; i++) {
@@ -2381,7 +2421,7 @@ static uint32_t gfx_tpe_tiles(int plan, uint32_t *bw, uint32_t *bh) {
     if (!gfx_soft_eval_texels(gfx_blend_cache[pick].texture_id, n0->texture_id, n1 != NULL ? n1->texture_id : 0,
                               (int) W, (int) H, rdp.texture_tile.uls >> 2, rdp.texture_tile.ult >> 2,
                               rdp.tiles[1].uls >> 2, rdp.tiles[1].ult >> 2, gfx_tile1_shift(false), gfx_tile1_shift(true), m,
-                              k, !(plan & 2), filt1)) {
+                              k, !(plan & 2), filt1, os, ot, (gfx_run_s0 | gfx_run_s1 ? 1 : 0) | (gfx_run_t0 | gfx_run_t1 ? 2 : 0))) {
         gfx_blend_cache[pick].valid = false;
         return 0;
     }
@@ -3969,10 +4009,19 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     // The GE has one texture unit: whatever was bound last (possibly tile 1's
     // mip level, or a texture just uploaded) must give way to tile 0's texture.
     uint32_t blend_w = 0, blend_h = 0, blend_id = 0;
+    int run_s = 0, run_t = 0; /* the bake starts this many texels before tile 0 (gfx_tile0_overrun) */
     bool detail = false;
+    gfx_overrun_ask = false;
     gfx_detail_cand = false;
     if (tpe_plan != 0) {
+        gfx_run_s0 = gfx_run_s1 = gfx_run_t0 = gfx_run_t1 = 0;
+        const bool run = gfx_cc1_uses_texel1() && gfx_tile0_overrun();
         blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h);
+        if (blend_id == 0 && run) { /* too big: tile 0's size, as before */
+            gfx_run_s0 = gfx_run_s1 = gfx_run_t0 = gfx_run_t1 = 0;
+            blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h);
+        }
+        if (blend_id != 0) { run_s = gfx_run_s0; run_t = gfx_run_t0; }
         if (gfx_cc1_uses_texel1() && gfx_tileshift_on() && (gfx_tile1_shift(false) != 0 || gfx_tile1_shift(true) != 0)) {
             gfx_detail_cand = true; /* census: a per-texel combiner over a tile 1 at another scale */
             gfx_detail_why = 9;
@@ -4038,8 +4087,8 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
          * far into the texture. Off by default for now: see gfx_tileshift_on. */
         tri_state.u_scale = inv_w / 32.0f * gfx_tile_shift_scale(rdp.tiles[G_TX_RENDERTILE].shifts);
         tri_state.v_scale = inv_h / 32.0f * gfx_tile_shift_scale(rdp.tiles[G_TX_RENDERTILE].shiftt);
-        tri_state.u_off = (filt - rdp.texture_tile.uls * 8 / 32.0f) * inv_w;
-        tri_state.v_off = (filt - rdp.texture_tile.ult * 8 / 32.0f) * inv_h;
+        tri_state.u_off = (filt - rdp.texture_tile.uls * 8 / 32.0f - (float) run_s) * inv_w;
+        tri_state.v_off = (filt - rdp.texture_tile.ult * 8 / 32.0f - (float) run_t) * inv_h;
     }
     // Classify the combiner once: does the vertex colour depend on the shade?
     tri_state.cc2 = false; /* classify cycle 1 alone, not with the last triangle's cycle 2 */
@@ -5028,6 +5077,7 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
     // mip level, or a texture just uploaded) must give way to tile 0's texture.
     uint32_t blend_w = 0, blend_h = 0, blend_id = 0;
     if (rect2t && (used_textures[0] || used_textures[1])) { /* OOT_RECT2T: the pre-blend a triangle would bind */
+        gfx_run_s0 = gfx_run_s1 = gfx_run_t0 = gfx_run_t1 = 0;
         blend_id = tpe_plan != 0 ? gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h) : gfx_blend_tiles(&blend_w, &blend_h);
     }
     if (blend_id != 0) {
@@ -6602,6 +6652,8 @@ static void gfx_run_dl(Gfx* cmd) {
 #if !defined(TARGET_PSP) && !defined(PORT_GE_CULL) && !defined(PORT_GE_TL)
                 if (gfx_vtxfast_on() && C0(12, 8) <= MAX_VERTICES) {
                     gfx_sp_vertex_v2(C0(12, 8), C0(1, 7) - C0(12, 8), gfx_fi_vtx(seg_addr(cmd->words.w1), C0(12, 8)));
+                    gfx_vtx_first = (uint16_t) (C0(1, 7) - C0(12, 8)); gfx_vtx_count = (uint16_t) C0(12, 8);
+                    if (gfx_overrun_ask) tri_state.valid = false; /* gfx_tile0_overrun: its answer is per load */
                     break;
                 }
 #endif
