@@ -3366,7 +3366,16 @@ static struct {
     bool valid, two;
     uint8_t in[RI_N];    /* the constant inputs: 0, 255, 128, prim, env, the prim lod fraction */
     uint8_t op[2][4][4]; /* [cycle][r, g, b, a][a, b, c, d] */
+    bool wide;           /* the first cycle can leave 0..255 (raw_prog_two) */
 } sRawProg SAVESTATE_EXCLUDE;
+/* Two cycles: the RDP hands the first one's result on as it is, -128 to 383, and holds only the second one's to 0..255.
+ * Doom 64 lights its maps so: (TEXEL0 + PRIM_LOD_FRAC) * SHADE + ENV. Held at 255 in between, the vertex colours, which
+ * are made for a texel of 255, came out too dark, and with them the whole wall. <GAME>_CCWIDE=0: held, as before. */
+static int sCcWide SAVESTATE_EXCLUDE = -1;
+/* (a - b) * c + d stays inside for a product, a lerp and a plain input */
+static bool raw_prog_leaves(const uint8_t *q) {
+    return !(q[2] == RI_ZERO || q[0] == q[1] || q[1] == q[3]);
+}
 static int sRawChk SAVESTATE_EXCLUDE = -1;
 static unsigned long sRawChkN SAVESTATE_EXCLUDE, sRawChkBad SAVESTATE_EXCLUDE;
 static void raw_chk_report(void) {
@@ -3388,6 +3397,9 @@ static void raw_prog_build(const uint32_t *st) {
             for (int sl = 0; sl < 4; sl++) sRawProg.op[cy][ch][sl] = raw_rgb_idx(m[cy][sl], sl, ch);
         for (int sl = 0; sl < 4; sl++) sRawProg.op[cy][3][sl] = raw_a_idx(m[cy][4 + sl], sl);
     }
+    if (sCcWide < 0) { const char *e = getenv("D64_CCWIDE"); sCcWide = !(e && e[0] == '0'); }
+    sRawProg.wide = false;
+    for (int ch = 0; ch < 4; ch++) sRawProg.wide |= sCcWide && sRawProg.two && raw_prog_leaves(sRawProg.op[0][ch]);
 }
 static inline void raw_prog_cycle(const uint8_t (*op)[4], const uint8_t *in, uint8_t *o) {
     for (int ch = 0; ch < 4; ch++) {
@@ -3395,6 +3407,21 @@ static inline void raw_prog_cycle(const uint8_t (*op)[4], const uint8_t *in, uin
         const int v = ((in[q[0]] - in[q[1]]) * in[q[2]]) / 255 + in[q[3]];
         o[ch] = (uint8_t) (v < 0 ? 0 : v > 255 ? 255 : v);
     }
+}
+static void raw_prog_two(const uint8_t (*op)[4], const uint8_t (*op2)[4], const uint8_t *in, uint8_t *o) {
+    int w[4];
+    for (int ch = 0; ch < 4; ch++) {
+        const uint8_t *q = op[ch];
+        const int v = ((in[q[0]] - in[q[1]]) * in[q[2]]) / 255 + in[q[3]];
+        w[ch] = v < -128 ? -128 : v > 383 ? 383 : v;
+    }
+#define RAW_IN(i) ((unsigned) ((i) - RI_COMB) < 4u ? w[(i) - RI_COMB] : in[i])
+    for (int ch = 0; ch < 4; ch++) {
+        const uint8_t *q = op2[ch];
+        const int v = ((RAW_IN(q[0]) - RAW_IN(q[1])) * RAW_IN(q[2])) / 255 + RAW_IN(q[3]);
+        o[ch] = (uint8_t) (v < 0 ? 0 : v > 255 ? 255 : v);
+    }
+#undef RAW_IN
 }
 static void gfx_eval_raw(const struct RGBA *shade, int lod, int tc, int ta, struct RGBA *out) {
     if (sRawFast < 0) { const char *e = getenv("D64_RAWFAST"); sRawFast = e && e[0] >= '0' && e[0] <= '2' ? e[0] - '0' : 2; }
@@ -3416,6 +3443,10 @@ static void gfx_eval_raw(const struct RGBA *shade, int lod, int tc, int ta, stru
     in[RI_TC] = (uint8_t) tc;
     in[RI_TA] = (uint8_t) ta;
     in[RI_LOD] = (uint8_t) lod;
+    if (sRawProg.wide) {
+        raw_prog_two(sRawProg.op[0], sRawProg.op[1], in, (uint8_t *) out);
+        return; /* (RAWCHK's reference holds the first cycle: CCWIDE=0 for it) */
+    }
     if (sRawProg.two) {
         raw_prog_cycle(sRawProg.op[0], in, &in[RI_COMB]);
         raw_prog_cycle(sRawProg.op[1], in, (uint8_t *) out);
@@ -3445,7 +3476,7 @@ static int sRawMemoOn SAVESTATE_EXCLUDE = -1;
 /* gfx_eval_raw for a vertex with texel 255 (C) and with texel 0 (K) at once: the four channels of each are the eight lanes,
  * every input a byte of one 32-byte table (K's own combined colour at 24, its texel the 0). a - b as size and sign, the
  * size times c over 255 toward 0, then added to or taken from d and held to 0..255: raw_prog_cycle's values. */
-static struct { uint32_t gen; bool two; uint8_t in[32]; uint8x8_t op[2][4]; } sRaw2 SAVESTATE_EXCLUDE;
+static struct { uint32_t gen; bool two, wide; uint8_t in[32]; uint8x8_t op[2][4]; } sRaw2 SAVESTATE_EXCLUDE;
 static void gfx_eval_raw2(uint32_t shade, int lod, struct RGBA *c, struct RGBA *k) {
     if (sRaw2.gen != sRawMemoGen) {
         raw_prog_build(sRawMemoState);
@@ -3464,6 +3495,7 @@ static void gfx_eval_raw2(uint32_t shade, int lod, struct RGBA *c, struct RGBA *
                 sRaw2.op[cy][sl] = vld1_u8(o);
             }
         sRaw2.two = sRawProg.two;
+        sRaw2.wide = sRawProg.wide;
         sRaw2.gen = sRawMemoGen;
     }
     uint8x8x4_t t;
@@ -3472,17 +3504,29 @@ static void gfx_eval_raw2(uint32_t shade, int lod, struct RGBA *c, struct RGBA *
     t.val[2] = vld1_u8(&sRaw2.in[16]); t.val[3] = vdup_n_u8(0);
     const uint16x8_t one = vdupq_n_u16(1);
     uint8x8_t r;
-#define RAW2_CYCLE(q) do {                                                                                        \
+#define RAW2_CYCLE(q, more) do {                                                                                  \
         const uint8x8_t a_ = vtbl4_u8(t, (q)[0]), b_ = vtbl4_u8(t, (q)[1]), d_ = vtbl4_u8(t, (q)[3]);             \
         const uint16x8_t m_ = vmull_u8(vabd_u8(a_, b_), vtbl4_u8(t, (q)[2]));                                     \
         const uint8x8_t v_ = vaddhn_u16(vsraq_n_u16(m_, m_, 8), one);                                             \
-        r = vbsl_u8(vcge_u8(a_, b_), vqadd_u8(d_, v_), vqsub_u8(d_, v_)); } while (0)
-    RAW2_CYCLE(sRaw2.op[0]);
+        r = vbsl_u8(vcge_u8(a_, b_), vqadd_u8(d_, v_), vqsub_u8(d_, v_)); more; } while (0)
+    if (sRaw2.wide) { /* a result that was held at 0 or 255 is worked out again (raw_prog_two) */
+        uint8x8_t held;
+        RAW2_CYCLE(sRaw2.op[0], held = veor_u8(r, vbsl_u8(vcge_u8(a_, b_), vadd_u8(d_, v_), vsub_u8(d_, v_))));
+        if (vget_lane_u64(vreinterpret_u64_u8(held), 0) != 0) {
+            struct RGBA sh;
+            memcpy(&sh, &shade, 4);
+            gfx_eval_raw(&sh, lod, 255, 255, c);
+            gfx_eval_raw(&sh, lod, 0, 0, k);
+            return;
+        }
+    } else {
+        RAW2_CYCLE(sRaw2.op[0], );
+    }
     if (sRaw2.two) {
         const uint32x2_t r1 = vreinterpret_u32_u8(r);
         t.val[0] = vreinterpret_u8_u32(vzip_u32(vreinterpret_u32_u8(t.val[0]), r1).val[0]);
         t.val[3] = vreinterpret_u8_u32(vdup_lane_u32(r1, 1));
-        RAW2_CYCLE(sRaw2.op[1]);
+        RAW2_CYCLE(sRaw2.op[1], );
     }
     vst1_lane_u32((uint32_t *) c, vreinterpret_u32_u8(r), 0);
     vst1_lane_u32((uint32_t *) k, vreinterpret_u32_u8(r), 1);

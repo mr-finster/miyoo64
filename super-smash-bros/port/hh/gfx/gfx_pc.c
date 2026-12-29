@@ -1920,6 +1920,7 @@ extern bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, in
 /* Cycle 1 mixes TEXEL0 and TEXEL1 (OoT's room/water/effect combiners): bind a
  * cached pre-blend of both tiles as the one texture. Returns its id (0 = draw
  * tile 0 as before) and the blended texture size in *bw, *bh. */
+static int gfx_blendmirror SAVESTATE_EXCLUDE = -1; /* SSB64_BLENDMIRROR=0: a mirrored image on either tile is refused, tile 0 alone, as before */
 static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     const uint8_t *m = rdp.cc1;
     struct TextureHashmapNode *n0 = rendering_state.textures[0], *n1 = rendering_state.textures[1];
@@ -1928,7 +1929,10 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     uint32_t w0, h0, w1, h1, W, H, key[13];
     int iw1, ih1;
 
-    if (n0 == NULL || n1 == NULL || n0->mirror != 0 || n1->mirror != 0 || !gfx_tile1_importable()) {
+    /* A mirrored image is kept doubled (both halves), so wrapping over the doubled size mirrors it: its period doubles
+     * below (as in the two Zeldas). Dream Land's big pond, a shore mixed with ripples, was the shore alone. */
+    if (gfx_blendmirror < 0) { const char *e = getenv("SSB64_BLENDMIRROR"); gfx_blendmirror = !(e && e[0] == '0'); }
+    if (n0 == NULL || n1 == NULL || ((n0->mirror | n1->mirror) != 0 && !gfx_blendmirror) || !gfx_tile1_importable()) {
         if (gfx_debug_frame) port_log("  blend skip n0 %p n1 %p tmem %u/%u\n", (void *) n0, (void *) n1, rdp.texture_tile.tmem, rdp.tiles[1].tmem);
         return 0;
     }
@@ -1946,6 +1950,10 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     ih1 = ((int) rdp.tiles[1].lrt - (int) rdp.tiles[1].ult + 4) / 4;
     w1 = gfx_mask_period((uint32_t) (iw1 < 1 ? 1 : iw1), rdp.tiles[1].masks);
     h1 = gfx_mask_period((uint32_t) (ih1 < 1 ? 1 : ih1), rdp.tiles[1].maskt);
+    w0 <<= n0->mirror & 1;
+    h0 <<= (n0->mirror >> 1) & 1;
+    w1 <<= n1->mirror & 1;
+    h1 <<= (n1->mirror >> 1) & 1;
     W = w0;
     H = h0;
     // Tile 1 repeats with its own period in tile-0 texels (its shift scales
@@ -1985,7 +1993,14 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     if (sBlendBil && (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT && ((shs1 >= 1 && shs1 <= 8) || (sht1 >= 1 && sht1 <= 8)))
         filt = 1 | ((rdp.texture_tile.uls & 3) << 1) | ((rdp.texture_tile.ult & 3) << 3) | ((rdp.tiles[1].uls & 3) << 5) |
                ((rdp.tiles[1].ult & 3) << 7) | ((rdp.tiles[1].cms & G_TX_CLAMP) ? 512 : 0) | ((rdp.tiles[1].cmt & G_TX_CLAMP) ? 1024 : 0);
-    key[12] = (uint32_t) filt;
+    /* TEX_EDGE without FORCE_BL: the RDP turns alpha into coverage and writes the colour whole, however little of the pixel
+     * is covered. Two alphas mixed by a constant are no edge: Dream Land's ponds, solid on the N64, let the grass through
+     * wherever the ripples' picture is clear. From an eighth (one of the eight coverage steps) on it is solid here too,
+     * below that the ramp stays. SSB64_BLENDSOLID=0: as mixed, as before. */
+    static int sBlendSolid SAVESTATE_EXCLUDE = -1;
+    if (sBlendSolid < 0) { const char *e = getenv("SSB64_BLENDSOLID"); sBlendSolid = !(e && e[0] == '0'); }
+    const bool solid = sBlendSolid && a_mode >= 2 && ka_src == 0 && (rdp.other_mode_l & (CVG_X_ALPHA | FORCE_BL)) == CVG_X_ALPHA;
+    key[12] = (uint32_t) filt | (solid ? 1u << 16 : 0);
 
     for (i = 0; i < GFX_BLEND_CACHE; i++) {
         if (gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
@@ -2010,6 +2025,10 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
                                  krgb_src, krgb, ka_src, ka, filt)) {
         gfx_blend_cache[pick].valid = false;
         return 0;
+    }
+    if (solid) {
+        extern void gfx_soft_alpha_solid(uint32_t id);
+        gfx_soft_alpha_solid(gfx_blend_cache[pick].texture_id);
     }
     memcpy(gfx_blend_cache[pick].key, key, sizeof(key));
     gfx_blend_cache[pick].valid = true;
