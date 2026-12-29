@@ -1,5 +1,5 @@
-/* Two pictures for a frame of the game, or one: the rule (included by the file that presents the pictures; the same file in Diddy
- * Kong Racing, Mario Kart 64, Star Fox 64, Super Mario 64 and Paper Mario).
+/* Two pictures for a frame of the game, or one: the rule (included by the file that presents the pictures, or by
+ * hh_between.c; the same file in every game that has it).
  *
  * A frame has two refreshes of the panel, 33.5 ms. The first rule wanted every single frame to fit into them, with room to spare,
  * by the slowest pictures of late, and gave up for seconds after the third that might not: a race whose frames took 26 to 30 ms
