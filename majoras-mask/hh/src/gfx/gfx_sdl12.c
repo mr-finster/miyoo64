@@ -886,6 +886,9 @@ static void gfx_sdl12_swap_buffers_begin(void) {
         }
         static const char *sDumpAt SAVESTATE_EXCLUDE = (const char *)1; /* OOT_DUMP_AT=<n>,<n>,...: only those frames */
         if (sDumpAt == (const char *)1) sDumpAt = getenv("OOT_DUMP_AT");
+        extern int hh_fi_test;
+        extern const void *gHhFiRepl;
+        const bool between = hh_fi_test == 1 && gHhFiRepl != NULL; /* MM_FITEST: the picture before frame_<n> */
         int want = (sFrame % sEvery) == 0;
         if (sDumpAt) {
             while (*sDumpAt && atol(sDumpAt) < sFrame) { const char *c = strchr(sDumpAt, ','); sDumpAt = c ? c + 1 : ""; }
@@ -893,10 +896,10 @@ static void gfx_sdl12_swap_buffers_begin(void) {
         }
         if (sDumpDir && want) {
             char path[512];
-            snprintf(path, sizeof(path), "%s/frame_%06ld.ppm", sDumpDir, sFrame);
+            snprintf(path, sizeof(path), "%s/%s_%06ld.ppm", sDumpDir, between ? "between" : "frame", sFrame);
             gfx_soft_dump_ppm(path);
         }
-        sFrame++;
+        if (!between) sFrame++;
     }
 }
 

@@ -315,6 +315,10 @@ static float sFiDrawMs = 15.0f, sFiLastMs = 15.0f;
 /* MM_FIDIAG=1 (diagnostic, cacuracaptors, MIT): FISTEP lines when the step changes (the average draw P and the last
  * one), FISTAT every 300 pictures (draws over 30 / 33 ms, the longest, pictures shown at a step). */
 static int sFiDiag = -1;
+/* MM_FITEST=1 (tests, qemu): before every update's own picture the one halfway to it, whatever they cost and without the
+ * steps, so each can be held against the pictures either side; OOT_DUMP then writes between_<n>.ppm and frame_<n>.ppm.
+ * 2: the usual rhythm, and never a step (a slow computer, with MM_SIMVSYNC slowed down as much). */
+int hh_fi_test = -1;
 static unsigned sFdN, sFd30, sFd33, sFdStep;
 static float sFdMax;
 
@@ -402,7 +406,12 @@ static int SchedPsp_FiTask(OSScTask* task) {
             e = getenv("MM_FIDIAG");
             sFiDiag = e != NULL && e[0] == '1';
         }
-        while (n <= 5 && P > lim[n - 1]) {
+        if (hh_fi_test < 0) {
+            const char* e = getenv("MM_FITEST");
+
+            hh_fi_test = e != NULL ? atoi(e) : 0;
+        }
+        while (n <= 5 && P > lim[n - 1] && hh_fi_test != 2) {
             n++;
         }
         if (!sFiSteps && n > 1) {
@@ -421,7 +430,11 @@ static int SchedPsp_FiTask(OSScTask* task) {
                 port_log_always("FISTEP %d -> %d: P %.1f, last %.1f ms\n", was, sFiStepN, P, sFiLastMs);
             }
         }
-        if (sFiNextA && sFiStepN <= 5) {
+        if (hh_fi_test == 1) {
+            port_fi_build(cs, ps, 0.5f, sFiRepl);
+            SchedPsp_FiDraw(task, sFiRepl, 1);
+            SchedPsp_FiDraw(task, NULL, 2);
+        } else if (sFiNextA && sFiStepN <= 5) {
             /* tick A: the 1/3 point (vsync 0 of the tick) and the update (vsync 2); a tick B always follows */
             port_fi_build(cs, ps, 1.0f / 3.0f, sFiRepl);
             SchedPsp_FiDraw(task, sFiRepl, 2);
