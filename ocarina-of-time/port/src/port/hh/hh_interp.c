@@ -132,6 +132,7 @@ typedef struct {
         const void* dest;
         int count, off;
         int from; /* Port_FiVtxFrom: where the vertices come from in this same update (in skinVtx); -1: the last update's */
+        int path; /* whose they are (the place in the tree) */
     } skin[FI_REC_SKIN];
     uint8_t skinVtx[FI_REC_SKINVTX * 16];
 
@@ -519,6 +520,7 @@ void Port_FiSkinVtx(const void* key, const void* buf, int count) {
     r->skin[r->nSkin].count = count;
     r->skin[r->nSkin].off = r->nSkinVtx;
     r->skin[r->nSkin].from = -1;
+    r->skin[r->nSkin].path = g_sp > 0 ? g_stack[g_sp - 1] : -1;
     memcpy(r->skinVtx + (size_t)r->nSkinVtx * 16u, buf, (size_t)count * 16u);
     r->nSkin++;
     r->nSkinVtx += count;
@@ -575,6 +577,7 @@ void Port_FiVtxFrom(const void* vtx, int count, int start, const void* even, con
     r->skin[r->nSkin].count = count;
     r->skin[r->nSkin].off = r->nSkinVtx;
     r->skin[r->nSkin].from = r->nSkinVtx + count;
+    r->skin[r->nSkin].path = -1;
     d = r->skinVtx + (size_t)r->nSkinVtx * 16u;
     memcpy(d, vtx, (size_t)count * 16u);
     d += (size_t)count * 16u;
@@ -646,6 +649,7 @@ int Port_FiCameraEpoch(void) {
 void Port_FiCameraCheck(const float* eye, const float* at, const float* up, int pauseMode) {
     static float oe[3] SAVESTATE_EXCLUDE, oa[3] SAVESTATE_EXCLUDE, ou[3] SAVESTATE_EXCLUDE;
     static int have SAVESTATE_EXCLUDE;
+    static float way SAVESTATE_EXCLUDE; /* the last update's: the eye's and the look-at point's together */
     float d[3], od[3], dl, odl, eyeD, lookD, upD, dirD;
     int k, dont = 0;
     if (g_cur == NULL) {
@@ -678,6 +682,10 @@ void Port_FiCameraCheck(const float* eye, const float* at, const float* up, int 
                    (dirD >= 0.5f && upD >= 0.31f && lookD >= 3.0f && eyeD >= 170.0f) || (lookD >= 52.0f && eyeD >= 52.0f) ||
                    (lookD >= 30.0f && eyeD >= 90.0f);
         }
+        /* Nearer or farther at one stroke, out of rest: a cut to a close-up of the same thing (Ganondorf's hall), or the
+         * camera put before a wall that came between. A turn, however hard, keeps its distance; a zoom sets out slowly. */
+        dont = dont || (eyeD + lookD > 30.0f && eyeD + lookD > 4.0f * way + 10.0f && fi_abs(dl - odl) > 0.5f * (eyeD + lookD));
+        way = eyeD + lookD;
         if (dont && pauseMode == 0) {
             if (port_fi_diag.nCut < 4) {
                 float* cv = port_fi_diag.cut[port_fi_diag.nCut++];
@@ -717,12 +725,24 @@ static int dont_interp(const void* key, uint32_t rec) {
 extern float Math_SinS(int16_t angle);
 extern float Math_CosS(int16_t angle);
 
+#define FI_JUMPS 32
+#define FI_FAR 60.0f /* world units in an update: a limb's own way, beside its actor's (a rolling Link's go 42) */
+
 struct FiCtx {
     float step, w;
     int diag;
     const FiRec *o, *n;
     float actor[16];
     FiRepl* out;
+    /* the actor being walked: its limbs' way since the last update against its own (walk) */
+    const FiTrs *to, *tn;
+    int nNear, nFar;
+    float far2;
+    const FiMtx *farO, *farN;
+    const FiMtx *skinO, *skinN; /* a skinned model's own matrix: its limbs' come after it, in the model's units */
+    float skinM[16], skinScale;
+    /* actors of this update that are somewhere else than in the last: nothing of them is halfway (skin_build) */
+    int nJump, jump[FI_JUMPS];
 };
 
 static int16_t interp_angle(const FiCtx* c, int16_t os, int16_t ns) {
@@ -1385,9 +1405,91 @@ static int al_child(const FiCtx* c, int op, const FiPath* ch, int ii) {
     return sAlPair[ii];
 }
 
+static void set_jump(FiCtx* c, int np) {
+    if (c->nJump < FI_JUMPS) {
+        c->jump[c->nJump++] = np;
+    }
+}
+
+static float axis_len(const float* m) {
+    return sqrtf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
+}
+
+static int of_skin(const FiCtx* c, const FiMtx* m) {
+    return !m->adjusted && c->skinN != NULL && axis_len(m->m) > 8.0f * c->skinScale;
+}
+
+/* a limb's way since the last update, without its actor's; t: the matrix between */
+static void limb_way(FiCtx* c, const FiMtx* mo, const FiMtx* mn, const float* t, int type) {
+    float x = mn->m[12] - mo->m[12], y = mn->m[13] - mo->m[13], z = mn->m[14] - mo->m[14], d2;
+    if (type == IT_MTXF && c->skinN == NULL) {
+        c->skinO = mo;
+        c->skinN = mn;
+        c->skinScale = axis_len(mn->m);
+        memcpy(c->skinM, t, sizeof c->skinM);
+    }
+    if (of_skin(c, mn)) {
+        x *= c->skinScale;
+        y *= c->skinScale;
+        z *= c->skinScale;
+    } else if (!mn->adjusted) {
+        x -= c->tn->x - c->to->x;
+        y -= c->tn->y - c->to->y;
+        z -= c->tn->z - c->to->z;
+    }
+    d2 = x * x + y * y + z * z;
+    if (d2 > FI_FAR * FI_FAR) {
+        if (c->nFar++ == 0 || d2 < c->far2) {
+            c->far2 = d2;
+            c->farO = mo;
+            c->farN = mn;
+        }
+    } else if (d2 > 1.0f) {
+        c->nNear++;
+    }
+}
+
+/* An animation that starts over somewhere else moves the whole body, not the actor (Epona's in a cutscene: 180 units, in
+ * a picture the camera sees neither end of): all but a few of its limbs go far. Unless the actor goes the same way
+ * back, so that the body stays where it is. */
+static int body_jumped(const FiCtx* c) {
+    float a[16], b[16], w = 0.0f, d = 0.0f;
+    const float *bo = a, *bn = b, *bm = c->actor;
+    const FiMtx *mo = c->farO, *mn = c->farN;
+    int i;
+    if (c->nFar == 0 || c->nFar < 3 * c->nNear) {
+        return 0;
+    }
+    if (mn->adjusted) {
+        set_trs(a, c->to->x, c->to->y, c->to->z, c->to->rot);
+        set_trs(b, c->tn->x, c->tn->y, c->tn->z, c->tn->rot);
+    } else if (of_skin(c, mn)) {
+        bo = c->skinO->m;
+        bn = c->skinN->m;
+        bm = c->skinM;
+    } else {
+        for (i = 12; i < 15; i++) {
+            w += (mn->m[i] - mo->m[i]) * (mn->m[i] - mo->m[i]);
+        }
+        return w > FI_FAR * FI_FAR;
+    }
+    for (i = 0; i < 3; i++) {
+        const float x = c->w * mo->m[12] + c->step * mn->m[12], y = c->w * mo->m[13] + c->step * mn->m[13],
+                    z = c->w * mo->m[14] + c->step * mn->m[14];
+        const float po = bo[i] * mo->m[12] + bo[4 + i] * mo->m[13] + bo[8 + i] * mo->m[14] + bo[12 + i];
+        const float pn = bn[i] * mn->m[12] + bn[4 + i] * mn->m[13] + bn[8 + i] * mn->m[14] + bn[12 + i];
+        const float e = bm[i] * x + bm[4 + i] * y + bm[8 + i] * z + bm[12 + i] - c->w * po - c->step * pn;
+        w += (pn - po) * (pn - po);
+        d += e * e;
+    }
+    return w > FI_FAR * FI_FAR || d > 0.25f * FI_FAR * FI_FAR;
+}
+
 static void walk(FiCtx* c, int op, int np) {
     const FiRec *o = c->o, *n = c->n;
     int ii, al[2] = { 0, 0 };
+    const int op0 = op;
+    int actor = 0;
     if (op >= 0) {
         al[0] = al_mtx(c, op, np, IT_TOMTX);
         al[1] = al_mtx(c, op, np, IT_MTXF);
@@ -1441,12 +1543,19 @@ static void walk(FiCtx* c, int op, int np) {
             const FiTrs *to = &o->trs[e->val], *tn = &n->trs[it->data];
             if (to->hasMtx && tn->hasMtx) {
                 int16_t r3[3];
-                if (fi_abs(to->x - tn->x) + fi_abs(to->y - tn->y) + fi_abs(to->z - tn->z) > 600.0f) {
+                const float dx = to->x - tn->x, dy = to->y - tn->y, dz = to->z - tn->z;
+                if (dx * dx + dy * dy + dz * dz > 300.0f * 300.0f) {
                     /* put somewhere else (the fastest, an arrow, goes 225 units an update): nothing of it is between */
                     port_fi_diag.chDont += c->diag;
+                    set_jump(c, np);
                     op = -1;
                     continue;
                 }
+                actor = 1;
+                c->to = to;
+                c->tn = tn;
+                c->nNear = c->nFar = 0;
+                c->skinO = c->skinN = NULL;
                 r3[0] = interp_angle(c, to->rot[0], tn->rot[0]);
                 r3[1] = interp_angle(c, to->rot[1], tn->rot[1]);
                 r3[2] = interp_angle(c, to->rot[2], tn->rot[2]);
@@ -1464,14 +1573,37 @@ static void walk(FiCtx* c, int op, int np) {
             }
             if (mo->adjusted && mn->adjusted) {
                 blend_mtx(c, mo->m, mn->m, t, 0);
+                if (c->to != NULL) {
+                    limb_way(c, mo, mn, t, it->type);
+                }
                 mtxf_mult(c->actor, t, t);
                 repl_put(c->out, mn->dest, t);
             } else if (!mo->adjusted && !mn->adjusted) {
                 blend_mtx(c, mo->m, mn->m, t, it->type == IT_MTXF && n->paths[np].ka == NULL);
+                if (c->to != NULL) {
+                    limb_way(c, mo, mn, t, it->type);
+                }
                 repl_put(c->out, mn->dest, t);
             } else {
                 port_fi_diag.adjMis += c->diag;
             }
+        }
+    }
+    if (actor) {
+        const int jumped = c->w != 0.0f && body_jumped(c);
+        c->to = c->tn = NULL;
+        if (jumped) { /* once more, as it is in this update */
+            const float w = c->w, step = c->step;
+            const int diag = c->diag;
+            port_fi_diag.chDont += c->diag;
+            set_jump(c, np);
+            c->w = 0.0f;
+            c->step = 1.0f;
+            c->diag = 0;
+            walk(c, op0, np);
+            c->w = w;
+            c->step = step;
+            c->diag = diag;
         }
     }
 }
@@ -1531,6 +1663,8 @@ void port_fi_build(int curSlot, int prevSlot, float step, FiRepl* out) {
     memset(c.actor, 0, sizeof c.actor);
     c.actor[0] = c.actor[5] = c.actor[10] = c.actor[15] = 1.0f;
     c.diag = step < 0.5f;
+    c.to = c.tn = NULL;
+    c.nJump = 0;
     memset(out->tkey, 0, sizeof out->tkey);
     out->nTile = 0;
     memset(out->ckey, 0, sizeof out->ckey);
@@ -1558,6 +1692,18 @@ void port_fi_build(int curSlot, int prevSlot, float step, FiRepl* out) {
     skin_build(&c);
 }
 
+static int skin_jumped(const FiCtx* c, int path) {
+    int i;
+    for (; c->nJump > 0 && path > 0; path = c->n->paths[path].parent) {
+        for (i = 0; i < c->nJump; i++) {
+            if (c->jump[i] == path) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 static void skin_build(FiCtx* c) {
     const FiRec *o = c->o, *n = c->n;
     FiRepl* out = c->out;
@@ -1579,7 +1725,7 @@ static void skin_build(FiCtx* c) {
         if (c->diag) {
             port_fi_diag.skinCur++;
         }
-        if ((pj < 0 && n->skin[i].from < 0) || dont_interp(n->skin[i].key, n->id) || out->nSkin >= FI_SKIN_MAX || used + cnt > FI_SKIN_VTX) {
+        if ((pj < 0 && n->skin[i].from < 0) || dont_interp(n->skin[i].key, n->id) || skin_jumped(c, n->skin[i].path) || out->nSkin >= FI_SKIN_MAX || used + cnt > FI_SKIN_VTX) {
             continue;
         }
         if (pj >= 0) {
