@@ -21,7 +21,7 @@ GoldenEye Miyoo ports).
   (`port/src/port/gfx/between.c`), then as the game made it, one refresh of the screen apart. Nothing is blended, so
   nothing ghosts. The main menu, the score, the messages and their portraits, colors, fades and moving textures
   still step 30 times a second, and Aquas in the Blue-Marine keeps the N64's 20 frames. A camera cut gets one
-  picture, and where there isn't time for both pictures the game goes back to an even 30 until there is, or lower in
+  picture, and where there isn't time for both pictures the game goes back to an even 30 until there is (a single frame that takes too long only has one picture), or lower in
   heavy moments if the Mini can't keep up. `fps=30` in the settings file turns the second picture off; the TWO line
   in `console.log` counts the frames of each kind.
 - **Power:** when the OS shuts the game down (the power button, or any kill), the
@@ -131,7 +131,8 @@ of the game data on its first run). Delete `bench` to play again, and `benchrun/
 Environment variables for testing (set them in `launch.sh`): `SF64_MIYOO_MODE=<w>x<h>` forces the panel mode;
 `SF64_ROTATE=0` draws the picture unturned (the MinUI launcher sets it: MinUI's SDL turns the panel itself);
 `SF64_THREADS=1`; `SF64_CPUCLOCK=<MHz>`; `SF64_SPLITPX=<px>` / `SF64_SPLITROWS=<n>`, the smallest triangle
-shared with the second core (1600 px of bounding box, 8 rows); `SF64_PANEL=0` paces the game by the CPU's
+shared with the second core one at a time (1600 px of bounding box, 8 rows), as `SF64_QUEUE=0` does it: normally both cores draw
+the scenery together from a queue, by bands of 16 lines, while the display list is still being read (`hh_rowq.h`; the same pictures); `SF64_PANEL=0` paces the game by the CPU's
 clock and shows a picture as soon as it is drawn, for more or fewer refreshes of the panel by turns (on, the
 default, each picture stays up for two refreshes, an even 30, and the buttons are read just before the frame is
 played, not one frame earlier); `SF64_LOADPIC=0` shows the game's boot frames
