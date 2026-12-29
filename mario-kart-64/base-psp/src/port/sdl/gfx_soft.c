@@ -1747,6 +1747,44 @@ static const uint32_t *box_row_cached(uint32_t *tmp, int n, const void *px, bool
     box_row(out, n, px, t16, rowbase, uf, duf, tw, ws, mu, premul);
     return out;
 }
+/* box_row_cached's rows averaged down the pixel's footprint too, for a sprite the game shrinks in both directions (text
+ * at three quarters of its size): a point sample down left out every third or fourth row of the letters, so strokes went
+ * missing and edges were stepped. Ocarina of Time has had it since the staff roll's E read as an F (issue 31), the
+ * recompiled games since GoldenEye's folder screens. Colour weighted by alpha x coverage; each texel row is still
+ * filtered across once and kept. MK64_HUDVBOX=0: one row. */
+static int sVBox SAVESTATE_EXCLUDE = -1;
+static const uint32_t *box_rows_v(uint32_t *out, int n, const void *px, bool t16, float vc, float dv,
+                                  int th, int wt, int mv, int32_t uf, int32_t duf, int tw, int ws, int mu, bool premul) {
+    static uint32_t sr[BOX_MAX] SAVESTATE_EXCLUDE, sg[BOX_MAX] SAVESTATE_EXCLUDE, sb[BOX_MAX] SAVESTATE_EXCLUDE, sa[BOX_MAX] SAVESTATE_EXCLUDE;
+    static uint32_t tmp[BOX_MAX] SAVESTATE_EXCLUDE;
+    uint32_t sw = 0;
+    int32_t v = to_fix16(vc - dv * 0.5f);
+    const int32_t end = v + to_fix16(dv);
+    memset(sr, 0, (size_t)n * sizeof(*sr)); memset(sg, 0, (size_t)n * sizeof(*sg));
+    memset(sb, 0, (size_t)n * sizeof(*sb)); memset(sa, 0, (size_t)n * sizeof(*sa));
+    while (v < end) {
+        int32_t next = (int32_t)(((uint32_t)(v >> 16) + 1u) << 16);
+        if (next > end) next = end;
+        const uint32_t w = (uint32_t)(next - v) >> 8; /* 8.8 coverage of this texel row */
+        const uint32_t *row = box_row_cached(tmp, n, px, t16, wrapf(v >> 16, th, wt, mv) * tw, uf, duf, tw, ws, mu, premul);
+        for (int i = 0; i < n; i++) { /* used before the next call: row may be tmp */
+            const uint32_t t = row[i], a = t >> 24, k = premul ? a * w : 255u * w;
+            sr[i] += ((t >> 16) & 0xff) * k; sg[i] += ((t >> 8) & 0xff) * k; sb[i] += (t & 0xff) * k;
+            sa[i] += a * w;
+        }
+        sw += w;
+        v = next;
+    }
+    for (int i = 0; i < n; i++) {
+        const uint32_t kd = premul ? sa[i] : 255u * sw;
+        out[i] = (sw == 0 || kd == 0) ? 0 : ((sa[i] / sw) << 24) | ((sr[i] / kd) << 16) | ((sg[i] / kd) << 8) | (sb[i] / kd);
+    }
+    return out;
+}
+static bool box_v_on(float dvdy) {
+    if (sVBox < 0) { const char *e = getenv("MK64_HUDVBOX"); sVBox = !(e && e[0] == '0'); }
+    return sVBox && dvdy > 1.02f && dvdy <= 3.0f;
+}
 
 void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites) {
     (void)buf_vbo_len;
@@ -1865,7 +1903,9 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
             /* General: per-channel combiner (RGB and alpha each from the
              * texel, the input colour, or their product). */
             uint32_t boxtmp[BOX_MAX];
-            const uint32_t *boxrow = boxf ? box_row_cached(boxtmp, cx1 - cx0, texpx, t16, trow_base, uf, duf, tw, ws2, mu, use_alpha) : NULL;
+            const uint32_t *boxrow = boxf && box_v_on(dvdy)
+                                   ? box_rows_v(boxtmp, cx1 - cx0, texpx, t16, v, dvdy, th, wt2, mv, uf, duf, tw, ws2, mu, use_alpha)
+                                   : boxf ? box_row_cached(boxtmp, cx1 - cx0, texpx, t16, trow_base, uf, duf, tw, ws2, mu, use_alpha) : NULL;
             if (!rgb_tex && a_tex && use_alpha) {
                 /* The input colour through the texel's alpha (the minimap's white track): the
                  * pixel the general loop computes, without its per-pixel combiner branches --
