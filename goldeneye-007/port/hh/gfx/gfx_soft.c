@@ -532,14 +532,17 @@ static void box_row(uint32_t *out, int n, const void *px, bool t16, int rowbase,
 #define BOXC_ENTS 4096u
 #define BOXC_HASH 8192u          /* power of two, 2x BOXC_ENTS */
 typedef struct { uintptr_t px; int32_t rowbase, uf, duf; uint32_t misc, gen, off, frame; } BoxEnt;
-static uint32_t *sBoxPx SAVESTATE_EXCLUDE;
-static BoxEnt *sBoxEnt SAVESTATE_EXCLUDE;
-static uint16_t *sBoxHash SAVESTATE_EXCLUDE;   /* 1 + index into sBoxEnt, 0 = empty */
-static uint32_t sBoxUsed SAVESTATE_EXCLUDE, sBoxN SAVESTATE_EXCLUDE;
-static int sBoxState SAVESTATE_EXCLUDE;        /* 0 = not set up yet, 1 = on, -1 = off (A/B or no memory) */
+static RTL uint32_t *sBoxPx RTX;
+static RTL BoxEnt *sBoxEnt RTX;
+static RTL uint16_t *sBoxHash RTX;   /* 1 + index into sBoxEnt, 0 = empty */
+static RTL uint32_t sBoxUsed RTX, sBoxN RTX;
+static RTL int sBoxState RTX;        /* 0 = not set up yet, 1 = on, -1 = off (A/B or no memory) */
 extern u32 gfx_soft_frames_rendered;
 
-static void box_cache_clear(void) {
+static uint32_t sBoxClears SAVESTATE_EXCLUDE; static RTL uint32_t sBoxCleared RTX; /* (both cores draw sprites: each has its own store, and empties it itself) */
+static void box_cache_clear(void) { sBoxClears++; }
+static void box_cache_empty(void) {
+    sBoxCleared = sBoxClears;
     sBoxUsed = sBoxN = 0;
     if (sBoxHash) memset(sBoxHash, 0, BOXC_HASH * sizeof(*sBoxHash));
 }
@@ -582,6 +585,7 @@ static const uint32_t *box_row_cached(uint32_t *tmp, int n, uint32_t texid, cons
             else { free(sBoxPx); free(sBoxEnt); free(sBoxHash); sBoxPx = NULL; sBoxEnt = NULL; sBoxHash = NULL; }
         }
     }
+    if (sBoxCleared != sBoxClears) box_cache_empty();
     if (sBoxState < 0) { box_row(tmp, n, px, t16, rowbase, uf, duf, tw, ws, mu, premul); return tmp; }
     const uintptr_t key = (uintptr_t)px;
     const uint32_t gen = texid < MAX_TEXTURES ? sTexGen[texid] : 0;
@@ -598,7 +602,7 @@ static const uint32_t *box_row_cached(uint32_t *tmp, int n, uint32_t texid, cons
     if (sBoxUsed + (uint32_t)n > BOXC_PX || sBoxN >= BOXC_ENTS) {
         box_cache_compact(now, 1);
         if (sBoxUsed + (uint32_t)n > BOXC_PX || sBoxN >= BOXC_ENTS) box_cache_compact(now, 0);
-        if (sBoxUsed + (uint32_t)n > BOXC_PX || sBoxN >= BOXC_ENTS) box_cache_clear();
+        if (sBoxUsed + (uint32_t)n > BOXC_PX || sBoxN >= BOXC_ENTS) box_cache_empty();
         h = box_hash(key, rowbase, uf, duf, misc, gen);
         while (sBoxHash[h]) h = (h + 1) & (BOXC_HASH - 1);
     }
@@ -1106,7 +1110,24 @@ static void decal_mask(DecalMask *m, uint16_t *zb, int n, float zf, float zdx, i
     if (n > 1024) return;
     int64_t zq = (int64_t)(zf * (65535.0f * 256.0f));
     const int64_t dzq = (int64_t)(zdx * (65535.0f * 256.0f));
-    for (int i = 0, k = 0; i < n; i++, zq += dzq)
+    int i = 0, k = 0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    if (zf > -8.0f && zf < 8.0f && fabsf(zdx) * (float)n < 8.0f && win < 0x100000) { /* (32 bits hold it) most rows have none: eight looked at together */
+        const int32_t z0 = (int32_t)zq, dz = (int32_t)dzq;
+        const int32x4_t k0123 = { 0, 1, 2, 3 }, w = vdupq_n_s32(win), step = vdupq_n_s32((int32_t)((uint32_t)dz * 8u));
+        int32x4_t a = vmlaq_n_s32(vdupq_n_s32(z0), k0123, dz), b = vaddq_s32(a, vdupq_n_s32((int32_t)((uint32_t)dz * 4u)));
+        for (; i + 8 <= n; i += 8, a = vaddq_s32(a, step), b = vaddq_s32(b, step)) {
+            const uint16x8_t z = vld1q_u16(zb + i);
+            const uint32x4_t la = vcltq_s32(vsraq_n_s32(w, a, 8), vreinterpretq_s32_u32(vmovl_u16(vget_low_u16(z)))), lb = vcltq_s32(vsraq_n_s32(w, b, 8), vreinterpretq_s32_u32(vmovl_u16(vget_high_u16(z))));
+            const uint32x2_t any = vreinterpret_u32_u16(vorr_u16(vmovn_u32(la), vmovn_u32(lb)));
+            if ((vget_lane_u32(any, 0) | vget_lane_u32(any, 1)) == 0) continue;
+            int64_t q = zq + dzq * i;
+            for (int j = i; j < i + 8; j++, q += dzq) if ((q >> 8) + win < zb[j]) { m->at[k] = (uint16_t)j; m->z[k] = zb[j]; zb[j] = 0; m->n = ++k; }
+        }
+        zq += dzq * i;
+    }
+#endif
+    for (; i < n; i++, zq += dzq)
         if ((zq >> 8) + win < zb[i]) { m->at[k] = (uint16_t)i; m->z[k] = zb[i]; zb[i] = 0; m->n = ++k; }
 }
 static bool decal_near_on(void) {
@@ -5634,6 +5655,102 @@ static int split_row(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, fl
 }
 #endif
 
+#if defined(HH_ROWS)
+/* ROWE's ends of n rows from y0 on, a loop of its own so that its constants stay in registers: the first pixel, minus the one past the last,
+ * the edge values at the first; near: an end too close to a whole pixel to be sure; neg: the first pixel is outside an edge */
+#define ROWE_N 32
+typedef struct { float32x4_t ec, ex, ey, inv, wdx, nrd, bias; uint32x4_t lm; int32x4_t nw; } RoweC;
+typedef struct { float w[4]; int32_t xs, xe; uint32_t near, neg; } RowE;
+static void __attribute__((noinline)) rowe_ends(const RoweC *k, int y0, int n, RowE *o) {
+    const float32x4_t EC = k->ec, EX = k->ex, EY = k->ey, INV = k->inv, WDX = k->wdx, NRD = k->nrd, BIAS = k->bias;
+    const uint32x4_t LM = k->lm; const int32x4_t NW = k->nw;
+    float py = (float)y0 + 0.5f;
+    for (; n > 0; n--, py += 1.0f, o++) {
+        const float32x4_t B = vmulq_f32(vmlsq_f32(EC, vsubq_f32(vdupq_n_f32(py), EY), EX), INV);
+        const int32x4_t F = vcvtq_n_s32_f32(vmlaq_f32(BIAS, B, NRD), 16); /* saturates far outside the box */
+        /* (F + 64) & 0xFFFF under 128 */
+        const uint16x4_t sure = vtst_u16(vmovn_u32(vreinterpretq_u32_s32(vaddq_s32(F, vdupq_n_s32(64)))), vdup_n_u16(0xFF80));
+        const int32x4_t A = vsraq_n_s32(vdupq_n_s32(1), F, 16);
+        const int32x4_t L = vandq_s32(A, vreinterpretq_s32_u32(LM)), R = vbslq_s32(LM, NW, vmaxq_s32(vnegq_s32(A), NW));
+        const int32x2_t E = vpmax_s32(vpmax_s32(vget_low_s32(L), vget_high_s32(L)), vpmax_s32(vget_low_s32(R), vget_high_s32(R)));
+        const float32x4_t W = vmlaq_lane_f32(B, WDX, vcvt_f32_s32(E), 0);
+        const uint16x4_t neg = vmovn_u32(vcltq_f32(W, vdupq_n_f32(0.0f)));
+        vst1q_f32(o->w, W);
+        vst1q_u32((uint32_t *)&o->xs, vcombine_u32(vreinterpret_u32_s32(E), vreinterpret_u32_u16(vpmax_u16(vpmax_u16(vmvn_u16(sure), vmvn_u16(sure)), vpmax_u16(neg, neg)))));
+    }
+}
+#endif
+#if defined(HH_ROWS)
+/* DEPTHFIRST (pq_ahead): a solid triangle's depths alone, where they are not behind what is there: raster_tri_body's rows (rowe_ends; the few
+ * that it would ask again are left out) and qrow8_body's depths, span by span, the same values */
+static void __attribute__((noinline)) zpre_row(uint16_t *z, int n, float zf, float zdx, int32_t zdq, int32x4_t k) {
+    const int32x4_t d8 = vdupq_n_s32((int32_t)((uint32_t)zdq * 8u));
+    for (;;) {
+        const int32_t z0 = (int32_t)(zf * (65535.0f * 256.0f));
+        int32x4_t a = vaddq_s32(vdupq_n_s32(z0), k), b = vaddq_s32(vdupq_n_s32((int32_t)((uint32_t)z0 + (uint32_t)zdq * 4u)), k);
+        if (n >= PERSP_SPAN) {
+            vst1q_u16(z, vminq_u16(vld1q_u16(z), vcombine_u16(vqshrun_n_s32(a, 8), vqshrun_n_s32(b, 8))));
+            a = vaddq_s32(a, d8); b = vaddq_s32(b, d8);
+            vst1q_u16(z + 8, vminq_u16(vld1q_u16(z + 8), vcombine_u16(vqshrun_n_s32(a, 8), vqshrun_n_s32(b, 8))));
+            if ((n -= PERSP_SPAN) == 0) return;
+            z += PERSP_SPAN; zf += zdx * (float)PERSP_SPAN;
+            continue;
+        }
+        for (;;) {
+            const uint16x8_t uz = vcombine_u16(vqshrun_n_s32(a, 8), vqshrun_n_s32(b, 8));
+            if (n < 8) { uint16_t q[8]; vst1q_u16(q, uz); for (int j = 0; j < n; j++) if (q[j] < z[j]) z[j] = q[j]; return; }
+            vst1q_u16(z, vminq_u16(vld1q_u16(z), uz));
+            if ((n -= 8) == 0) return;
+            z += 8; a = vaddq_s32(a, d8); b = vaddq_s32(b, d8);
+        }
+    }
+}
+static void __attribute__((noinline)) zpre_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2) {
+    static const int32_t k0123_[4] = { 0, 1, 2, 3 };
+    const float z0 = v0->z, z1 = v1->z, z2 = v2->z, area = edge(v0, v1, v2->x, v2->y);
+    if (!(area > 500.0f || area < -500.0f) || sOwnTri) return; /* (small ones cost more than they hide) */
+    if (!(z0 > -0.5f && z0 < 1.5f && z1 > -0.5f && z1 < 1.5f && z2 > -0.5f && z2 < 1.5f)) return;
+    const bool vp_ok = sVpW > 0 && sVpH > 0;
+    const int vpx0 = !vp_ok ? 0 : (sVpX < 0 ? 0 : sVpX), vpy0 = !vp_ok ? 0 : (sVpY < 0 ? 0 : sVpY);
+    const int vpx1 = !vp_ok ? sW : (sVpX + sVpW > sW ? sW : sVpX + sVpW), vpy1 = !vp_ok ? sH : (sVpY + sVpH > sH ? sH : sVpY + sVpH);
+    int minx = imax(imax(imax((int)fmin3(v0->x, v1->x, v2->x), sScX0), vpx0), 0), maxx = imin(imin(imin(iceilf(fmax3(v0->x, v1->x, v2->x)), sScX1), vpx1), sW);
+    int miny = imax(imax(imax((int)fmin3(v0->y, v1->y, v2->y), sScY0), vpy0), 0), maxy = imin(imin(imin(iceilf(fmax3(v0->y, v1->y, v2->y)), sScY1), vpy1), sH);
+    if (miny < tlRowLo) miny = tlRowLo;
+    if (maxy > tlRowHi) maxy = tlRowHi;
+    if (minx >= maxx || miny >= maxy || maxx - minx >= 1024) return;
+    const float inv_area = 1.0f / area;
+    const float w0dx = (v2->y - v1->y) * inv_area, w1dx = (v0->y - v2->y) * inv_area, w2dx = (v1->y - v0->y) * inv_area;
+    const float zdx = w0dx * z0 + w1dx * z1 + w2dx * z2;
+    if (!(zdx > -0.25f && zdx < 0.25f)) return;
+    const int32_t zdq = span_zdq(zdx);
+    const int32x4_t k = vmulq_n_s32(vld1q_s32(k0123_), zdq);
+    const float fx = minx + 0.5f;
+    const float32x4_t WDX = lean_f4(w0dx, w1dx, w2dx, 0.0f);
+    const uint32x4_t pos = vcgtq_f32(WDX, vdupq_n_f32(0.0f)), neg = vcltq_f32(WDX, vdupq_n_f32(0.0f)), some = vorrq_u32(pos, neg);
+    if (!(w0dx == w0dx && w1dx == w1dx && w2dx == w2dx)) return;
+    RoweC c;
+    c.ec = lean_f4((fx - v1->x) * (v2->y - v1->y), (fx - v2->x) * (v0->y - v2->y), (fx - v0->x) * (v1->y - v0->y), 0.0f);
+    c.ex = lean_f4(v2->x - v1->x, v0->x - v2->x, v1->x - v0->x, 0.0f);
+    c.ey = lean_f4(v1->y, v2->y, v0->y, 0.0f);
+    c.inv = vdupq_n_f32(inv_area); c.wdx = WDX;
+    c.nrd = lean_f4(w0dx != 0.0f ? -1.0f / w0dx : 0.0f, w1dx != 0.0f ? -1.0f / w1dx : 0.0f, w2dx != 0.0f ? -1.0f / w2dx : 0.0f, 0.0f);
+    c.bias = vbslq_f32(some, vbslq_f32(pos, vdupq_n_f32(-1e-5f), vdupq_n_f32(1e-5f)), vdupq_n_f32(-0.5f));
+    c.lm = vmvnq_u32(neg);
+    c.nw = vdupq_n_s32(minx - maxx);
+    RowE re[ROWE_N];
+    for (int y = miny; y < maxy; y += ROWE_N) {
+        const int n = maxy - y < ROWE_N ? maxy - y : ROWE_N;
+        uint16_t *zr = sZB + y * sW + minx;
+        rowe_ends(&c, y, n, re);
+        for (int i = 0; i < n; i++, zr += sW) {
+            const RowE *const e = &re[i];
+            const int w = -e->xe - e->xs; /* (e->xe: minus the end) */
+            if (w <= 0 || (e->near | e->neg)) continue;
+            zpre_row(zr + e->xs, w, (e->w[0] * z0 + e->w[1] * z1) + e->w[2] * z2, zdx, zdq, k);
+        }
+    }
+}
+#endif
 static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z) {
 #if defined(MIYOO)
     /* raster_tri's GE_CVGALPHA choices, this thread's (tlAlphaOff, tlCvgMixed): read once, the body uses these */
@@ -5805,6 +5922,53 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     /* GE_ROW0 (RC5, tiny triangles): the row loop takes the first row's ends from the scan above instead of solving
      * them again (the same expressions on the same values: the same ends). -1: none (GE_EMPTYTRI=0). */
     int pre_y = -1, pre_xs = 0, pre_xe = 0;
+#if defined(HH_ROWS)
+    /* ROWE (below), its constants; the search for the first row takes its row ends too: a row whose ends are away from whole
+     * pixels and leave nothing between them is empty by TRI_ROW_ENDS as well, any other doubtful one asks it */
+    if (sRowE < 0) { const char *e = getenv(HH_ENV("ROWE")); sRowE = !(e && e[0] == '0'); }
+    const bool rowe = sRowE > 0 && !eskip && (ek0 || w0dx == 0.0f) && (ek1 || w1dx == 0.0f) && (ek2 || w2dx == 0.0f) && maxx - minx < 1024;
+    float32x4_t EC, EX, EY, INV, WDX, NRD, BIAS;
+    uint32x4_t LM;
+    int32x4_t NW;
+#define ROWE_ENDS(PY)                                                                                                  \
+            const float32x4_t B = vmulq_f32(vmlsq_f32(EC, vsubq_f32(PY, EY), EX), INV);                                \
+            const int32x4_t F = vcvtq_n_s32_f32(vmlaq_f32(BIAS, B, NRD), 16); /* saturates far outside the box */      \
+            const uint32x4_t near = vcltq_u32(vandq_u32(vreinterpretq_u32_s32(vaddq_s32(F, vdupq_n_s32(64))), vdupq_n_u32(0xFFFF)), vdupq_n_u32(128)); \
+            const int32x4_t A = vaddq_s32(vshrq_n_s32(F, 16), vdupq_n_s32(1));                                         \
+            const int32x4_t L = vandq_s32(A, vreinterpretq_s32_u32(LM));        /* a left edge's first pixel, or 0 */  \
+            const int32x4_t R = vbslq_s32(LM, NW, vmaxq_s32(vnegq_s32(A), NW)); /* -(a right edge's end), or -width */ \
+            int32x2_t E = vpmax_s32(vpmax_s32(vget_low_s32(L), vget_high_s32(L)), vpmax_s32(vget_low_s32(R), vget_high_s32(R))); \
+            const uint32x2_t near2 = vorr_u32(vget_low_u32(near), vget_high_u32(near));
+    if (rowe) {
+        EC = lean_f4(e0c, e1c, e2c, 0.0f); EX = lean_f4(e0x, e1x, e2x, 0.0f); EY = lean_f4(e0y, e1y, e2y, 0.0f);
+        INV = vdupq_n_f32(inv_area); WDX = lean_f4(w0dx, w1dx, w2dx, 0.0f);
+        /* a flat edge (d_i = 0) and the fourth lane: a left edge whose first pixel is 0 */
+        NRD = lean_f4(ek0 ? -1.0f / w0dx : 0.0f, ek1 ? -1.0f / w1dx : 0.0f, ek2 ? -1.0f / w2dx : 0.0f, 0.0f);
+        BIAS = lean_f4(!ek0 ? -0.5f : ek0 > 0 ? -1e-5f : 1e-5f, !ek1 ? -0.5f : ek1 > 0 ? -1e-5f : 1e-5f, !ek2 ? -0.5f : ek2 > 0 ? -1e-5f : 1e-5f, -0.5f);
+        LM = (uint32x4_t){ ek0 >= 0 ? ~0u : 0u, ek1 >= 0 ? ~0u : 0u, ek2 >= 0 ? ~0u : 0u, ~0u };
+        NW = vdupq_n_s32(minx - maxx);
+    }
+    if (sEmptyTri && rowe) {
+        float32x4_t PY = vdupq_n_f32((float)y0 + 0.5f);
+        for (; y0 < maxy; y0++, PY = vaddq_f32(PY, vdupq_n_f32(1.0f))) {
+            ROWE_ENDS(PY)
+            const uint64_t en = vget_lane_u64(vreinterpret_u64_u32(vzip_u32(vreinterpret_u32_s32(vpadd_s32(E, E)), vpmax_u32(near2, near2)).val[0]), 0);
+            if ((uint32_t)(en >> 32) == 0) {
+                if ((int32_t)(uint32_t)en >= 0) continue; /* first pixel >= the end: xs - xe */
+                if (!own) {
+                    const float32x4_t W = vmlaq_lane_f32(B, WDX, vcvt_f32_s32(E), 0);
+                    const uint32x4_t neg = vcltq_f32(W, vdupq_n_f32(0.0f));
+                    const uint32x2_t n2 = vorr_u32(vget_low_u32(neg), vget_high_u32(neg));
+                    if (vget_lane_u32(vpmax_u32(n2, n2), 0) == 0) break;
+                }
+            }
+            bool hit = false;
+            do { const int y = y0; TRI_ROW_ENDS() hit = true; } while (0);
+            if (hit) break;
+        }
+        if (y0 >= maxy) return 0;
+    } else
+#endif
     if (sEmptyTri) {
         for (; y0 < maxy; y0++) {
             const int y = y0;
@@ -6037,15 +6201,18 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     if (sCmbNeon < 0) { const char *e = getenv(HH_ENV("CMBNEON")); sCmbNeon = !(e && e[0] == '0'); }
     const bool hotblend = sLeanBlend && sLeanRow && sHotRow && tex && ztest && cm_mod && !vk && sUseAlpha && (!cvg_nb || edge_cut) &&
                           !sUiMode && sCmNeon && sMipNeon && sCmbNeon && !gtex;
+    /* the shade's own colour under the texel's alpha times the shade's (smoke, soft shadows): QROW's K + (S - K) T with
+     * K = 0, the same alpha */
+    const bool shade_a = !vk && tex && !rgb_tex && rgb_in && sUseAlpha && a_tex && a_in, vkq = vk || shade_a;
     QRow qr;
     void (*qrow)(QRow *, int, int, int, float32x4_t, float32x4_t, float) = NULL;
     if (tex && !t16 && !mip && bilin_l0 && !pshade && !gtex && !zbias && qrow_on() && sCmNeon &&
         (ws == WRAP_REPEAT ? tmask_u >= 0 : ws == WRAP_CLAMP) && (wt == WRAP_REPEAT ? tmask_v >= 0 : wt == WRAP_CLAMP) &&
-        (vk ? !rgb_tex && sUseAlpha && a_tex : cm_mod)) {
+        (vk ? !rgb_tex && sUseAlpha && a_tex : cm_mod || shade_a)) {
         /* blended, but every pixel's alpha is 255 (one shade of alpha 255, no texel under 255): the opaque row's pixels */
         const bool shade255 = flat && v0->a == 255;
-        const bool solid = !vk && sUseAlpha && (a_tex ? (!a_in || shade255) && alpha_low(sBoundTex[0], tex) == 255 : shade255);
-        qrow = vk ? (ztest ? qrow_vks_z : qrow_vks) : sUseAlpha && !solid ? (ztest ? qrow_blend_z : qrow_blend) : (ztest ? qrow_opaque_z : qrow_opaque);
+        const bool solid = !vkq && sUseAlpha && (a_tex ? (!a_in || shade255) && alpha_low(sBoundTex[0], tex) == 255 : shade255);
+        qrow = vkq ? (ztest ? qrow_vks_z : qrow_vks) : sUseAlpha && !solid ? (ztest ? qrow_blend_z : qrow_blend) : (ztest ? qrow_opaque_z : qrow_opaque);
         qr.p0 = lean_f4(uw0, vw0, iw0, z0); qr.p1 = lean_f4(uw1, vw1, iw1, z1); qr.p2 = lean_f4(uw2, vw2, iw2, z2);
         qr.c0 = lean_f4(bl0, g0, r0, a0); qr.c1 = lean_f4(bl1, g1, r1, a1); qr.c2 = lean_f4(bl2, g2, r2, a2);
         qr.dp = lean_f4(uwdx, vwdx, swdx, zdx); qr.dc = lean_f4(cbdx, cgdx, crdx, cadx);
@@ -6199,38 +6366,25 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
 #endif
 #if defined(HH_ROWS)
     int yn = y0;
-    if (sRowE < 0) { const char *e = getenv(HH_ENV("ROWE")); sRowE = !(e && e[0] == '0'); }
-    if ((rowq || srow || (qrow && sRowQ > 0)) && sRowE > 0 && !eskip && (ek0 || w0dx == 0.0f) && (ek1 || w1dx == 0.0f) && (ek2 || w2dx == 0.0f) && maxx - minx < 1024) { /* ROWE */
+    if ((rowq || srow || (qrow && sRowQ > 0)) && rowe) { /* ROWE */
         const Qr8Fn q8 = srow ? srow8_t[(sUseAlpha ? 4 : 0) + (ztest ? 2 : 0) + (flat ? 1 : 0)] :
                          qrow || (leanrow && hotvk) ? qrow8_pick(&qr, qrow, &ht, nrflat, ztest, rowz) : NULL; /* QROW8 */
-        const float32x4_t EC = { e0c, e1c, e2c, 0.0f }, EX = { e0x, e1x, e2x, 0.0f }, EY = { e0y, e1y, e2y, 0.0f };
-        const float32x4_t INV = vdupq_n_f32(inv_area), WDX = { w0dx, w1dx, w2dx, 0.0f };
-        /* a flat edge (d_i = 0) and the fourth lane: a left edge whose first pixel is 0 */
-        const float32x4_t NRD = { ek0 ? -1.0f / w0dx : 0.0f, ek1 ? -1.0f / w1dx : 0.0f, ek2 ? -1.0f / w2dx : 0.0f, 0.0f };
-        const float32x4_t BIAS = { !ek0 ? -0.5f : ek0 > 0 ? -1e-5f : 1e-5f, !ek1 ? -0.5f : ek1 > 0 ? -1e-5f : 1e-5f, !ek2 ? -0.5f : ek2 > 0 ? -1e-5f : 1e-5f, -0.5f };
-        const uint32x4_t LM = { ek0 >= 0 ? ~0u : 0u, ek1 >= 0 ? ~0u : 0u, ek2 >= 0 ? ~0u : 0u, ~0u };
-        const int32x4_t NW = vdupq_n_s32(minx - maxx);
-        float32x4_t PY = vdupq_n_f32((float)yn + 0.5f);
-        for (; yn < yend; yn++, PY = vaddq_f32(PY, vdupq_n_f32(1.0f))) {
+#define ROWE_B(Y) vmulq_f32(vmlsq_f32(EC, vsubq_f32(vdupq_n_f32((float)(Y) + 0.5f), EY), EX), INV)
+        const RoweC rec = { EC, EX, EY, INV, WDX, NRD, BIAS, LM, NW };
+        RowE re[ROWE_N];
+        for (int ra = yn, rb = yn; yn < yend; yn++) {
             const int y = yn;
-            const float32x4_t B = vmulq_f32(vmlsq_f32(EC, vsubq_f32(PY, EY), EX), INV);
-            const int32x4_t F = vcvtq_n_s32_f32(vmlaq_f32(BIAS, B, NRD), 16); /* saturates far outside the box */
-            const uint32x4_t near = vcltq_u32(vandq_u32(vreinterpretq_u32_s32(vaddq_s32(F, vdupq_n_s32(64))), vdupq_n_u32(0xFFFF)), vdupq_n_u32(128));
-            const int32x4_t A = vaddq_s32(vshrq_n_s32(F, 16), vdupq_n_s32(1));
-            const int32x4_t L = vandq_s32(A, vreinterpretq_s32_u32(LM));                    /* a left edge's first pixel, or 0 */
-            const int32x4_t R = vbslq_s32(LM, NW, vmaxq_s32(vnegq_s32(A), NW));             /* -(a right edge's end), or -width */
-            int32x2_t E = vpmax_s32(vpmax_s32(vget_low_s32(L), vget_high_s32(L)), vpmax_s32(vget_low_s32(R), vget_high_s32(R)));
-            const float32x2_t o = vcvt_f32_s32(E);
-            float32x4_t W = vmlaq_lane_f32(B, WDX, o, 0);
-            const uint32x4_t bad = own ? near : vorrq_u32(near, vcltq_f32(W, vdupq_n_f32(0.0f)));
-            const uint32x2_t bad2 = vorr_u32(vget_low_u32(bad), vget_high_u32(bad));
-            int xs = minx + vget_lane_s32(E, 0), xe = minx - vget_lane_s32(E, 1);
-            if (vget_lane_u32(vpmax_u32(bad2, bad2), 0)) {
+            if (y == rb) { ra = rb; rb = ra + ROWE_N < yend ? ra + ROWE_N : yend; rowe_ends(&rec, ra, rb - ra, re); }
+            const RowE *const e = &re[y - ra];
+            int xs = minx + e->xs, xe = minx - e->xe;
+            if (xs >= xe && !e->near) continue; /* empty by TRI_ROW_ENDS too */
+            float32x4_t W = vld1q_f32(e->w);
+            if (e->near || (!own && e->neg)) {
                 int a = 0, b = 0;
                 do { TRI_ROW_ENDS() a = xs; b = xe; } while (0);
                 if (a >= b) continue;
                 xs = a; xe = b;
-                W = vmlaq_n_f32(B, WDX, (float)(xs - minx));
+                W = vmlaq_n_f32(ROWE_B(y), WDX, (float)(xs - minx));
             } else if (xs >= xe) continue;
             else if (own) { /* GE_FILLRULE, as TRI_ROW_ENDS */
                 const float py = y + 0.5f;
@@ -6241,7 +6395,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                     while (xe > xs && !own_px(&oe, xe - 1, py)) xe--;
                 }
                 if (xs >= xe) continue;
-                W = vmlaq_n_f32(B, WDX, (float)(xs - minx));
+                W = vmlaq_n_f32(ROWE_B(y), WDX, (float)(xs - minx));
             }
             if (sDefOp != DEF_OP_NONE && def_row(y, xs, xe)) continue;
             tri_px += (uint32_t)(xe - xs);
@@ -6258,7 +6412,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
                 if (qrow || q8) qr.hid = hd; else { ht.hid = hd; ht.zsk = 0; }
             }
             const float32x4_t C = flat ? qc0 : ROWE_AT(qc);
-            if (q8) q8(&qr, y, xs, xe - xs, P, C, vk ? ROWE_AT(qk) : C);
+            if (q8) q8(&qr, y, xs, xe - xs, P, C, vkq ? ROWE_AT(qk) : C);
             else if (qrow) qrow(&qr, y, xs, xe - xs, P, C, vk ? vgetq_lane_f32(ROWE_AT(qk), 3) : 0.0f);
             else if (nr) nr(&ht, y * sW + xs, xe - xs, P, C, vk ? ROWE_AT(qk) : C);
             else if (hotvk) hot_row_vk_lean_q(&ht, y * sW + xs, xs, xe, P, C, ROWE_AT(qk));
@@ -7791,7 +7945,7 @@ typedef struct __attribute__((aligned(16))) {
 static int sTextV SAVESTATE_EXCLUDE = -1;
 static const uint32_t *box_rows_v(uint32_t *out, int n, uint32_t texid, const void *px, bool t16, float vc, float dv,
                                   int th, int wt, int mv, int32_t uf, int32_t duf, int tw, int ws, int mu, bool premul) {
-    static uint32_t sr[BOX_MAX], sg[BOX_MAX], sb[BOX_MAX], sa[BOX_MAX]; /* sized for BOX_MAX: kept off the stack */
+    static RTL uint32_t sr[BOX_MAX], sg[BOX_MAX], sb[BOX_MAX], sa[BOX_MAX]; /* sized for BOX_MAX: kept off the stack */
     uint32_t tmp[BOX_MAX], sw = 0;
     int32_t v = to_fix16(vc - dv * 0.5f);
     const int32_t end = v + to_fix16(dv);
@@ -7870,15 +8024,38 @@ float gfx_soft_2d_st[4] SAVESTATE_EXCLUDE; /* s, t, ds, dt */
 #endif
 static int sBilin2DOn SAVESTATE_EXCLUDE = -1;
 static int s2dSkip SAVESTATE_EXCLUDE = -1; /* GE_2DSKIP (see the sprite loop) */
-void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites) { PEND_FLUSH();
-    def_resolve_all(); /* deferred backgrounds: before anything drawn outside raster_tri */
+#if !defined(MIYOO)
+enum { tlPq = 0, tlRowLo = 0, tlRowHi = 0x7fffffff }; /* one thread */
+#endif
+/* What gfx_pc.c sets for one sprite, beside the state all draws have */
+typedef struct { int z; bool bilin, flip; } S2D;
+static void sprites_now(const Vtx2D *q, size_t num_sprites, const S2D *o);
+#if defined(HH_PQ)
+static bool pq_sprites(const Vtx2D *q, size_t num_sprites, const S2D *o);
+static bool pq_held(void); /* something is in the queue */
+static void pq_picture(void);
+#endif
+void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites) {
+    const Vtx2D *const q = (const Vtx2D *)buf_vbo;
+    S2D o = { -1, gfx_soft_2d_bilin, gfx_soft_rect_flip };
     (void)buf_vbo_len;
-    const Vtx2D *q = (const Vtx2D *)buf_vbo;
-    const SoftTex *tex = (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])) ? &sTex[sBoundTex[0]] : NULL;
-    if (tex && !tex->valid) tex = NULL;
-    const bool modulate = !sCurShader || sCurShader->cc.num_inputs > 0;
+#if defined(K64)
+    o.z = gfx_soft_2d_z;
+#endif
+#if defined(HH_PQ)
+    if (pq_sprites(q, num_sprites, &o)) return;
+#endif
+    PEND_FLUSH();
+    def_resolve_all(); /* deferred backgrounds: before anything drawn outside raster_tri */
     sNatDirty = true; /* gfx_pc switches to the 2D phase before calling us */
     PROF_BEGIN();
+    sprites_now(q, num_sprites, &o);
+    PROF_END(PROF_R2D);
+}
+static void sprites_now(const Vtx2D *q, size_t num_sprites, const S2D *o) {
+    const SoftTex *tex = (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])) ? (sTexOverride ? sTexOverride : &sTex[sBoundTex[0]]) : NULL;
+    if (tex && !tex->valid) tex = NULL;
+    const bool modulate = !sCurShader || sCurShader->cc.num_inputs > 0;
 
     for (size_t s = 0; s < num_sprites; s++) {
         const Vtx2D *a = &q[s*2+0], *b = &q[s*2+1];
@@ -7896,7 +8073,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
         }
         int x0 = a->x, x1 = b->x, y0 = a->y, y1 = b->y;
         float u0 = a->u, u1 = b->u, v0 = a->v, v1 = b->v;
-        const bool flipr = gfx_soft_rect_flip && tex; /* x carries T (v), y carries S (u) */
+        const bool flipr = o->flip && tex; /* x carries T (v), y carries S (u) */
         if (flipr) {
             if (x1 < x0) { int t = x0; x0 = x1; x1 = t; float tv = v0; v0 = v1; v1 = tv; }
             if (y1 < y0) { int t = y0; y0 = y1; y1 = t; float tu = u0; u0 = u1; u1 = tu; }
@@ -7929,7 +8106,8 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
             sNatFill = argb((uint8_t)cr, (uint8_t)cg, (uint8_t)cb2, 255);
             continue;
         }
-        target_ready();
+        if (!tlPq) target_ready();
+        cy0 = imax(cy0, tlRowLo); cy1 = imin(cy1, tlRowHi); /* (this thread's rows) */
         const bool rgb_tex = tex && sCurShader && sCurShader->rgb_tex, rgb_in = !sCurShader || sCurShader->rgb_in || sForceIn;
         const bool a_tex = tex && sCurShader && sCurShader->a_tex, a_in = !sCurShader || sCurShader->a_in || sForceIn;
         const bool rgb_texa = sCurShader && sCurShader->rgb_texa;
@@ -7952,16 +8130,16 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
         const bool texel_is_pixel = tex && rgb_tex && a_tex && !rgb_texa &&
                            ((!rgb_in && !a_in) || (!sTexAdd && !sTexLerp && cr == 255 && cg == 255 && cb2 == 255 && ca == 255));
         if (sBilin2DOn < 0) { const char *e = getenv(HH_ENV("2DBILIN")); sBilin2DOn = !(e && e[0] == '0'); }
-        const bool mag2 = tex && sBilin2DOn && gfx_soft_2d_bilin && !boxf &&
+        const bool mag2 = tex && sBilin2DOn && o->bilin && !boxf &&
                           (fabsf(dudx) < 0.999f || fabsf(dvdy) < 0.999f);
         const bool plain = !boxf && !mag2 && !t16 && texel_is_pixel;
         const int tw = tex ? tex->w : 0, th = tex ? tex->h : 0;
         const int mu = tex ? pow2mask(tw) : -1, mv = tex ? pow2mask(th) : -1;
         const int ws2 = tex ? tex->wrap_s : 0, wt2 = tex ? tex->wrap_t : 0; /* pinned: the row[] stores are an aliasing barrier */
 #if defined(Q64) || defined(MP3) || defined(MM64)
-        const bool step2 = mag2 && gfx_soft_2d_step && !flipr && sW == 320 && sH == 240; /* bilerp's texel centres are at .5 */
-        const int32_t duf = tex ? to_fix16(step2 ? gfx_soft_2d_st[2] : dudx) : 0;
-        const int32_t uf_row = step2 ? to_fix16(gfx_soft_2d_st[0] + 0.5f + (cx0 - x0) * gfx_soft_2d_st[2])
+        const bool step2 = mag2 && o->step && !flipr && sW == 320 && sH == 240; /* bilerp's texel centres are at .5 */
+        const int32_t duf = tex ? to_fix16(step2 ? o->st[2] : dudx) : 0;
+        const int32_t uf_row = step2 ? to_fix16(o->st[0] + 0.5f + (cx0 - x0) * o->st[2])
                                      : tex ? to_fix16(u0 + (cx0 - x0 + 0.5f) * dudx) : 0; /* every row starts here */
 #else
         const int32_t duf = tex ? to_fix16(dudx) : 0;
@@ -8035,7 +8213,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
                 continue;
             }
 #if defined(Q64) || defined(MP3) || defined(MM64)
-            const float v = step2 ? gfx_soft_2d_st[1] + 0.5f + (y - y0) * gfx_soft_2d_st[3] : v0 + (y - y0 + 0.5f) * dvdy;
+            const float v = step2 ? o->st[1] + 0.5f + (y - y0) * o->st[3] : v0 + (y - y0 + 0.5f) * dvdy;
 #else
             const float v = v0 + (y - y0 + 0.5f) * dvdy;
 #endif
@@ -8161,7 +8339,6 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
             }
         }
     }
-    PROF_END(PROF_R2D);
 }
 
 /* -------------------------------------------------------------- frame --- */
@@ -8652,7 +8829,11 @@ static void seed_internal_from_native(void) {
 
 /* gfx_pc direct-call: switch the draw target for the next batch. */
 void gfx_scegu_set_sky_pass(bool on);
-void gfx_scegu_set_phase(int is3d) { PEND_FLUSH();
+void gfx_scegu_set_phase(int is3d) {
+#if defined(HH_PQ)
+    if (is3d && !sPhase3D && sUnified && pq_held() && !sHoldN && !sSkyPass) { select_target(true); return; } /* the sprites go on being drawn */
+#endif
+    PEND_FLUSH();
     def_resolve_all();
     if ((bool)is3d == sPhase3D) return;
     if (sSkyPass) { sPhase3D = (bool)is3d; return; } /* unified: one target, stay on the sky buffer */
@@ -8813,6 +8994,9 @@ static void gfx_soft_start_frame(void) {
     }
     PROF_END(PROF_CLR);
     sIntDirty = false; sNatDirty = false; sHad3D = false;
+#if defined(HH_PQ)
+    pq_picture();
+#endif
     select_target(true); /* frames open in the 3D phase; gfx_pc flips as needed */
 }
 /* The folder screens' right edge (the user's "always stretch", 2026-09-29): GoldenEye's 440x330
@@ -9445,8 +9629,10 @@ typedef struct {
     SoftTex tex;                /* its texture as it was: the same texels can be drawn repeated and clamped in one picture */
     int v0, n;
     short y0, y1;               /* the rows its triangles touch */
+    bool pre;                   /* solid, tested and written depth, large triangles: its depths may go first (pq_ahead) */
     float cost;                 /* about its work on each of them (pixels, and the set-up) */
     bool clear;                 /* the target's rows to fill, no triangles */
+    bool sprite; S2D s2; Vtx2D q[2]; /* a 2D sprite, no triangles */
 } PqCmd;
 static PqCmd *sPqCmd SAVESTATE_EXCLUDE;      /* PQ_CMDS batches */
 static SoftVtx *sPqVtx SAVESTATE_EXCLUDE;    /* PQ_VTX of them */
@@ -9454,11 +9640,12 @@ static int sPqW SAVESTATE_EXCLUDE, sPqV SAVESTATE_EXCLUDE;      /* the game thre
 static volatile int sPqN SAVESTATE_EXCLUDE;                     /* batches the second core may draw */
 static volatile int sPqEnd SAVESTATE_EXCLUDE;                   /* no more come */
 static volatile int sPqTop SAVESTATE_EXCLUDE;                   /* the rows above it are nobody's yet; 0 = none left */
+static bool sPqOpen SAVESTATE_EXCLUDE; static float sPqCost SAVESTATE_EXCLUDE; /* the second core is on it; the work before it was */
 static int sPqFirst SAVESTATE_EXCLUDE;                          /* the second core's first row (sPqTop may be taken before it starts) */
 /* the end: index 0 the game thread, 1 the second core */
 static volatile int sPqIdle[2] SAVESTATE_EXCLUDE;               /* done with its rows */
 static volatile int sPqAsk[2] SAVESTATE_EXCLUDE;                /* asked for rows: 1 the question, 2 the answer in sPqGive */
-static struct { int lo, hi, i; bool dw; } sPqGive[2] SAVESTATE_EXCLUDE;
+static struct { int lo, hi, i, ip; bool dw; } sPqGive[2] SAVESTATE_EXCLUDE;
 #define PQ_STEP 24
 static struct { uint32_t *fb; uint16_t *zb; int w, h; bool dw; } sPqT SAVESTATE_EXCLUDE; /* the target; depth written before */
 static uint32_t sPqStarve SAVESTATE_EXCLUDE, sPqTook SAVESTATE_EXCLUDE, sPqWpx SAVESTATE_EXCLUDE; /* the second core's (read after its job): time without a batch, strips, pixels */
@@ -9491,12 +9678,19 @@ static void pq_batch(const PqCmd *c) {
         return;
     }
     if (c->y0 >= tlRowHi || c->y1 <= tlRowLo) { /* nothing of it here; its depth counts (tj_mark_batch, def_record) */
-        if (c->st.depth_test && c->st.depth_mask) gfx_soft_depth_written = true;
+        if (!c->sprite && c->st.depth_test && c->st.depth_mask) gfx_soft_depth_written = true;
         return;
     }
     rs_load(&c->st);
     sBoundTex[0] = c->tex0; sBoundTex[1] = c->tex1;
     tlSplit->arows = c->arows;
+    if (c->sprite) {
+        def_resolve_all();
+        sTexOverride = c->has_tex ? &c->tex : NULL;
+        sprites_now(c->q, 1, &c->s2);
+        sTexOverride = NULL;
+        return;
+    }
     sTexOverride = c->has_tex ? &c->tex : NULL;
     if (gfx_soft_defer) { /* as gfx_soft_draw_triangles_now */
         if (!sUseAlpha && !sDepthTest && !sDepthMask && def_record(v, (size_t)n)) { sTexOverride = NULL; return; }
@@ -9516,6 +9710,31 @@ static void pq_batch(const PqCmd *c) {
         if (tlPq == 1 && (sPollWork += (uint32_t)(px > 0 ? px : 0) + 64u) >= 8192u && hh_rsp_poll != NULL) { sPollWork = 0; sPqAway += hh_rsp_poll(); }
     }
     sDefOp = DEF_OP_NONE; sTexOverride = NULL;
+}
+/* DEPTHFIRST: a town or a landscape is laid down from the back, three pictures' worth of pixels for one. A core puts the depths of the solid
+ * triangles it already knows of into its rows before it draws them, so that what they will hide is left out: a depth costs a tenth of a
+ * filtered pixel. What is drawn in the end is the same: every pixel left out would have been covered whole, by the triangle whose
+ * depth is there or by a nearer one after it. Not past a batch that reads the colour under it and writes depth (soft edges), nor a
+ * sprite. Only where the last picture had two screens of them and more (a town, a beach): less does not pay for it; DEPTHFIRST=0: off, 2 (tests): always. */
+static int sPreOn SAVESTATE_EXCLUDE = -1, sPreK SAVESTATE_EXCLUDE; /* this queue's number in the picture */
+static float sPrePx SAVESTATE_EXCLUDE, sPreWas[8] SAVESTATE_EXCLUDE; /* its solid pixels now, and the last picture's */
+static bool sPreUse SAVESTATE_EXCLUDE;
+static int pq_ahead(int i, int ip, int have) { /* before batch i is drawn: up to where the depths are in */
+    if (ip < i) ip = i;
+    if (!sPreUse) return ip;
+    for (; ip < have; ip++) {
+        const PqCmd *const c = &sPqCmd[ip];
+        if (c->sprite || (!c->clear && c->st.use_alpha && c->st.depth_test && c->st.depth_mask)) break;
+        if (ip == i || c->clear || !c->pre || c->y0 >= tlRowHi || c->y1 <= tlRowLo) continue;
+        const SoftVtx *v = &sPqVtx[c->v0];
+        const float lo = (float)tlRowLo - 1.0f, hi = (float)tlRowHi + 1.0f;
+        rs_load(&c->st);
+        for (int k = 0; k < c->n; k++, v += 3) {
+            if ((v[0].y < lo && v[1].y < lo && v[2].y < lo) || (v[0].y > hi && v[1].y > hi && v[2].y > hi)) continue;
+            zpre_tri(&v[0], &v[1], &v[2]);
+        }
+    }
+    return ip;
 }
 static void pq_band_begin(int lo, int hi) {
     sFB = sPqT.fb; sZB = sPqT.zb; sW = sPqT.w; sH = sPqT.h;
@@ -9546,7 +9765,7 @@ static int pq_half(int i, int n, int lo, int hi) {
     return -1;
 }
 /* the batches i.. of the rows lo..hi-1 to the end, as far as this core keeps them */
-static void pq_range(int me, int lo, int hi, int i) {
+static void pq_range(int me, int lo, int hi, int i, int ip) {
     const int n = __atomic_load_n(&sPqN, __ATOMIC_ACQUIRE); /* (no more come) */
     tlRowLo = lo; tlRowHi = hi;
     while (i < n) {
@@ -9554,13 +9773,14 @@ static void pq_range(int me, int lo, int hi, int i) {
             const int m = pq_half(i, n, tlRowLo, tlRowHi);
             if (m > 0) {
                 def_resolve_all(); /* of all its rows, before some go */
-                sPqGive[me].lo = tlRowLo; sPqGive[me].hi = m; sPqGive[me].i = i; sPqGive[me].dw = gfx_soft_depth_written;
+                sPqGive[me].lo = tlRowLo; sPqGive[me].hi = m; sPqGive[me].i = i; sPqGive[me].ip = ip; sPqGive[me].dw = gfx_soft_depth_written;
                 tlRowLo = m;
                 __atomic_store_n(&sPqIdle[me ^ 1], 0, __ATOMIC_RELEASE);
                 __atomic_store_n(&sPqAsk[me], 2, __ATOMIC_RELEASE);
                 tlPqGiven++;
             }
         }
+        ip = pq_ahead(i, ip, n);
         pq_batch(&sPqCmd[i++]);
     }
     pq_band_end();
@@ -9582,7 +9802,7 @@ static __attribute__((noinline)) bool pq_ask(int me) {
     gfx_soft_depth_written = sPqGive[o].dw;
     return true;
 }
-static void pq_finish(int me) { while (pq_ask(me)) pq_range(me, tlRowLo, tlRowHi, sPqGive[me ^ 1].i); }
+static void pq_finish(int me) { while (pq_ask(me)) pq_range(me, tlRowLo, tlRowHi, sPqGive[me ^ 1].i, sPqGive[me ^ 1].ip); }
 /* the second core waits for a batch after the first i: how many there are, 0 when no more come, -1 when there are rows to
  * take meanwhile (a function of its own, so that a profile tells the wait from the work) */
 static __attribute__((noinline)) int pq_next(int i, uint32_t *starve) {
@@ -9600,7 +9820,7 @@ static __attribute__((noinline)) int pq_next(int i, uint32_t *starve) {
 }
 static void pq_worker(void *unused) {
     SplitJob job;
-    int i = 0, have, lo = sPqFirst;
+    int i = 0, ip = 0, have, lo = sPqFirst;
     uint32_t starve = 0, took = 0;
     (void)unused;
     memset(&job, 0, sizeof job);
@@ -9613,21 +9833,53 @@ static void pq_worker(void *unused) {
             if (!__atomic_compare_exchange_n(&sPqTop, &t, l, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) continue; /* (the game thread took them) */
             def_resolve_all();
             pq_band_begin(l, lo);
-            for (int k = 0; k < i; k++) pq_batch(&sPqCmd[k]);
+            for (int k = 0, kp = 0; k < i; k++) { kp = pq_ahead(k, kp, i); pq_batch(&sPqCmd[k]); }
             pq_band_end();
             lo = l; tlRowLo = lo; tlRowHi = sPqT.h; /* the depth-written flag is the same: of the same batches */
             took++;
             continue;
         }
-        while (i < have && !__atomic_load_n(&sPqEnd, __ATOMIC_RELAXED)) pq_batch(&sPqCmd[i++]);
+        while (i < have && !__atomic_load_n(&sPqEnd, __ATOMIC_RELAXED)) {
+            have = __atomic_load_n(&sPqN, __ATOMIC_ACQUIRE);
+            ip = pq_ahead(i, ip, have);
+            pq_batch(&sPqCmd[i++]);
+        }
         if (i < have) break; /* the end: pq_range shares the rest */
     }
     while (!__atomic_load_n(&sPqEnd, __ATOMIC_ACQUIRE)) split_relax();
-    pq_range(1, lo, sPqT.h, i);
+    pq_range(1, lo, sPqT.h, i, ip);
     pq_finish(1);
     sPqStarve = starve; sPqTook = took; sPqGave = tlPqGiven; sPqWpx = tlPqPx; sPqSkipN = job.skip_spans; sPqSkipPx = job.skip_px;
     tlRowLo = 0; tlRowHi = 0x7fffffff;
     tlSplit = NULL; tlPq = 0;
+}
+/* the queue's target, with the first batch, and its clear */
+static void pq_open(void) {
+    PqCmd *c;
+    if (sPqW == 0) { /* the first: the target */
+        if (gfx_soft_defer < 0) { const char *e = getenv("GE_DEFER"); gfx_soft_defer = !(e && e[0] == '0'); }
+        if (sCmNoZ < 0) sCmNoZ = !(getenv("GE_CMNOZ") && getenv("GE_CMNOZ")[0] == '0');
+        def_resolve_all();
+        if (!def_buffers()) gfx_soft_defer = 0;
+        sPqT.fb = sFB; sPqT.zb = sZB; sPqT.w = sW; sPqT.h = sH; sPqT.dw = gfx_soft_depth_written;
+        sPqTop = sPqFirst = sH / 2; sPqEnd = 0; sPqN = 0;
+        sPqIdle[0] = sPqIdle[1] = 0; sPqAsk[0] = sPqAsk[1] = 0;
+        sPqOpen = false; sPqCost = 0.0f;
+        if (sPreOn < 0) { const char *e = getenv(HH_ENV("DEPTHFIRST")); sPreOn = e && e[0] == '0' ? 0 : e && e[0] == '2' ? 2 : 1; }
+        sPreUse = sPreOn == 2 || (sPreOn && sPreWas[sPreK & 7] > 2.0f * (float)(sW * sH)); sPrePx = 0.0f;
+    }
+    if (sNatStale && sFB == sNatFB) { /* the picture's clear, by rows too */
+        c = &sPqCmd[sPqW++];
+        memset(c, 0, sizeof *c);
+        c->clear = true; c->fill = sNatFill;
+        sNatStale = false;
+    }
+}
+static void pq_second_core(void) {
+    if (sPqOpen) return;
+    sPqOpen = true;
+    split_stop();
+    miyoo_worker_run(pq_worker, NULL);
 }
 /* the held triangles (at the queue's end) as a batch with the state they were given */
 static void pq_push(int n) {
@@ -9643,27 +9895,12 @@ static void pq_push(int n) {
         }
         for (int i = 0; i < 2; i++) if (sBoundTex[i] < MAX_TEXTURES) sTexUse[sBoundTex[i]] = sPqEpoch; if (sGrain.id < MAX_TEXTURES) sTexUse[sGrain.id] = sPqEpoch;
     }
-    if (sPqW == 0) { /* the first: the target, and the second core starts */
-        if (gfx_soft_defer < 0) { const char *e = getenv("GE_DEFER"); gfx_soft_defer = !(e && e[0] == '0'); }
-        if (sCmNoZ < 0) sCmNoZ = !(getenv("GE_CMNOZ") && getenv("GE_CMNOZ")[0] == '0');
-        def_resolve_all();
-        if (!def_buffers()) gfx_soft_defer = 0;
-        sPqT.fb = sFB; sPqT.zb = sZB; sPqT.w = sW; sPqT.h = sH; sPqT.dw = gfx_soft_depth_written;
-        sPqTop = sPqFirst = sH / 2; sPqEnd = 0; sPqN = 0;
-        sPqIdle[0] = sPqIdle[1] = 0; sPqAsk[0] = sPqAsk[1] = 0;
-        split_stop();
-        miyoo_worker_run(pq_worker, NULL);
-    }
-    if (sNatStale && sFB == sNatFB) { /* the picture's clear, by rows too */
-        c = &sPqCmd[sPqW++];
-        memset(c, 0, sizeof *c);
-        c->clear = true; c->fill = sNatFill;
-        sNatStale = false;
-    }
+    pq_open();
+    pq_second_core();
     c = &sPqCmd[sPqW++];
     rs_save(&c->st);
     c->tex0 = sBoundTex[0]; c->tex1 = sBoundTex[1];
-    c->clear = false;
+    c->clear = c->sprite = false;
     c->v0 = sPqV; c->n = n;
     c->arows = rows;
     c->has_tex = sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1]);
@@ -9677,12 +9914,61 @@ static void pq_push(int n) {
         if (nan) { a = 0.0f; b = 1e4f; }
         c->y0 = (short)(a < 1.0f ? 0 : a > 10000.0f ? 10000 : (int)a - 1);
         c->y1 = (short)(b < 0.0f ? 0 : b > 10000.0f ? 10000 : (int)b + 2);
+        c->pre = c->st.depth_test && c->st.depth_mask && !c->st.use_alpha && !c->st.zdecal && !nan && px >= 200.0f * (float)n;
+        if (c->pre) /* about how many of its pixels are in the picture */
+            for (int i = 0; i < n * 3; i += 3) {
+                const float x0 = fmin3(v[i].x, v[i + 1].x, v[i + 2].x), x1 = fmax3(v[i].x, v[i + 1].x, v[i + 2].x), ya = fmin3(v[i].y, v[i + 1].y, v[i + 2].y), yb = fmax3(v[i].y, v[i + 1].y, v[i + 2].y);
+                const float w = (x1 < (float)sW ? x1 : (float)sW) - (x0 > 0.0f ? x0 : 0.0f), h = (yb < (float)sH ? yb : (float)sH) - (ya > 0.0f ? ya : 0.0f);
+                const float a = 0.5f * fabsf((v[i + 1].x - v[i].x) * (v[i + 2].y - v[i].y) - (v[i + 2].x - v[i].x) * (v[i + 1].y - v[i].y));
+                if (w > 0.0f && h > 0.0f) sPrePx += a < w * h ? a : w * h;
+            }
         c->cost = c->y1 > c->y0 ? (px + 60.0f * (float)n) / (float)(c->y1 - c->y0) : 0.0f;
     }
     gfx_soft_tris += (uint32_t)n;
     sPqV += n * 3;
     __atomic_store_n(&sPqN, sPqW, __ATOMIC_RELEASE);
 }
+/* 2DQUEUE: a 2D sprite as a batch of its own, so that both cores draw the status panel, the texts and the smoke. false: not one for the
+ * queue (a fill of the whole target, which is only noted). Few and small ones stay with the game thread (pq_drain) */
+static bool pq_sprites(const Vtx2D *q, size_t num_sprites, const S2D *o) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv(HH_ENV("2DQUEUE")); on = !(e && e[0] == '0'); }
+    if (!on || sPqOn <= 0 || !sUnified || sSkyPass || gfx_trace_frames > 0 || gfx_soft_holdlog || sPickX >= 0 || sPhase3D || sFB != sNatFB || !miyoo_worker_ready()) return false;
+    const bool has_tex = sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1]), tex = has_tex && sTex[sBoundTex[0]].valid;
+    for (size_t s = 0; s < num_sprites; s++, q += 2) {
+        const int x0 = imax(imin(q[0].x, q[1].x), imax(sScX0, 0)), x1 = imin(imax(q[0].x, q[1].x), imin(sScX1, sW));
+        const int y0 = imax(imin(q[0].y, q[1].y), imax(sScY0, 0)), y1 = imin(imax(q[0].y, q[1].y), imin(sScY1, sH));
+        const bool solid = !tex && (!sUseAlpha || q[1].a >= 255);
+        if (solid && x0 == 0 && y0 == 0 && x1 == sW && y1 == sH && o->z < 0) {
+            PEND_FLUSH(); def_resolve_all(); sNatDirty = true; sprites_now(q, 1, o); /* (noted: sNatStale) */
+            continue;
+        }
+        if (x0 > x1 || y0 > y1) continue; /* (equal: a flipped one one pixel thin is drawn; its rows are looked at there) */
+        pend_flush();
+        if (sPqW >= PQ_CMDS - 2) PEND_FLUSH();
+#if defined(MP3)
+        if (sNatStale && (sLent != NULL || sLazyAddr != 0)) nat_ready();
+#elif defined(HH_XRAM)
+        if (sLazyAddr && sNatStale) { if (solid && x1 > x0 && y1 > y0 && o->z < 0) cimg_load_but(x0, y0, x1, y1); else nat_ready(); }
+#endif
+        if (has_tex) for (int i = 0; i < 2; i++) if (sBoundTex[i] < MAX_TEXTURES) sTexUse[sBoundTex[i]] = sPqEpoch;
+        pq_open();
+        PqCmd *const c = &sPqCmd[sPqW++];
+        rs_save(&c->st);
+        c->tex0 = sBoundTex[0]; c->tex1 = sBoundTex[1];
+        c->clear = false; c->sprite = true; c->arows = NULL; c->v0 = sPqV; c->n = 0;
+        c->has_tex = has_tex; if (has_tex) c->tex = sTex[sBoundTex[0]];
+        c->s2 = *o; c->q[0] = q[0]; c->q[1] = q[1];
+        c->y0 = (short)y0; c->y1 = (short)(y1 + 1);
+        c->cost = 1.5f * (float)(x1 - x0) + 40.0f;
+        sNatDirty = true;
+        __atomic_store_n(&sPqN, sPqW, __ATOMIC_RELEASE);
+        if (!sPqOpen && (sPqCost += c->cost * (float)(y1 - y0)) >= 6000.0f) pq_second_core();
+    }
+    return true;
+}
+static bool pq_held(void) { return sPqW > 0; }
+static void pq_picture(void) { for (int i = sPreK; i < 8; i++) sPreWas[i] = 0.0f; sPreK = 0; } /* a new picture (DEPTHFIRST) */
 /* everything kept is drawn: both cores on it */
 static void pq_drain(void) {
     SplitJob job;
@@ -9698,27 +9984,33 @@ static void pq_drain(void) {
     __atomic_store_n(&sPqEnd, 1, __ATOMIC_RELEASE);
     tlSplit = &job; tlPq = 1; tlPqPx = 0;
     tlPqGiven = 0;
-    {
+    if (!sPqOpen) { /* a few sprites: here */
+        pq_band_begin(0, sPqT.h);
+        for (int i = 0; i < sPqW; i++) pq_batch(&sPqCmd[i]);
+        pq_band_end();
+        sPqStarve = sPqTook = sPqGave = sPqWpx = sPqSkipN = sPqSkipPx = 0;
+    } else {
         const int top = __atomic_exchange_n(&sPqTop, 0, __ATOMIC_ACQ_REL);
-        if (top > 0) { pq_band_begin(0, top); pq_range(0, 0, top, 0); }
+        if (top > 0) { pq_band_begin(0, top); pq_range(0, 0, top, 0, 0); }
         gfx_soft_pq_row += (unsigned)top;
     }
     tw = port_time_us();
-    pq_finish(0);
-    miyoo_worker_wait();
+    if (sPqOpen) { pq_finish(0); miyoo_worker_wait(); }
+    sPqOpen = false;
     tw = port_time_us() - tw;
     tlSplit = sp; tlPq = 0; tlRowLo = 0; tlRowHi = 0x7fffffff;
     sFB = sPqT.fb; sZB = sPqT.zb; sW = sPqT.w; sH = sPqT.h;
     rs_load(&st); sBoundTex[0] = b0; sBoundTex[1] = b1; sTexOverride = NULL;
-    for (int i = 0; i < sPqW && !dw; i++) dw = !sPqCmd[i].clear && sPqCmd[i].st.depth_test && sPqCmd[i].st.depth_mask;
+    for (int i = 0; i < sPqW && !dw; i++) dw = !sPqCmd[i].clear && !sPqCmd[i].sprite && sPqCmd[i].st.depth_test && sPqCmd[i].st.depth_mask;
     gfx_soft_depth_written = dw;
     gfx_soft_span_px += tlPqPx + sPqWpx; gfx_soft_split_wpx += sPqWpx;
     gfx_soft_spanskip_spans += job.skip_spans + sPqSkipN; gfx_soft_spanskip_px += job.skip_px + sPqSkipPx;
     gfx_soft_pq_n++; gfx_soft_pq_wait += tw; gfx_soft_pq_starve += sPqStarve; gfx_soft_pq_strip += sPqTook; gfx_soft_pq_gave += sPqGave + tlPqGiven; gfx_soft_pq_cmds += (unsigned)sPqW;
     if (sHoldPq && sHoldN > 0 && sPqV > 0) memmove(sPqVtx, &sPqVtx[sPqV], (size_t)sHoldN * 3 * sizeof *sPqVtx); /* (held, not in the queue yet) */
     sPqW = sPqV = 0; sPqN = 0;
+    sPreWas[sPreK++ & 7] = sPrePx;
     sPqEpoch++;
-    PORT_PROF_ADD(PROF_R3D, port_time_us() - t0 - sPqAway);
+    PORT_PROF_ADD(sPhase3D ? PROF_R3D : PROF_R2D, port_time_us() - t0 - sPqAway);
 }
 #endif
 static SoftVtx sHold[512 * 3] SAVESTATE_EXCLUDE;
