@@ -880,7 +880,7 @@ int hh_between_frame(const void *dl, int s2d)
     int i, k, in_proj = 0, mv_view = 0, moved = 0;
     Mat move, back;
     if (!sF[0]) {
-        const char *e = getenv(HH_ENV("BETWEENLOG")); /* (tests) 1: matrices without a partner, 2: the camera, 4: how far things went */
+        const char *e = getenv("PW64_BETWEENLOG"); /* (tests) 1: matrices without a partner, 2: the camera, 4: how far things went */
         sLog = e ? atoi(e) : 0;
         sF[0] = malloc(sizeof *sF[0]); sF[1] = malloc(sizeof *sF[1]); sOut = malloc(sizeof(Mat) * MAX_MATS);
         if (!sF[0] || !sF[1] || !sOut) return 0;
@@ -1055,7 +1055,18 @@ int hh_between_frame(const void *dl, int s2d)
 void hh_between_reset(void) { sHave = 0; }
 
 /* ---------------------------------------------------------------- while it is drawn */
-void hh_between_begin(void) { hh_between_drawing = 1; sCursor = 0; }
+/* The commands that have a note only sometimes (vertices, rectangles), as bits by their address: most have none, and were looked for through
+ * all the notes left */
+static uint32_t sMaybe[32] SAVESTATE_EXCLUDE;
+#define MAYBE(c) (((uint32_t)(uintptr_t)(c) >> 3) & 1023)
+void hh_between_begin(void)
+{
+    const struct frame *f = sF[1];
+    hh_between_drawing = 1; sCursor = 0;
+    memset(sMaybe, 0, sizeof sMaybe);
+    for (int i = 0; i < f->n; i++) if (f->node[i].kind == K_VTX || f->node[i].kind == K_RECT) sMaybe[MAYBE(f->node[i].cmd) >> 5] |= 1u << (MAYBE(f->node[i].cmd) & 31);
+}
+static inline int maybe(void) { return sMaybe[MAYBE(hh_between_at) >> 5] >> (MAYBE(hh_between_at) & 31) & 1; }
 void hh_between_end(void) { hh_between_drawing = 0; }
 /* the note of the command being run: at the cursor, or after what this picture left out */
 static struct node *find(int sure)
@@ -1074,6 +1085,7 @@ void hh_between_matrix(Mat m)
 const void *hh_between_vertices(const void *vertices, int n)
 {
     static Vtx out[64] SAVESTATE_EXCLUDE;
+    if (!maybe()) return vertices;
     const int c = sCursor;
     const struct node *y = find(0);
     int i;
@@ -1085,6 +1097,7 @@ const void *hh_between_vertices(const void *vertices, int n)
 }
 void hh_between_rect(int32_t *ulx, int32_t *uly, int32_t *lrx, int32_t *lry)
 {
+    if (!maybe()) return;
     const int c = sCursor;
     const struct node *n = find(0);
     if (n && n->kind == K_RECT) {
@@ -1126,7 +1139,7 @@ static uint32_t sSum[2] SAVESTATE_EXCLUDE, sRead[2] SAVESTATE_EXCLUDE;
 int hh_between_wanted(void)
 {
     if (sOn < 0) {
-        const char *e = getenv(HH_ENV("BETWEEN")), *f = getenv(HH_ENV("FPS")); /* fps=30 in debug.cfg */
+        const char *e = getenv("PW64_BETWEEN"), *f = getenv("PW64_FPS"); /* fps=30 in debug.cfg */
         sOn = e && e[0] ? e[0] != '0' : !(f && atoi(f) == 30);
     }
     return sOn;

@@ -65,7 +65,18 @@ void port_log_always(const char *fmt, ...)
     fflush(stdout);
 }
 
-uint64_t port_time_us64(void) { return hh_host_ns() / 1000u; }
+/* ns / 1000 without the libgcc 64-bit division (__udivmoddi4, ~170 instructions on the A7; the renderer's timers call
+ * this thousands of times a frame): long division in 16-bit digits, each step a 32-bit divide. Exact. */
+static inline uint64_t div1000_u64(uint64_t n)
+{
+    uint32_t r = 0, q3, q2, q1, q0, d;
+    d = (uint32_t)(n >> 48);                    q3 = d / 1000u; r = d - q3 * 1000u;
+    d = r << 16 | (uint32_t)(n >> 32 & 0xFFFF); q2 = d / 1000u; r = d - q2 * 1000u;
+    d = r << 16 | (uint32_t)(n >> 16 & 0xFFFF); q1 = d / 1000u; r = d - q1 * 1000u;
+    d = r << 16 | (uint32_t)(n & 0xFFFF);       q0 = d / 1000u;
+    return (uint64_t)q3 << 48 | (uint64_t)q2 << 32 | (uint64_t)q1 << 16 | q0;
+}
+uint64_t port_time_us64(void) { return div1000_u64(hh_host_ns()); }
 uint32_t port_time_us(void) { return (uint32_t)port_time_us64(); }
 
 const char *port_save_dir(void) { return hh_plat_save_dir(); }
@@ -563,22 +574,22 @@ void hh_gfx_run_task(OSTask *task)
     if (dl == NULL)
         return;
     { extern int hh_vi_black_game; hh_frame_black = hh_vi_black_game; }
+    /* PW64_NORENDER (tests only, off): 1: the display list is not drawn -- long game-logic soaks under qemu, where drawing is nine
+     * tenths of the time; <vi>: not before that retrace */
+    static long until SAVESTATE_EXCLUDE = -1;
+    if (until < 0) { const char *e = getenv("PW64_NORENDER"); until = e ? atol(e) : 0; }
+    const bool skip = until == 1 || (until > 1 && (long)hh_vicount < until);
 #if defined(HH_BETWEEN)
     const uint32_t t1 = port_time_us();
     extern uint32_t hh_rsp_away_us;
-    const int two = hh_between_first(dl);
+    const int two = skip ? 0 : hh_between_first(dl);
     const uint32_t away0 = two ? hh_rsp_away_us : 0; /* (the kernel sets it to 0 as the task starts) */
     hh_between_us = two ? port_time_us() - t1 : 0;
 #else
     const uint32_t away0 = 0;
 #endif
     t0 = port_time_us();
-    {   /* PW64_NORENDER=1 (tests only, off): the display list is not drawn -- long game-logic soaks under qemu, where
-         * drawing is nine tenths of the time */
-        static int skip SAVESTATE_EXCLUDE = -1;
-        if (skip < 0) { const char *e = getenv("PW64_NORENDER"); skip = e && e[0] == '1'; }
-        if (!skip) draw_picture(dl, t0);
-    }
+    if (!skip) draw_picture(dl, t0);
 #if defined(HH_BETWEEN)
     if (two) gfx_soft_between(0);
 #endif
