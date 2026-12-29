@@ -883,6 +883,12 @@ static void blit_stage_to_screen(void) {
     if (SDL_MUSTLOCK(sScreen)) SDL_UnlockSurface(sScreen);
 }
 
+#if defined(MIYOO)
+/* 1 while the present thread enlarges a picture: it has core 1 for those 2 to 3 ms, the worker with it, and a triangle
+ * shared then left the game thread waiting for its other half. gfx_soft.c draws such a triangle on the game's core alone (as
+ * Super Mario 64's port: gfx_miyoo_job_try). SF64_PRESALONE=0: shared as before. */
+volatile int gMiyooPresBlit SAVESTATE_EXCLUDE;
+#endif
 static int present_thread(void *arg) {
     (void)arg;
     SDL_mutexP(sPresentLock);
@@ -895,7 +901,9 @@ static int present_thread(void *arg) {
 #endif
 #if defined(MIYOO)
         if (sPinPresent) { sPinPresent = 0; miyoo_worker_pin_self(1); } /* core 1, beside the worker: core 0 is the game's */
+        gMiyooPresBlit = 1;
         miyoo_panel_present32(sStage32, MIYOO_W, MIYOO_H); /* the notice, doubled, turned */
+        gMiyooPresBlit = 0;
 #endif
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
 #if defined(MIYOO)
@@ -1129,6 +1137,63 @@ static void fill_row_to_565(uint16_t *dst, const uint32_t *fb, int rw, int y) {
     }
 }
 
+#if defined(MIYOO) && (defined(__ARM_NEON) || defined(__ARM_NEON__))
+/* A row through the VI's gamma (port_vi_gamma8's 256 values) eight pixels a step: under 32 the value itself is looked up, above it eight
+ * neighbouring values lie on a line, base[v >> 3] + ((slope[v >> 3] * (v & 7) + c[v >> 3]) >> 7), the constants searched once and every
+ * value checked against the table (else the table a pixel at a time, as before). The game thread's: 22 instructions a pixel before. */
+static struct { uint8_t low[32], base[32], slope[32], c[32]; const unsigned char *of; int ok; } sG8 __attribute__((aligned(16))) SAVESTATE_EXCLUDE;
+static int gamma8_neon(const unsigned char *g8) {
+    if (sG8.of == g8) return sG8.ok;
+    sG8.of = g8; sG8.ok = 1;
+    for (int k = 0; k < 32; k++) {
+        const unsigned char *const g = g8 + k * 8;
+        const int d = (g[7] - g[0]) * 128 / 7;
+        int found = k < 4;
+        sG8.low[k] = g8[k]; sG8.base[k] = g[0]; sG8.slope[k] = sG8.c[k] = 0;
+        for (int a = d > 24 ? d - 24 : 0; a <= d + 24 && a < 256 && !found; a++)
+            for (int c = 0; c < 128 && !found; c++) {
+                int x = 1;
+                while (x < 8 && g[0] + ((a * x + c) >> 7) == g[x]) x++;
+                if (x == 8) { found = 1; sG8.slope[k] = (uint8_t)a; sG8.c[k] = (uint8_t)c; }
+            }
+        if (!found) sG8.ok = 0;
+    }
+    return sG8.ok;
+}
+static void gamma8_row(uint32_t *dst, const uint32_t *src, int n) { /* n: a multiple of 8 */
+#define G8_CH(v)                                                                                                       \
+        "vshr.u8 d4, " v ", #3\n\t"                                                                                   \
+        "vand d5, " v ", d15\n\t"                                                                                     \
+        "vtbl.8 d6, {d28-d31}, d4\n\t"  /* c */                                                                      \
+        "vtbl.8 d7, {d24-d27}, d4\n\t"  /* slope */                                                                  \
+        "vmovl.u8 q4, d6\n\t"                                                                                        \
+        "vtbl.8 d4, {d20-d23}, d4\n\t"  /* base */                                                                   \
+        "vmlal.u8 q4, d7, d5\n\t"                                                                                    \
+        "vshrn.i16 d8, q4, #7\n\t"                                                                                   \
+        "vadd.i8 d4, d4, d8\n\t"                                                                                     \
+        "vtbx.8 d4, {d16-d19}, " v "\n\t" /* under 32 */                                                             \
+        "vmov " v ", d4\n\t"
+    const uint8_t *tab = sG8.low;
+    __asm__ volatile(
+        "vld1.8 {d16-d19}, [%[t]]!\n\t"
+        "vld1.8 {d20-d23}, [%[t]]!\n\t"
+        "vld1.8 {d24-d27}, [%[t]]!\n\t"
+        "vld1.8 {d28-d31}, [%[t]]\n\t"
+        "vmov.i8 d15, #7\n\t"
+        "1:\n\t"
+        "vld4.8 {d0-d3}, [%[s]]!\n\t"
+        "pld [%[s], #192]\n\t"
+        G8_CH("d0") G8_CH("d1") G8_CH("d2")
+        "vmov.i8 d3, #0\n\t"
+        "subs %[n], %[n], #8\n\t"
+        "vst4.8 {d0-d3}, [%[d]]!\n\t"
+        "bgt 1b\n\t"
+        : [t] "+r" (tab), [s] "+r" (src), [d] "+r" (dst), [n] "+r" (n) :
+        : "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9", "d15", "d16", "d17", "d18", "d19", "d20", "d21", "d22", "d23",
+          "d24", "d25", "d26", "d27", "d28", "d29", "d30", "d31", "cc", "memory");
+#undef G8_CH
+}
+#endif
 /* Game thread: wait for the previous frame to leave the staging buffer, then
  * convert this one. Present is one frame behind the render at most. */
 static void present(void) {
@@ -1156,6 +1221,9 @@ static void present(void) {
             const uint32_t *src = fb + (rh == MIYOO_H ? y : y * rh / MIYOO_H) * rw;
             uint32_t *dst = &sStage32[y * MIYOO_W];
             if (rw == MIYOO_W && !g8) { memcpy(dst, src, MIYOO_W * 4); continue; }
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+            if (rw == MIYOO_W && gamma8_neon(g8)) { gamma8_row(dst, src, MIYOO_W); continue; }
+#endif
             for (int x = 0; x < MIYOO_W; x++) {
                 const uint32_t p = src[rw == MIYOO_W ? x : x * rw / MIYOO_W];
                 dst[x] = g8 ? (uint32_t)g8[(p >> 16) & 0xFF] << 16 | (uint32_t)g8[(p >> 8) & 0xFF] << 8 | g8[p & 0xFF] : p;

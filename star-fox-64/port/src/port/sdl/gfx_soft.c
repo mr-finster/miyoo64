@@ -1021,13 +1021,20 @@ static int sSplitRows SAVESTATE_EXCLUDE = -1, sSplitPx SAVESTATE_EXCLUDE;
 static int sSplitOn SAVESTATE_EXCLUDE = 1; /* the Miyoo Bench's one-core windows (main.c bench_hook) */
 void gfx_soft_split_set(int on) { sSplitOn = on; }
 uint32_t gfx_soft_split_tris SAVESTATE_EXCLUDE, gfx_soft_split_px SAVESTATE_EXCLUDE; /* main.c's PERF line: shared this window */
+/* the second core is free for a share of the drawing (gfx_sdl12.c gMiyooPresBlit) */
+static inline bool share_ok(void) {
+    extern volatile int gMiyooPresBlit;
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("SF64_PRESALONE"); on = !(e && e[0] == '0'); }
+    return miyoo_worker_ready() && !(on && gMiyooPresBlit);
+}
 static inline bool split_ok(int minx, int maxx, int miny, int maxy) {
     if (sSplitRows < 0) {
         const char *r = getenv("SF64_SPLITROWS"), *p = getenv("SF64_SPLITPX");
         sSplitRows = r && atoi(r) >= 2 ? atoi(r) : 8;
         sSplitPx = p && atoi(p) >= 0 ? atoi(p) : 1600;
     }
-    return sSplitOn && miyoo_worker_ready() && maxy - miny >= sSplitRows && (maxx - minx) * (maxy - miny) >= sSplitPx;
+    return sSplitOn && maxy - miny >= sSplitRows && (maxx - minx) * (maxy - miny) >= sSplitPx && share_ok();
 }
 static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z) {
     return raster_tri_rows(v0, v1, v2, use_z, 0, 1);
