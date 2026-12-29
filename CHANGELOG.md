@@ -17,7 +17,7 @@ Mini was used, the entry says so.
   and yughias played the version before these last changes on a Mini v4. On top of the pull request: the game no longer
   stops for good when two sounds wait for one slow picture, each picture stays up for the same number of the screen's
   refreshes, the lines on the road stay clear in the distance as on the N64, START goes on from the pause with the gas
-  held, and EXIT GAME and RESUME GAME work as in the other new games. Its icon is new, drawn for this port. Known: no two
+  held, the dashboard reaches the edges of the screen, and EXIT GAME and RESUME GAME work as in the other new games. Its icon is new, drawn for this port. Known: no two
   player race (it needs a second controller), and the Hot Times go back to the game's own at the next start.
 - Up to 60 pictures a second in eleven games that run at 30 on the N64: Mario Kart 64 1.1.12, Star Fox 64 1.1.10, Diddy
   Kong Racing 1.1.11, Super Mario 64 1.1.11, Paper Mario 1.1.12, Kirby 64 1.0.1, Mario Party 3 1.0.1, Pokemon Snap 1.0.2,
