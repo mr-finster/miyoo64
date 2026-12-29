@@ -474,14 +474,17 @@ static void box_row(uint32_t *out, int n, const void *px, bool t16, int rowbase,
 #define BOXC_ENTS 4096u
 #define BOXC_HASH 8192u          /* power of two, 2x BOXC_ENTS */
 typedef struct { uintptr_t px; int32_t rowbase, uf, duf; uint32_t misc, gen, off, frame; } BoxEnt;
-static uint32_t *sBoxPx SAVESTATE_EXCLUDE;
-static BoxEnt *sBoxEnt SAVESTATE_EXCLUDE;
-static uint16_t *sBoxHash SAVESTATE_EXCLUDE;   /* 1 + index into sBoxEnt, 0 = empty */
-static uint32_t sBoxUsed SAVESTATE_EXCLUDE, sBoxN SAVESTATE_EXCLUDE;
-static int sBoxState SAVESTATE_EXCLUDE;        /* 0 = not set up yet, 1 = on, -1 = off (A/B or no memory) */
+static RTL uint32_t *sBoxPx RTX;
+static RTL BoxEnt *sBoxEnt RTX;
+static RTL uint16_t *sBoxHash RTX;   /* 1 + index into sBoxEnt, 0 = empty */
+static RTL uint32_t sBoxUsed RTX, sBoxN RTX;
+static RTL int sBoxState RTX;        /* 0 = not set up yet, 1 = on, -1 = off (A/B or no memory) */
 extern u32 gfx_soft_frames_rendered;
 
-static void box_cache_clear(void) {
+static uint32_t sBoxClears SAVESTATE_EXCLUDE; static RTL uint32_t sBoxCleared RTX; /* (both cores draw sprites: each has its own store, and empties it itself) */
+static void box_cache_clear(void) { sBoxClears++; }
+static void box_cache_empty(void) {
+    sBoxCleared = sBoxClears;
     sBoxUsed = sBoxN = 0;
     if (sBoxHash) memset(sBoxHash, 0, BOXC_HASH * sizeof(*sBoxHash));
 }
@@ -524,6 +527,7 @@ static const uint32_t *box_row_cached(uint32_t *tmp, int n, uint32_t texid, cons
             else { free(sBoxPx); free(sBoxEnt); free(sBoxHash); sBoxPx = NULL; sBoxEnt = NULL; sBoxHash = NULL; }
         }
     }
+    if (sBoxCleared != sBoxClears) box_cache_empty();
     if (sBoxState < 0) { box_row(tmp, n, px, t16, rowbase, uf, duf, tw, ws, mu, premul); return tmp; }
     const uintptr_t key = (uintptr_t)px;
     const uint32_t gen = texid < MAX_TEXTURES ? sTexGen[texid] : 0;
@@ -540,7 +544,7 @@ static const uint32_t *box_row_cached(uint32_t *tmp, int n, uint32_t texid, cons
     if (sBoxUsed + (uint32_t)n > BOXC_PX || sBoxN >= BOXC_ENTS) {
         box_cache_compact(now, 1);
         if (sBoxUsed + (uint32_t)n > BOXC_PX || sBoxN >= BOXC_ENTS) box_cache_compact(now, 0);
-        if (sBoxUsed + (uint32_t)n > BOXC_PX || sBoxN >= BOXC_ENTS) box_cache_clear();
+        if (sBoxUsed + (uint32_t)n > BOXC_PX || sBoxN >= BOXC_ENTS) box_cache_empty();
         h = box_hash(key, rowbase, uf, duf, misc, gen);
         while (sBoxHash[h]) h = (h + 1) & (BOXC_HASH - 1);
     }
@@ -4032,6 +4036,32 @@ static bool tex_opaque(uint32_t id, const SoftTex *t) {
     return sOpq[id] != 0;
 }
 #endif
+#if defined(HH_CM_NEON)
+/* ROWE's ends of n rows from y0 on, a loop of its own so that its constants stay in registers: the first pixel, minus the one past the last,
+ * the edge values at the first; near: an end too close to a whole pixel to be sure; neg: the first pixel is outside an edge. cv: what the
+ * ends are moved by (AACOVER) */
+#define ROWE_N 32
+typedef struct { float32x4_t ec, ex, ey, inv, wdx, nrd, bias, cv; uint32x4_t lm; int32x4_t nw; } RoweC;
+typedef struct { float w[4]; int32_t xs, xe; uint32_t near, neg; } RowE;
+static void __attribute__((noinline)) rowe_ends(const RoweC *k, int y0, int n, RowE *o) {
+    const float32x4_t EC = k->ec, EX = k->ex, EY = k->ey, INV = k->inv, WDX = k->wdx, NRD = k->nrd, BIAS = k->bias, CV = k->cv;
+    const uint32x4_t LM = k->lm; const int32x4_t NW = k->nw;
+    float py = (float)y0 + 0.5f;
+    for (; n > 0; n--, py += 1.0f, o++) {
+        const float32x4_t B = vmulq_f32(vmlsq_f32(EC, vsubq_f32(vdupq_n_f32(py), EY), EX), INV), BC = vaddq_f32(B, CV);
+        const int32x4_t F = vcvtq_n_s32_f32(vmlaq_f32(BIAS, BC, NRD), 16); /* saturates far outside the box */
+        /* (F + 64) & 0xFFFF under 128 */
+        const uint16x4_t sure = vtst_u16(vmovn_u32(vreinterpretq_u32_s32(vaddq_s32(F, vdupq_n_s32(64)))), vdup_n_u16(0xFF80));
+        const int32x4_t A = vsraq_n_s32(vdupq_n_s32(1), F, 16);
+        const int32x4_t L = vandq_s32(A, vreinterpretq_s32_u32(LM)), R = vbslq_s32(LM, NW, vmaxq_s32(vnegq_s32(A), NW));
+        const int32x2_t E = vpmax_s32(vpmax_s32(vget_low_s32(L), vget_high_s32(L)), vpmax_s32(vget_low_s32(R), vget_high_s32(R)));
+        const float32x2_t of = vcvt_f32_s32(E);
+        const uint16x4_t neg = vmovn_u32(vcltq_f32(vmlaq_lane_f32(BC, WDX, of, 0), vdupq_n_f32(0.0f)));
+        vst1q_f32(o->w, vmlaq_lane_f32(B, WDX, of, 0));
+        vst1q_u32((uint32_t *)&o->xs, vcombine_u32(vreinterpret_u32_s32(E), vreinterpret_u32_u16(vpmax_u16(vpmax_u16(vmvn_u16(sure), vmvn_u16(sure)), vpmax_u16(neg, neg)))));
+    }
+}
+#endif
 static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, bool use_z) {
     if (!sUseAlpha || !sCurShader || !sCurShader->cc.opt_texture_edge) return raster_tri_body(v0, v1, v2, use_z);
     if (sCvgAlpha < 0) { const char *e = getenv("D64_CVGALPHA"); sCvgAlpha = !(e && e[0] == '0'); }
@@ -4748,29 +4778,22 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
         const uint32x4_t LM = { ek0 >= 0 ? ~0u : 0u, ek1 >= 0 ? ~0u : 0u, ek2 >= 0 ? ~0u : 0u, ~0u };
         const float32x4_t CV = { cv0, cv1, cv2, 0.0f }; /* D64_AACOVER: the ends are the moved edges', the values the triangle's */
         const int32x4_t NW = vdupq_n_s32(minx - maxx);
-        float32x4_t PY = vdupq_n_f32((float)yn + 0.5f);
-        for (; yn < yend; yn++, PY = vaddq_f32(PY, vdupq_n_f32(1.0f))) {
+        const RoweC rec = { EC, EX, EY, INV, WDX, NRD, BIAS, CV, LM, NW };
+        RowE re[ROWE_N];
+        for (int ra = yn, rb = yn; yn < yend; yn++) {
             const int y = yn;
-            const float32x4_t B = vmulq_f32(vmlsq_f32(EC, vsubq_f32(PY, EY), EX), INV);
-            const float32x4_t BC = vaddq_f32(B, CV);
-            const int32x4_t F = vcvtq_n_s32_f32(vmlaq_f32(BIAS, BC, NRD), 16); /* saturates far outside the box */
-            const uint32x4_t near = vcltq_u32(vandq_u32(vreinterpretq_u32_s32(vaddq_s32(F, vdupq_n_s32(64))), vdupq_n_u32(0xFFFF)), vdupq_n_u32(128));
-            const int32x4_t A = vaddq_s32(vshrq_n_s32(F, 16), vdupq_n_s32(1));
-            const int32x4_t L = vandq_s32(A, vreinterpretq_s32_u32(LM));                    /* a left edge's first pixel, or 0 */
-            const int32x4_t R = vbslq_s32(LM, NW, vmaxq_s32(vnegq_s32(A), NW));             /* -(a right edge's end), or -width */
-            int32x2_t E = vpmax_s32(vpmax_s32(vget_low_s32(L), vget_high_s32(L)), vpmax_s32(vget_low_s32(R), vget_high_s32(R)));
-            const float32x2_t o = vcvt_f32_s32(E);
-            float32x4_t W = vmlaq_lane_f32(B, WDX, o, 0);
-            const uint32x4_t bad = vorrq_u32(near, vcltq_f32(vmlaq_lane_f32(BC, WDX, o, 0), vdupq_n_f32(0.0f)));
-            const uint32x2_t bad2 = vorr_u32(vget_low_u32(bad), vget_high_u32(bad));
-            int xs = minx + vget_lane_s32(E, 0), xe = minx - vget_lane_s32(E, 1);
-            if (vget_lane_u32(vpmax_u32(bad2, bad2), 0)) {
+            if (y == rb) { ra = rb; rb = ra + ROWE_N < yend ? ra + ROWE_N : yend; rowe_ends(&rec, ra, rb - ra, re); }
+            const RowE *const e = &re[y - ra];
+            int xs = minx + e->xs, xe = minx - e->xe;
+            float32x4_t W;
+            if (e->near | e->neg) {
                 int a = 0, b = 0;
                 do { TRI_ROW_ENDS() a = xs; b = xe; } while (0);
                 if (a >= b) continue;
                 xs = a; xe = b;
-                W = vmlaq_n_f32(B, WDX, (float)(xs - minx));
+                W = vmlaq_n_f32(vmulq_f32(vmlsq_f32(EC, vsubq_f32(vdupq_n_f32((float)y + 0.5f), EY), EX), INV), WDX, (float)(xs - minx));
             } else if (xs >= xe) continue;
+            else W = vld1q_f32(e->w);
             if (sDefOp != DEF_OP_NONE && def_row(y, xs, xe)) continue;
             tri_px += (uint32_t)(xe - xs);
             const float32x2_t Wl = vget_low_f32(W), Wh = vget_high_f32(W);
@@ -6203,7 +6226,7 @@ typedef struct __attribute__((aligned(16))) {
 static int sTextV SAVESTATE_EXCLUDE = -1;
 static const uint32_t *box_rows_v(uint32_t *out, int n, uint32_t texid, const void *px, bool t16, float vc, float dv,
                                   int th, int wt, int mv, int32_t uf, int32_t duf, int tw, int ws, int mu, bool premul) {
-    static uint32_t sr[BOX_MAX], sg[BOX_MAX], sb[BOX_MAX], sa[BOX_MAX]; /* sized for BOX_MAX: kept off the stack */
+    static RTL uint32_t sr[BOX_MAX], sg[BOX_MAX], sb[BOX_MAX], sa[BOX_MAX]; /* sized for BOX_MAX: kept off the stack */
     uint32_t tmp[BOX_MAX], sw = 0;
     int32_t v = to_fix16(vc - dv * 0.5f);
     const int32_t end = v + to_fix16(dv);
@@ -6274,17 +6297,39 @@ bool gfx_soft_2d_bilin SAVESTATE_EXCLUDE;
 static int sBilin2DOn SAVESTATE_EXCLUDE = -1;
 static int s2dSkip SAVESTATE_EXCLUDE = -1; /* BK_2DSKIP (see the sprite loop) */
 static int s2dMod SAVESTATE_EXCLUDE = -1; /* D64_2DMOD (TEST8: the modulated-texel tables, see modfast) */
-static int sModKey[8] SAVESTATE_EXCLUDE = { -1 };
-static int sModLut[4][256] SAVESTATE_EXCLUDE; /* int: the general loop's values as they are (fr etc. are ints) */
-void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites) { PEND_FLUSH();
-    def_resolve_all(); /* deferred backgrounds: before anything drawn outside raster_tri */
+static RTL int sModKey[8] RTX = { -1 };
+static RTL int sModLut[4][256] RTX; /* int: the general loop's values as they are (fr etc. are ints) */
+#if !defined(MIYOO)
+enum { tlPq = 0, tlRowLo = 0, tlRowHi = 0x7fffffff }; /* one thread */
+#endif
+/* What gfx_pc.c sets for one sprite, beside the state all draws have */
+typedef struct { int z; bool bilin, flip; } S2D;
+static void sprites_now(const Vtx2D *q, size_t num_sprites, const S2D *o);
+#if defined(HH_PQ)
+static bool pq_sprites(const Vtx2D *q, size_t num_sprites, const S2D *o);
+static bool pq_held(void); /* something is in the queue */
+#endif
+void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites) {
+    const Vtx2D *const q = (const Vtx2D *)buf_vbo;
+    S2D o = { -1, gfx_soft_2d_bilin, gfx_soft_rect_flip };
     (void)buf_vbo_len;
-    const Vtx2D *q = (const Vtx2D *)buf_vbo;
-    const SoftTex *tex = (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])) ? &sTex[sBoundTex[0]] : NULL;
-    if (tex && !tex->valid) tex = NULL;
-    const bool modulate = !sCurShader || sCurShader->cc.num_inputs > 0;
+#if defined(K64)
+    o.z = gfx_soft_2d_z;
+#endif
+#if defined(HH_PQ)
+    if (pq_sprites(q, num_sprites, &o)) return;
+#endif
+    PEND_FLUSH();
+    def_resolve_all(); /* deferred backgrounds: before anything drawn outside raster_tri */
     sNatDirty = true; /* gfx_pc switches to the 2D phase before calling us */
     PROF_BEGIN();
+    sprites_now(q, num_sprites, &o);
+    PROF_END(PROF_R2D);
+}
+static void sprites_now(const Vtx2D *q, size_t num_sprites, const S2D *o) {
+    const SoftTex *tex = (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])) ? (sTexOverride ? sTexOverride : &sTex[sBoundTex[0]]) : NULL;
+    if (tex && !tex->valid) tex = NULL;
+    const bool modulate = !sCurShader || sCurShader->cc.num_inputs > 0;
 
     for (size_t s = 0; s < num_sprites; s++) {
         const Vtx2D *a = &q[s*2+0], *b = &q[s*2+1];
@@ -6302,7 +6347,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
         }
         int x0 = a->x, x1 = b->x, y0 = a->y, y1 = b->y;
         float u0 = a->u, u1 = b->u, v0 = a->v, v1 = b->v;
-        const bool flipr = gfx_soft_rect_flip && tex; /* x carries T (v), y carries S (u) */
+        const bool flipr = o->flip && tex; /* x carries T (v), y carries S (u) */
         if (flipr) {
             if (x1 < x0) { int t = x0; x0 = x1; x1 = t; float tv = v0; v0 = v1; v1 = tv; }
             if (y1 < y0) { int t = y0; y0 = y1; y1 = t; float tu = u0; u0 = u1; u1 = tu; }
@@ -6332,7 +6377,8 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
             sNatFill = argb((uint8_t)cr, (uint8_t)cg, (uint8_t)cb2, 255);
             continue;
         }
-        target_ready();
+        if (!tlPq) target_ready();
+        cy0 = imax(cy0, tlRowLo); cy1 = imin(cy1, tlRowHi); /* (this thread's rows) */
         const bool rgb_tex = tex && sCurShader && sCurShader->rgb_tex, rgb_in = !sCurShader || sCurShader->rgb_in || sForceIn;
         const bool a_tex = tex && sCurShader && sCurShader->a_tex, a_in = !sCurShader || sCurShader->a_in || sForceIn;
         const bool rgb_texa = sCurShader && sCurShader->rgb_texa;
@@ -6355,7 +6401,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
         const bool texel_is_pixel = tex && rgb_tex && a_tex && !rgb_texa &&
                            ((!rgb_in && !a_in) || (!sTexAdd && !sTexLerp && cr == 255 && cg == 255 && cb2 == 255 && ca == 255));
         if (sBilin2DOn < 0) { const char *e = getenv("D64_2DBILIN"); sBilin2DOn = !(e && e[0] == '0'); }
-        const bool mag2 = tex && sBilin2DOn && gfx_soft_2d_bilin && !boxf &&
+        const bool mag2 = tex && sBilin2DOn && o->bilin && !boxf &&
                           (fabsf(dudx) < 0.999f || fabsf(dvdy) < 0.999f);
         const bool plain = !boxf && !mag2 && !t16 && texel_is_pixel;
         const int tw = tex ? tex->w : 0, th = tex ? tex->h : 0;
@@ -6586,7 +6632,6 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
             }
         }
     }
-    PROF_END(PROF_R2D);
 }
 
 /* -------------------------------------------------------------- frame --- */
@@ -6754,7 +6799,11 @@ void gfx_scegu_set_sky_pass(bool on);
 #if defined(PW64)
 static void keep_snapshot(void);
 #endif
-void gfx_scegu_set_phase(int is3d) { PEND_FLUSH();
+void gfx_scegu_set_phase(int is3d) {
+#if defined(HH_PQ)
+    if (is3d && !sPhase3D && sUnified && pq_held() && !sHoldN && !sSkyPass) { select_target(true); return; } /* the sprites go on being drawn */
+#endif
+    PEND_FLUSH();
     def_resolve_all();
     if ((bool)is3d == sPhase3D) return;
 #if defined(PW64)
@@ -7512,6 +7561,7 @@ typedef struct {
     short y0, y1;               /* the rows its triangles touch */
     float cost;                 /* about its work on each of them (pixels, and the set-up) */
     bool clear;                 /* the target's rows to fill, no triangles */
+    bool sprite; S2D s2; Vtx2D q[2]; bool has_tex; SoftTex tex; /* a 2D sprite, no triangles; its texture as it was */
 } PqCmd;
 static PqCmd *sPqCmd SAVESTATE_EXCLUDE;      /* PQ_CMDS batches */
 static SoftVtx *sPqVtx SAVESTATE_EXCLUDE;    /* PQ_VTX of them */
@@ -7519,6 +7569,7 @@ static int sPqW SAVESTATE_EXCLUDE, sPqV SAVESTATE_EXCLUDE;      /* the game thre
 static volatile int sPqN SAVESTATE_EXCLUDE;                     /* batches the second core may draw */
 static volatile int sPqEnd SAVESTATE_EXCLUDE;                   /* no more come */
 static volatile int sPqTop SAVESTATE_EXCLUDE;                   /* the rows above it are nobody's yet; 0 = none left */
+static bool sPqOpen SAVESTATE_EXCLUDE; static float sPqCost SAVESTATE_EXCLUDE; /* the second core is on it; the work before it was */
 static int sPqFirst SAVESTATE_EXCLUDE;                          /* the second core's first row (sPqTop may be taken before it starts) */
 /* the end: index 0 the game thread, 1 the second core */
 static volatile int sPqIdle[2] SAVESTATE_EXCLUDE;               /* done with its rows */
@@ -7556,12 +7607,19 @@ static void pq_batch(const PqCmd *c) {
         return;
     }
     if (c->y0 >= tlRowHi || c->y1 <= tlRowLo) { /* nothing of it here; its depth counts (tj_mark_batch, def_record) */
-        if (c->st.depth_test && c->st.depth_mask) gfx_soft_depth_written = true;
+        if (!c->sprite && c->st.depth_test && c->st.depth_mask) gfx_soft_depth_written = true;
         return;
     }
     rs_load(&c->st);
     sBoundTex[0] = c->tex0; sBoundTex[1] = c->tex1;
     tlSplit->arows = c->arows;
+    if (c->sprite) {
+        def_resolve_all();
+        sTexOverride = c->has_tex ? &c->tex : NULL;
+        sprites_now(c->q, 1, &c->s2);
+        sTexOverride = NULL;
+        return;
+    }
     if (gfx_soft_defer) { /* as gfx_soft_draw_triangles_now */
         if (!sUseAlpha && !sDepthTest && !sDepthMask && def_record(v, (size_t)n)) return;
         if (sDefN) {
@@ -7693,6 +7751,32 @@ static void pq_worker(void *unused) {
     tlRowLo = 0; tlRowHi = 0x7fffffff;
     tlSplit = NULL; tlPq = 0;
 }
+/* the queue's target, with the first batch, and its clear */
+static void pq_open(void) {
+    PqCmd *c;
+    if (sPqW == 0) { /* the first: the target */
+        if (gfx_soft_defer < 0) { const char *e = getenv("D64_DEFER"); gfx_soft_defer = !(e && e[0] == '0'); }
+        if (sCmNoZ < 0) sCmNoZ = !(getenv("D64_CMNOZ") && getenv("D64_CMNOZ")[0] == '0');
+        def_resolve_all();
+        if (!def_buffers()) gfx_soft_defer = 0;
+        sPqT.fb = sFB; sPqT.zb = sZB; sPqT.w = sW; sPqT.h = sH; sPqT.dw = gfx_soft_depth_written;
+        sPqTop = sPqFirst = sH / 2; sPqEnd = 0; sPqN = 0;
+        sPqIdle[0] = sPqIdle[1] = 0; sPqAsk[0] = sPqAsk[1] = 0;
+        sPqOpen = false; sPqCost = 0.0f;
+    }
+    if (sNatStale && sFB == sNatFB) { /* the picture's clear, by rows too */
+        c = &sPqCmd[sPqW++];
+        memset(c, 0, sizeof *c);
+        c->clear = true; c->fill = sNatFill;
+        sNatStale = false;
+    }
+}
+static void pq_second_core(void) {
+    if (sPqOpen) return;
+    sPqOpen = true;
+    split_stop();
+    miyoo_worker_run(pq_worker, NULL);
+}
 /* the held triangles (at the queue's end) as a batch with the state they were given */
 static void pq_push(int n) {
     PqCmd *c;
@@ -7708,27 +7792,12 @@ static void pq_push(int n) {
         }
         for (int i = 0; i < 2; i++) if (sBoundTex[i] < MAX_TEXTURES) sTexUse[sBoundTex[i]] = sPqEpoch; if (sGrain.id < MAX_TEXTURES) sTexUse[sGrain.id] = sPqEpoch;
     }
-    if (sPqW == 0) { /* the first: the target, and the second core starts */
-        if (gfx_soft_defer < 0) { const char *e = getenv("D64_DEFER"); gfx_soft_defer = !(e && e[0] == '0'); }
-        if (sCmNoZ < 0) sCmNoZ = !(getenv("D64_CMNOZ") && getenv("D64_CMNOZ")[0] == '0');
-        def_resolve_all();
-        if (!def_buffers()) gfx_soft_defer = 0;
-        sPqT.fb = sFB; sPqT.zb = sZB; sPqT.w = sW; sPqT.h = sH; sPqT.dw = gfx_soft_depth_written;
-        sPqTop = sPqFirst = sH / 2; sPqEnd = 0; sPqN = 0;
-        sPqIdle[0] = sPqIdle[1] = 0; sPqAsk[0] = sPqAsk[1] = 0;
-        split_stop();
-        miyoo_worker_run(pq_worker, NULL);
-    }
-    if (sNatStale && sFB == sNatFB) { /* the picture's clear, by rows too */
-        c = &sPqCmd[sPqW++];
-        memset(c, 0, sizeof *c);
-        c->clear = true; c->fill = sNatFill;
-        sNatStale = false;
-    }
+    pq_open();
+    pq_second_core();
     c = &sPqCmd[sPqW++];
     rs_save(&c->st);
     c->tex0 = sBoundTex[0]; c->tex1 = sBoundTex[1];
-    c->clear = false;
+    c->clear = c->sprite = false;
     c->v0 = sPqV; c->n = n;
     c->arows = rows;
     {
@@ -7746,6 +7815,46 @@ static void pq_push(int n) {
     sPqV += n * 3;
     __atomic_store_n(&sPqN, sPqW, __ATOMIC_RELEASE);
 }
+/* 2DQUEUE: a 2D sprite as a batch of its own, so that both cores draw the status panel, the texts and the smoke. false: not one for the
+ * queue (a fill of the whole target, which is only noted). Few and small ones stay with the game thread (pq_drain) */
+static bool pq_sprites(const Vtx2D *q, size_t num_sprites, const S2D *o) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("D64_2DQUEUE"); on = !(e && e[0] == '0'); }
+    if (!on || sPqOn <= 0 || !sUnified || sSkyPass || gfx_soft_stencil || gfx_trace_frames > 0 || gfx_soft_holdlog || sPickX >= 0 || sPhase3D || sFB != sNatFB || !miyoo_worker_ready()) return false;
+    const bool has_tex = sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1]), tex = has_tex && sTex[sBoundTex[0]].valid;
+    for (size_t s = 0; s < num_sprites; s++, q += 2) {
+        const int x0 = imax(imin(q[0].x, q[1].x), imax(sScX0, 0)), x1 = imin(imax(q[0].x, q[1].x), imin(sScX1, sW));
+        const int y0 = imax(imin(q[0].y, q[1].y), imax(sScY0, 0)), y1 = imin(imax(q[0].y, q[1].y), imin(sScY1, sH));
+        const bool solid = !tex && (!sUseAlpha || q[1].a >= 255);
+        if (solid && x0 == 0 && y0 == 0 && x1 == sW && y1 == sH && o->z < 0) {
+            PEND_FLUSH(); def_resolve_all(); sNatDirty = true; sprites_now(q, 1, o); /* (noted: sNatStale) */
+            continue;
+        }
+        if (x0 > x1 || y0 > y1) continue; /* (equal: a flipped one one pixel thin is drawn; its rows are looked at there) */
+        pend_flush();
+        if (sPqW >= PQ_CMDS - 2) PEND_FLUSH();
+#if defined(MP3)
+        if (sNatStale && (sLent != NULL || sLazyAddr != 0)) nat_ready();
+#elif defined(HH_XRAM)
+        if (sLazyAddr && sNatStale) { if (solid && x1 > x0 && y1 > y0 && o->z < 0) cimg_load_but(x0, y0, x1, y1); else nat_ready(); }
+#endif
+        if (has_tex) for (int i = 0; i < 2; i++) if (sBoundTex[i] < MAX_TEXTURES) sTexUse[sBoundTex[i]] = sPqEpoch;
+        pq_open();
+        PqCmd *const c = &sPqCmd[sPqW++];
+        rs_save(&c->st);
+        c->tex0 = sBoundTex[0]; c->tex1 = sBoundTex[1];
+        c->clear = false; c->sprite = true; c->arows = NULL; c->v0 = sPqV; c->n = 0;
+        c->has_tex = has_tex; if (has_tex) c->tex = sTex[sBoundTex[0]];
+        c->s2 = *o; c->q[0] = q[0]; c->q[1] = q[1];
+        c->y0 = (short)y0; c->y1 = (short)(y1 + 1);
+        c->cost = 1.5f * (float)(x1 - x0) + 40.0f;
+        sNatDirty = true;
+        __atomic_store_n(&sPqN, sPqW, __ATOMIC_RELEASE);
+        if (!sPqOpen && (sPqCost += c->cost * (float)(y1 - y0)) >= 6000.0f) pq_second_core();
+    }
+    return true;
+}
+static bool pq_held(void) { return sPqW > 0; }
 /* everything kept is drawn: both cores on it */
 static void pq_drain(void) {
     SplitJob job;
@@ -7761,19 +7870,24 @@ static void pq_drain(void) {
     __atomic_store_n(&sPqEnd, 1, __ATOMIC_RELEASE);
     tlSplit = &job; tlPq = 1; tlPqPx = 0;
     tlPqGiven = 0;
-    {
+    if (!sPqOpen) { /* a few sprites: here */
+        pq_band_begin(0, sPqT.h);
+        for (int i = 0; i < sPqW; i++) pq_batch(&sPqCmd[i]);
+        pq_band_end();
+        sPqStarve = sPqTook = sPqGave = sPqWpx = sPqSkipN = sPqSkipPx = 0;
+    } else {
         const int top = __atomic_exchange_n(&sPqTop, 0, __ATOMIC_ACQ_REL);
         if (top > 0) { pq_band_begin(0, top); pq_range(0, 0, top, 0); }
         gfx_soft_pq_row += (unsigned)top;
     }
     tw = port_time_us();
-    pq_finish(0);
-    miyoo_worker_wait();
+    if (sPqOpen) { pq_finish(0); miyoo_worker_wait(); }
+    sPqOpen = false;
     tw = port_time_us() - tw;
     tlSplit = sp; tlPq = 0; tlRowLo = 0; tlRowHi = 0x7fffffff;
     sFB = sPqT.fb; sZB = sPqT.zb; sW = sPqT.w; sH = sPqT.h;
     rs_load(&st); sBoundTex[0] = b0; sBoundTex[1] = b1; sTexOverride = NULL;
-    for (int i = 0; i < sPqW && !dw; i++) dw = !sPqCmd[i].clear && sPqCmd[i].st.depth_test && sPqCmd[i].st.depth_mask;
+    for (int i = 0; i < sPqW && !dw; i++) dw = !sPqCmd[i].clear && !sPqCmd[i].sprite && sPqCmd[i].st.depth_test && sPqCmd[i].st.depth_mask;
     gfx_soft_depth_written = dw;
     gfx_soft_span_px += tlPqPx + sPqWpx; gfx_soft_split_wpx += sPqWpx;
     gfx_soft_spanskip_spans += job.skip_spans + sPqSkipN; gfx_soft_spanskip_px += job.skip_px + sPqSkipPx;
@@ -7781,7 +7895,7 @@ static void pq_drain(void) {
     if (sHoldPq && sHoldN > 0 && sPqV > 0) memmove(sPqVtx, &sPqVtx[sPqV], (size_t)sHoldN * 3 * sizeof *sPqVtx); /* (held, not in the queue yet) */
     sPqW = sPqV = 0; sPqN = 0;
     sPqEpoch++;
-    PORT_PROF_ADD(PROF_R3D, port_time_us() - t0 - sPqAway);
+    PORT_PROF_ADD(sPhase3D ? PROF_R3D : PROF_R2D, port_time_us() - t0 - sPqAway);
 }
 #endif
 static SoftVtx sHold[512 * 3] SAVESTATE_EXCLUDE;

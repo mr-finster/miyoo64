@@ -709,6 +709,61 @@ static int pw64_fill_on(void) {
     if (on < 0) { const char *e = getenv(HH_ENV("FILL")); on = e && e[0] == '1'; } /* Dr. Mario fills the 320x240 frame: off */
     return on;
 }
+/* crop_fill's rows: W panel pixels by the map (turned: from the right), four a step: they lie in four source pixels side by side, so one table
+ * look-up gives them. A source row goes to two or three panel rows: made once, then copied (the panel's memory is only written). */
+static void crop_rows(uint8_t *pix, int pitch, int W, int H, int rot, const uint32_t *stage, int sw, const uint16_t *xmap, const uint16_t *ymap) {
+    static uint32_t line[1280] __attribute__((aligned(16))) SAVESTATE_EXCLUDE;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    static uint16_t at[320] SAVESTATE_EXCLUDE;
+    static uint8_t ix[320][16] __attribute__((aligned(16))) SAVESTATE_EXCLUDE;
+    static uint32_t key SAVESTATE_EXCLUDE;
+    static int ok SAVESTATE_EXCLUDE;
+    uint32_t k = (uint32_t)(W * 2 + (rot != 0)) * 0x9E3779B1u + (uint32_t)sw;
+    for (int x = 0; x < W; x++) k = k * 31u + xmap[x];
+    if (k == 0) k = 1;
+    if (k != key) {
+        key = k; ok = (W & 3) == 0 && sw >= 4;
+        for (int x = 0; ok && x < W; x += 4) {
+            int a[4], lo = sw - 4;
+            for (int i = 0; i < 4; i++) { a[i] = xmap[rot ? W - 1 - x - i : x + i]; if (a[i] < lo) lo = a[i]; }
+            at[x / 4] = (uint16_t)lo;
+            for (int i = 0; i < 4; i++) {
+                if (a[i] - lo > 3) { ok = 0; break; }
+                for (int b = 0; b < 4; b++) ix[x / 4][i * 4 + b] = (uint8_t)((a[i] - lo) * 4 + b);
+            }
+        }
+    }
+#endif
+    int have = -1;
+    for (int y = 0; y < H; y++) {
+        uint32_t *dst = (uint32_t *)(pix + (rot ? H - 1 - y : y) * pitch);
+        if (have != ymap[y]) {
+            const uint32_t *src = stage + (have = ymap[y]) * sw;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+            if (ok) {
+                const uint32x4_t op = vdupq_n_u32(0xFF000000u);
+                const uint16_t *a = at;
+                const uint8_t *q = ix[0];
+                uint32_t *d = line;
+                for (int n = W / 4; n > 0; n--) {
+                    const uint32_t *f = src + *a++;
+                    __asm__ volatile(
+                        "vld1.32 {d0-d1}, [%[f]]\n\t"
+                        "vld1.8 {d16-d17}, [%[q]:128]!\n\t"
+                        "vtbl.8 d2, {d0-d1}, d16\n\t"
+                        "vtbl.8 d3, {d0-d1}, d17\n\t"
+                        "vorr q1, q1, %q[op]\n\t"
+                        "vst1.32 {d2-d3}, [%[d]:128]!\n\t"
+                        : [q] "+r" (q), [d] "+r" (d) : [f] "r" (f), [op] "w" (op) : "d0", "d1", "d2", "d3", "d16", "d17", "memory");
+                }
+            } else
+#endif
+            if (rot) { for (int x = 0; x < W; x++) line[W - 1 - x] = src[xmap[x]] | 0xFF000000u; }
+            else     { for (int x = 0; x < W; x++) line[x] = src[xmap[x]] | 0xFF000000u; }
+        }
+        memcpy(dst, line, (size_t)W * 4);
+    }
+}
 static void crop_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint32_t *stage, int sw, int sh) {
     static int mapW SAVESTATE_EXCLUDE, mapH SAVESTATE_EXCLUDE, mapSw SAVESTATE_EXCLUDE, mapSh SAVESTATE_EXCLUDE;
     static uint16_t xmap[1280] SAVESTATE_EXCLUDE, ymap[960] SAVESTATE_EXCLUDE;
@@ -730,12 +785,7 @@ static void crop_fill(uint8_t *pix, int pitch, int W, int H, int rot, const uint
 #endif
                 cw, ch, cx, cy, sw, sh, W, H);
     }
-    for (int y = 0; y < H; y++) {
-        uint32_t *dst = (uint32_t *)(pix + (rot ? H - 1 - y : y) * pitch);
-        const uint32_t *src = stage + ymap[y] * sw;
-        if (rot) { for (int x = 0; x < W; x++) dst[W - 1 - x] = src[xmap[x]] | 0xFF000000u; }
-        else     { for (int x = 0; x < W; x++) dst[x] = src[xmap[x]] | 0xFF000000u; }
-    }
+    crop_rows(pix, pitch, W, H, rot, stage, sw, xmap, ymap);
 #if defined(MP3) || defined(MM64) || defined(Q64)
 }
 
@@ -920,7 +970,70 @@ static void fill_map(uint16_t *idx, uint8_t *wt, int n, int b0, int bn) {
         idx[o] = (uint16_t)(b0 + i); wt[o] = (uint8_t)w;
     }
 }
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+/* fill_row's pixels, four a step: they lie in four source pixels side by side, so two table look-ups give a pixel's two neighbours. The
+ * steps repeat along the row (300 to 640: every 32 pixels), so the tables stay in the cache. ok 0: a scale where this does not hold */
+static struct FillTab { const uint16_t *xi; uint32_t sum; int n, ok, period, shift; uint16_t at[320]; uint8_t t[320][64]; } sFillTab SAVESTATE_EXCLUDE;
+static void fill_tab(struct FillTab *T, const uint16_t *xi, const uint8_t (*xw)[8], int n, uint32_t sum) {
+    T->xi = xi; T->n = n; T->sum = sum; T->ok = (n & 3) == 0 && n <= 1280; T->period = n / 4; T->shift = 0;
+    for (int g = 0; T->ok && g < n / 4; g++) {
+        int lo = xi[g * 4], hi = lo;
+        for (int k = 1; k < 4; k++) { const int v = xi[g * 4 + k]; if (v < lo) lo = v; if (v > hi) hi = v; }
+        if (lo > BASE_W - 4) lo = BASE_W - 4;
+        if (hi + 1 - lo > 3) { T->ok = 0; break; }
+        T->at[g] = (uint16_t)lo;
+        for (int k = 0; k < 4; k++) for (int c = 0; c < 4; c++) {
+            const int a = (xi[g * 4 + k] - lo) * 4 + c;
+            T->t[g][k * 4 + c] = (uint8_t)a; T->t[g][16 + k * 4 + c] = (uint8_t)(a + 4);
+            T->t[g][32 + k * 4 + c] = xw[g * 4 + k][0]; T->t[g][48 + k * 4 + c] = xw[g * 4 + k][4];
+        }
+    }
+    for (int p = 1; T->ok && p < n / 8; p++) {
+        const int sh = T->at[p] - T->at[0]; int g = 0;
+        for (; g + p < n / 4; g++) if (T->at[g + p] - T->at[g] != sh || memcmp(T->t[g], T->t[g + p], 64) != 0) break;
+        if (g + p == n / 4) { T->period = p; T->shift = sh; break; }
+    }
+}
+static int fill_row4(uint32_t *d, const uint32_t *s, const uint16_t *xi, const uint8_t (*xw)[8], int n) {
+    struct FillTab *const T = &sFillTab;
+    const uint32_t sum = xi[0] | (uint32_t)xi[n - 1] << 10 | (uint32_t)xi[n / 2] << 20;
+    if (T->xi != xi || T->n != n || T->sum != sum) fill_tab(T, xi, xw, n, sum);
+    if (!T->ok) return 0;
+    const uint8x16_t op = vreinterpretq_u8_u32(vdupq_n_u32(0xFF000000u));
+    /* (inline: this compiler copies the pair of a table look-up about) */
+    const int period = T->period, shift = T->shift;
+    for (int left = n / 4; left > 0; left -= period, s += shift) {
+        const uint16_t *at = T->at; const uint8_t *q = T->t[0];
+        int k = left < period ? left : period;
+        do {
+            const uint32_t *f = s + *at++;
+            __asm__ volatile(
+                "vld1.32 {d0-d1}, [%[f]]\n\t"
+                "vld1.8 {d16-d19}, [%[q]]!\n\t"
+                "vld1.8 {d20-d23}, [%[q]]!\n\t"
+                "vtbl.8 d2, {d0-d1}, d16\n\t"
+                "vtbl.8 d3, {d0-d1}, d17\n\t"
+                "vtbl.8 d4, {d0-d1}, d18\n\t"
+                "vtbl.8 d5, {d0-d1}, d19\n\t"
+                "vmull.u8 q12, d2, d20\n\t"
+                "vmull.u8 q13, d3, d21\n\t"
+                "vmlal.u8 q12, d4, d22\n\t"
+                "vmlal.u8 q13, d5, d23\n\t"
+                "vrshrn.i16 d24, q12, #7\n\t"
+                "vrshrn.i16 d25, q13, #7\n\t"
+                "vorr q12, q12, %q[op]\n\t"
+                "vst1.32 {d24-d25}, [%[d]]!\n\t"
+                : [q] "+r" (q), [d] "+r" (d) : [f] "r" (f), [op] "w" (op)
+                : "d0", "d1", "d2", "d3", "d4", "d5", "d16", "d17", "d18", "d19", "d20", "d21", "d22", "d23", "d24", "d25", "d26", "d27", "memory");
+        } while (--k);
+    }
+    return 1;
+}
+#endif
 static void fill_row(uint32_t *d, const uint32_t *s, const uint16_t *xi, const uint8_t (*xw)[8], int n) {
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    if (fill_row4(d, s, xi, xw, n)) return;
+#endif
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
     const uint8x8_t a = vreinterpret_u8_u32(vdup_n_u32(0xFF000000u));
     for (int x = 0; x < n; x++) {
@@ -1466,6 +1579,26 @@ int gfx_wm_shutdown(void) {
     return sDone = 1;
 }
 
+/* <GAME>_PICSUM=<file> (tests): a line for every picture, the halfway ones too: its retrace, which it is and a sum of its pixels; every 64th
+ * of the frame's own also a sum of the N64's memory. Two builds that draw and play the same write the same file. */
+static const uint32_t *sPicsumOf SAVESTATE_EXCLUDE; /* (another picture than the renderer's) */
+static void picsum(int half) {
+    static FILE *f SAVESTATE_EXCLUDE; static int init SAVESTATE_EXCLUDE; static unsigned n SAVESTATE_EXCLUDE;
+    extern unsigned int hh_vicount;
+    int w = 0, h = 0;
+    if (!init) { const char *e = getenv(HH_ENV("PICSUM")); init = 1; if (e && e[0]) f = fopen(e, "w"); }
+    if (!f) return;
+    const uint32_t *p = gfx_soft_get_framebuffer(&w, &h);
+    if (sPicsumOf) p = sPicsumOf;
+    uint64_t s = 14695981039346656037ull, r = 0;
+    for (int i = 0; p && i < w * h; i++) s = (s ^ (p[i] & 0xFFFFFFu)) * 1099511628211ull;
+#if defined(HH_XRAM)
+    if (!half && (n & 63) == 0) { const uint32_t *const m = (const uint32_t *)(uintptr_t)0x80000000u; r = 1; for (int i = 0; i < 0x100000; i++) r = (r ^ m[i]) * 1099511628211ull; }
+#endif
+    if (!half) n++;
+    fprintf(f, "%u %s %016llx %llx\n", hh_vicount, half ? "half" : "own", (unsigned long long)s, (unsigned long long)r);
+    fflush(f);
+}
 static void gfx_sdl12_swap_buffers_begin(void) {
 #if defined(MIYOO)
     { /* BK_NOTICE_AT=<frame> (tests): a SAVED SLOT 1 notice from that presented frame on (the panel dumps' overlay) */
@@ -1476,6 +1609,7 @@ static void gfx_sdl12_swap_buffers_begin(void) {
 #endif
     { extern void hh_gfx_vi_black_apply(void); hh_gfx_vi_black_apply(); }
     present();
+    picsum(0);
 
     { /* MK64_DUMP=<dir> [MK64_DUMP_EVERY=n]: PPM dumps of the render buffer
        * (same contract as the desktop backend; drives the qemu smoke test).

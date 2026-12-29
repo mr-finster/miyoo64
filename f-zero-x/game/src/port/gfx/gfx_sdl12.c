@@ -552,6 +552,9 @@ static void blit_stage_to_screen(void) {
     if (SDL_MUSTLOCK(sScreen)) SDL_UnlockSurface(sScreen);
 }
 
+#if defined(MIYOO)
+extern volatile int gMiyooPresBlit; /* miyoo_worker.c */
+#endif
 static int present_thread(void *arg) {
     (void)arg;
     SDL_mutexP(sPresentLock);
@@ -561,7 +564,9 @@ static int present_thread(void *arg) {
         sPresentBusy = 1;
 #if defined(MIYOO)
         if (sPinPresent) { sPinPresent = 0; miyoo_worker_pin_self(1); } /* core 1, beside the worker: core 0 is the game's */
+        gMiyooPresBlit = 1;
         miyoo_panel_present32(sStage32, SCREEN_W, SCREEN_H); /* doubled, turned, the notice drawn in */
+        gMiyooPresBlit = 0;
 #endif
         sPresentDirect = 0;
         SDL_mutexV(sPresentLock);          /* the flip may block: never hold the lock */
