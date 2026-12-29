@@ -567,6 +567,7 @@ void hh_gfx_run_task(OSTask *task)
             if (seen[i] == 0) { seen[i] = (uint32_t)(uintptr_t)task->t.ucode; port_log("GBI: task microcode %08X data %08X\n", seen[i], (unsigned)(uintptr_t)task->t.ucode_data); break; }
         }
     }
+#endif
     { /* MP3_SKIPGFX_UNTIL=<vi> (tests): no drawing before that retrace (the game runs on; a slow host such as qemu-arm
        * gets to a late scene quickly for MP3_REPLAY's timings there) */
         static long until SAVESTATE_EXCLUDE = -2;
@@ -575,6 +576,7 @@ void hh_gfx_run_task(OSTask *task)
         if (until > 0 && (long)hh_vicount < until)
             return;
     }
+#if defined(MP3)
 #endif
     { extern int hh_vi_black_game; hh_frame_black = hh_vi_black_game; }
 #if defined(MP3)
