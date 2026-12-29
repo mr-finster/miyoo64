@@ -117,6 +117,7 @@ endif
 HH_PORT_INCLUDES := -I$(HH)/src/gfx -I$(HH)/kit/platform $(patsubst -I%,-iquote %,$(filter -I%,$(INCLUDES))) -I$(HH)/src/shim
 $(BUILD_DIR)/$(HH)/src/%.o: CFLAGS := $(filter-out $(INCLUDES) -funsigned-char,$(CFLAGS)) -fsigned-char $(HH_PORT_INCLUDES)
 $(BUILD_DIR)/$(HH)/kit/%.o: CFLAGS := $(filter-out $(INCLUDES) -funsigned-char,$(CFLAGS)) -fsigned-char $(HH_PORT_INCLUDES)
+$(BUILD_DIR)/$(HH)/kit/platform/miyoo_menu.o $(BUILD_DIR)/$(HH)/kit/platform/miyoo_options.o: CFLAGS += -DMM_PAL_MENU=1
 # The audio tables are a header followed by its entries, read as one AudioTable: kept together and in order (with
 # -fdata-sections and --gc-sections the entries, never named, were dropped and the reads ran into the next table).
 $(BUILD_DIR)/src/audio/tables/%.o: CFLAGS += -fno-data-sections -fno-toplevel-reorder
