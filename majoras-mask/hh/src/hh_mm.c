@@ -1066,6 +1066,9 @@ int main(int argc, char** argv) {
         extern int miyoo_options_load(void);
         miyoo_options_load();
         HhMm_TestBootKeys();
+        if (getenv("MM_ENTRANCE") != NULL && getenv("MM_TIME") != NULL) {
+            setenv("MM_DAY", "1", 0); /* the debug save's day is 0, when no one is about (the Shooting Gallery without its keeper crashes) */
+        }
         {
             extern void HhProf_Init(void);
             HhProf_Init(); /* hh_prof.c: OOT_PROF=1 (debug.cfg prof=1) */
