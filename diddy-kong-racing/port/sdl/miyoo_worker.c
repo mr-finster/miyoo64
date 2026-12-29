@@ -65,6 +65,10 @@ static inline void st(volatile int *p, int v) { __atomic_store_n(p, v, __ATOMIC_
 static void fwait(volatile int *addr, int val) { syscall(SYS_futex, (int *) addr, FUTEX_WAIT_PRIVATE, val, NULL, NULL, 0); }
 static void fwake(volatile int *addr) { syscall(SYS_futex, (int *) addr, FUTEX_WAKE_PRIVATE, 1, NULL, NULL, 0); }
 static long long now_ns(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000000000LL + t.tv_nsec; }
+/* 1 while the present thread enlarges a picture: it has core 1 for those 2 to 3 ms, the worker with it, and a triangle
+ * shared then left the game thread waiting for its other half. gfx_soft.c draws such a triangle on the game's core alone (as
+ * Super Mario 64's port: gfx_miyoo_job_try). DKR_PRESALONE=0: shared as before. */
+volatile int gMiyooPresBlit SAVESTATE_EXCLUDE;
 /* Spin until *p != v or about `ns` have passed; returns the spins. */
 static unsigned spin_while_eq(volatile int *p, int v, long long ns) {
     unsigned n = 0;
@@ -72,6 +76,7 @@ static unsigned spin_while_eq(volatile int *p, int v, long long ns) {
     while (ld(p) == v) {
         cpu_relax();
         if ((++n & 255) == 0) {
+            if (gMiyooPresBlit) sched_yield(); /* the present thread enlarges a picture: this core is its */
             const long long t = now_ns();
             if (!end) end = t + ns;
             else if (t >= end) break;

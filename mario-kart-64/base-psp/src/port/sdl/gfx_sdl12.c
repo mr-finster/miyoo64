@@ -762,10 +762,7 @@ static void blit_stage_to_screen(void) {
 }
 
 #if defined(MIYOO)
-/* 1 while the present thread enlarges a picture: it has core 1 for those 2 to 3 ms, the worker with it, and a triangle
- * shared then left the game thread waiting for its other half. gfx_soft.c draws such a triangle on the game's core alone (as
- * Super Mario 64's port: gfx_miyoo_job_try). MK64_PRESALONE=0: shared as before. */
-volatile int gMiyooPresBlit SAVESTATE_EXCLUDE;
+extern volatile int gMiyooPresBlit; /* miyoo_worker.c */
 #endif
 static int present_thread(void *arg) {
     (void)arg;

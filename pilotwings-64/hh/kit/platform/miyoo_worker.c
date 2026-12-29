@@ -90,7 +90,13 @@ static void *worker_main(void *unused) {
     miyoo_worker_pin_self(1);
     int seen = 0;
     for (;;) {
-        spin_while_eq(&sSeq, seen, WORKER_SPIN_NS);
+        { /* the same wait, but another thread that wants this core gets it (the present thread, at a picture's end) */
+            const long long end = now_ns() + WORKER_SPIN_NS;
+            while (ld(&sSeq) == seen && now_ns() < end) {
+                for (int i = 0; i < 256 && ld(&sSeq) == seen; i++) cpu_relax();
+                sched_yield();
+            }
+        }
         while (ld(&sSeq) == seen) {   /* idle: sleep until the next run (Dekker with run's store) */
             st(&sWorkerAsleep, 1);
             if (ld(&sSeq) == seen) fwait(&sSeq, seen);
