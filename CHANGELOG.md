@@ -40,8 +40,8 @@ Mini was used, the entry says so.
 - Diddy Kong Racing 1.1.11, Super Mario 64 1.1.11, Mario Kart 64 1.1.12 and Star Fox 64 1.1.10, with their European
   versions: the Mini's two cores draw at the same time for a whole picture. Before, they shared one triangle after
   another, and the second core waited while the first worked out the next one. The pictures are the same.
-- Pilotwings 64 1.0.5: a flight that can't hold 60 pictures a second holds an even 30 to its end and no longer tries
-  60 again on the way. `fps=60` in `data/debug.cfg` goes for 60 wherever there is time, now with a second picture for
+- Pilotwings 64 1.0.5: a flight that can't hold 60 pictures a second holds an even 30 and no longer tries 60 again on
+  the way. `fps=60` in `data/debug.cfg` goes for 60 wherever there is time, now with a second picture for
   each frame at 30 as in the games above, but the flight then changes between the two.
 - Majora's Mask 1.0.21: 30 FPS is on by default (MENU > OPTIONS > PICTURE), as in Ocarina of Time. The game's own
   speed is the same. If you have set it yourself before, your setting stays.

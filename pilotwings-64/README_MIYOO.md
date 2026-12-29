@@ -11,7 +11,8 @@ A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), built on 
 - **Screen:** the game draws its N64 picture and the Mini scales it to the panel. On a Mini v4 or Mini Flip it fills
   the panel's full height. It is turned 180 degrees, as the panel is mounted.
 - **Speed:** the game runs at the N64's pace (its frames come from the same 60 Hz retrace count). It makes 60 frames a second
-  where the Mini can draw them all, as in the menus, and an even 30 in a flight that is too heavy for that, to the flight's end.
+  where the Mini can draw them all, and an even 30 from the first scene that is too heavy for that, until the game loads another
+  place (a fifth of a second or more without a picture).
   With `fps=60` in `debug.cfg` (below) a flight goes for 60 wherever there is time: back to 60 frames a second when it gets
   light, and a second picture for each frame at 30, with the camera and everything in it halfway from the frame before.
   Nothing is blended, so nothing ghosts, and the photos are always the game's own pictures. Most flights over the big islands

@@ -190,8 +190,8 @@ void hh_plat_audio_out(const void *pcm, u32 len, u32 rate)
  * for the next retrace. When 10 of the last 32 pictures needed two retraces or more, none starts earlier than two after the one
  * before; back to every retrace once the pictures have been ready in one for 5 seconds. Each time that proves wrong within 10
  * seconds the next try waits twice as long, up to 40. Scenes that hold 60 are left alone, and unpaced runs (PW64_NOPACE).
- * That is with fps=60 in debug.cfg. Without it a flight that was put at 30 stays there to its end (the owner: locked at 30 looks better
- * than a third of the flight at 60): only the next load starts afresh. */
+ * That is with fps=60 in debug.cfg. Without it the game stays at 30 once it was put there (locked at 30 looks better than a third
+ * of a flight at 60): only a load, 12 retraces without a picture, starts afresh. */
 static int sSteady SAVESTATE_EXCLUDE;
 #if defined(HH_BETWEEN)
 extern uint32_t hh_between_us; /* hh_gfx.c: what the last picture took longer for the one halfway before it */
@@ -238,7 +238,8 @@ int hh_steady_hold(void)
         if (__builtin_popcount(sTwo) >= 10) {
             if (sBackVi && vi - sBackVi < 600) { if ((sWaitN *= 2) > 1200) sWaitN = 1200; }
             else if (sBackVi && vi - sBackVi > 3600) sWaitN = 150;
-            printf("STEADY 30: vi %u, 60 again after %d pictures ready in one retrace\n", vi, sWaitN);
+            if (sLock) printf("STEADY 30: vi %u, until a load\n", vi);
+            else printf("STEADY 30: vi %u, 60 again after %d pictures ready in one retrace\n", vi, sWaitN);
             sSteady = 1; sRoom = 0;
         }
     } else {
