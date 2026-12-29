@@ -66,14 +66,22 @@ static u32 sFrame SAVESTATE_EXCLUDE = 1;
 static u32 sWho SAVESTATE_EXCLUDE, sFollows SAVESTATE_EXCLUDE;
 static int sView SAVESTATE_EXCLUDE, sMvp SAVESTATE_EXCLUDE;
 static s16 sStack[DEPTH] SAVESTATE_EXCLUDE;
-static u8 sLife[1024] SAVESTATE_EXCLUDE;
-static u32 sBorn[1024] SAVESTATE_EXCLUDE; /* the frame it was made in */
+/* How often something was made at an address: another thing there later is not the same one. By the address itself, each with a place of
+ * its own: when two things shared a counter, a shot fired took the picture halfway from whatever it shared it with. */
+#define LIVES 2048 /* a power of two */
+static struct { u32 who, born; u8 life; } sLife[LIVES] SAVESTATE_EXCLUDE; /* born: the frame it was made in */
+static int sLives SAVESTATE_EXCLUDE;
 unsigned gBetweenCount[4] SAVESTATE_EXCLUDE; /* the log: matrices halfway, new ones, too far apart; cuts */
 
-static inline u32 life_of(u32 who) { return ((who >> 2) * 2654435761u) >> 22; }
+static int life_at(u32 who) { /* its place, or a free one */
+    u32 h = ((who >> 2) * 2654435761u) >> 21;
+    while (sLife[h].who != 0 && sLife[h].who != who) h = (h + 1) & (LIVES - 1);
+    return (int) h;
+}
+static inline u32 life_of(u32 who) { return who > 0xFFFF ? sLife[life_at(who)].life : 0; }
 static inline u32 mix(u32 h, u32 x) { h = (h ^ x) * 2654435761u; return h ^ (h >> 15); }
 static inline u32 name(u32 who, u32 kind, u32 what, u32 cam) {
-    const u32 h = mix(mix(mix(mix(0x9E3779B9u, who), who > 0xFFFF ? sLife[life_of(who)] : 0), what), kind | cam << 8);
+    const u32 h = mix(mix(mix(mix(0x9E3779B9u, who), life_of(who)), what), kind | cam << 8);
     return h ? h : 1;
 }
 
@@ -94,12 +102,18 @@ void between_reset(void) {
     sB = NULL;
 }
 void between_born(const void *who) {
-    const u32 h = life_of((u32) (uintptr_t) who);
-    sLife[h]++; sBorn[h] = sFrame;
+    static u8 sNo SAVESTATE_EXCLUDE;
+    const u32 w = (u32) (uintptr_t) who;
+    int h = life_at(w);
+    if (sLife[h].who == 0) {
+        if (sLives >= LIVES * 3 / 4) { memset(sLife, 0, sizeof(sLife)); sLives = 0; h = life_at(w); } /* (everything is new for one frame) */
+        sLives++; sLife[h].who = w; sLife[h].life = sNo++;
+    }
+    sLife[h].life++; sLife[h].born = sFrame;
 }
 void between_is(unsigned long who) { sWho = (u32) who; sFollows = 0; }
 void between_follows(const void *who) { sFollows = (u32) (uintptr_t) who; }
-void between_new_of(const void *who) { if (sBorn[life_of(sWho)] == sFrame) sFollows = (u32) (uintptr_t) who; }
+void between_new_of(const void *who) { const int h = life_at(sWho); if (sLife[h].who != 0 && sLife[h].born == sFrame) sFollows = (u32) (uintptr_t) who; }
 
 void between_view(int cam, const void *view, const void *persp, float x, float y, float z) {
     View *v;
