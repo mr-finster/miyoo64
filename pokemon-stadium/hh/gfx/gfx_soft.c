@@ -8035,6 +8035,22 @@ static int sCimgNeon SAVESTATE_EXCLUDE = 1; /* <GAME>_CIMGNEON=0: the colour ima
 /* The N64's colour image as the frame's starting picture and its result (the recompiled game's RAM, RGBA16 halfwords
  * at addr ^ 2): the game draws over what the buffer held (it does not clear it), renders into buffers of its own
  * (an off-screen background) and reads frame buffers back. Native target only (320 x 240 unified). */
+/* A small picture the game draws for itself, to use as a texture (narrower than the screen): the lowest bit of its pixels is
+ * their coverage, the texture's alpha. Cleared with the bit off, what is drawn on it cuts itself out: Pokemon Stadium's Pokemon
+ * on the "VS" board, whose cells were black. The target's alpha byte carries it (every pixel drawn has 255). */
+static bool cimg_cvg(int width) { return width < 320; }
+void gfx_soft_cimg_uncover(int x0, int y0, int x1, int y1) { /* a fill whose colour has the bit off */
+    PEND_FLUSH();
+    def_resolve_all();
+    if (!sNatFB) return;
+    nat_ready();
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > sNatW) x1 = sNatW;
+    if (y1 > sNatH) y1 = sNatH;
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++) sNatFB[(size_t)y * sNatW + x] &= 0x00FFFFFFu;
+}
 static void cimg_load_rows(uint32_t addr, int width, int y0, int y1) {
     const int w = width < sNatW ? width : sNatW;
     for (int y = y0; y < y1; y++) {
@@ -8075,6 +8091,9 @@ static void cimg_load_rows(uint32_t addr, int width, int y0, int y1) {
             d[x] = 0xFF000000u | ((a >> 11) & 31) << 19 | ((a >> 6) & 31) << 11 | ((a >> 1) & 31) << 3;
             d[x] |= (d[x] >> 5) & 0x00070707u;
         }
+        if (cimg_cvg(width))
+            for (x = 0; x < w; x++)
+                if ((hh_rd16(row + 2 * x) & 1) == 0) d[x] &= 0x00FFFFFFu;
     }
 }
 static void cimg_store_rows(uint32_t addr, int width, int rows, int y0, int y1);
@@ -8171,7 +8190,7 @@ static void cimg_store_rows(uint32_t addr, int width, int rows, int y0, int y1) 
 #if (defined(MM64) || defined(MP3)) && defined(HH_CM_NEON)
         /* Mega Man 64 (TEST6): eight pixels a step in NEON lanes, the loop's bits, stored as the halfword writes do
          * (pixel x the high half of its word: vrev32) when the row's start is word-aligned */
-        if (sCimgNeon && (row & 3) == 0) {
+        if (sCimgNeon && (row & 3) == 0 && !cimg_cvg(width)) {
             uint16_t *const wp = (uint16_t *)hh_xa(row);
             for (; x + 7 < w; x += 8) {
                 const uint8x8x4_t c = vld4_u8((const uint8_t *)(sp + x)); /* B G R A planes */
@@ -8185,7 +8204,7 @@ static void cimg_store_rows(uint32_t addr, int width, int rows, int y0, int y1) 
 #endif
         for (; x < w; x++) {
             const uint32_t c = sp[x];
-            hh_wr16(row + 2 * x, (uint16_t)(((c >> 19) & 31) << 11 | ((c >> 11) & 31) << 6 | ((c >> 3) & 31) << 1 | 1));
+            hh_wr16(row + 2 * x, (uint16_t)(((c >> 19) & 31) << 11 | ((c >> 11) & 31) << 6 | ((c >> 3) & 31) << 1 | (c >> 24 != 0)));
         }
     }
 }
@@ -8874,6 +8893,8 @@ static inline uint32_t hh_lerp_px(uint32_t p0, uint32_t p1, const uint8_t krgb[3
                 (uint8_t)hh_lerp8((p0 >> 8) & 0xff, (p1 >> 8) & 0xff, krgb[1]),
                 (uint8_t)hh_lerp8(p0 & 0xff, p1 & 0xff, krgb[2]), (uint8_t)hh_lerp8(p0 >> 24, p1 >> 24, ka));
 }
+/* a signed grain about 128: a difference of 64 (gfx_pc.c GRAIN_R) after the factor k is the end of the range */
+static inline int grain8(int d, int k) { const int v = 128 + d * k * 127 / (255 * 64); return v < 1 ? 1 : v > 255 ? 255 : v; }
 /* One pre-blended texel from tile 0's p0 and tile 1's p1 (the modes as below). */
 static inline uint32_t hh_blend_px(uint32_t p0, uint32_t p1, int rgb_mode, int a_mode, int krgb_src, const uint8_t krgb[3],
                                    int ka_src, uint8_t ka) {
@@ -8883,7 +8904,8 @@ static inline uint32_t hh_blend_px(uint32_t p0, uint32_t p1, int rgb_mode, int a
         const int sh = 16 - ch * 8, v0 = (p0 >> sh) & 0xff, v1 = (p1 >> sh) & 0xff;
         const int k = krgb_src == 1 ? a0 : krgb_src == 2 ? a1 : krgb[ch];
         c[ch] = rgb_mode == 0 ? v0 : rgb_mode == 1 ? v1 : rgb_mode == 2 ? hh_lerp8(v0, v1, k)
-              : rgb_mode == 3 ? hh_lerp8(v1, v0, k) : (v0 * v1 + 127) / 255; /* 4: t0 * t1 */
+              : rgb_mode == 3 ? hh_lerp8(v1, v0, k)
+              : rgb_mode == 5 ? grain8(v0 - v1, k) : (v0 * v1 + 127) / 255; /* 4: t0 * t1 */
     }
     {
         const int k = ka_src == 1 ? a0 : ka_src == 2 ? a1 : ka;

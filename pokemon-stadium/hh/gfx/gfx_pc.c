@@ -377,6 +377,8 @@ static struct {
     bool blend_col;                        // cycle-1 blender is IN * A + BLEND * 1MA (gfx_blend_col)
     uint8_t fog_a;                         // its A input: G_BL_A_IN / A_FOG / A_SHADE / 0 (PORT_GE_RAWCC)
     bool tex_add;                          // GE ADD: texel + const_color (see the tint combiner in gfx_tri_rebuild_state)
+    bool grain;                            // the texture is a signed grain about 128 (gfx_grain2_on)
+    uint8_t grain_r[3];                    // how far it goes either way, a channel
     struct RGBA const_color;
 } tri_state;
 
@@ -1248,6 +1250,9 @@ static uint32_t hash_words(uint32_t h, const uint32_t *w, uint32_t nw) {
     while (nw--) h = (h ^ *w++) * 16777619u;
     return h;
 }
+/* (turned at each step: a multiplication carries upwards only, and two pixels one green step apart, in the top bits of
+ * their words, came out as no change) */
+#define HASH_STEP(h, w) ((((h) >> 15 | (h) << 17) ^ (w)) * 16777619u)
 static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
     // FNV-1a style over words.  Larger blocks are sampled (every 4th word plus
     // the last one): the buffers the game rewrites change broadly, and this
@@ -1260,20 +1265,20 @@ static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
             if (all < 0) { const char *e = getenv(HH_ENV("HASHALL")); all = !(e && e[0] == '0'); }
             if (all) return hash_words(h, w, nw);
             const uint32_t *end = w + nw;
-            h = (h ^ end[-1]) * 16777619u;
+            h = HASH_STEP(h, end[-1]);
             for (; w < end; w += 4) {
-                h = (h ^ *w) * 16777619u;
+                h = HASH_STEP(h, *w);
             }
             return h;
         }
         while (nw--) {
-            h = (h ^ *w++) * 16777619u;
+            h = HASH_STEP(h, *w++);
         }
         p = (const uint8_t *) w;
         n &= 3;
     }
     while (n--) {
-        h = (h ^ *p++) * 16777619u;
+        h = HASH_STEP(h, *p++);
     }
     return h;
 }
@@ -2203,7 +2208,7 @@ static uint32_t hh_t1_hash(void) {
     p = (const uint8_t *) rdp.loaded_texture[s1].addr;
     n = rdp.loaded_texture[s1].size_bytes;
     if (p == NULL || (uintptr_t) p < PORT_REAL_PTR_MIN || n == 0) return 0;
-    for (i = 0; i + 4 <= n; i += 4) h = (h ^ *(const uint32_t *) (p + i)) * 16777619u;
+    for (i = 0; i + 4 <= n; i += 4) h = HASH_STEP(h, *(const uint32_t *) (p + i));
     return (h ^ rdp.tiles[1].fmt ^ (rdp.tiles[1].siz << 4)) | 1u;
 }
 static int hh_tile1_alpha_mask(uint32_t w, uint32_t h) {
@@ -2461,6 +2466,23 @@ static bool gfx_cc1_uses_texel1(void) {
            m[7] == G_ACMUX_TEXEL1;
 }
 
+/* A grain on a shaded surface: cycle 1 is (TEXEL0 - TEXEL1) * K + SHADE, K a constant, and cycle 2 takes no texel: the sand of
+ * Pokemon Stadium's arenas, one image at two sizes. No texel times a colour gives that, so the ground was the shade alone, a
+ * flat colour. The two tiles are pre-blended as 128 + the difference (GRAIN_R either way is the texture's whole range) and a
+ * vertex's two colours are the shade less and plus that much. <GAME>_GRAIN2=0: off. */
+#define GRAIN_R 64
+static bool gfx_grain2_on(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    const uint8_t *m = rdp.cc1, *n = rdp.cc2;
+    if (on < 0) { const char *e = getenv(HH_ENV("GRAIN2")); on = !(e && e[0] == '0'); }
+    if (!on || (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) != G_CYC_2CYCLE || (rdp.other_mode_h & G_TL_LOD) || rdp.cc2_pass ||
+        m[0] != G_CCMUX_TEXEL0 || m[1] != G_CCMUX_TEXEL1 || m[3] != G_CCMUX_SHADE || (m[2] != G_CCMUX_ENV_ALPHA && m[2] != G_CCMUX_PRIMITIVE_ALPHA))
+        return false;
+    for (int i = 0; i < 4; i++)
+        if (n[i] == G_CCMUX_TEXEL0 || n[i] == G_CCMUX_TEXEL1 || (i == 2 && (n[i] == G_CCMUX_TEXEL0_ALPHA || n[i] == G_CCMUX_TEXEL1_ALPHA))) return false;
+    return n[0] == G_CCMUX_COMBINED && (n[2] == G_CCMUX_PRIMITIVE || n[2] == G_CCMUX_ENVIRONMENT);
+}
+
 extern bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int base_s, int base_t,
                                     int uls1, int ult1, int shs1, int sht1, int rgb_mode, int a_mode,
                                     int krgb_src, const uint8_t krgb[3], int ka_src, uint8_t ka, int filt1,
@@ -2517,11 +2539,12 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     rgb_mode = gfx_blend_mode(m[0], m[1], m[2], m[3], G_CCMUX_TEXEL0, G_CCMUX_TEXEL1, G_CCMUX_TEXEL0_ALPHA, G_CCMUX_TEXEL1_ALPHA,
                               m[1] >= 8 /* B: 8-15 = 0 */, m[3] == 7 /* D: 7 = 0 */);
     a_mode = gfx_blend_mode(m[4], m[5], m[6], m[7], G_ACMUX_TEXEL0, G_ACMUX_TEXEL1, 0xff, 0xff, m[5] == 7, m[7] == 7);
+    if (tri_state.grain) { rgb_mode = 5; a_mode = 0; }
     if (rgb_mode < 0 || a_mode < 0 || (rgb_mode == 0 && a_mode == 0)) {
         if (gfx_debug_frame) port_log("  blend no-form %d/%d cc1 %u %u %u %u / %u %u %u %u\n", rgb_mode, a_mode, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7]);
         return 0;
     }
-    if ((rgb_mode == 2 || rgb_mode == 3) && (krgb_src = gfx_blend_k_rgb(m[2], krgb)) < 0) return 0;
+    if ((rgb_mode == 2 || rgb_mode == 3 || rgb_mode == 5) && (krgb_src = gfx_blend_k_rgb(m[2], krgb)) < 0) return 0;
     if ((a_mode == 2 || a_mode == 3) && (ka_src = gfx_blend_k_alpha(m[6], &ka)) < 0) return 0;
 
     gfx_tile_size(0, &w0, &h0);
@@ -3605,6 +3628,25 @@ static inline void raw_prog_cycle(const uint8_t (*op)[4], const uint8_t *in, uin
         o[ch] = (uint8_t) (v < 0 ? 0 : v > 255 ? 255 : v);
     }
 }
+/* Two cycles: the RDP hands the first one's result on as it is, -128 to 383, and holds only the second one's to 0..255.
+ * Pokemon Stadium's roof is TEXEL0 * ENV_ALPHA + SHADE, then less ENV: held at 255 in between, its white came out grey.
+ * <GAME>_CCWIDE=0: held, as before. */
+static int sCcWide SAVESTATE_EXCLUDE = -1;
+static inline void raw_prog_two(const uint8_t (*op)[4], const uint8_t (*op2)[4], const uint8_t *in, uint8_t *o) {
+    int w[4];
+    for (int ch = 0; ch < 4; ch++) {
+        const uint8_t *q = op[ch];
+        const int v = ((in[q[0]] - in[q[1]]) * in[q[2]]) / 255 + in[q[3]];
+        w[ch] = v < -128 ? -128 : v > 383 ? 383 : v;
+    }
+#define RAW_IN(i) ((unsigned) ((i) - RI_COMB) < 4u ? w[(i) - RI_COMB] : in[i])
+    for (int ch = 0; ch < 4; ch++) {
+        const uint8_t *q = op2[ch];
+        const int v = ((RAW_IN(q[0]) - RAW_IN(q[1])) * RAW_IN(q[2])) / 255 + RAW_IN(q[3]);
+        o[ch] = (uint8_t) (v < 0 ? 0 : v > 255 ? 255 : v);
+    }
+#undef RAW_IN
+}
 static void gfx_eval_raw(const struct RGBA *shade, int lod, int tc, int ta, struct RGBA *out) {
     if (sRawFast < 0) { const char *e = getenv(HH_ENV("RAWFAST")); sRawFast = e && e[0] >= '0' && e[0] <= '2' ? e[0] - '0' : 2; }
     if (sRawFast < 2) { gfx_eval_raw_ref(shade, lod, tc, ta, out); return; }
@@ -3625,6 +3667,11 @@ static void gfx_eval_raw(const struct RGBA *shade, int lod, int tc, int ta, stru
     in[RI_TC] = (uint8_t) tc;
     in[RI_TA] = (uint8_t) ta;
     in[RI_LOD] = (uint8_t) lod;
+    if (sCcWide < 0) { const char *e = getenv(HH_ENV("CCWIDE")); sCcWide = !(e && e[0] == '0'); }
+    if (sRawProg.two && sCcWide) {
+        raw_prog_two(sRawProg.op[0], sRawProg.op[1], in, (uint8_t *) out);
+        return; /* (RAWCHK compares the held one: with CCWIDE=0) */
+    }
     if (sRawProg.two) {
         raw_prog_cycle(sRawProg.op[0], in, &in[RI_COMB]);
         raw_prog_cycle(sRawProg.op[1], in, (uint8_t *) out);
@@ -3885,6 +3932,14 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         gfx_raw_classify(&rgb_t, &rgb_ta, &a_t);
         rgb = (rgb_t || rgb_ta) ? ((rgb_ta && !rgb_t ? CC_TEXEL0A : CC_TEXEL0) | (CC_SHADE << 6)) : (CC_SHADE << 9);
         alpha = a_t ? (CC_TEXEL0 | (CC_SHADE << 6)) : (CC_SHADE << 9);
+        tri_state.grain = !rgb_t && !rgb_ta && gfx_grain2_on();
+        if (tri_state.grain) {
+            const struct RGBA *by = rdp.cc2[2] == G_CCMUX_PRIMITIVE ? &rdp.prim_color : &rdp.env_color;
+            tri_state.grain_r[0] = (uint8_t) (GRAIN_R * by->r / 255);
+            tri_state.grain_r[1] = (uint8_t) (GRAIN_R * by->g / 255);
+            tri_state.grain_r[2] = (uint8_t) (GRAIN_R * by->b / 255);
+            rgb = CC_TEXEL0 | (CC_SHADE << 6);
+        }
         cc_id = rgb | (alpha << 12);
     }
 #endif
@@ -4032,6 +4087,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     } else if ((used_textures[0] || used_textures[1]) && rendering_state.textures[0] != NULL) {
         gfx_rapi->select_texture(0, rendering_state.textures[0]->texture_id);
     }
+    if (blend_id == 0 && tri_state.grain) tri_state.grain_r[0] = tri_state.grain_r[1] = tri_state.grain_r[2] = 0; /* no blend: the shade alone, as before */
 
 #if defined(PORT_GE_CULL) && !defined(PORT_GE_TL)
     {
@@ -4235,6 +4291,12 @@ static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id
 #ifdef PORT_GE_RAWCC
         case 3:
             gfx_eval_raw_vertex(&cv->color, lod, tri_state.use_texture, &out->color, &out->k);
+            if (tri_state.grain) {
+#define GRAIN_CH(f, i) { const int v_ = out->color.f; int r_ = tri_state.grain_r[i]; if (r_ > v_) r_ = v_; if (r_ > 255 - v_) r_ = 255 - v_; \
+                         out->k.f = (uint8_t) (v_ - r_); out->color.f = (uint8_t) (v_ + r_); }
+                GRAIN_CH(r, 0) GRAIN_CH(g, 1) GRAIN_CH(b, 2)
+#undef GRAIN_CH
+            }
             break;
 #endif
         default:
@@ -6401,6 +6463,7 @@ static void gfx_dp_texture_rectangle_one(int32_t ulx, int32_t uly, int32_t lrx, 
 #if defined(HH_XRAM)
 static bool cimg_halved(int w);
 extern int hh_cimg_w;
+extern void gfx_soft_cimg_uncover(int x0, int y0, int x1, int y1);
 /* A constant of the first cycle's colour (PRIM or ENV), NULL: anything else */
 static const struct RGBA *gfx_ramp_const(uint8_t m) {
     return m == G_CCMUX_PRIMITIVE ? &rdp.prim_color : m == G_CCMUX_ENVIRONMENT ? &rdp.env_color : NULL;
@@ -6569,6 +6632,12 @@ static void gfx_dp_fill_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t
     // boxes opaque black or not at all, depending on the fill colour's 1-bit
     // alpha.
     gfx_draw_rectangle(ulx, uly, lrx, lry);
+#if defined(HH_XRAM)
+    if (mode == G_CYC_FILL && hh_cimg_w > 0 && hh_cimg_w < 320 && rdp.fill_color.a == 0) {
+        gfx_flush();
+        gfx_soft_cimg_uncover(ulx >> 2, uly >> 2, lrx >> 2, lry >> 2);
+    }
+#endif
     rdp.combine_mode = saved_combine_mode;
 }
 
