@@ -2542,11 +2542,13 @@ struct ShaderProgram {
 /* VTXFAST: gfx_sp_vertex's vertices, the same operations in the same order on four lanes, what is the same for the whole load taken
  * out of the loop. Lights: the sum over 127 is rounded as the division rounds it (tried for every mantissa). 0: not taken (texture
  * coordinates made from the normals, the debug logs). VTXFAST=0: off; 2 (tests): each vertex made both ways and compared. */
+extern int gfx_line_ucode;
 static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *vertices);
 static int sVtxFast SAVESTATE_EXCLUDE = -1;
 static bool gfx_vtx_fast(size_t n, size_t at, const Vtx *vertices) {
     if (sVtxFast < 0) { const char *e = getenv("D64_VTXFAST"); sVtxFast = e && e[0] == '0' ? 0 : e && e[0] == '2' ? 2 : 1; }
     if (sVtxFast <= 0 || n == 0 || gfx_debug_frame || gfx_vh_enabled()) return false;
+    if (gfx_line_ucode) return false; /* the map's lines: gfx_sp_line3d reads the view's x and y */
     const uint32_t gm = rsp.geometry_mode;
     const bool lit = (gm & G_LIGHTING) != 0, fog = (gm & G_FOG) != 0, persp = rsp.is_persp;
     if (lit && ((gm & G_TEXTURE_GEN) || rsp.lights_changed)) return false; /* (the lights' own work is done there, once) */
