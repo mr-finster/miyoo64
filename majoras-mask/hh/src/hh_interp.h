@@ -42,6 +42,7 @@ void Port_FiSkip(int d);
 void Port_FiKey(const void* key); /* the next matrix is this thing's, wherever it comes among its place's */
 void Port_FiDontInterpolateCamera(void);
 void Port_FiDontInterpolateFrame(void);
+void Port_FiFirstPerson(int on);
 int Port_FiCameraEpoch(void);
 void Port_FiCameraCheck(const float* eye, const float* at, const float* up, int pauseMode);
 void Port_FiDontInterpolateChild(const void* key);

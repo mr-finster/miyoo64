@@ -622,6 +622,15 @@ void Port_FiDontInterpolateFrame(void) {
     __atomic_store_n(&g_dontFrame, 1, __ATOMIC_RELEASE);
 }
 
+/* Into the player's eyes and out again (the C-up look, aiming): halfway the camera is inside their head. */
+void Port_FiFirstPerson(int on) {
+    static int was SAVESTATE_EXCLUDE;
+    if (on != was) {
+        was = on;
+        Port_FiDontInterpolateFrame();
+    }
+}
+
 void Port_FiDontInterpolateCamera(void) {
     if (getenv("OOT_FIDEBUG") != NULL) {
         fprintf(stderr, "interp: camera cut (rec %u)\n", (unsigned)g_recId);
@@ -862,6 +871,12 @@ static void blend_mtx(const FiCtx* c, const float* a, const float* b, float* d, 
     w0 = c->w;
     w1 = c->step;
     if (fi_abs(dot) < 0.574f) { /* cos 55 */
+        if (fi_abs(a[12] - b[12]) + fi_abs(a[13] - b[13]) + fi_abs(a[14] - b[14]) < 10.0f) {
+            /* and all but on the spot: another way of drawing it (a Deku bubble, flat until it is let go: its new shape
+             * a little nearer was round the camera and filled the picture) */
+            memcpy(d, b, 16 * sizeof(float));
+            return;
+        }
         memcpy(q, qb, sizeof q);
     } else {
         if (dot < 0.0f) {
