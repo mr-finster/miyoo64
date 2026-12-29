@@ -917,8 +917,23 @@ int gfx_wm_shutdown(void) {
     return sDone = 1;
 }
 
+/* MK64_PICSUM=<file> (tests): a line for every picture, the halfway ones too: which it is and a sum of its pixels. Two builds that
+ * draw the same write the same file. */
+static void picsum(void) {
+    static FILE *f SAVESTATE_EXCLUDE; static int init SAVESTATE_EXCLUDE; static unsigned n SAVESTATE_EXCLUDE;
+    if (!init) { const char *e = getenv("MK64_PICSUM"); init = 1; if (e && e[0]) f = fopen(e, "w"); }
+    if (!f) return;
+    int w = 0, h = 0;
+    const uint32_t *p = gfx_soft_get_framebuffer(&w, &h);
+    uint64_t s = 14695981039346656037ull;
+    for (int i = 0; p && i < w * h; i++) s = (s ^ (p[i] & 0xFFFFFFu)) * 1099511628211ull;
+    fprintf(f, "%u %s %016llx\n", n, sIsFirst ? "half" : "own", (unsigned long long)s);
+    if (!sIsFirst) n++;
+    fflush(f);
+}
 static void gfx_sdl12_swap_buffers_begin(void) {
     draw_timed();
+    picsum();
     present();
 
     { /* MK64_DUMP=<dir> [MK64_DUMP_EVERY=n]: PPM dumps of the render buffer
