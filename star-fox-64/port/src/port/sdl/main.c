@@ -317,6 +317,8 @@ static void prof_iteration_end(u32 iter_us, int rendered) {
                         miyoo_worker_ready() ? "on" : "off", (float)(gfx_soft_split_tris - sSpT) / nr,
                         (float)(gfx_soft_split_px - sSpP) / (1000.0f * nr), jobs, sleeps, miyoo_clock_mhz());
         sSpT = gfx_soft_split_tris; sSpP = gfx_soft_split_px;
+        { extern int gfx_soft_queue_line(char *buf, int n); char q[160]; /* the picture queue (hh_rowq.h) */
+          if (gfx_soft_queue_line(q, sizeof(q))) port_log_always("MIYOO%s\n", q + 2); }
     }
     { /* for how many refreshes of the panel the pictures stayed up (hh_lead.h) */
         extern unsigned hh_shown[4];

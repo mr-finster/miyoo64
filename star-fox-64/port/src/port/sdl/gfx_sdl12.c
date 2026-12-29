@@ -587,15 +587,11 @@ static uint32_t pace_wait_ms(uint32_t ms) {
 }
 
 /* Two pictures for a frame of two refreshes (../gfx/between.h): the one halfway from the frame before, then the frame's own, a refresh
- * apart: 60 a second, with the game at its 30. Only while both fit: a frame that would take more than the two refreshes it
- * has is drawn once, for both; the third such frame within a second, and they are all drawn once until there has been room for
- * a while: 20 frames, and twice as long each time it didn't last 10 seconds, up to 80 (an even 30 a second looks better than
- * one that jumps between the two). fps=30 in sf64_display.cfg or
+ * apart: 60 a second, with the game at its 30. Only while both fit (the rule: hh_two.h). fps=30 in sf64_display.cfg or
  * SF64_BETWEEN=0: one picture a frame, as before. SF64_FAST=1 (tests): always two. */
-static int sTwo SAVESTATE_EXCLUDE = -1, sTwoOn SAVESTATE_EXCLUDE = 1, sTwoRoom SAVESTATE_EXCLUDE,
-           sTwoNeed SAVESTATE_EXCLUDE = 20, sTwoLasted SAVESTATE_EXCLUDE = 1000;
-static float sTwoMiss SAVESTATE_EXCLUDE;
-static u32 sDrawT0 SAVESTATE_EXCLUDE, sDrawUs SAVESTATE_EXCLUDE, sDrawAvg SAVESTATE_EXCLUDE; /* what one picture takes to draw: the most lately, and about */
+static int sTwo SAVESTATE_EXCLUDE = -1;
+static u32 sDrawT0 SAVESTATE_EXCLUDE;
+#include "hh_two.h"
 static u32 sFirstUs SAVESTATE_EXCLUDE;                 /* what this frame's first picture took: not the ladder's business */
 static int sIsFirst SAVESTATE_EXCLUDE;
 static int sTwoWas SAVESTATE_EXCLUDE;                  /* the last frame drawn had two (the longest lead, below) */
@@ -618,36 +614,6 @@ static int cfg_fps(void) {
     return fps;
 }
 
-/* A new scene or a camera cut starts afresh: its first pictures are slow (textures made for the first time) and say nothing about
- * the rest. For its first 2 seconds what a picture takes is learnt faster, and once 4 frames with room are enough to come back;
- * without that a level began at 30 for up to 5 seconds. After a cut in the same scene, how it went so far still counts. */
-unsigned gTwoWhy[4] SAVESTATE_EXCLUDE; /* the log: the frames that had no room: how many, us that weren't drawing, a picture's us, how often 30 was gone back to */
-#define TWO_FRESH 60 /* frames; a new start counts only this long and half as long again after the last */
-static int sTwoSince SAVESTATE_EXCLUDE = 1000, sTwoSoon SAVESTATE_EXCLUDE, sTwoNeedWas SAVESTATE_EXCLUDE = 20, sTwoNot SAVESTATE_EXCLUDE;
-static u32 sTwoAt SAVESTATE_EXCLUDE;
-static __attribute__((unused)) void two_ready(void) { /* there is a picture between this frame and the last; sTwoNot: for how many there was none */
-    const u32 now = port_time_us(), gap = now - sTwoAt;
-    sTwoAt = now;
-    if (gap > 150000) sTwoNot += 5; /* (something was loaded) */
-    if (sTwoNot) {
-        const int scene = sTwoNot >= 5; /* else a camera cut */
-        sTwoNot = 0;
-        if (sTwoSince > TWO_FRESH + TWO_FRESH / 2 || sTwoSince < 2) {
-            if (scene) { sTwoNeedWas = 20; if (sTwoNeed > 20) sTwoNeed = 20; }
-            sTwoSince = 0; sTwoSoon = 1;
-            if (!sTwoOn && sTwoNeed > 4) { sTwoNeedWas = sTwoNeed; sTwoNeed = 4; sTwoSoon = 0; }
-        }
-    }
-    if (sTwoSince < 1000) sTwoSince++;
-}
-static __attribute__((unused)) void two_hold(void) { /* one picture a frame from here, until there was room for sTwoNeed frames */
-    sTwoOn = 0; sTwoRoom = 0;
-    if (sTwoNeed < 20) sTwoNeed = sTwoNeedWas; /* (the quick way back didn't last: on from where it was) */
-    sTwoNeed = sTwoLasted >= 300 ? 20 : sTwoNeed < 80 ? sTwoNeed * 2 : 80;
-    if (sTwoSoon && sTwoSince < TWO_FRESH) { sTwoNeedWas = sTwoLasted >= 300 ? 20 : sTwoNeed / 2; sTwoNeed = 4; }
-    sTwoSoon = 0;
-}
-
 int port_gfx_two_pictures(void) {
     extern int between_ready(void);
     static int nopace SAVESTATE_EXCLUDE = -1;
@@ -664,26 +630,11 @@ int port_gfx_two_pictures(void) {
 #if defined(MIYOO)
     if (savestate_boot_load_pending()) return 0; /* (not shown) */
 #endif
-    if (!between_ready()) { extern u8 gVIsPerFrame; if (gVIsPerFrame == 2) gPortTwo[1]++; sTwoNot++; return 0; }
-    two_ready();
+    if (!between_ready()) { extern u8 gVIsPerFrame; if (gVIsPerFrame == 2) gPortTwo[1]++; two_none(1); return 0; }
     if (nopace) two = 1;
 #if defined(MIYOO)
     else if (__atomic_load_n(&sLeadBehind, __ATOMIC_RELAXED) >= 2) two = 0; /* every picture a refresh late: a frame with one catches up */
-    else if (sLeadT2) {
-        const u32 room = (u32)(2.0 * sLeadP / 1000.0) - 1200, /* 1.2 ms for what isn't counted */
-                  rest = frame_us() + gPortProfLast[PROF_AUDIO], need = rest + 2 * sDrawUs;
-        sTwoMiss *= 0.97f;
-        if (sTwoOn) {
-            two = need <= room;
-            if (sTwoLasted < 1000) sTwoLasted++;
-            if (!two) { gTwoWhy[0]++; gTwoWhy[1] += rest; gTwoWhy[2] += sDrawUs; }
-            if (!two && (sTwoMiss += 1.0f) > 2.5f) { gTwoWhy[3]++; two_hold(); }
-        } else {
-            /* a frame counts for more the more room it has: where it is clear, 60 is back at once; where it is close, not */
-            sTwoRoom += rest + 2 * sDrawAvg + 2500 > room ? (sTwoRoom > 4 ? -4 : -sTwoRoom) : need + 5000 <= room ? 8 : need + 3500 <= room ? 3 : 1;
-            if (sTwoRoom >= sTwoNeed) { sTwoOn = 1; sTwoMiss = 0.0f; sTwoLasted = 0; }
-        }
-    }
+    else if (sLeadT2) two = two_rule(frame_us(), gPortProfLast[PROF_AUDIO], (u32)(2.0 * sLeadP / 1000.0));
 #endif
     gPortTwo[two ? 0 : sTwoOn ? 2 : 3]++;
     sIsFirst = sTwoWas = two;
@@ -698,14 +649,7 @@ void port_gfx_first_picture_done(void) {
     sDrawT0 = port_time_us();
 }
 /* a picture is drawn (before it waits for the screen) */
-static void draw_timed(void) {
-    const u32 us = port_time_us() - sDrawT0 + 600; /* and the copy */
-    if (us >= 60000) return; /* (a load) */
-    /* (one slow picture counts for a quarter of what it took more, a millisecond at most) */
-    const int slow = sTwoSince < TWO_FRESH ? 3 : 8;
-    sDrawUs = us <= sDrawUs ? sDrawUs - (sDrawUs - us) / (u32)slow : sDrawUs ? sDrawUs + ((us - sDrawUs) / 4 < 1000 ? (us - sDrawUs) / 4 : 1000) : us;
-    sDrawAvg = sDrawAvg ? (u32)((int32_t)sDrawAvg + ((int32_t)us - (int32_t)sDrawAvg) / slow) : us;
-}
+static void draw_timed(void) { two_drawn(port_time_us() - sDrawT0 + 600); } /* and the copy */
 
 #if defined(MIYOO)
 /* sf64_main.c, before a frame reads the pad: with SF64_PANEL (hh_lead.h) the frame waits for its time here, and takes the
