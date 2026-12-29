@@ -12,7 +12,8 @@
  *    Back to two when the average frame has had room for a while (20 frames, twice as many each time it did not last ten
  *    seconds, up to 320), and only when it takes clearly less than when it was given up (that is forgotten bit by bit);
  *  - a new scene begins with two: how the last one went says nothing about it, and its first pictures are slow (textures made for the
- *    first time), which says nothing either: what is left out in the first second and a half does not count. */
+ *    first time), which says little: what is left out in the first second and a half counts for less than half, and the way
+ *    back is short. */
 #ifndef TWO_DEBT
 #define TWO_DEBT   6000 /* us */
 #endif
@@ -69,11 +70,12 @@ static int two_rule(u32 late, u32 other, u32 frame) {
         if (sTwoLasted < 1000) sTwoLasted++;
         if (!two) {
             gTwoWhy[0]++; gTwoWhy[1] += late + other; gTwoWhy[2] += sDrawUs;
-            if (sTwoSince > TWO_FRESH && (sTwoMiss += 1.0f) > TWO_MANY) { /* one picture a frame from here */
+            sTwoMiss += sTwoSince > TWO_FRESH ? 1.0f : 0.4f;
+            if (sTwoMiss > TWO_MANY) { /* one picture a frame from here */
                 gTwoWhy[3]++;
                 sTwoOn = 0; sTwoRoom = 0;
                 sTwoGaveUp = other + 2 * sDrawAvg;
-                sTwoNeed = sTwoLasted >= 300 ? 20 : sTwoNeed < TWO_NEEDMAX ? sTwoNeed * 2 : TWO_NEEDMAX;
+                sTwoNeed = sTwoSince <= TWO_FRESH ? 10 : sTwoLasted >= 300 ? 20 : sTwoNeed < TWO_NEEDMAX ? sTwoNeed * 2 : TWO_NEEDMAX;
             }
         }
     } else {
