@@ -23,6 +23,9 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
   coming with the program, and debug texts the game never shows are gone. A new release check compares every file in the zip with
   the whole ROM, byte by byte and in every byte order, and stops at anything that isn't on a reviewed list. The game
   looks and sounds the same. Save states from 1.0.0 do not load. The game's own save does.
+- Paper Mario (USA) 1.1.12: the same clean-up of the program as in the European version, from SunnyBoon's work in
+  [PR #71](https://github.com/mr-finster/miyoo64/pull/71). The two small tables are built from your ROM at the first start and
+  the debug texts are gone. The game looks and sounds the same. Save states from 1.1.11 do not load. The game's own save does.
 - Perfect Dark 1.0.12, and its European (PAL) version, from cacuracaptors (Kooky)
   ([PR #68](https://github.com/mr-finster/miyoo64/pull/68)): while the game runs, the system's sound server and the game's own
   sound thread go before the drawing, so the sound should no longer break up when the frame rate drops. The server gets its own

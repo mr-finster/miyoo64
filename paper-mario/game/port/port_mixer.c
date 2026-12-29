@@ -110,7 +110,7 @@ static void adpcm(uint8_t flags, uint32_t c, uint32_t a, uint32_t d, int16_t *st
 }
 
 /* ---------------------------------------------------------------- resampler */
-#if defined(PM64_ROM_REGION_PAL) && defined(MIYOO)
+#if defined(MIYOO)
 /* Derive a RAW/sw16 recipe in the asset link. The shipped link reserves
  * space only, filled by port_assets_load before audio starts. */
 __attribute__((section(".assetrodata")))
