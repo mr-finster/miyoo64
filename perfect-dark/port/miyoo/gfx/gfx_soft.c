@@ -8802,7 +8802,9 @@ void gfx_soft_depth_fill(int ulx, int uly, int lrx, int lry, int w, int h) { /* 
 }
 #endif
 #endif
+static void menu_bg_reset(void);
 static void gfx_soft_start_frame(void) {
+    menu_bg_reset();
     if (gfx_soft_zoutint < 0) { const char *e = getenv(HH_ENV("ZOUTINT")); gfx_soft_zoutint = !(e && e[0] == '0'); } PEND_FLUSH();
 #if defined(MIYOO)
 #if defined(MP3)
@@ -9956,7 +9958,67 @@ static void pend_flush(void) {
     gfx_soft_draw_triangles_now((float *)sHold, (size_t)n * sizeof(SoftVtx) / sizeof(float) * 3, (size_t)n);
     if (sUnloadPend) { sUnloadPend = false; sCurShader = NULL; } /* the unload the held draws came before */
 }
+/* PD_MENUBG (default 1): the menus' blurred background is drawn once and kept (the idea is cacuracaptors', pull request
+ * 67). menu.c stretches the same small picture over the whole screen one or three times in every frame a menu is open,
+ * blended: more than half of the frame's work. It puts those passes between two tags (gfx_soft_menu_bg). At the first
+ * pass everything the passes are drawn from is compared with what the kept picture was drawn from: the number of passes,
+ * the triangles, the texture (its id and generation: new texels, a new capture or a loaded state give a new one) and the
+ * whole drawing state. All the same: the kept pixels go back and the passes are left out. Anything else: they are drawn
+ * and the result is kept, but only when the first pass hides all that was there before: opaque, a rectangle over the
+ * whole scissor, no depth written. PD_MENUBG=0: drawn every time. */
+typedef struct { RastState st; SoftTex tex; uint32_t gen; int passes, w, h; SoftVtx v[6]; } MenuBgKey;
+static MenuBgKey sMenuBgKey SAVESTATE_EXCLUDE, sMenuBgNew SAVESTATE_EXCLUDE;
+static uint32_t *sMenuBgPx SAVESTATE_EXCLUDE; static int sMenuBgCap SAVESTATE_EXCLUDE; /* pixels, sW a row */
+static bool sMenuBgHave SAVESTATE_EXCLUDE;
+static int sMenuBgPasses SAVESTATE_EXCLUDE;
+static enum { MBG_NONE, MBG_FIRST, MBG_KEEP, MBG_SKIP } sMenuBgAt SAVESTATE_EXCLUDE;
+static void menu_bg_copy(uint32_t *to, const uint32_t *from) { /* the first pass's scissor */
+    const RastState *const r = &sMenuBgNew.st;
+    const int x0 = imax(r->scx0, 0), x1 = imin(r->scx1, sW), y1 = imin(r->scy1, sH);
+    if (x1 > x0) for (int y = imax(r->scy0, 0); y < y1; y++) memcpy(to + y * sW + x0, from + y * sW + x0, (size_t)(x1 - x0) * 4);
+}
+void gfx_soft_menu_bg(int passes) { /* 0: the passes end */
+    if (sMenuBgAt == MBG_KEEP && passes == 0) {
+        PEND_FLUSH();
+        def_resolve_all();
+        if (sMenuBgCap < sW * sH) { free(sMenuBgPx); sMenuBgPx = (uint32_t *)malloc((size_t)sW * sH * 4); sMenuBgCap = sMenuBgPx ? sW * sH : 0; }
+        if (sMenuBgPx && sMenuBgNew.w == sW && sMenuBgNew.h == sH) { menu_bg_copy(sMenuBgPx, sFB); sMenuBgKey = sMenuBgNew; sMenuBgHave = true; }
+    }
+    sMenuBgPasses = passes;
+    sMenuBgAt = passes ? MBG_FIRST : MBG_NONE;
+}
+static void menu_bg_reset(void) { sMenuBgAt = MBG_NONE; } /* a display list can stop short of its closing tag */
+/* the first pass: true when the kept picture was put back instead */
+static bool menu_bg_first(const SoftVtx *v, size_t num_tris) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    MenuBgKey *const k = &sMenuBgNew;
+    float x0 = v[0].x, x1 = x0, y0 = v[0].y, y1 = y0, area = 0.0f;
+    sMenuBgAt = MBG_NONE;
+    if (on < 0) { const char *e = getenv("PD_MENUBG"); on = !(e && e[0] == '0'); }
+    if (!on || num_tris != 2 || !sUnified || sSkyPass || !sCurShader || sCurShader->a_tex || !sTex[sBoundTex[0]].valid) return false;
+    PEND_FLUSH();
+    def_resolve_all();
+    if (gfx_soft_depth_written) return false;
+    for (int i = 0; i < 6; i++) {
+        if (v[i].a != 255) return false;
+        x0 = fminf(x0, v[i].x); x1 = fmaxf(x1, v[i].x); y0 = fminf(y0, v[i].y); y1 = fmaxf(y1, v[i].y);
+    }
+    for (int i = 0; i < 6; i += 3) area += fabsf((v[i + 1].x - v[i].x) * (v[i + 2].y - v[i].y) - (v[i + 2].x - v[i].x) * (v[i + 1].y - v[i].y)) * 0.5f;
+    if (!(x0 < (float)sScX0 + 0.5f && x1 > (float)sScX1 - 0.5f && y0 < (float)sScY0 + 0.5f && y1 > (float)sScY1 - 0.5f) || /* (the pixels' centres) */
+        !(fabsf(area - (x1 - x0) * (y1 - y0)) < 1.0f)) return false;
+    memset(k, 0, sizeof *k);
+    rs_save(&k->st);
+    k->tex = sTex[sBoundTex[0]]; k->gen = sTexGen[sBoundTex[0]]; k->passes = sMenuBgPasses; k->w = sW; k->h = sH;
+    memcpy(k->v, v, sizeof k->v);
+    if (!sMenuBgHave || memcmp(k, &sMenuBgKey, sizeof *k) != 0) { sMenuBgHave = false; sMenuBgAt = MBG_KEEP; return false; }
+    if (sFB == sNatFB && sScX0 <= 0 && sScY0 <= 0 && sScX1 >= sW && sScY1 >= sH) sNatStale = false; /* all of it is written */
+    else target_ready();
+    menu_bg_copy(sFB, sMenuBgPx);
+    sMenuBgAt = MBG_SKIP;
+    return true;
+}
 static void gfx_soft_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t num_tris) {
+    if (sMenuBgAt == MBG_SKIP || (sMenuBgAt == MBG_FIRST && menu_bg_first((const SoftVtx *)buf_vbo, num_tris))) return;
     if (sUnloadPend) pend_flush(); /* an unload with no load after it: as before, the draw without that program */
     if (sHoldOn < 0) { const char *e = getenv(HH_ENV("SPLIT")); sHoldOn = !(e && strcmp(e, "old") == 0); }
 #if defined(MIYOO)

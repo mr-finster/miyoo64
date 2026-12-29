@@ -52,6 +52,9 @@
 #include "video.h"
 #include "input.h"
 #include "platform.h"
+#ifdef PLATFORM_MIYOO
+#include "gfx/pd_tags.h"
+#endif
 #define BLUR_OFS 10
 #else
 #define BLUR_OFS 30
@@ -5305,12 +5308,18 @@ Gfx *menuRenderBackgroundLayer1(Gfx *gdl, u8 bg, f32 frac)
 		{
 			u32 alpha = 255 * frac;
 
+#ifdef PLATFORM_MIYOO
+			gDPNoOpTag(gdl++, PD_TAG_MENUBG_PASSES(3)); // drawn once and kept (gfx_soft.c)
+#endif
 			// Render the blurred background texture with full alpha
 			gdl = menugfxRenderBgBlur(gdl, 0xffffff00 | alpha, 0, 0);
 
 			// Render it twice more with half alpha and offset
 			gdl = menugfxRenderBgBlur(gdl, 0xffffff00 | alpha >> 1, -BLUR_OFS, -BLUR_OFS);
 			gdl = menugfxRenderBgBlur(gdl, 0xffffff00 | alpha >> 1, BLUR_OFS, BLUR_OFS);
+#ifdef PLATFORM_MIYOO
+			gDPNoOpTag(gdl++, PD_TAG_MENUBG_END);
+#endif
 		}
 		break;
 	case MENUBG_BLACK:
@@ -5370,7 +5379,13 @@ Gfx *menuRenderBackgroundLayer1(Gfx *gdl, u8 bg, f32 frac)
 
 		if (bblur) {
 			// Render the blurred background
+#ifdef PLATFORM_MIYOO
+			gDPNoOpTag(gdl++, PD_TAG_MENUBG_PASSES(1));
+#endif
 			gdl = menugfxRenderBgBlur(gdl, 0xffffffff, 0, 0);
+#ifdef PLATFORM_MIYOO
+			gDPNoOpTag(gdl++, PD_TAG_MENUBG_END);
+#endif
 
 			// While fading, render red
 			if (frac < 1.0f) {

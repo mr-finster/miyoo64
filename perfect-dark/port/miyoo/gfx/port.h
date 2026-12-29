@@ -76,5 +76,6 @@ extern volatile uint32_t gPortProfFlipUs;
 /* The first-person models (gun, hands, the pause's watch arm): never taken for the sky (round 38). */
 #define HH_TAG_FPMODEL_OFF 0x47454630u /* 'GEF0' */
 #define HH_TAG_FPMODEL_ON 0x47454631u  /* 'GEF1' */
+#include "pd_tags.h"
 
 #endif

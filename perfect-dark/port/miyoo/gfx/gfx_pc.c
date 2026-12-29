@@ -5986,6 +5986,12 @@ static void gfx_run_dl(Gfx* cmd) {
                     gfx_soft_set_fpmodel(cmd->words.w1 == HH_TAG_FPMODEL_ON);
                     break;
                 }
+                if (cmd->words.w1 >= PD_TAG_MENUBG_END && cmd->words.w1 <= PD_TAG_MENUBG_PASSES(9)) {
+                    extern void gfx_soft_menu_bg(int passes);
+                    gfx_flush();
+                    gfx_soft_menu_bg((int) (cmd->words.w1 - PD_TAG_MENUBG_END));
+                    break;
+                }
                 if (cmd->words.w1 >= HH_TAG_GEHUD_OFF && cmd->words.w1 <= HH_TAG_GEHUD_TOP) {
                     static int sOn SAVESTATE_EXCLUDE = -1;
                     if (sOn < 0) { const char *e = getenv("GE_HUD1TO1"); sOn = !(e && e[0] == '0'); }

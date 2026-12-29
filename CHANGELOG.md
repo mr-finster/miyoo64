@@ -27,6 +27,10 @@ fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
   ([PR #68](https://github.com/mr-finster/miyoo64/pull/68)): while the game runs, the system's sound server and the game's own
   sound thread go before the drawing, so the sound should no longer break up when the frame rate drops. The server gets its own
   priority back at every way out of the game. `PD_AUDSRV=0` and `PD_AUDPRIO=0` in `launch.sh` turn the two off.
+- Perfect Dark 1.0.12, and its European (PAL) version: menus are lighter. The blurred picture behind a menu was drawn again for
+  every picture, three times over the whole screen, and it was the largest part of the work while a menu is open. It is now drawn
+  once and kept until something in it changes. The menus look the same. The idea is from cacuracaptors (Kooky,
+  [PR #67](https://github.com/mr-finster/miyoo64/pull/67)).
 - Every game: a texture the game changes while it runs is always drawn as it is now. If two of its pixels changed by the same
   small step of colour, the program could miss it and draw the texture from before. Found in a battle of Paper Mario.
 
