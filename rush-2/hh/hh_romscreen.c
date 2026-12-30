@@ -22,6 +22,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <signal.h>
 #include "hh_romscreen.h"
 
 #define HH_LAZY_MS 1500 /* a later start's fill shows the screen only past this (BK_LAZY_MS=<ms>: a test knob) */
@@ -41,11 +42,18 @@ extern SDL_Surface *gfx_miyoo_open_panel(void); /* gfx_sdl12.c */
 static SDL_Surface *sScr, *sDraw;
 static int sTried;
 
+/* The power button, the OS's menu: SIGTERM. Nothing reads SDL's events during the card work, and SDL makes an event of the signal unless a
+ * handler is there before it: the quit was lost, or only closed the page of hints, and the game began. Ours is there first; quit_check looks
+ * at it between the steps. The game has its own from gfx_sdl12.c's start on. */
+static volatile sig_atomic_t sQuitAsked;
+static void quit_handler(int sig) { (void)sig; sQuitAsked = 1; }
+
 static void ui_begin(void)
 {
     if (sScr != NULL || sTried)
         return;
     sTried = 1;
+    signal(SIGTERM, quit_handler);
     if (SDL_Init(SDL_INIT_VIDEO) < 0) {
         printf("[card] screen: SDL_Init: %s (the log only)\n", SDL_GetError());
         return;
@@ -216,8 +224,11 @@ static void ui_wait_button(void)
     while (SDL_PollEvent(&ev)) {
     } /* drop anything held from the launch */
     for (;;) {
-        if (!SDL_WaitEvent(&ev))
-            return;
+        while (!SDL_PollEvent(&ev)) {
+            if (sQuitAsked)
+                return;
+            usleep(20 * 1000);
+        }
         if (ev.type == SDL_KEYDOWN || ev.type == SDL_QUIT)
             return;
     }
@@ -236,6 +247,8 @@ static void ui_hint_wait(void)
         while (SDL_PollEvent(&ev))
             if (ev.type == SDL_KEYDOWN || ev.type == SDL_QUIT)
                 return;
+        if (sQuitAsked)
+            return;
         usleep(50 * 1000);
     }
 }
@@ -253,6 +266,7 @@ static void ui_end(int quit)
     sTried = 0;
 }
 #else
+static const int sQuitAsked = 0;
 static void ui_begin(void) {}
 static void ui_draw(const char *sub, const char *l1, const char *l2, const char *l3, int pct, const char *foot)
 {
@@ -273,6 +287,24 @@ static long now_ms(void)
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+static char sWriting[600];
+void hh_romscreen_writing(const char *path)
+{
+    snprintf(sWriting, sizeof(sWriting), "%s", path != NULL ? path : "");
+}
+/* The OS wants the game to end: at once, with nothing half written left on the card */
+static void quit_check(void)
+{
+    if (!sQuitAsked)
+        return;
+    if (sWriting[0])
+        remove(sWriting);
+    printf("[card] first start: quit asked, stopped\n");
+    ui_end(1);
+    fflush(NULL);
+    exit(0);
 }
 
 /* SDL is left up after the screen unless BK_ROMSCREEN=0 */
@@ -304,6 +336,7 @@ void hh_romscreen_progress(const char *sub, const char *l1, const char *l2, cons
 {
     if (getenv("RUSH2_BENCH_CHILD") != NULL) /* a bench run: its parent did the first start */
         return;
+    quit_check();
     if (!keep_sdl()) /* the old order: no fill share, the card work fills the bar */
         pct = pct * 100 / HH_CARD_PCT;
     sFirst = 1;
@@ -321,6 +354,7 @@ void hh_romscreen_fill(const char *stage, int p)
 {
     if (getenv("RUSH2_BENCH_CHILD") != NULL)
         return;
+    quit_check();
     if (p < 0) p = 0;
     if (p > 100) p = 100;
     if (sOpen) {
@@ -354,6 +388,7 @@ void hh_romscreen_finish(void)
                 "Only CREATE PLAYER keeps records.", -1, "Built on yughias' Cruis'n USA port.");
         ui_hint_wait();
     }
+    quit_check(); /* everything is there; the next start plays */
     sFirst = 0;
     ui_black();
     sOpen = 0;
