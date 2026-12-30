@@ -46,6 +46,8 @@
 void HhRomScreen_Progress(const char* sub, const char* l1, const char* l2, const char* stage, int pct, const char* foot);
 void HhRomScreen_Fail(const char* l1, const char* l2, const char* l3);
 void HhRomScreen_Close(void);
+int HhRomScreen_QuitAsked(void);
+void HhRomScreen_Quit(void);
 void port_log_always(const char* fmt, ...); /* stdout + console.log (hh_port.c) */
 
 extern unsigned char __hhassets_start[];
@@ -107,7 +109,15 @@ static void put32(unsigned char* p, uint32_t v) {
 #if defined(MIYOO) && OOT_VERSION == PAL_1_0
 static int sGuideRomSearch;
 #endif
+static char sWriting[600]; /* the file being written: not whole yet */
+/* The OS wants the game to end: at once, with nothing half built left on the card */
+static void quit_check(void) {
+    if (!HhRomScreen_QuitAsked()) return;
+    if (sWriting[0]) unlink(sWriting);
+    HhRomScreen_Quit();
+}
 static void progress(const char* stage, int pct) {
+    quit_check();
 #if defined(MIYOO) && OOT_VERSION == PAL_1_0
     if (sGuideRomSearch) return;
 #endif
@@ -500,6 +510,7 @@ static const char* build_pack(const char* root, Rom* rom) {
     snprintf(idPath, sizeof(idPath), "%s/data/segments/oot_psp_assets.id", root);
     unlink(idPath); /* written last: an interrupted build is rebuilt next time */
     snprintf(path, sizeof(path), "%s/data/segments/oot_psp_assets.bin", root);
+    snprintf(sWriting, sizeof(sWriting), "%s", path);
     out = fopen(path, "wb");
     if (!out) { free(dma); return "Could not write to the SD card."; }
     setvbuf(out, NULL, _IOFBF, 1 << 20);
@@ -539,6 +550,7 @@ static const char* build_pack(const char* root, Rom* rom) {
     free(dma); free(src); free(dst); free(z);
     if (err) return err;
     progress("Saving the game data", 94);
+    sWriting[0] = 0;
     put32(id, sR.packId);
     memcpy(id + 4, "HHPI", 4);
     out = fopen(idPath, "wb");
@@ -584,9 +596,11 @@ static const char* build_embedded(const char* root) {
         memcpy(region + sR.embSize + 4, "HHEB", 4);
         progress("Saving the code data", sEmbHi + 1);
         snprintf(path, sizeof(path), "%s/embedded.bin", root);
+        snprintf(sWriting, sizeof(sWriting), "%s", path);
         out = fopen(path, "wb");
         if (!out || fwrite(region, 1, sR.embSize + 8, out) != sR.embSize + 8) err = "Could not write to the SD card (is it full?).";
         if (out) { fflush(out); fsync(fileno(out)); fclose(out); }
+        sWriting[0] = 0;
     }
     free(region);
     return err;
@@ -689,5 +703,6 @@ void HhConvert_Ensure(const char* root) {
         if (remove(rbPath) == 0) port_log_always("hh: rebuild done, %s removed\n", rbPath);
         else port_log_always("hh: rebuild done, but %s can't be removed: the job runs again next start\n", rbPath);
     }
+    quit_check(); /* everything is built; the next start plays */
     if (getenv("OOT_CONVERT_ONLY")) exit(0);
 }
