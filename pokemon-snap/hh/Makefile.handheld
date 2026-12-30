@@ -96,10 +96,10 @@ CFLAGS    := -std=gnu11 $(MARCH) $(OPT) -g -gdwarf-4 -funsigned-char -fno-common
              -ffp-contract=off -fno-math-errno -fno-builtin -fno-aggressive-loop-optimizations -fno-stack-protector \
              $(GAME_DEFS) $(GAME_INCS) -MMD -MP -include hh/include/hh_game.h -w -finput-charset=UTF-8 -fexec-charset=EUC-JP \
              -Werror=implicit-function-declaration -Werror=return-type $(EXTRA_CFLAGS)
-# TWO_DEBT (gfx/hh_two.h): how late a frame with a second picture may end. 2 ms here, not 6: the game wants the picture before last
+# TWO_DEBT (gfx/hh_two.h): how late a frame with a second picture may end. Not at all here (6 ms elsewhere): the game wants the picture before last
 # done at its retrace, else its next frame waits for one more, and a picture stays up for three refreshes.
 GFX_CFLAGS := -std=gnu11 $(MARCH) -O2 -g -fsigned-char -fno-strict-aliasing -fwrapv -fno-common \
-              -ffp-contract=off -fno-pie -D_LANGUAGE_C -DHH_PORT_LAYER=1 -DPORT_GE_RAWCC=1 -DPORT=1 -DSNAP=1 -DTWO_DEBT=2000 \
+              -ffp-contract=off -fno-pie -D_LANGUAGE_C -DHH_PORT_LAYER=1 -DPORT_GE_RAWCC=1 -DPORT=1 -DSNAP=1 -DTWO_DEBT=0 \
               -DF3DEX_GBI_2 -DBUILD_VERSION=VERSION_I -DPORT_REAL_PTR_MIN=0x40000000u $(PLAT_DEFS) \
               -I hh/include -I hh/gfx -I hh/audio -I hh/kit/platform -I . -idirafter ultralib/include \
               -idirafter ultralib/include/PR $(SDL_CFLAGS) -MMD -MP -w $(EXTRA_CFLAGS)
