@@ -36,6 +36,8 @@ Mini was used, the entry says so.
   - A frame that takes a little too long costs one picture, not seconds at 30, and a level or a race begins at 60. Only
     a scene that is too heavy as a whole goes back to an even 30, and after a short heavy moment (an explosion, a crowd)
     60 is back as soon as there is room again.
+    Pokemon Snap has a stricter rule of its own: two pictures only where both surely fit, because the game itself falls
+    behind when a frame is late.
   - Off: `fps=30` in the game's settings file (each README says where).
 - Diddy Kong Racing 1.1.11, Super Mario 64 1.1.11, Mario Kart 64 1.1.12 and Star Fox 64 1.1.10, with their European
   versions: the Mini's two cores draw at the same time for a whole picture. Before, they shared one triangle after

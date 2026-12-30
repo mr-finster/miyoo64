@@ -13,8 +13,7 @@ states. **There is no game data in it.** It reads everything from your own USA R
 - **Speed:** the game runs at the N64's pace (30 frames a second in the courses, from the same 60 Hz retrace count), and the
   Mini shows 60 pictures where it can: each frame is drawn twice, first with the camera and everything in it halfway from the
   frame before, then as the game made it. Nothing is blended, so nothing ghosts. Moving textures, such as water, still change
-  30 times a second. When there isn't time for both pictures, the game goes back to an even 30 until there is (a
-  single frame that takes too long only has one picture). The photos are
+  30 times a second. When there isn't time for both pictures, the game goes back to an even 30 until there is. The photos are
   always the game's own pictures. `fps=30` turns it off (below). The CPU clock is raised while the game runs (1500 MHz on a
   Mini and a Mini Flip, 1800 MHz on a Mini Plus) and put back at exit.
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and

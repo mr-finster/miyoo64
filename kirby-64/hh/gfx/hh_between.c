@@ -1119,6 +1119,7 @@ int hh_between_call(const void *cmd)
 void hh_between_back(int call) { if (call >= 0) sCursor = call; }
 
 /* ---------------------------------------------------------------- when */
+#if !defined(HH_BETWEEN_FITS)
 /* The rule is hh_two.h's: a frame that runs over only begins the next one late, so what counts is how late the frames get. One picture is left
  * out where two would end more than TWO_DEBT after the frame's time, and 30 it is only where that happens again and again.
  * Here the frame's time is a retrace of the game's clock, which waits for nothing: a frame late by five ms is followed by one that has five ms
@@ -1126,6 +1127,7 @@ void hh_between_back(int call) { if (call >= 0) sCursor = call; }
  * The picture halfway has a refresh of its own, the one before: too late for that it would be left out after it was drawn, so
  * then it is not drawn. */
 #include "hh_two.h"
+#endif
 #define SPARE_US 2200  /* what comes after the drawing: the sound, the game's other threads */
 #define BLIT_US 4500   /* the picture halfway has to be on the panel's side before its refresh */
 #define AFTER_US 3000  /* a picture halfway drawn last (hh_between_game.after): the frame may be this much less late, for it is the next to be shown */
@@ -1133,6 +1135,23 @@ static int sOn SAVESTATE_EXCLUDE = -1;
 static unsigned sTwo[5] SAVESTATE_EXCLUDE; /* the log: frames with two pictures, with one: a cut or a start, no room, held at 30; pictures too late */
 static uint32_t sWhy[3] SAVESTATE_EXCLUDE; /* the log: the frames that had no room: how many, begun so long after their time, a picture's time */
 static uint32_t sSum[2] SAVESTATE_EXCLUDE, sRead[2] SAVESTATE_EXCLUDE;
+
+#if defined(HH_BETWEEN_FITS) /* (Pokemon Snap's Makefile) a rule that lets no frame be late at all: the game waits for the picture before last, so a late one costs it a refresh */
+/* Both pictures have to fit into the frame's two refreshes. One that would not is drawn once, for both; the third such frame
+ * within a second, and all are drawn once until there has been room for a while: 20 frames (3 if there is much), and twice as long each time it
+ * did not last 10 seconds, up to 80 (an even 30 looks better than one that jumps between the two).
+ * A new scene or a camera cut starts afresh: its first pictures are slow (textures made for the first time) and say nothing
+ * about the rest. For its first 2 seconds what a picture takes is learnt faster, and the way back is short once;
+ * without that a level began at 30 for up to 5 seconds. */
+#define FRESH 60       /* frames; and a new start counts only this long and half as long again after the last */
+static int sTwoOn SAVESTATE_EXCLUDE = 1, sRoom SAVESTATE_EXCLUDE, sNeed SAVESTATE_EXCLUDE = 20, sLasted SAVESTATE_EXCLUDE = 1000;
+static int sSince SAVESTATE_EXCLUDE = 1000; /* frames since the last start */
+static int sSoon SAVESTATE_EXCLUDE, sWas SAVESTATE_EXCLUDE = 20; /* it may come back after 4 frames; what sNeed was before */
+static int sNone SAVESTATE_EXCLUDE;            /* frames in a row the game wanted no picture between */
+static float sMiss SAVESTATE_EXCLUDE;
+static uint32_t sPeak SAVESTATE_EXCLUDE, sUsual SAVESTATE_EXCLUDE; /* a picture's time to draw: the most lately, and about */
+static unsigned gTwoWhy[4] SAVESTATE_EXCLUDE; /* as hh_two.h's: [3] how often 30 was gone back to */
+#endif
 
 #ifndef HH_BETWEEN_FPS
 #define HH_BETWEEN_FPS 60 /* without a line in debug.cfg (Pilotwings 64: 30, its Makefile) */
@@ -1145,6 +1164,63 @@ int hh_between_wanted(void)
     }
     return sOn;
 }
+#if defined(HH_BETWEEN_FITS)
+static int fits(long since, long period, uint32_t draw, long more)
+{
+    if (hh_between_game.after) return since + (long)draw + SPARE_US + more <= period;
+    return since + 2 * (long)draw + SPARE_US + more <= period && since + (long)draw + BLIT_US + more <= period * 3 / 4;
+}
+void hh_between_start(int scene)
+{
+    if (scene && ++sNone < 5) return; /* (a frame without one now and then is no new scene) */
+    if (sSince <= FRESH + FRESH / 2) { if (sSince < 2) sSince = 0; return; }
+    sSince = 0;
+    if (scene) { sWas = 20; if (sNeed > 20) sNeed = 20; } /* (a cut in the same scene: how that went so far still counts) */
+    sSoon = 1;
+    if (!sTwoOn && sNeed > 4) { sWas = sNeed; sNeed = 4; sSoon = 0; }
+}
+int hh_between_held(void) { return !sTwoOn && sRoom + 16 < sNeed; }
+int hh_between_go(long since, long period)
+{
+    int two;
+    if (since < 0) { sTwo[0]++; return 1; } /* (tests) no clock */
+    if (sSince < 1000) sSince++;
+    sNone = 0;
+    if (sPeak == 0) { sTwo[1]++; return 0; }
+    sMiss *= 0.97f;
+    if (sTwoOn) {
+        two = fits(since, period, sPeak, 0);
+        if (sLasted < 1000) sLasted++;
+        if (!two) { sWhy[0]++; sWhy[1] += (uint32_t)since; sWhy[2] += sPeak; }
+        if (!two && (sMiss += 1.0f) > 2.5f) {
+            gTwoWhy[3]++;
+            sTwoOn = 0; sRoom = 0;
+            if (sNeed < 20) sNeed = sWas; /* (the quick way back didn't last: on from where it was) */
+            sNeed = sLasted >= 300 ? 20 : sNeed < 80 ? sNeed * 2 : 80;
+            if (sSoon && sSince < FRESH) { sWas = sLasted >= 300 ? 20 : sNeed / 2; sNeed = 4; }
+            sSoon = 0;
+        }
+    } else {
+        two = 0;
+        /* a frame counts for more the more room it has: where it is clear, 60 is back at once; where it is close, not */
+        sRoom += !(fits(since, period, sUsual, 1300) && fits(since, period, sPeak, 0)) ? (sRoom > 4 ? -4 : -sRoom)
+               : fits(since, period, sPeak, 3000) ? 8 : fits(since, period, sPeak, 1500) ? 3 : 1;
+        if (sRoom >= sNeed) { sTwoOn = 1; sMiss = 0.0f; sLasted = 0; }
+    }
+    sTwo[two ? 0 : sTwoOn ? 2 : 3]++;
+    return two;
+}
+void hh_between_drawn(uint32_t us, int first)
+{
+    if (us >= 60000) return; /* (something was loaded) */
+    sSum[0] += first ? us : 0; sSum[1] += first ? 1 : 0;
+    /* one slow picture counts for a quarter of what it took more, a millisecond at most: the Mini's logs showed 60 lost for
+     * seconds over three pictures of 13 ms among those of 10 */
+    const int slow = sSince < FRESH ? 3 : 8;
+    sPeak = us <= sPeak ? sPeak - (sPeak - us) / (uint32_t)slow : sPeak ? sPeak + ((us - sPeak) / 4 < 1000 ? (us - sPeak) / 4 : 1000) : us;
+    sUsual = sUsual ? (uint32_t)((int32_t)sUsual + ((int32_t)us - (int32_t)sUsual) / slow) : us;
+}
+#else
 void hh_between_start(int scene) { (void)scene; two_none(1); } /* (five of them in a row: a new scene) */
 int hh_between_held(void) { return !sTwoOn && sTwoRoom + 2 < sTwoNeed; }
 int hh_between_go(long since, long period)
@@ -1171,9 +1247,14 @@ void hh_between_drawn(uint32_t us, int first)
     sSum[0] += first ? us : 0; sSum[1] += first ? 1 : 0;
     two_drawn(us);
 }
+#endif
 void hh_between_read(uint32_t us) { sRead[0] += us; sRead[1]++; }
 void hh_between_late(void) { sTwo[4]++; }
+#if defined(HH_BETWEEN_FITS)
+void hh_between_none(void) { sTwo[1]++; }
+#else
 void hh_between_none(void) { sTwo[1]++; sTwoAt = port_time_us(); }
+#endif
 void hh_between_perf(void)
 {
     if (sTwo[0] | sTwo[1] | sTwo[2] | sTwo[3])
