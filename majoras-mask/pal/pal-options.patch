@@ -1,0 +1,24 @@
+--- a/src/code/z_sram_NES.c
++++ b/src/code/z_sram_NES.c
+@@ -1677,7 +1677,9 @@
+         gSaveContext.flashSaveAvailable = D_801F6AF2;
+     }
+ 
+-    gSaveContext.options.language = LANGUAGE_ENG;
++    if (gSaveContext.options.language < LANGUAGE_ENG || gSaveContext.options.language > LANGUAGE_SPA) {
++        gSaveContext.options.language = LANGUAGE_ENG;
++    }
+ }
+ 
+ void Sram_EraseSave(FileSelectState* fileSelect2, SramContext* sramCtx, s32 fileNum) {
+@@ -1849,7 +1851,9 @@
+  */
+ void Sram_WriteSaveOptionsToBuffer(SramContext* sramCtx) {
+     if (gSaveContext.flashSaveAvailable) {
+-        gSaveContext.options.language = LANGUAGE_ENG;
++        if (gSaveContext.options.language < LANGUAGE_ENG || gSaveContext.options.language > LANGUAGE_SPA) {
++            gSaveContext.options.language = LANGUAGE_ENG;
++        }
+         Lib_MemCpy(sramCtx->saveBuf, &gSaveContext.options, sizeof(SaveOptions));
+     }
+ }

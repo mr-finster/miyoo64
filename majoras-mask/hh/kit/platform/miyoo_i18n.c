@@ -1,0 +1,110 @@
+#include "miyoo_i18n.h"
+#include "miyoo_common_text.h"
+#include "miyoo_language.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "miyoo_font.h"
+
+extern const char *port_save_path(const char *name) __attribute__((weak));
+extern const char *miyoo_data_dir(void) __attribute__((weak));
+extern int port_pal_language(void) __attribute__((weak));
+
+/* Catalog columns: English, German, French, Spanish. Keep strings short enough for the panel;
+ * format-bearing messages use the same %d placeholder in every column. */
+static const char *const tr[MT_COUNT][4] = {
+ [MT_RESUME]={MIYOO_RESUME_4},
+ [MT_SAVE]={MIYOO_SAVE_4},
+ [MT_LOAD]={MIYOO_LOAD_4},
+ [MT_CONTROLS]={MIYOO_CONTROLS_4},
+ [MT_OPTIONS]={"OPTIONS","OPTIONEN","OPTIONS","OPCIONES"},
+ [MT_LANGUAGE]={MIYOO_LANGUAGE_4},
+ [MT_GUIDE]={"UNIVERSALGUIDE","UNIVERSALGUIDE","UNIVERSALGUIDE","UNIVERSALGUIDE"},
+ [MT_EXIT]={MIYOO_EXIT_4},
+ [MT_AUTO]={"AUTO","AUTO","AUTO","AUTO"}, [MT_ENGLISH]={"English", "English", "English", "English"},
+ [MT_GERMAN]={"Deutsch", "Deutsch", "Deutsch", "Deutsch"}, [MT_FRENCH]={"Français", "Français", "Français", "Français"},
+ [MT_SPANISH]={"Español", "Español", "Español", "Español"},
+ [MT_SLOT]={"<   SLOT %d   >","< PLATZ %d >","< SLOT %d >","< RANURA %d >"},
+ [MT_AUTO_SAVE]={"< AUTO SAVE >","< AUTOSAVE >","< SAUVEGARDE AUTO >","< GUARDADO AUTO >"},
+ [MT_SURE]={MIYOO_SURE_4},
+ [MT_USED]={MIYOO_USED_4}, [MT_FREE]={MIYOO_FREE_4},
+ [MT_BACK_HINT]={"A: OK  B/MENU: BACK", "A: OK  B/MENU: ZURÜCK", "A: OK  B/MENU: RETOUR", "A: OK  B/MENU: ATRÁS"},
+ [MT_RESUME_GAME]={MIYOO_RESUME_GAME_4}, [MT_NEW_GAME]={MIYOO_NEW_GAME_4},
+ [MT_CONTROLS_TITLE]={"CONTROLS","STEUERUNG","COMMANDES","CONTROLES"}, [MT_N64]={"N64","N64","N64","N64"}, [MT_MIYOO]={"MIYOO","MIYOO","MIYOO","MIYOO"},
+ [MT_PRESS]={MIYOO_PRESS_4}, [MT_RESET_DEFAULT]={MIYOO_RESET_DEFAULT_4},
+ [MT_PRESS_NEW]={MIYOO_PRESS_NEW_4},
+ [MT_MENU_CANCEL]={"MENU: CANCEL","MENU: ABBRUCH","MENU : ANNULER","MENU: CANCELAR"},
+ [MT_SWAP_WITH]={MIYOO_SWAP_4}, [MT_TAKE_FROM]={MIYOO_TAKE_4},
+ [MT_YES_NO]={"A: YES  B: NO","A: JA  B: NEIN","A: OUI  B: NON","A: SÍ  B: NO"},
+ [MT_RESET_ALL]={MIYOO_RESET_ALL_4},
+ [MT_FIXED_BACK]={MIYOO_FIXED_4},
+ [MT_CHANGE_BACK]={MIYOO_CHANGE_4},
+ [MT_SAVED_SLOT]={MIYOO_SAVED_4},
+ [MT_LOADED_SLOT]={MIYOO_LOADED_4},
+ [MT_SAVE_FAILED]={MIYOO_SAVE_FAILED_4},
+ [MT_LOAD_FAILED]={MIYOO_LOAD_FAILED_4},
+ [MT_GAME_SAVE_FAILED]={MIYOO_GAME_SAVE_FAILED_4},
+ [MT_RESET_HINT]={MIYOO_RESET_HINT_4},
+ [MT_SAVING]={MIYOO_SAVING_4},
+ [MT_LOADED_AUTO]={MIYOO_LOADED_AUTO_4},
+ [MT_RESET_GAME]={MIYOO_RESET_GAME_4},
+ [MT_RESET_SURE]={MIYOO_RESET_SURE_4},
+ [MT_RESET_CANCEL]={MIYOO_RESET_CANCEL_4},
+ [MT_ACCEPT_HINT]={MIYOO_ACCEPT_4}, [MT_NAV_BACK_HINT]={MIYOO_BACK_4},
+ [MT_RESET_WARNING]={MIYOO_RESET_WARNING_4}
+};
+static int manual = MIYOO_AUTO, loaded;
+static int preview = MIYOO_MANUAL_AUTO;
+static int clamp_lang(int l) { return l >= MIYOO_EN && l <= MIYOO_ES ? l : MIYOO_EN; }
+static void load_config(void) {
+    char path[640], b[32]; FILE *f;
+    if (loaded) return;
+    loaded = 1;
+    if (port_save_path) snprintf(path,sizeof path,"%s",port_save_path("menu-language.cfg"));
+    else if (miyoo_data_dir) snprintf(path,sizeof path,"%s/menu-language.cfg",miyoo_data_dir());
+    else return;
+    f=fopen(path,"r"); if (!f) return;
+    if (fgets(b,sizeof b,f)) { b[strcspn(b,"\r\n")]=0;
+        if (!strcmp(b,"AUTO")) manual=MIYOO_AUTO;
+        else if (!strcmp(b,"EN")) manual=MIYOO_EN; else if (!strcmp(b,"DE")) manual=MIYOO_DE;
+        else if (!strcmp(b,"FR")) manual=MIYOO_FR; else if (!strcmp(b,"ES")) manual=MIYOO_ES;
+    } fclose(f);
+}
+void miyoo_i18n_choose(int l) {
+    static const char *const code[]={"EN","DE","FR","ES"}; char path[640],tmp[672]; FILE *f;
+    manual = l == MIYOO_AUTO ? MIYOO_AUTO : clamp_lang(l); loaded=1;
+    if (port_save_path) snprintf(path,sizeof path,"%s",port_save_path("menu-language.cfg"));
+    else if (miyoo_data_dir) snprintf(path,sizeof path,"%s/menu-language.cfg",miyoo_data_dir());
+    else return;
+    snprintf(tmp,sizeof tmp,"%s.tmp",path); f=fopen(tmp,"w"); if (!f) return;
+    fprintf(f,"%s\n",manual==MIYOO_AUTO?"AUTO":code[manual]);
+    if (fclose(f)==0) rename(tmp,path); else remove(tmp);
+}
+int miyoo_i18n_manual(void) { load_config(); return manual; }
+int miyoo_i18n_language(void) {
+    load_config();
+    int selected = preview != MIYOO_MANUAL_AUTO ? preview : manual;
+    int game = selected == MIYOO_AUTO && port_pal_language ? port_pal_language() : MIYOO_MENU_EN;
+    return miyoo_menu_resolve(selected, game, MIYOO_MENU_EN_DE_FR_ES);
+}
+void miyoo_i18n_preview(int l) { preview=l==MIYOO_MANUAL_AUTO?MIYOO_MANUAL_AUTO:l==MIYOO_AUTO?MIYOO_AUTO:clamp_lang(l); }
+const char *miyoo_i18n(enum miyoo_text_id id) {
+    if ((unsigned)id>=MT_COUNT) return "?";
+    if (id==MT_AUTO && miyoo_i18n_manual()==MIYOO_AUTO && preview==MIYOO_MANUAL_AUTO) return tr[id][MIYOO_EN];
+    return tr[id][miyoo_i18n_language()];
+}
+const char *miyoo_remap_translate(const char *text) {
+    /* Game-specific action descriptions from this port's controller table. */
+    static const char *const actions[][4] = {
+#include "mm_labels.inc"
+    };
+    for (size_t i=0; i<sizeof(actions)/sizeof(actions[0]); ++i)
+        if (!strcmp(text, actions[i][0])) return actions[i][miyoo_i18n_language()];
+    for (int id = 0; id < MT_COUNT; ++id) {
+        if (!strcmp(text, tr[id][0])) return miyoo_i18n(id);
+    }
+    return text;
+}
+
+#include "miyoo_glyph.inc"
+const char *miyoo_option_text(const char *text) { return miyoo_remap_translate(text); }
