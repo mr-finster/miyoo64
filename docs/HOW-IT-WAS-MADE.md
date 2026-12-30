@@ -2,14 +2,14 @@
 
 ## The approach
 
-Seventeen of the games start from their community decompilation: C source that the decomp project has matched against the original game, function by function. The other eight (Dr. Mario 64, Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64, Yoshi's Story and Cruis'n USA) use none: N64Recomp turns the code in the player's own ROM into C. That code is what runs on the Miyoo. It is compiled for the Mini's ARM CPU, not emulated.
+17 of the games start from their community decompilation: C source that the decomp project has matched against the original game, function by function. The other 12 (Dr. Mario 64, Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64, Yoshi's Story, Cruis'n USA, Star Wars Episode I: Racer, Rush 2: Extreme Racing USA, Pokemon Stadium and StarCraft 64) use none: N64Recomp turns the code in the player's own ROM into C. That code is what runs on the Miyoo. It is compiled for the Mini's ARM CPU, not emulated.
 
 What this project adds around it:
 
 - **A port layer per game.** It stands in for the N64 hardware and OS calls the game expects (threads, timers, controller, cartridge reads, audio), on Linux and the Mini's SDL 1.2.
 - **A software renderer.** It descends from the Super Mario 64 PC port's Fast3D and reads the game's own display lists. Its 3D rasteriser is written for the Mini, and it splits each frame's drawing across both cores.
 - **A shared kit** for the panel, the in-game menu, save states, the CPU clock and the second-core worker. It is copied into each game.
-- **Asset rebuilding on the device.** A game can't ship its data. Nine of the games carry "recipes": offsets, sizes and conversions, numbers only, and on first start they read the player's ROM and rebuild what they need. The others check the ROM and read their data from it, or from a file they make out of it.
+- **Asset rebuilding on the device.** A game can't ship its data. 9 of the games carry "recipes": offsets, sizes and conversions, numbers only, and on first start they read the player's ROM and rebuild what they need. The others check the ROM and read their data from it, or from a file they make out of it.
 - **Packaging.** One packer builds the same zip layout for every game and every Miyoo OS.
 
 ## How it's checked against the original game

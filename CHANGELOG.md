@@ -1,18 +1,17 @@
 # Changelog
 
-Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own
-fixes are also on https://miyoo-n64.pages.dev (Changelog under each game).
-
-## Next release (not out yet)
-
-New: Cruis'n USA, made by yughias, which makes 25 games. Ten games are shown at up to 60 pictures a second, the MENU
-button leaves MENU+POWER to the system's screenshot, and four pull requests are in. Every game is rebuilt. Save states
-from the versions before may not load. The games' own saves do. These changes were checked in an emulator on a PC; where a
-Mini was used, the entry says so.
+ Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own fixes are also
+on https://miyoo-n64.pages.dev (Changelog under each game).  ## Next release (not out yet)  New games: Cruis'n USA (by
+yughias), Star Wars Episode I: Racer, Rush 2: Extreme Racing USA, Pokemon Stadium (by yughias) and StarCraft 64 (by
+tbui0801), which makes 29 games. 10 games are shown at up to 60 pictures a second, Pilotwings 64 holds an even 30,
+Majora's Mask runs at 30 without a setting, many games look closer to the N64, the MENU button leaves MENU+POWER to the
+system's screenshot, and 9 pull requests from 5 people are in. Every game is rebuilt. Save states from the versions
+before may not load. The games' own saves do. These changes were checked in an emulator on a PC; where a Mini was used,
+the entry says so.
 
 - New: Cruis'n USA (USA ROM, V1.2, also called Rev 2), 1.0.0, a beta (`CruisnUSA-miyoo.zip`, `App/CruisnUSA`), made by
   yughias ([PR #75](https://github.com/mr-finster/miyoo64/pull/75)). Static recompilation of the player's ROM with
-  [N64Recomp](https://github.com/N64Recomp/N64Recomp). It makes 25 games. The whole Cruise the USA, 14 races and the
+  [N64Recomp](https://github.com/N64Recomp/N64Recomp). The whole Cruise the USA, 14 races and the
   ending, at the game's own 30 pictures a second. The intro and all 14 tracks were compared against an exact N64
   renderer, and yughias played the version before these last changes on a Mini v4. On top of the pull request: the
   game no longer stops for good when two sounds wait for one slow picture, each picture stays up for the same number
@@ -20,7 +19,44 @@ Mini was used, the entry says so.
   pause with the gas held, the dashboard reaches the edges of the screen, and EXIT GAME and RESUME GAME work as in the
   other new games. Its icon is new, drawn for this port. Known: no two player race (it needs a second controller), and
   the Hot Times go back to the game's own at the next start.
-- Up to 60 pictures a second in ten games that run at 30 on the N64: Mario Kart 64 1.1.12, Star Fox 64 1.1.10, Diddy
+- New: Star Wars Episode I: Racer (USA ROM), 0.1.0, a beta (`Racer-miyoo.zip`, `App/Racer`). Static recompilation of the
+  player's ROM with [N64Recomp](https://github.com/N64Recomp/N64Recomp). All 25 tracks with 12 pods, the tournament,
+  Free Play, Time Attack, Watto's shop, the junkyard and the pit droids. On our Miyoo Mini the test version before this
+  one held an even 30 pictures a second in its races. This one draws the suns and the shadows under the pods as smoothly
+  as the N64, and the speed bar moves at every step. The pictures were compared with an exact N64 renderer on nine
+  tracks, and all 25 tracks were driven on a PC. Known: one player only, and the long races and the busiest tracks were
+  not played on a Mini yet.
+- New: Rush 2: Extreme Racing USA (USA ROM), 0.1.0, a beta (`Rush2-miyoo.zip`, `App/Rush2`). Static recompilation of the
+  player's ROM with [N64Recomp](https://github.com/N64Recomp/N64Recomp), on the runtime of yughias' Cruis'n USA. The
+  seven cities, the Half Pipe, Crash and the Stunt arena, forwards, backwards and mirrored, circuits, and players with
+  their records on a Controller Pak that is a file on the card. On our Miyoo Mini a race held an even 30 pictures a
+  second. Every track was compared with an exact N64 renderer. Known: one player only, and the start of a race with all
+  the cars in view may drop below 30.
+- New: Pokemon Stadium (USA ROM, 1.0), 0.0.1, a beta (`PokemonStadium-miyoo.zip`, `App/PokemonStadium`), made by yughias
+  ([PR #80](https://github.com/mr-finster/miyoo64/pull/80)). Static recompilation of the player's ROM with
+  [N64Recomp](https://github.com/N64Recomp/N64Recomp). Battles with rental Pokemon, the cups, the Gym Leader Castle, the
+  nine mini-games of the Kids Club and the Gallery. yughias played the menus and battles on a Mini v4, and on our Mini a
+  battle held about 30 pictures a second. The menus are drawn at 640x480, as on the N64. On top of the pull request: the
+  Gallery's "Snap photo" no longer stops the game, the arena's ground has its sand, the white line around the arena is
+  whole, and the menus have no borders. Known: no Transfer Pak, so no Pokemon of your own from a cartridge and no GB
+  Tower, and one player only.
+- New: StarCraft 64 (USA ROM), 0.9.0, an early beta (`StarCraft64-miyoo.zip`, `App/StarCraft64`), made by tbui0801 ([PR
+  #81](https://github.com/mr-finster/miyoo64/pull/81)). Static recompilation of the player's ROM with
+  [N64Recomp](https://github.com/N64Recomp/N64Recomp), with names and addresses from
+  [StarCraft64-recomp](https://github.com/n0madic/StarCraft64-recomp). Missions, briefings, scenario maps, the
+  Encyclopedia, victory statistics and the game's own saves. The hints on the screen show the Miyoo's own buttons, A
+  twice on a unit picks all of its kind, and holding R2 turns the face buttons into the C buttons. tbui0801 reports
+  about 30 pictures a second on a Mini Plus. On top of the pull request: saving in a mission is quick (it wrote the
+  whole file 393 times), and the films have their right height. Known: the later missions, the Protoss and Zerg
+  campaigns and Brood War were not played yet.
+- New: a European (PAL) version of Majora's Mask, 1.0.0, from SunnyBoon ([PR
+  #79](https://github.com/mr-finster/miyoo64/pull/79)), its own download (`MajorasMaskPAL-miyoo.zip`,
+  `App/MajorasMaskPAL`). It needs Majora's Mask (Europe) (Rev 1) and plays in English, German, French or Spanish, and
+  the Mini's menu follows the game's language. MENU > GUIDE is an offline guide with 301 entries in 12 groups (heart
+  pieces, masks, stray fairies, the Bombers' Notebook and more) that ticks off what you have by your save. SunnyBoon
+  played it on a Mini Plus. It has every fix of the American version below. On top of the pull request: the words on the
+  A button and START, the bosses' name cards, the clock's day and the notebook follow the language.
+- Up to 60 pictures a second in 10 games that run at 30 on the N64: Mario Kart 64 1.1.12, Star Fox 64 1.1.10, Diddy
   Kong Racing 1.1.11, Super Mario 64 1.1.11, Paper Mario 1.1.12, Kirby 64 1.0.1, Mario Party 3 1.0.1, Pokemon Snap 1.0.2,
   Mega Man 64 1.0.1 and Quest 64 1.0.1, and the European versions of Star Fox 64 (Lylat Wars), Diddy
   Kong Racing, Super Mario 64 and Paper Mario. Where there is time, each frame is drawn twice: first with the camera and
@@ -38,6 +74,8 @@ Mini was used, the entry says so.
     60 is back as soon as there is room again.
     Pokemon Snap has a stricter rule of its own: two pictures only where both surely fit, because the game itself falls
     behind when a frame is late.
+  - How often: on our Miyoo Mini, Star Fox 64 showed 60 for 99% of the time in a level with bombs and explosions, and Mario
+    Kart 64 for 99% of the time in a race. In the other games it depends on the place, and we give no number for them yet.
   - Off: `fps=30` in the game's settings file (each README says where).
 - Diddy Kong Racing 1.1.11, Super Mario 64 1.1.11, Mario Kart 64 1.1.12 and Star Fox 64 1.1.10, with their European
   versions: the Mini's two cores draw at the same time for a whole picture. Before, they shared one triangle after
@@ -82,10 +120,15 @@ Mini was used, the entry says so.
   doubled. In Majora's Mask all messages are drawn that way. In Mario Kart 64 1.1.12 it was the small slanted text: "RACE
   DATA CANNOT BE SAVED FOR GHOST", the Controller Pak message, the best records. Both now look as on the N64. The same is
   in Star Fox 64, F-Zero X, Diddy Kong Racing and Super Mario 64 for whatever they draw smaller.
-- Kirby 64 1.0.1: the effects of the copy abilities (fire, ice, sparks, smoke, and the mixes of two) take about half the
-  time to draw, so 60 should hold better while one is in use. They are dozens of small pictures, each drawn smaller than
-  it is stored and in a new size every time. The picture is also enlarged to the screen in about a quarter less time. The
-  pictures are the same.
+- Kirby 64 1.0.1: the effects of the copy abilities (fire, ice, sparks, smoke, and the mixes of two) are about half the work
+  to draw that they were. That is the effect alone: with everything else in the picture it saves about a tenth, and a
+  little more in the heaviest ones. So 60 should hold better while an ability is in use. The effects are dozens of small
+  pictures, each drawn smaller than it is stored and in a new size every time. This was counted on a PC, not timed on a
+  Mini. The pictures are the same.
+- Majora's Mask 1.0.21, from SunnyBoon ([PR #83](https://github.com/mr-finster/miyoo64/pull/83)): no more black screen after
+  the first start. When the game had built its data from your ROM it started itself again, and on some Minis it then stayed
+  black until you started it once more by hand. SunnyBoon found the cause: the screen was still in use by the first half
+  of the start. It is now let go before the second one begins.
 - Majora's Mask 1.0.21: the bark of the trees in the opening's forest is as sharp as on the N64. It was a blur, which made the
   fog look thicker than it is. The fog itself is the game's own.
 - Pokemon Snap 1.0.2: the opening of every course fills the screen. The N64 draws it inside a black border that a TV hid.
@@ -131,11 +174,20 @@ Mini was used, the entry says so.
   Pokemon Snap 1.0.2, Quest 64 1.0.1, The New Tetris 1.0.4 and Yoshi's Story 1.0.1 have the palettes of 16 colours
   side by side, from alondero, that Wave Race 64 1.0.1 had first ([PR
   #77](https://github.com/mr-finster/miyoo64/pull/77)). No picture that was compared changes.
-- The other games are changed only by the lines above that say every game: Dr. Mario 64 1.0.3, F-Zero X 1.1.9, GoldenEye
-  007 1.1.12, Harvest Moon 64 1.0.8, Majora's Mask 1.0.21, Wave Race 64 1.0.2, and the American Ocarina of Time 1.1.16.
-- Not in this repository, its releases or the All Game Pack: Automobili Lamborghini for the Mini by alondero, built on
-  this project's handheld layer. It is its own
-  [download](https://github.com/alondero/automobililamborghini-recomp/releases/latest).
+- Kirby 64 1.0.1 and The New Tetris 1.0.4: a black line one pixel wide at the right edge is gone, beside Kirby's status
+  panel and in Tetris' skies and scenes.
+- A picture takes less work in Kirby 64 1.0.1, Quest 64 1.0.1, Pokemon Snap 1.0.2, Mega Man 64 1.0.1, Mario Party 3 1.0.1,
+  Pilotwings 64 1.0.5, Wave Race 64 1.0.2, Banjo-Kazooie 1.0.8, GoldenEye 007 1.1.12, Perfect Dark 1.0.12, Doom 64 1.0.1,
+  The New Tetris 1.0.4, Dr. Mario 64 1.0.3, Yoshi's Story 1.0.1 and Cruis'n USA. The pictures are the same. Counted on a
+  PC it is a tenth to a fifth less in the first three and in Pilotwings 64. How much that gives on a Mini was not timed.
+- F-Zero X 1.1.9, Harvest Moon 64 1.0.8, Paper Mario 1.1.12, Diddy Kong Racing 1.1.11, Mario Kart 64 1.1.12 and Star Fox 64
+  1.1.10: the game no longer waits for the second core while that one enlarges the last picture to the screen.
+- Every game: the processor's speed goes up in steps at the start, not in one jump, and `console.log` has a line from before
+  and after it.
+- Not in this repository, its releases or the All Game Pack: AeroGauge and Automobili Lamborghini for the Mini by alondero, built on this project's
+  handheld layer. They are their own downloads:
+  [AeroGauge](https://github.com/alondero/aerogauge-recomp/releases/latest),
+  [Automobili Lamborghini](https://github.com/alondero/automobililamborghini-recomp/releases/latest).
 - For people who build it: the PC builds of Yoshi's Story and Kirby 64 have the sound check they were missing
   (`tools/test/rspcheck.c`).
 
