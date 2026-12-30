@@ -139,6 +139,10 @@ the entry says so.
 - Paper Mario 1.1.12, and its European (PAL) version: small pictures in the menus that the game draws larger or smaller
   than they are, like the choices in a battle, are filtered as on the N64. Lines of them were missing, and with them
   parts of their outlines.
+- Diddy Kong Racing 1.1.11, and its European (PAL) version: the water looks as on the N64. It is made of two pictures, a
+  deep blue one and a pale one where it is shallow or foams, and only the blue one was drawn. So in Timber's and Pipsy's
+  scenes of the opening the sea was a flat blue up to the beach, and now the sand shows through where it is shallow. The
+  water in Pirate Lagoon is paler too. Where water fills the screen a picture takes about 4 % more work.
 - Cruis'n USA: the coloured bar of the rev counter in the dashboard follows the engine at every step. It stood still for
   a few steps at a time, and then jumped.
 - Perfect Dark 1.0.12, and its European (PAL) version: menus are lighter. The blurred picture behind a menu was drawn
