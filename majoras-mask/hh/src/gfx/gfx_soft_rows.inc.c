@@ -107,7 +107,7 @@
                                                   : (int32_t)((((uint32_t)(vf >> dd.srt) << dd.slt) + dd.offt) & dpmv); \
                     const uint32_t t1d = dbilin ? bilerp(dpx, d16, dw1, dh1, WRAP_REPEAT, WRAP_REPEAT, du1, dv1, dw1 - 1, dh1 - 1) \
                                                 : texel_at(dpx, d16, (dv1 >> 16) * dw1 + (du1 >> 16));   \
-                    const uint32_t t = dd.mul ? detail_mul(T0, t1d, dd.w) : detail_mix(T0, t1d, dd.w);
+                    const uint32_t t = dd.mul ? detail_mul(T0, t1d, dd.w, (uint32_t)dd.mul >> 8) : detail_mix(T0, t1d, dd.w);
 #define FETCH_DBILINEAR                                                                                \
                     const uint32_t t0d = bilerp(texpx, t16, tw, th, ws, wt, uf, vf, tmask_u, tmask_v);  \
                     DETAIL_TEXEL(t0d)

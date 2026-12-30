@@ -747,7 +747,7 @@ typedef struct {
     uint32_t offs, offt;     /* 16.16 offsets in tile-1 texels, inside the period */
     uint16_t w[4];           /* tile 1's weight per channel: B G R A */
     float area;              /* 2^(es + et): tile-1 texels per tile-0 texel, by area */
-    int mul;                 /* colour = tile 0 x tile 1 (MM's painted walls), alpha still mixed by w[3]: scalar rows only */
+    int mul;                 /* (bits 8-31: B G R taken off tile 1 first) colour = tile 0 x tile 1 (MM's painted walls), alpha still mixed by w[3]: scalar rows only */
     int clamps, clampt;      /* tile 1 clamped to its tile size on that axis (mul only): coordinates not wrapped */
     int32_t offs_raw, offt_raw; /* the offsets before the period's modulo (clamped axes) */
     int32_t cmaxs, cmaxt;    /* the last 16.16 coordinate inside the tile (clamped axes) */
@@ -755,10 +755,10 @@ typedef struct {
 static SoftDetail sDetail SAVESTATE_EXCLUDE;
 /* The multiply form (TEXEL1 * TEXEL0): colour channels multiplied as the combiner rounds a product (x * y / 255),
  * alpha mixed by w[3] as detail_mix does */
-static inline uint32_t detail_mul(uint32_t t0, uint32_t t1, const uint16_t w[4]) {
+static inline uint32_t detail_mul(uint32_t t0, uint32_t t1, const uint16_t w[4], uint32_t less) { /* less: tile 1 less that colour (SoftDetail.mul >> 8) */
     uint32_t out = 0;
     for (int i = 0; i < 3; i++) {
-        const uint32_t a = (t0 >> (i * 8)) & 0xff, b = (t1 >> (i * 8)) & 0xff;
+        const uint32_t a = (t0 >> (i * 8)) & 0xff, k = (less >> (i * 8)) & 0xff, b1 = (t1 >> (i * 8)) & 0xff, b = b1 > k ? b1 - k : 0;
         const uint32_t p = a * b + 128u;
         out |= ((p + (p >> 8)) >> 8) << (i * 8);
     }
@@ -1060,6 +1060,7 @@ typedef struct {
     const void *dpx; int dw, dmu, dmv, dsls, dsrs, dslt, dsrt;
     uint32_t dpmu, dpmv, doffs, dofft;
     uint16x4_t dwt, dwinv;   /* tile 1's weight per lane, and 256 - it */
+    uint16x4_t dless;        /* what tile 1 loses before it is multiplied, * 256 / 255 */
     bool dmul;               /* colour = tile 0 x tile 1 (sDetail.mul; dwt's colour lanes are 0 then), alpha by the weights */
     bool detail, dbilin;
     /* Per-pixel fog (fogtri, no constant alpha): after the modulate, lerp to the fog colour
@@ -1173,7 +1174,7 @@ static inline uint16x4_t cm_div255(uint16x4_t m) {
  * on it in an inner scope (uf, vf, tw and Tx shadowed), then the lerp, as detail_mix:
  *   (t0 * (256 - w) + t1 * w + 128) >> 8   in u16 (the two products sum to <= 255*256) */
 /* The multiply form (MM's painted walls): tile 0's colour weight is tile 1's colour, 0..255 as 0..256 */
-#define CM_DMUL(T1) vbsl_u16(vcreate_u16(0x0000FFFFFFFFFFFFull), vsra_n_u16(T1, T1, 7), dwinv)
+#define CM_DMUL(T1) vbsl_u16(vcreate_u16(0x0000FFFFFFFFFFFFull), vqsub_u16(vsra_n_u16(T1, T1, 7), dless), dwinv)
 #define CM_DETAIL_0
 #define CM_DETAIL_1                                                                                     \
         {                                                                                               \
@@ -1370,7 +1371,7 @@ cm_row_neon(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul; const uint16x4_t dless = T->dless;
         const bool dbilin = T->dbilin;
         /* Round 61: the Deku Tree water's case -- fogged at the constant alpha (amode 3), both layers bilinear
          * 64-bit taps -- with amode, dbilin and ablend constants, so the per-pixel branch chains fold away
@@ -1551,7 +1552,7 @@ cm_row_lean(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul; const uint16x4_t dless = T->dless;
         if (T->alpha) {
             if (T->extra) { const int LX = 1; CM_ROW(0, 1, 1, 1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV)) }
             else          { const int LX = 0; CM_ROW(0, 1, 1, 1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV)) }
@@ -1757,7 +1758,7 @@ cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul; const uint16x4_t dless = T->dless;
         if (fog) { CM_ROW(0, 0, 1, 1, CM_LBILINI32(0)) } else { CM_ROW(0, 0, 1, 0, CM_LBILINI32(0)) }
         return;
     }
@@ -1789,7 +1790,7 @@ cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul; const uint16x4_t dless = T->dless;
         if (rr) { CM_LEANA_AM(1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV)) }
         else    { CM_LEANA_AM(1, CM_LBILINI32(0)) } /* OOT_DETCLAMP: tile 0 clamped or odd-sized */
         return;
@@ -1910,7 +1911,7 @@ cm_row_leanlb(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul; const uint16x4_t dless = T->dless;
         if (rr) { CM_LEANL_AM(1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV)) } else { CM_LEANL_AM(1, CM_LBILINI32(0)) }
         return;
     }
@@ -3418,6 +3419,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
             cmt.doffs = sDetail.offs; cmt.dofft = sDetail.offt;
             cmt.dwt = vld1_u16(sDetail.w); cmt.dwinv = vld1_u16(winv); cmt.dbilin = dbilin;
             cmt.dmul = sDetail.mul != 0;
+            { const uint32_t k = (uint32_t)sDetail.mul >> 8; const uint16_t kv[4] = { (uint16_t)((k & 255) * 257 >> 8), (uint16_t)((k >> 8 & 255) * 257 >> 8), (uint16_t)((k >> 16) * 257 >> 8), 0 }; cmt.dless = vld1_u16(kv); }
             if (cmt.dmul) cmt.dwt = vand_u16(cmt.dwt, vcreate_u16(0xFFFF000000000000ull));
         }
         /* OOT_WATERLEAN: the folded water rows (cm_row_neon's round-61 cases) in cm_row_lean, where every test they
@@ -3546,7 +3548,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
                                  (uint32_t)(fga >= 0) << 12 | (uint32_t)(dtex != NULL) << 13 | (uint32_t)sUseAlpha << 14 |
                                  (uint32_t)use_bilin << 15 | (uint32_t)t16 << 16 | (uint32_t)own << 17 |
                                  (uint32_t)pshade << 18 | (uint32_t)persp << 19 | (uint32_t)flat << 20 |
-                                 (uint32_t)(ws != WRAP_REPEAT || wt != WRAP_REPEAT) << 21 | (uint32_t)sDetail.mul << 22 |
+                                 (uint32_t)(ws != WRAP_REPEAT || wt != WRAP_REPEAT) << 21 | (uint32_t)(sDetail.mul != 0) << 22 |
                                  (uint32_t)(cls == 2) << 23 |
                                  (cls == 0 ? (1u << 24) | ((uint32_t)(cmt.lean ? 99 : cmt.lean2) << 25) : 0u);
             scstat_add(cls, sig, apx);
@@ -5699,6 +5701,7 @@ static void tpe_eval_fast(uint32_t *out, const SoftTex *t0, const SoftTex *t1, i
         }
     }
 }
+int gfx_soft_eval_mul; /* the bake times a texel once more: bits 0, 1 the colour by tile 1, tile 0, bits 2, 3 the alpha */
 bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int base_s, int base_t, int uls1,
                           int ult1, int shs1, int sht1, const uint8_t m[8], const uint8_t k[9], bool keep_alpha,
                           int filt1, int os, int ot, int run) {
@@ -5706,6 +5709,7 @@ bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H
      * tile 0's edge texels go on while tile 1 repeats. Tile 0 is laid out at that size first; the rest is as ever. */
     if (dst == 0 || dst >= MAX_TEXTURES || id0 == 0 || id0 >= MAX_TEXTURES || id1 >= MAX_TEXTURES) return false;
     const SoftTex *t0 = &sTex[id0], *t1 = id1 != 0 ? &sTex[id1] : NULL;
+    const int emul = t1 != NULL ? gfx_soft_eval_mul : 0;
     if (!t0->valid || (t1 != NULL && !t1->valid) || W <= 0 || H <= 0 || W * H > 256 * 256 || W > BLEND_MAXW) {
         return false;
     }
@@ -5752,7 +5756,7 @@ bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H
         }
         tp = &taps;
     }
-    if (sTpeFast) { tpe_eval_fast(out, t0, t1, W, H, base_t, ult1, sht1, sCol1, m, k, keep_alpha, tp); return true; }
+    if (sTpeFast) { tpe_eval_fast(out, t0, t1, W, H, base_t, ult1, sht1, sCol1, m, k, keep_alpha, tp); if (emul) goto mul; return true; }
     for (int y = 0; y < H; y++) {
         const int r0 = (y % t0->h) * t0->w;
         const int r1 = t1 != NULL ? hh_wrap(hh_tile_coord(base_t + y, sht1) - ult1, t1->h) * t1->w : 0;
@@ -5770,6 +5774,22 @@ bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H
                               : tpe_abcd(tpe_a(m[4], 0, p0, p1, k), tpe_a(m[5], 1, p0, p1, k),
                                          tpe_a(m[6], 2, p0, p1, k), tpe_a(m[7], 3, p0, p1, k));
             orow[x] = argb((uint8_t)c[0], (uint8_t)c[1], (uint8_t)c[2], (uint8_t)c[3]);
+        }
+    }
+    if (!emul) return true;
+mul: /* cycle 2's texel (gfx_tpe_cc2_texel) */
+    for (int y = 0; y < H; y++) {
+        const int r0 = (y % t0->h) * t0->w, r1 = hh_wrap(hh_tile_coord(base_t + y, sht1) - ult1, t1->h) * t1->w;
+        const uint32_t *const qf = tp != NULL ? tpe_row_filt(t1, tp, base_t + y, sht1, ult1, W) : NULL;
+        for (int x = 0; x < W; x++) {
+            const uint32_t p0 = texel_at(t0->px, t0->is16, r0 + x % t0->w), p1 = qf != NULL ? qf[x] : texel_at(t1->px, t1->is16, r1 + sCol1[x]);
+            const uint32_t c = emul & 1 ? p1 : p0, a = emul & 4 ? p1 : p0, v = out[y * W + x];
+            uint32_t o = 0;
+            for (int i = 0; i < 4; i++) {
+                const uint32_t q = (v >> (i * 8)) & 255;
+                o |= (i < 3 ? (emul & 3 ? div255(q * ((c >> (i * 8)) & 255)) : q) : emul & 12 ? div255(q * (a >> 24)) : q) << (i * 8);
+            }
+            out[y * W + x] = o;
         }
     }
     return true;

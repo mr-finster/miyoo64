@@ -5258,6 +5258,7 @@ static void tpe_eval_fast(uint32_t *out, const SoftTex *t0, const SoftTex *t1, i
         }
     }
 }
+int gfx_soft_eval_mul; /* the bake times a texel once more: bits 0, 1 the colour by tile 1, tile 0, bits 2, 3 the alpha */
 bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int base_s, int base_t, int uls1,
                           int ult1, int shs1, int sht1, const uint8_t m[8], const uint8_t k[9], bool keep_alpha,
                           int filt1, int os, int ot, int run) {
@@ -5265,6 +5266,7 @@ bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H
      * tile 0's edge texels go on while tile 1 repeats. Tile 0 is laid out at that size first; the rest is as ever. */
     if (dst == 0 || dst >= MAX_TEXTURES || id0 == 0 || id0 >= MAX_TEXTURES || id1 >= MAX_TEXTURES) return false;
     const SoftTex *t0 = &sTex[id0], *t1 = id1 != 0 ? &sTex[id1] : NULL;
+    const int emul = t1 != NULL ? gfx_soft_eval_mul : 0;
     if (!t0->valid || (t1 != NULL && !t1->valid) || W <= 0 || H <= 0 || W * H > 256 * 256 || W > BLEND_MAXW) {
         return false;
     }
@@ -5311,7 +5313,7 @@ bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H
         }
         tp = &taps;
     }
-    if (sTpeFast) { tpe_eval_fast(out, t0, t1, W, H, base_t, ult1, sht1, sCol1, m, k, keep_alpha, tp); return true; }
+    if (sTpeFast) { tpe_eval_fast(out, t0, t1, W, H, base_t, ult1, sht1, sCol1, m, k, keep_alpha, tp); if (emul) goto mul; return true; }
     for (int y = 0; y < H; y++) {
         const int r0 = (y % t0->h) * t0->w;
         const int r1 = t1 != NULL ? hh_wrap(hh_tile_coord(base_t + y, sht1) - ult1, t1->h) * t1->w : 0;
@@ -5329,6 +5331,22 @@ bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H
                               : tpe_abcd(tpe_a(m[4], 0, p0, p1, k), tpe_a(m[5], 1, p0, p1, k),
                                          tpe_a(m[6], 2, p0, p1, k), tpe_a(m[7], 3, p0, p1, k));
             orow[x] = argb((uint8_t)c[0], (uint8_t)c[1], (uint8_t)c[2], (uint8_t)c[3]);
+        }
+    }
+    if (!emul) return true;
+mul: /* cycle 2's texel (gfx_tpe_cc2_texel) */
+    for (int y = 0; y < H; y++) {
+        const int r0 = (y % t0->h) * t0->w, r1 = hh_wrap(hh_tile_coord(base_t + y, sht1) - ult1, t1->h) * t1->w;
+        const uint32_t *const qf = tp != NULL ? tpe_row_filt(t1, tp, base_t + y, sht1, ult1, W) : NULL;
+        for (int x = 0; x < W; x++) {
+            const uint32_t p0 = texel_at(t0->px, t0->is16, r0 + x % t0->w), p1 = qf != NULL ? qf[x] : texel_at(t1->px, t1->is16, r1 + sCol1[x]);
+            const uint32_t c = emul & 1 ? p1 : p0, a = emul & 4 ? p1 : p0, v = out[y * W + x];
+            uint32_t o = 0;
+            for (int i = 0; i < 4; i++) {
+                const uint32_t q = (v >> (i * 8)) & 255;
+                o |= (i < 3 ? (emul & 3 ? div255(q * ((c >> (i * 8)) & 255)) : q) : emul & 12 ? div255(q * (a >> 24)) : q) << (i * 8);
+            }
+            out[y * W + x] = o;
         }
     }
     return true;
