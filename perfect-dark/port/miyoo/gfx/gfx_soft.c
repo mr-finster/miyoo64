@@ -5536,6 +5536,27 @@ static inline int poll_ld(void) { return __atomic_load_n(&sPollState, __ATOMIC_A
 static inline bool poll_cas(int from, int to) {
     return __atomic_compare_exchange_n(&sPollState, &from, to, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
 }
+/* PD_PIPE (2026-12-30, cacuracaptors, MIT; video_miyoo.c): the N64's own pipeline on the picture queue. The worker thread
+ * (core 1) runs the whole frame -- the display list, the queue, its rows -- while the game thread (core 0) runs the next
+ * frame's logic; when the game has built its next display list it waits for the frame in flight and, waiting, is the
+ * second core of everything here (gfx_soft_pipe_help): the shares of a batch, and the queue, which it may join at any
+ * time while it is open (sPipeJoin). Before it comes the renderer draws alone. hlp_*: miyoo_worker's calls, or the
+ * game thread's help with PD_PIPE. The help never goes away before the frame's end, so hlp_ready stays true once it is. */
+static int sPipe SAVESTATE_EXCLUDE;
+static volatile int sPipeOnline SAVESTATE_EXCLUDE, sPipeGo SAVESTATE_EXCLUDE, sPipeAck SAVESTATE_EXCLUDE;
+static volatile int sPipeJoin SAVESTATE_EXCLUDE; /* the queue: 0 closed, 1 open, 2 joined, 3 the help has left it */
+static void (*volatile sPipeFn)(void *) SAVESTATE_EXCLUDE;
+void gfx_soft_pipe_set(int on) { sPipe = on != 0; }
+static int hlp_ready(void) { return sPipe ? __atomic_load_n(&sPipeOnline, __ATOMIC_ACQUIRE) : miyoo_worker_ready(); }
+static void hlp_wait(void) {
+    if (!sPipe) { miyoo_worker_wait(); return; }
+    while (__atomic_load_n(&sPipeAck, __ATOMIC_ACQUIRE) != __atomic_load_n(&sPipeGo, __ATOMIC_RELAXED)) split_relax();
+}
+static void hlp_run(void (*fn)(void *)) {
+    if (!sPipe) { miyoo_worker_run(fn, NULL); return; }
+    sPipeFn = fn;
+    __atomic_store_n(&sPipeGo, sPipeGo + 1, __ATOMIC_RELEASE);
+}
 static void split_poller(void *unused) {
     (void)unused;
     uint32_t last = port_time_us(), n = 0;
@@ -5561,9 +5582,9 @@ static void split_post(SplitJob *j) {
     for (;;) {
         if (poll_cas(0, 1)) return;
         if (poll_ld() == 3) { /* none (or it has just timed out): its job ends, a new one starts */
-            miyoo_worker_wait();
+            hlp_wait();
             __atomic_store_n(&sPollState, 0, __ATOMIC_RELEASE);
-            miyoo_worker_run(split_poller, NULL);
+            hlp_run(split_poller);
         }
     }
 }
@@ -5581,7 +5602,7 @@ static void split_wait(void) {
 /* the frame's end: the poller returns, the worker sleeps until the next frame's first share */
 static void split_stop(void) {
     if (poll_cas(0, 4)) while (poll_ld() != 3) split_relax();
-    miyoo_worker_wait();
+    hlp_wait();
 }
 /* The row that splits rows [ylo, yhi) into two shares of about the same pixel count, or -1 for a triangle too
  * small to split: each row's width from the edges' x at its centre, clipped to [minx, maxx), every row up to 32
@@ -6176,7 +6197,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     int yend = maxy;
     SplitJob job;
     bool split = false;
-    if (!tlSplit && tlRowHi == 0x7fffffff && sDefOp != DEF_OP_MARK && miyoo_worker_ready() && maxy - y0 >= sSplitRows) {
+    if (!tlSplit && tlRowHi == 0x7fffffff && sDefOp != DEF_OP_MARK && hlp_ready() && maxy - y0 >= sSplitRows) {
         const int ym = split_row(v0, v1, v2, area, minx, maxx, y0, maxy);
         if (ym > y0 && ym < maxy) {
             /* a switch the rows read and set on first use, set here first so the two threads never race on it */
@@ -6874,7 +6895,7 @@ static int batch_split_row(const SoftVtx *v, int n, int ylo, int yhi) {
  * poll: the game thread's audio poll between triangles (gfx_soft_draw_triangles'), its time added to *away. */
 static uint32_t (*sBatchPoll)(void) SAVESTATE_EXCLUDE;
 static int batch_raster(const SoftVtx *v, int n, int *res, uint32_t *pollwork, uint32_t *away) {
-    if (n < 2 || tlSplit || tlRowHi != 0x7fffffff || !miyoo_worker_ready() || sDefOp == DEF_OP_MARK) return 0;
+    if (n < 2 || tlSplit || tlRowHi != 0x7fffffff || !hlp_ready() || sDefOp == DEF_OP_MARK) return 0;
     const int lo = sScY0 > 0 ? sScY0 : 0, hi = sScY1 < sH ? sScY1 : sH;
     const int ym = batch_split_row(v, n, lo, hi);
     if (ym < 0) return 0;
@@ -7274,7 +7295,7 @@ static void tj2_rows(int lo, int hi) {
 static void tj2_help(void *unused) { (void)unused; tj2_rows(sTj2Job.lo, sTj2Job.hi); }
 static bool tj2_scan(const uint16_t *zb, int w, int h, int nw) {
     if (sTj2 < 0) { const char *e = getenv("PD_TJ2"); sTj2 = !(e && e[0] == '0'); }
-    if (sTj2 <= 0 || tlPq || !miyoo_worker_ready()) return false;
+    if (sTj2 <= 0 || tlPq || !hlp_ready()) return false;
     if (sTj2Cap < h * nw) {
         free(sTj2Bits); free(sTj2Cand); free(sTj2Any);
         sTj2Bits = malloc((size_t)h * nw * 8); sTj2Cand = malloc((size_t)h * nw * 8); sTj2Any = malloc((size_t)h * nw);
@@ -7285,9 +7306,9 @@ static bool tj2_scan(const uint16_t *zb, int w, int h, int nw) {
     sTj2Job.zb = zb; sTj2Job.w = w; sTj2Job.h = h; sTj2Job.nw = nw; sTj2Job.lo = h / 2; sTj2Job.hi = h;
     for (int pass = 0; pass < 2; pass++) { /* every row's bits, then the rows to look at */
         sTj2Job.cand = pass == 1;
-        miyoo_worker_run(tj2_help, NULL);
+        hlp_run(tj2_help);
         tj2_rows(0, h / 2);
-        miyoo_worker_wait();
+        hlp_wait();
     }
     return true;
 }
@@ -7828,7 +7849,7 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
 #if defined(MIYOO)
     /* the second core: the batch's rows shared (batch_raster), chunk by chunk; not with GE_PICK, the trace or the
      * half-resolution sky pass (their per-triangle code below) */
-    if (!sSkyPass && sPickX < 0 && !(gfx_trace_frames > 0) && num_tris >= 2 && miyoo_worker_ready()) {
+    if (!sSkyPass && sPickX < 0 && !(gfx_trace_frames > 0) && num_tris >= 2 && hlp_ready()) {
         static int res[BATCH_MAX] SAVESTATE_EXCLUDE;
         size_t done = 0;
         sBatchPoll = hh_rsp_poll;
@@ -9227,7 +9248,7 @@ static void gfx_soft_end_frame(void) { PEND_FLUSH();
     select_target(false); /* leave native current for present/menu/dumps */
     fill_edge_strip();
 #if defined(MIYOO)
-    if (miyoo_worker_ready()) split_stop(); /* the second core sleeps until the next frame's first big triangle */
+    if (hlp_ready()) split_stop(); /* the second core sleeps until the next frame's first big triangle */
 #endif
 }
 #if defined(HH_PQ)
@@ -9991,14 +10012,18 @@ static __attribute__((noinline)) int pq_next(int i, uint32_t *starve) {
         if ((++n & 127u) == 0) sched_yield(); /* the present thread may want this core */
     }
 }
-static void pq_worker(void *unused) {
+static void pq_worker(void *late) { /* late: PD_PIPE's help, which may come at any time: its rows are still to be taken */
     SplitJob job;
     int i = 0, have, lo = sPqFirst;
     uint32_t starve = 0, took = 0;
-    (void)unused;
     memset(&job, 0, sizeof job);
     tlSplit = &job; tlPq = 2; tlPqPx = 0; tlPqGiven = 0;
     pq_band_begin(lo, sPqT.h);
+    if (late) {
+        int t = sPqT.h;
+        __atomic_store_n(&sPqIdle[1], 0, __ATOMIC_SEQ_CST); /* before the rows are taken: the renderer's end then waits for them */
+        if (!__atomic_compare_exchange_n(&sPqTop, &t, lo, false, __ATOMIC_SEQ_CST, __ATOMIC_ACQUIRE)) goto finish; /* the end came first: its rows are asked for */
+    }
     while ((have = pq_next(i, &starve)) != 0) {
         if (have < 0) { /* caught up: more rows */
             int t = lo;
@@ -10017,6 +10042,7 @@ static void pq_worker(void *unused) {
     }
     while (!__atomic_load_n(&sPqEnd, __ATOMIC_ACQUIRE)) split_relax();
     pq_range(tlRowLo, sPqT.h, i, 0); /* (tlRowLo: some may be given away already) */
+finish:
     pq_finish(1);
     sPqStarve = starve; sPqTook = took; sPqGave = tlPqGiven; sPqWpx = tlPqPx; sPqSkipN = job.skip_spans; sPqSkipPx = job.skip_px;
     tlRowLo = 0; tlRowHi = 0x7fffffff;
@@ -10031,10 +10057,13 @@ static void pq_open(void) {
         def_resolve_all();
         if (!def_buffers()) gfx_soft_defer = 0;
         sPqT.fb = sFB; sPqT.zb = sZB; sPqT.w = sW; sPqT.h = sH; sPqT.dw = gfx_soft_depth_written;
-        sPqTop = sPqFirst = sH / 2; sPqEnd = 0; sPqN = 0;
-        sPqIdle[0] = sPqIdle[1] = 0; sPqAsk[0] = sPqAsk[1] = 0;
+        sPqFirst = sH / 2; sPqTop = sPipe ? sH : sPqFirst; sPqEnd = 0; sPqN = 0;
+        sPqIdle[0] = 0; sPqIdle[1] = sPipe; /* (nobody there yet) */ sPqAsk[0] = sPqAsk[1] = 0;
         split_stop();
-        miyoo_worker_run(pq_worker, NULL);
+        if (sPipe) {
+            sPqStarve = sPqTook = sPqGave = sPqWpx = sPqSkipN = sPqSkipPx = 0; /* (if no help comes) */
+            __atomic_store_n(&sPipeJoin, 1, __ATOMIC_RELEASE);
+        } else miyoo_worker_run(pq_worker, NULL);
     }
     if (sNatStale && sFB == sNatFB) { /* the picture's clear, by rows too */
         c = &sPqCmd[sPqW++];
@@ -10142,7 +10171,13 @@ static void pq_drain(void) {
     }
     tw = port_time_us();
     pq_finish(0);
-    miyoo_worker_wait();
+    if (sPipe) {
+        int open = 1;
+        if (!__atomic_compare_exchange_n(&sPipeJoin, &open, 0, false, __ATOMIC_SEQ_CST, __ATOMIC_ACQUIRE)) {
+            while (__atomic_load_n(&sPipeJoin, __ATOMIC_ACQUIRE) != 3) split_relax();
+            __atomic_store_n(&sPipeJoin, 0, __ATOMIC_RELEASE);
+        }
+    } else miyoo_worker_wait();
     tw = port_time_us() - tw;
     tlSplit = sp; tlPq = 0; tlRowLo = 0; tlRowHi = 0x7fffffff;
     sFB = sPqT.fb; sZB = sPqT.zb; sW = sPqT.w; sH = sPqT.h;
@@ -10156,6 +10191,50 @@ static void pq_drain(void) {
     sPqW = sPqV = sPq2N = 0; sPqN = 0;
     sPqEpoch++;
     PORT_PROF_ADD(sPhase3D ? PROF_R3D : PROF_R2D, port_time_us() - t0 - sPqAway);
+}
+#endif
+#if defined(HH_PQ)
+/* PD_PIPE: the game thread, until *done (the frame in flight drawn): the renderer's second core */
+unsigned gfx_soft_pipe_idle SAVESTATE_EXCLUDE; /* its time there with nothing to do (the DRAW line) */
+void gfx_soft_pipe_help(volatile int *done) {
+    unsigned n = 0;
+    uint32_t t0 = port_time_us();
+    __atomic_store_n(&sPipeOnline, 1, __ATOMIC_RELEASE);
+    for (;;) {
+        const bool end = __atomic_load_n(done, __ATOMIC_ACQUIRE) != 0; /* read first: nothing is asked for after it */
+        const int g = __atomic_load_n(&sPipeGo, __ATOMIC_ACQUIRE);
+        int open = 1;
+        if (g != sPipeAck) {
+            gfx_soft_pipe_idle += port_time_us() - t0;
+            sPipeFn(NULL); __atomic_store_n(&sPipeAck, g, __ATOMIC_RELEASE);
+            n = 0; t0 = port_time_us(); continue;
+        }
+        if (__atomic_load_n(&sPipeJoin, __ATOMIC_RELAXED) == 1 &&
+            __atomic_compare_exchange_n(&sPipeJoin, &open, 2, false, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED)) {
+            gfx_soft_pipe_idle += port_time_us() - t0;
+            pq_worker((void *)1);
+            __atomic_store_n(&sPipeJoin, 3, __ATOMIC_RELEASE);
+            n = 0; t0 = port_time_us();
+            continue;
+        }
+        if (end) break;
+        split_relax(); /* (the pause between two of the renderer's calls) */
+        if ((++n & 1023u) == 0) sched_yield();
+    }
+    gfx_soft_pipe_idle += port_time_us() - t0;
+    __atomic_store_n(&sPipeOnline, 0, __ATOMIC_RELEASE);
+}
+/* PD_PIPE: what the frames hand on is each thread's own (RTL); it goes along when a frame moves to the other thread.
+ * Between two frames only: the queue drawn, no backgrounds deferred. */
+static struct { RastState st; uint32_t *fb; uint16_t *zb; int w, h, rest; uint32_t t0, t1, mark, draw; bool dw; } sPipeSt SAVESTATE_EXCLUDE;
+void gfx_soft_thread_save(void) {
+    rs_save(&sPipeSt.st); sPipeSt.fb = sFB; sPipeSt.zb = sZB; sPipeSt.w = sW; sPipeSt.h = sH; sPipeSt.t0 = sBoundTex[0]; sPipeSt.t1 = sBoundTex[1];
+    sPipeSt.rest = sDefRest; sPipeSt.mark = sDefMarkPx; sPipeSt.draw = sDefDrawPx; sPipeSt.dw = gfx_soft_depth_written;
+}
+void gfx_soft_thread_load(void) {
+    rs_load(&sPipeSt.st); sFB = sPipeSt.fb; sZB = sPipeSt.zb; sW = sPipeSt.w; sH = sPipeSt.h; sBoundTex[0] = sPipeSt.t0; sBoundTex[1] = sPipeSt.t1;
+    sDefRest = sPipeSt.rest; sDefMarkPx = sPipeSt.mark; sDefDrawPx = sPipeSt.draw; gfx_soft_depth_written = sPipeSt.dw;
+    sDefN = sDefVtxN = 0; sDefTexN = 0; sDefFB = NULL; sDefOp = DEF_OP_NONE; sTexOverride = NULL;
 }
 #endif
 static SoftVtx sHold[512 * 3] SAVESTATE_EXCLUDE;

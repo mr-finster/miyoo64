@@ -2413,6 +2413,9 @@ Gfx *menuRenderModel(Gfx *gdl, struct menumodel *menumodel, s32 modeltype)
 				s32 i;
 				s32 j;
 
+#ifdef PLATFORM_MIYOO
+				{ extern void videoPipeSync(void); videoPipeSync(); } /* PD_PIPE: the frame in flight reads these vertices */
+#endif
 				for (i = 0; i < rodata->numvertices; i++) {
 #if VERSION >= VERSION_PAL_BETA
 					rodata->vertices[i].s -= (s32) (100.0f * g_Vars.diffframe60freal);

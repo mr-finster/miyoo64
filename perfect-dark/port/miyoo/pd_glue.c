@@ -134,6 +134,7 @@ void port_request_exit(void)
 {
 	extern int gfx_wm_shutdown(void);
 	static int sExiting;
+	{ extern void videoPipeSync(void); videoPipeSync(); } /* PD_PIPE: the frame in flight drawn before the screen goes */
 	if (sExiting++ == 0) {
 		savestate_shutdown();
 	}

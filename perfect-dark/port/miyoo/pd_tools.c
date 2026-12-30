@@ -329,6 +329,11 @@ void pdToolsFrame(void)
 		}
 		sShotFrame++;
 	}
+}
+
+/* once per game frame, on the game thread (with PD_PIPE the pictures end on the renderer's) */
+void pdToolsGameFrame(void)
+{
 	if (sPadEnded) {
 		const char *e = getenv("PD_PAD_EXIT");
 		extern void port_request_exit(void); /* pd_glue.c: the menu's EXIT GAME, without its save */
