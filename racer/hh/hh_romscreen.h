@@ -13,6 +13,8 @@ void hh_romscreen_card_done(void);
 /* hh_romtables_load: the fill's start, and its steps (p 0..100 of its share, the bar's 80..99) */
 void hh_romscreen_fill_begin(void);
 void hh_romscreen_fill(const char *stage, int p);
+/* the file being written (NULL: whole now): a quit (SIGTERM) during the card work ends the game there and takes it away */
+void hh_romscreen_writing(const char *path);
 /* everything is built: "Done" 100%, then black; SDL stays up for the game's mode switch */
 void hh_romscreen_finish(void);
 /* the error on the screen until a button, the log line, then exit(1) */

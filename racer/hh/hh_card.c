@@ -384,6 +384,7 @@ static int hh_card_try(const char *path, const char *out)
     snprintf(tmp, sizeof(tmp), "%s.tmp", out);
     in = fopen(path, "rb");
     p = malloc(HH_MB);
+    hh_romscreen_writing(tmp); /* a quit takes it away */
     f = in != NULL && p != NULL ? fopen(tmp, "wb") : NULL;
     if (f != NULL) {
         ok = 1;
@@ -398,6 +399,7 @@ static int hh_card_try(const char *path, const char *out)
         ok = ok && fsync(fileno(f)) == 0; /* whole on the card before the rename (was unchecked) */
         ok = ok && rename(tmp, out) == 0;
     }
+    hh_romscreen_writing(NULL);
     if (!ok)
         snprintf(err, sizeof(err), "%s", hh_last_error()); /* the failed call's */
     if (ok) {
