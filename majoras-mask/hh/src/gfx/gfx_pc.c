@@ -1093,7 +1093,7 @@ static uint32_t gfx_midframe_resets;
 
 /* Pre-blended two-texture combiners (gfx_blend_tiles): texture ids from the
  * same pool as the cache, so a cache reset drops them too. */
-#define GFX_BLEND_CACHE 32
+#define GFX_BLEND_CACHE 64 /* (32: Termina Field has 35 in one picture and made some of them anew in every one) */
 static struct {
     uint32_t key[16];
     uint32_t texture_id;
@@ -2034,7 +2034,7 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     key[13] = qfrac;
 
     for (i = 0; i < GFX_BLEND_CACHE; i++) {
-        if (gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
+        if (gfx_blend_cache[i].key[0] == key[0] && gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
             gfx_blend_cache[i].last_used_frame = gfx_frame_counter;
             if (gfx_debug_frame) port_log("  blend hit %u %ux%u\n", gfx_blend_cache[i].texture_id, W, H);
             *bw = W;
@@ -2562,7 +2562,7 @@ static uint32_t gfx_tpe_tiles(int plan, uint32_t *bw, uint32_t *bh) {
     key[15] = 0x54504531 ^ ((uint32_t) gfx_tpe_cc2mul << 24); /* 'TPE1' */
 
     for (i = 0; i < GFX_BLEND_CACHE; i++) {
-        if (gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
+        if (gfx_blend_cache[i].key[0] == key[0] && gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
             gfx_blend_cache[i].last_used_frame = gfx_frame_counter;
             if (gfx_debug_frame) port_log("  tpe hit %u %ux%u\n", gfx_blend_cache[i].texture_id, W, H);
             *bw = W;
@@ -3051,6 +3051,47 @@ static float gfx_point_intensity(int i, const float w[3], const signed char *n) 
     const float f = floorf(ks);
     return (v < -1.0f ? -1.0f : v > 1.0f ? 1.0f : v) /
            ((f * (float) gfx_point_light[i].kl * 2.0f + f * f * (float) gfx_point_light[i].kq / 8.0f) / 65536.0f + 1.0f);
+}
+/* gfx_point_intensity for gfx_sp_vertex_v2, or 0 where the light is behind (the same bits otherwise): most of the three quotients are
+ * held at 1 or -1, which the operands tell without the division; m the matrix's columns; k2 = 2 kl, q8 = kq / 8 (powers of two: exact) */
+/* The square of the distance from which a light of the colour c (its largest part) adds nothing: 1 / (1 + (f k2 + f f q8) / 65536) * c < 1,
+ * with room to spare for the rounding (c for c - 1, and 2 more) */
+static float gfx_point_far(float c, float k2, float q8) {
+    const float t = 65536.0f * c, f = q8 > 0.0f ? (sqrtf(k2 * k2 + 4.0f * q8 * t) - k2) / (2.0f * q8) : k2 > 0.0f ? t / k2 : 1e18f;
+    return (f + 2.0f) * (f + 2.0f);
+}
+typedef struct { float c[3][4]; } GfxPointM; /* the matrix's columns, the three rows side by side */
+static inline float gfx_point_fast(int i, const float *w, const float *n, const GfxPointM *m, float k2, float q8, float far2) {
+    const float lx = (float) gfx_point_light[i].pos[0] - w[0], ly = (float) gfx_point_light[i].pos[1] - w[1], lz = (float) gfx_point_light[i].pos[2] - w[2];
+    const float d2 = lx * lx + ly * ly + lz * lz * 2.0f;
+    if (d2 > far2) return 0.0f; /* so far that it adds less than 1 of 255 to every colour, which the sums below cut off (gfx_point_far) */
+    float a[4], q[4];
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    const float32x4_t A = vmulq_n_f32(vmlaq_n_f32(vmlaq_n_f32(vmulq_n_f32(vld1q_f32(m->c[0]), lx), vld1q_f32(m->c[1]), ly), vld1q_f32(m->c[2]), lz), 4.0f);
+    const float32x4_t P = vmulq_f32(A, vld1q_f32(n)); /* n[3]: 0 */
+    const float32x2_t top = vpmax_f32(vget_low_f32(P), vget_high_f32(P));
+    if (vget_lane_s32(vreinterpret_s32_f32(vpmax_f32(top, top)), 0) == 0) return 0.0f; /* no part of it in front (lane 3 is 0: the largest is 0) */
+#else
+    for (int k = 0; k < 3; k++) a[k] = 4.0f * (lx * m->c[0][k] + ly * m->c[1][k] + lz * m->c[2][k]);
+#endif
+    const float ks = sqrtf(d2);
+    if (!(ks > 0.0f)) return 0.0f;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    const float32x4_t K = vdupq_n_f32(ks);
+    const uint32x4_t in = vcaltq_f32(A, K); /* |a| < ks: a quotient; the others are 1 with a's sign */
+    vst1q_f32(q, vreinterpretq_f32_u32(vbslq_u32(vdupq_n_u32(0x80000000u), vreinterpretq_u32_f32(A), vreinterpretq_u32_f32(vdupq_n_f32(1.0f)))));
+    const uint32_t some = vget_lane_u32(vreinterpret_u32_u16(vmovn_u32(in)), 0), z = vgetq_lane_u32(in, 2);
+    vst1q_f32(a, A);
+    if (some & 0xFFFFu) q[0] = a[0] / ks;
+    if (some >> 16) q[1] = a[1] / ks;
+    if (z) q[2] = a[2] / ks;
+#else
+    for (int k = 0; k < 3; k++) q[k] = a[k] >= ks ? 1.0f : a[k] <= -ks ? -1.0f : a[k] / ks;
+#endif
+    const float v = q[0] * n[0] * (1.0f / 128.0f) + q[1] * n[1] * (1.0f / 128.0f) + q[2] * n[2] * (1.0f / 128.0f);
+    if (!(v > 0.0f)) return 0.0f;
+    const float f = ks < 8388608.0f ? (float) (int) ks : floorf(ks);
+    return (v > 1.0f ? 1.0f : v) / ((f * k2 + f * f * q8) * (1.0f / 65536.0f) + 1.0f);
 }
 static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *vertices) {
 #ifdef PORT_EXP_NOVTX
@@ -3620,6 +3661,17 @@ static __attribute__((noinline)) void gfx_sp_vertex_v2(size_t n_vertices, size_t
         amb_g = rsp.current_lights[nl].col[1];
         amb_b = rsp.current_lights[nl].col[2];
     }
+    const bool point = lighting && gfx_point_lit();
+    float pk2[MAX_LIGHTS + 1], pq8[MAX_LIGHTS + 1], pfar[MAX_LIGHTS + 1], lcol[MAX_LIGHTS + 1][3];
+    for (int l = 0; l < nl; l++) for (int c = 0; c < 3; c++) lcol[l][c] = (float) rsp.current_lights[l].col[c];
+    if (point) for (int l = 0; l < nl; l++) { pk2[l] = (float) gfx_point_light[l].kl * 2.0f; pq8[l] = (float) gfx_point_light[l].kq / 8.0f;
+        const float m = lcol[l][0] > lcol[l][1] ? lcol[l][0] : lcol[l][1];
+        pfar[l] = gfx_point_far(m > lcol[l][2] ? m : lcol[l][2], pk2[l], pq8[l]); }
+    GfxPointM pm;
+    if (point) for (int c = 0; c < 3; c++) {
+        for (int k = 0; k < 3; k++) pm.c[c][k] = rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1][k][c];
+        pm.c[c][3] = 0.0f;
+    }
     int sign = 1; /* OOT_TEXGENSIGN, read where the old loop reads it */
     if (texgen_lin) {
         static int sSign = -1;
@@ -3657,16 +3709,21 @@ static __attribute__((noinline)) void gfx_sp_vertex_v2(size_t n_vertices, size_t
         uint8_t cr, cg, cb;
         if (lighting) {
             unsigned int r = amb_r, g = amb_g, b = amb_b;
+            const float nf[4] __attribute__((aligned(16))) = { (float) vn->n[0], (float) vn->n[1], (float) vn->n[2], 0.0f };
             for (int l = 0; l < nl; l++) {
                 float intensity = 0;
-                intensity += vn->n[0] * rsp.current_lights_coeffs[l][0];
-                intensity += vn->n[1] * rsp.current_lights_coeffs[l][1];
-                intensity += vn->n[2] * rsp.current_lights_coeffs[l][2];
-                intensity /= 127.0f;
+                if (point && gfx_point_light[l].kc != 0) { /* (view_vec: the vertex in the world, as gfx_sp_vertex's) */
+                    intensity = gfx_point_fast(l, view_vec, nf, &pm, pk2[l], pq8[l], pfar[l]);
+                } else {
+                intensity = nf[0] * rsp.current_lights_coeffs[l][0];
+                intensity += nf[1] * rsp.current_lights_coeffs[l][1];
+                intensity += nf[2] * rsp.current_lights_coeffs[l][2];
+                if (intensity > 0.0f) intensity /= 127.0f; /* (a light behind adds nothing: no division) */
+                }
                 if (intensity > 0.0f) {
-                    r += intensity * rsp.current_lights[l].col[0];
-                    g += intensity * rsp.current_lights[l].col[1];
-                    b += intensity * rsp.current_lights[l].col[2];
+                    r += intensity * lcol[l][0];
+                    g += intensity * lcol[l][1];
+                    b += intensity * lcol[l][2];
                 }
             }
             cr = r > 255 ? 255 : r;
@@ -7132,8 +7189,7 @@ static void gfx_run_dl(Gfx* cmd) {
 #if !defined(TARGET_PSP) && !defined(PORT_GE_CULL) && !defined(PORT_GE_TL)
                 if (seg_ok(seg_addr(cmd->words.w1), C0(12, 8) * sizeof(Vtx)) == NULL) break;
                 if (gfx_vtxfast_on() && C0(12, 8) <= MAX_VERTICES) {
-                    if (gfx_point_lit()) gfx_sp_vertex(C0(12, 8), C0(1, 7) - C0(12, 8), gfx_fi_vtx(seg_addr(cmd->words.w1), C0(12, 8)));
-                    else gfx_sp_vertex_v2(C0(12, 8), C0(1, 7) - C0(12, 8), gfx_fi_vtx(seg_addr(cmd->words.w1), C0(12, 8)));
+                    gfx_sp_vertex_v2(C0(12, 8), C0(1, 7) - C0(12, 8), gfx_fi_vtx(seg_addr(cmd->words.w1), C0(12, 8)));
                     gfx_vtx_first = (uint16_t) (C0(1, 7) - C0(12, 8)); gfx_vtx_count = (uint16_t) C0(12, 8);
                     if (gfx_overrun_ask) tri_state.valid = false; /* gfx_tile0_overrun: its answer is per load */
                     break;
