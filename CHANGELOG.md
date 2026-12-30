@@ -109,8 +109,8 @@ Mini was used, the entry says so.
   showed through the small one.
 - Pilotwings 64 1.0.5: Kiwi's and Robin's hang gliders have their colours, pink and white, and blue with stripes. Their
   sails were grey.
-- The New Tetris 1.0.4: in the opening's flight, two walls that meet far away met in a row of long teeth. The teeth are
-  now half as long or gone. The N64 stores the distance of things twice as finely there, and the port does so too now.
+- The New Tetris 1.0.4: in the opening, the seam in the sand behind the big letters was a row of long teeth. They are now
+  half as long or gone. The N64 stores the distance of things twice as finely there, and the port does so too now.
 - Doom 64 1.0.1: where the light flickers or glows, walls and floors are as bright as on the N64. They were a little too dark.
 - Banjo-Kazooie 1.0.8, Doom 64 1.0.1, Kirby 64 1.0.1, Mario Party 3 1.0.1, Mega Man 64 1.0.1, Pilotwings 64 1.0.5,
   Pokemon Snap 1.0.2, Quest 64 1.0.1, The New Tetris 1.0.4 and Yoshi's Story 1.0.1 have the palettes of 16 colours
