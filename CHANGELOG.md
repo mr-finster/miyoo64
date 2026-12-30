@@ -83,6 +83,10 @@ Mini was used, the entry says so.
 - Pokemon Snap 1.0.2: the opening of every course fills the screen. The N64 draws it inside a black border that a TV hid.
 - Pokemon Snap 1.0.2: things that fly right past the camera are drawn, as on the N64. They were left out for the one
   picture in which they are closest. In Rainbow Cloud a pale puff lights up the whole screen for a moment.
+- Pokemon Snap 1.0.2: shiny things shine as on the N64: the crystals and the eggs in the Cave, and with the same code
+  Staryu, Starmie and Magneton. Their shine moves with the camera now. Before, the colours lay on the wrong sides.
+- Cruis'n USA: the coloured bar of the rev counter in the dashboard follows the engine at every step. It stood still for
+  a few steps at a time, and then jumped.
 - Perfect Dark 1.0.12, and its European (PAL) version: menus are lighter. The blurred picture behind a menu was drawn
   again for every picture, three times over the whole screen, and it was the largest part of the work while a menu is
   open. It is now drawn once and kept until something in it changes. The menus look the same. The idea is from
