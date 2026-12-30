@@ -1,0 +1,73 @@
+# Rush 2: Extreme Racing USA (USA): the libultra OS/device functions the runtime replaces, found by our own analysis of the ROM:
+# the call graph, the hardware registers and structures they touch, and a comparison of their code (addresses masked)
+# with the same libultra functions in this repository's other recompiled games. name  vram
+hle_osInitialize 80005b90
+hle_osPiRawReadIo 80005e20
+hle_osCreateThread 80005e80
+hle_osStartThread 80005fd0
+hle_osCreatePiManager 80006120
+hle_osSetThreadPri 800062b0
+hle_osCreateMesgQueue 80006390
+hle_osInvalICache 800063c0
+hle_osInvalDCache 80006440
+hle_osPiStartDma 80006590
+hle_osRecvMesg 800066a0
+hle_osCreateViManager 800067e0
+hle_osViSetMode 80006b40
+hle_osViBlack 80006bb0
+hle_osSetEventMesg 80006c20
+hle_osViSetEvent 80006c90
+hle_osSetIntMask 80006d00
+hle_osGetTime 80006da0
+hle_osJamMesg 80006e30
+hle_osViSwapBuffer 80006f80
+hle_osSendMesg 80006fd0
+hle_osSpTaskYielded 80007120
+hle_osViGetCurrentFramebuffer 800071a0
+hle_osViGetNextFramebuffer 800071e0
+hle_osWritebackDCacheAll 80007220
+hle_osSpTaskLoad 8000736c
+hle_osSpTaskStartGo 800074fc
+hle_osDpSetNextBuffer 80007540
+hle_osSpTaskYield 800075f0
+hle_osContInit 80008410
+hle_osContStartQuery 80008750
+hle_osContGetQuery 800087d4
+hle_osContStartReadData 80008800
+hle_osContGetReadData 8000888c
+hle_osViSetSpecialFeatures 80008a70
+hle_osAiSetFrequency 80009bf0
+hle_osAiSetNextBuffer 8000bea0
+hle_osAiGetLength 8000bf50
+# the Rumble Pak: none (osMotorInit finds the Controller Pak; these two are never reached then)
+hle_osMotorStop 8000c8f0
+hle_osMotorStart 8000ca90
+hle_osStopThread 8000f640
+hle_osWritebackDCache 800100e0
+hle___osDisableInt 80010480
+hle___osRestoreInt 800104a0
+hle_osGetThreadPri 800107c0
+hle_osGetCount 80011860
+hle_osVirtualToPhysical 80011b90
+hle_osSetTimer 80011d60
+hle___osSiCreateAccessQueue 80011ef0
+hle___osSiGetAccess 80011f40
+hle___osSiRelAccess 80011f84
+# the Controller Pak: libultra's file system runs recompiled, on these three
+hle___osPfsGetStatus 80015130
+hle___osContRamRead 800160d0
+hle___osContRamWrite 800168f0
+hle_osDestroyThread 80017500
+hle_osYieldThread 800179f0
+# the compiler's 64-bit integer <-> floating point helpers (their instructions are not N64Recomp's)
+hle_d_to_ll 80008c30
+hle_f_to_ll 80008c4c
+hle_d_to_ull 80008c68
+hle_f_to_ull 80008d08
+hle_ll_to_d 80008da4
+hle_ll_to_f 80008dbc
+hle_ull_to_d 80008dd4
+hle_ull_to_f 80008e08
+# the game's own atomic "set these bits" and "clear these bits" of a word (ll/sc): v0 = those of them that were set
+hle_rush2_setbits 80003b34
+hle_rush2_clearbits 80003b54

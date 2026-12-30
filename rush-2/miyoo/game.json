@@ -1,0 +1,13 @@
+{
+  "id": "rush2",
+  "title": "Rush 2",
+  "folder": "Rush2",
+  "exe": "rush2",
+  "files": ["rush2"],
+  "icon": "icon.png",
+  "env": "RUSH2",
+  "data": "data",
+  "rom": {"name": "Rush 2 - Extreme Racing USA (USA)", "sha1": "01b0a31b1accc18061e8c85f6c5edf0dbd79f097", "size": 12582912},
+  "system": "RUSH2USA",
+  "minui_tag": "RUSH2"
+}
