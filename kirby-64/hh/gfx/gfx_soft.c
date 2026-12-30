@@ -533,6 +533,8 @@ static void box_row(uint32_t *out, int n, const void *px, bool t16, int rowbase,
     }
 }
 
+#include "hh_boxrow.h"
+
 /* Boxed rows are kept across frames (MK64 b72653e). A HUD or menu sprite row
  * is the same texels at the same scale and phase frame after frame, so after
  * its first frame a row costs one hash probe instead of the walk. The key is
@@ -546,6 +548,7 @@ static void box_row(uint32_t *out, int n, const void *px, bool t16, int rowbase,
 #define BOXC_ENTS 4096u
 #define BOXC_HASH 8192u          /* power of two, 2x BOXC_ENTS */
 typedef struct { uintptr_t px; int32_t rowbase, uf, duf; uint32_t misc, gen, off, frame; } BoxEnt;
+static RTL uint32_t sBoxMoves RTX; /* how often kept rows were moved or dropped */
 static RTL uint32_t *sBoxPx RTX;
 static RTL BoxEnt *sBoxEnt RTX;
 static RTL uint16_t *sBoxHash RTX;   /* 1 + index into sBoxEnt, 0 = empty */
@@ -557,6 +560,7 @@ static uint32_t sBoxClears SAVESTATE_EXCLUDE; static RTL uint32_t sBoxCleared RT
 static void box_cache_clear(void) { sBoxClears++; }
 static void box_cache_empty(void) {
     sBoxCleared = sBoxClears;
+    sBoxMoves++;
     sBoxUsed = sBoxN = 0;
     if (sBoxHash) memset(sBoxHash, 0, BOXC_HASH * sizeof(*sBoxHash));
 }
@@ -570,6 +574,7 @@ static inline uint32_t box_hash(uintptr_t px, int32_t rowbase, int32_t uf, int32
  * every kept row moves down or stays), and rebuild the index. */
 static void box_cache_compact(uint32_t now, uint32_t age) {
     uint32_t used = 0, n = 0;
+    sBoxMoves++;
     for (uint32_t i = 0; i < sBoxN; i++) {
         BoxEnt b = sBoxEnt[i];
         if (now - b.frame > age) continue;
@@ -593,14 +598,14 @@ static const uint32_t *box_row_cached(uint32_t *tmp, int n, uint32_t texid, cons
         const char *e = getenv(HH_ENV("BOXCACHE"));
         sBoxState = -1;
         if (!(e && e[0] == '0')) {
-            sBoxPx = malloc(BOXC_PX * sizeof(*sBoxPx)); sBoxEnt = malloc(BOXC_ENTS * sizeof(*sBoxEnt));
+            sBoxPx = malloc((BOXC_PX + 8) * sizeof(*sBoxPx)); /* (box_row_neon writes in eights) */ sBoxEnt = malloc(BOXC_ENTS * sizeof(*sBoxEnt));
             sBoxHash = calloc(BOXC_HASH, sizeof(*sBoxHash));
             if (sBoxPx && sBoxEnt && sBoxHash) sBoxState = 1;
             else { free(sBoxPx); free(sBoxEnt); free(sBoxHash); sBoxPx = NULL; sBoxEnt = NULL; sBoxHash = NULL; }
         }
     }
     if (sBoxCleared != sBoxClears) box_cache_empty();
-    if (sBoxState < 0) { box_row(tmp, n, px, t16, rowbase, uf, duf, tw, ws, mu, premul); return tmp; }
+    if (sBoxState < 0) { BOX_ROW(tmp, n, px, t16, rowbase, uf, duf, tw, ws, mu, premul); return tmp; }
     const uintptr_t key = (uintptr_t)px;
     const uint32_t gen = texid < MAX_TEXTURES ? sTexGen[texid] : 0;
     const uint32_t misc = (uint32_t)n | (uint32_t)ws << 10 | (uint32_t)premul << 12 | (uint32_t)t16 << 13 | (uint32_t)tw << 16;
@@ -625,7 +630,7 @@ static const uint32_t *box_row_cached(uint32_t *tmp, int n, uint32_t texid, cons
     sBoxHash[h] = (uint16_t)++sBoxN;
     uint32_t *out = &sBoxPx[sBoxUsed];
     sBoxUsed += (uint32_t)n;
-    box_row(out, n, px, t16, rowbase, uf, duf, tw, ws, mu, premul);
+    BOX_ROW(out, n, px, t16, rowbase, uf, duf, tw, ws, mu, premul);
     return out;
 }
 
@@ -8488,9 +8493,32 @@ static int sTextV SAVESTATE_EXCLUDE = -1;
 static const uint32_t *box_rows_v(uint32_t *out, int n, uint32_t texid, const void *px, bool t16, float vc, float dv,
                                   int th, int wt, int mv, int32_t uf, int32_t duf, int tw, int ws, int mu, bool premul) {
     static RTL uint32_t sr[BOX_MAX], sg[BOX_MAX], sb[BOX_MAX], sa[BOX_MAX]; /* sized for BOX_MAX: kept off the stack */
-    uint32_t tmp[BOX_MAX], sw = 0;
+    uint32_t tmp[BOX_MAX + 8], sw = 0;
     int32_t v = to_fix16(vc - dv * 0.5f);
     const int32_t end = v + to_fix16(dv);
+#if defined(HH_BOXROW)
+    if (box_neon()) { /* the rows first, then all of them at once */
+        static RTL uint32_t (*keep)[BOX_MAX + 8] RTX; /* (kept for good) */
+        if (keep == NULL && (keep = malloc(5 * sizeof(*keep))) == NULL) { memset(out, 0, (size_t)n * 4); return out; }
+        const uint32_t *row[5]; uint32_t w[5]; int k = 0;
+        for (int copy = 0; copy < 2; copy++) {
+            const uint32_t moves = sBoxMoves;
+            int32_t u = v;
+            for (k = 0, sw = 0; u < end && k < 5; k++) {
+                int32_t next = (int32_t)(((uint32_t)(u >> 16) + 1u) << 16);
+                if (next > end) next = end;
+                w[k] = (uint32_t)(next - u) >> 8; sw += w[k];
+                row[k] = box_row_cached(keep[k], n, texid, px, t16, wrapf(u >> 16, th, wt, mv) * tw, uf, duf, tw, ws, mu, premul);
+                if (copy && row[k] != keep[k]) { memcpy(keep[k], row[k], (size_t)n * 4); row[k] = keep[k]; }
+                u = next;
+            }
+            if (moves == sBoxMoves) break; /* else a row before may have moved: once more, each copied at once */
+        }
+        if (k > 0 && sw > 0) box_mix_neon(out, n, row, w, k, sw, premul);
+        else memset(out, 0, (size_t)n * 4);
+        return out;
+    }
+#endif
     memset(sr, 0, (size_t)n * sizeof(*sr)); memset(sg, 0, (size_t)n * sizeof(*sg));
     memset(sb, 0, (size_t)n * sizeof(*sb)); memset(sa, 0, (size_t)n * sizeof(*sa));
     while (v < end) {
@@ -8577,8 +8605,36 @@ int gfx_soft_2d_z SAVESTATE_EXCLUDE = -1; /* gfx_pc: the next rectangle's depth,
 static int s2dRowNeon SAVESTATE_EXCLUDE = -1;
 static RTL uint32_t s2dH[2][ROW2D_MAX] RTX __attribute__((aligned(16))), s2dT[ROW2D_MAX] RTX __attribute__((aligned(16)));
 typedef struct { bool rgb_tex, rgb_in, rgb_texa, a_tex, a_in, lerp, add, use_alpha, cut2; int cr, cg, cb, ca, lr, lg, lb, amin; } K2D;
+static int s2dH8 SAVESTATE_EXCLUDE = -1; /* K64_2DH8=0: row2d_h two pixels at a time */
 static void __attribute__((noinline))
 row2d_h(uint32_t *out, int n, const void *px, bool t16, int base, int32_t uf, int32_t duf, int tw, int ws, int mu) {
+    if (s2dH8 < 0) { const char *e = getenv(HH_ENV("2DH8")); s2dH8 = !(e && e[0] == '0'); }
+    if (s2dH8 && !t16 && duf > 0 && duf <= 56000 && tw >= 8) { /* eight pixels lie over at most eight texels: those in one table a colour */
+        static const int32_t k0_[4] = { 0, 1, 2, 3 };
+        const int32x4_t st = vmulq_n_s32(vld1q_s32(k0_), duf);
+        const uint32_t *const row = (const uint32_t *)px + base;
+        int32_t s = uf - 0x8000;
+        for (int x = 0; x < n; x += 8, s += duf * 8) { /* out has room up to the next eight */
+            const int i0 = s >> 16;
+            uint32_t w[8];
+            const uint32_t *q = row + i0;
+            if (i0 < 0 || i0 + 8 > tw) { /* across a side */
+                for (int k = 0; k < 8; k++) w[k] = row[wrapf(i0 + k, tw, ws, mu)];
+                q = w;
+            }
+            const uint8x8x4_t T = vld4_u8((const uint8_t *)q);
+            const int32x4_t s0 = vaddq_s32(vdupq_n_s32(s - (i0 << 16)), st), s1 = vaddq_s32(s0, vdupq_n_s32(duf * 4));
+            const uint16x8_t U = vcombine_u16(vreinterpret_u16_s16(vshrn_n_s32(s0, 8)), vreinterpret_u16_s16(vshrn_n_s32(s1, 8)));
+            const uint8x8_t f = vmovn_u16(U), at = vshrn_n_u16(U, 8), nx = vadd_u8(at, vdup_n_u8(1));
+            uint8x8x4_t o;
+#define ROW2D_H(c) do { const uint8x8_t A_ = vtbl1_u8(T.val[c], at), B_ = vtbl1_u8(T.val[c], nx); \
+                o.val[c] = vshrn_n_u16(vmlsl_u8(vmlal_u8(vshll_n_u8(A_, 8), B_, f), A_, f), 8); } while (0)
+            ROW2D_H(0); ROW2D_H(1); ROW2D_H(2); ROW2D_H(3);
+#undef ROW2D_H
+            vst4_u8((uint8_t *)(out + x), o);
+        }
+        return;
+    }
     int32_t su = uf - 0x8000; int iu = su >> 16;
     uint32_t a = texel_at(px, t16, base + wrapf(iu, tw, ws, mu)), b = texel_at(px, t16, base + wrapf(iu + 1, tw, ws, mu));
     uint8x8_t A = vreinterpret_u8_u32(vdup_n_u32(a)), B = vreinterpret_u8_u32(vdup_n_u32(b));
@@ -8644,7 +8700,55 @@ static inline __attribute__((always_inline)) void row2d_8(uint32_t *d, const uin
     D.val[3] = vbsl_u8(keep, D.val[3], vdup_n_u8(255));
     vst4_u8((uint8_t *)d, D);
 }
+/* row2d_8 without a branch on the combiner in each step, for all of its cases with alpha but the added colour. A colour is always K + (S - K) T / 255
+ * (texel x S: K 0; the texel alone: K 0, S 255; a colour alone: K, S - K 0), the alpha T x A / 255 (the texel's alone: A 255), and the
+ * colours are only made where a pixel passes. ATEX: the texel has the alpha; TEXA: it is the colour too; CUT: cut, never blended */
+#define ROW2D_LOOP(NAME, ATEX, TEXA, CUT)                                                                                                    \
+static void __attribute__((noinline)) NAME(uint32_t *d, const uint32_t *t, int n, const K2D *c) {                                          \
+    const bool in = c->rgb_in, le = in && c->lerp;                                                                                       \
+    const int k[3] = { !c->rgb_tex ? c->cb : le ? c->lb : 0, !c->rgb_tex ? c->cg : le ? c->lg : 0, !c->rgb_tex ? c->cr : le ? c->lr : 0 };   \
+    const int e[3] = { !c->rgb_tex ? 0 : (in ? c->cb : 255) - k[0], !c->rgb_tex ? 0 : (in ? c->cg : 255) - k[1], !c->rgb_tex ? 0 : (in ? c->cr : 255) - k[2] }; \
+    const uint8x8_t KB = vdup_n_u8((uint8_t)k[0]), KG = vdup_n_u8((uint8_t)k[1]), KR = vdup_n_u8((uint8_t)k[2]);                          \
+    const uint8x8_t EB = vdup_n_u8((uint8_t)abs(e[0])), EG = vdup_n_u8((uint8_t)abs(e[1])), ER = vdup_n_u8((uint8_t)abs(e[2]));            \
+    const uint8x8_t MB = vdup_n_u8(e[0] < 0 ? 255 : 0), MG = vdup_n_u8(e[1] < 0 ? 255 : 0), MR = vdup_n_u8(e[2] < 0 ? 255 : 0);              \
+    const uint8x8_t CA = vdup_n_u8((uint8_t)(!ATEX ? c->ca : c->a_in ? c->ca : 255)), LO = vdup_n_u8((uint8_t)c->amin);                     \
+    const uint16x8_t one = vdupq_n_u16(1);                                                                                               \
+    uint32_t a[8], b[8];                                                                                                                 \
+    for (int x = 0; x < n; x += 8) {                                                                                                     \
+        const uint32_t *s = t + x; uint32_t *o = d + x;                                                                                  \
+        if (n - x < 8) { for (int i = 0; i < 8; i++) { a[i] = s[i < n - x ? i : 0]; b[i] = o[i < n - x ? i : 0]; } s = a; o = b; } /* the last few: through a copy */ \
+        const uint8x8x4_t T = vld4_u8((const uint8_t *)s);                                                                              \
+        const uint8x8_t F = ATEX ? ROW2D_D(vmull_u8(T.val[3], CA)) : CA, keep = vcge_u8(F, LO);                                           \
+        uint32_t m0, m1;                                                                                                                 \
+        __asm__("vmov %0, %1, %P2" : "=r"(m0), "=r"(m1) : "w"(keep));                                                                    \
+        if ((m0 | m1) == 0) continue;                                                                                                    \
+        uint8x8_t B = ROW2D_D(vmull_u8(TEXA ? T.val[3] : T.val[0], EB)), G = ROW2D_D(vmull_u8(TEXA ? T.val[3] : T.val[1], EG)),            \
+                  R = ROW2D_D(vmull_u8(TEXA ? T.val[3] : T.val[2], ER));                                                                  \
+        uint8x8x4_t D = vld4_u8((const uint8_t *)o);                                                                                    \
+        B = vadd_u8(KB, vsub_u8(veor_u8(B, MB), MB)); G = vadd_u8(KG, vsub_u8(veor_u8(G, MG), MG)); R = vadd_u8(KR, vsub_u8(veor_u8(R, MR), MR)); \
+        if (!CUT) {                                                                                                                      \
+            const uint8x8_t I = vmvn_u8(F);                                                                                              \
+            const uint16x8_t b_ = vmlal_u8(vmull_u8(B, F), D.val[0], I), g_ = vmlal_u8(vmull_u8(G, F), D.val[1], I), r_ = vmlal_u8(vmull_u8(R, F), D.val[2], I); \
+            B = ROW2D_D(b_); G = ROW2D_D(g_); R = ROW2D_D(r_);                                                                            \
+        }                                                                                                                                \
+        D.val[0] = vbsl_u8(keep, B, D.val[0]); D.val[1] = vbsl_u8(keep, G, D.val[1]); D.val[2] = vbsl_u8(keep, R, D.val[2]); D.val[3] = vorr_u8(D.val[3], keep); \
+        vst4_u8((uint8_t *)o, D);                                                                                                        \
+        if (o == b) memcpy(d + x, b, (size_t)(n - x) * 4);                                                                               \
+    }                                                                                                                                    \
+}
+#define ROW2D_D(m) ({ const uint16x8_t m_ = (m); vaddhn_u16(vsraq_n_u16(m_, m_, 8), one); })
+ROW2D_LOOP(row2d_c0, 0, 0, 0) ROW2D_LOOP(row2d_c1, 0, 0, 1) ROW2D_LOOP(row2d_c2, 0, 1, 0) ROW2D_LOOP(row2d_c3, 0, 1, 1)
+ROW2D_LOOP(row2d_c4, 1, 0, 0) ROW2D_LOOP(row2d_c5, 1, 0, 1) ROW2D_LOOP(row2d_c6, 1, 1, 0) ROW2D_LOOP(row2d_c7, 1, 1, 1)
+#undef ROW2D_D
+#undef ROW2D_LOOP
+static int s2dComb8 SAVESTATE_EXCLUDE = -1; /* K64_2DCOMB8=0: row2d_8 for all */
 static void __attribute__((noinline)) row2d_comb(uint32_t *d, const uint32_t *t, int n, const K2D *cp) {
+    static void (*const fn[8])(uint32_t *, const uint32_t *, int, const K2D *) = { row2d_c0, row2d_c1, row2d_c2, row2d_c3, row2d_c4, row2d_c5, row2d_c6, row2d_c7 };
+    if (__builtin_expect(s2dComb8 < 0, 0)) { const char *e = getenv(HH_ENV("2DCOMB8")); s2dComb8 = !(e && e[0] == '0'); }
+    if (s2dComb8 && cp->use_alpha && (unsigned)cp->amin < 256u && !(cp->rgb_tex && cp->rgb_in && !cp->lerp && cp->add)) {
+        fn[(cp->a_tex ? 4 : 0) | (cp->rgb_tex && cp->rgb_texa ? 2 : 0) | (cp->cut2 ? 1 : 0)](d, t, n, cp);
+        return;
+    }
     const K2D c = *cp; int x = 0;
     for (; x + 8 <= n; x += 8) row2d_8(d + x, t + x, &c);
     if (x < n) { /* the last few: through a copy */
@@ -8684,6 +8788,19 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
     PROF_END(PROF_R2D);
 }
 static void sprites_flat(const Vtx2D *q, size_t num_sprites, const S2D *o);
+/* how many of n depths are at most z (0..65535) */
+static int z_le_row(const uint16_t *p, int n, int z) {
+    int k = 0, x = 0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    uint16x8_t c = vdupq_n_u16(0); /* (a row is far shorter than 8 x 65535) */
+    const uint16x8_t v = vdupq_n_u16((uint16_t)z);
+    for (; x + 8 <= n; x += 8) c = vsubq_u16(c, vcleq_u16(vld1q_u16(p + x), v));
+    const uint64x2_t t = vpaddlq_u32(vpaddlq_u16(c));
+    k = (int)(vgetq_lane_u64(t, 0) + vgetq_lane_u64(t, 1));
+#endif
+    for (; x < n; x++) k += p[x] <= z;
+    return k;
+}
 /* a sprite with a depth of its own (gfx_soft_2d_z): what lies behind the picture there is put back */
 static void sprites_now(const Vtx2D *buf, size_t num_sprites, const S2D *o) {
     static RTL uint32_t *keep RTX; static RTL size_t cap RTX;
@@ -8696,7 +8813,7 @@ static void sprites_now(const Vtx2D *buf, size_t num_sprites, const S2D *o) {
         const int z = o->z, w = x1 - x0;
         int hidden = 0, y, x;
         if (w <= 0 || y1 <= y0) continue;
-        for (y = y0; y < y1; y++) { const uint16_t *zr = &sZB[y * sW + x0]; for (x = 0; x < w; x++) hidden += zr[x] <= z; }
+        for (y = y0; y < y1; y++) hidden += z_le_row(&sZB[y * sW + x0], w, z);
         if (hidden == w * (y1 - y0)) continue; /* wholly behind */
         if (hidden) {
             if (cap < (size_t)w * (y1 - y0)) { cap = (size_t)w * (y1 - y0); keep = realloc(keep, cap * 4); }
@@ -8706,7 +8823,16 @@ static void sprites_now(const Vtx2D *buf, size_t num_sprites, const S2D *o) {
         if (hidden)
             for (y = y0; y < y1; y++) {
                 const uint16_t *zr = &sZB[y * sW + x0]; const uint32_t *k = keep + (size_t)(y - y0) * w; uint32_t *d = &sFB[y * sW + x0];
-                for (x = 0; x < w; x++) if (zr[x] <= z) d[x] = k[x];
+                x = 0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+                for (; x + 8 <= w; x += 8) {
+                    const uint16x8_t m = vcleq_u16(vld1q_u16(zr + x), vdupq_n_u16((uint16_t)z));
+                    const int16x8_t h = vreinterpretq_s16_u16(m);
+                    vst1q_u32(d + x, vbslq_u32(vreinterpretq_u32_s32(vmovl_s16(vget_low_s16(h))), vld1q_u32(k + x), vld1q_u32(d + x)));
+                    vst1q_u32(d + x + 4, vbslq_u32(vreinterpretq_u32_s32(vmovl_s16(vget_high_s16(h))), vld1q_u32(k + x + 4), vld1q_u32(d + x + 4)));
+                }
+#endif
+                for (; x < w; x++) if (zr[x] <= z) d[x] = k[x];
             }
     }
 }
@@ -8922,7 +9048,7 @@ static void sprites_flat(const Vtx2D *q, size_t num_sprites, const S2D *o) {
             const int iv = wrapf(ifloorf(v), th, wt2, mv);
             const int trow_base = iv * tw; /* texel index of this scanline's row start */
             int32_t uf = uf_row;
-            uint32_t boxtmp[BOX_MAX];
+            uint32_t boxtmp[BOX_MAX + 8];
             const uint32_t *boxrow = boxcv ? box_rows_v(boxtmp, cx1 - cx0, sBoundTex[0], texpx, t16, v, dvdy < 0.0f ? -dvdy : dvdy,
                                                         th, wt2, mv, uf_row, duf, tw, ws2, mu, use_alpha)
                                    : boxc ? box_row_cached(boxtmp, cx1 - cx0, sBoundTex[0], texpx, t16, trow_base, uf_row,
