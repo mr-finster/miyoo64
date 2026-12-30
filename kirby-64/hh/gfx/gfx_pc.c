@@ -333,6 +333,7 @@ static struct RenderingState {
     bool tex_lerp; struct RGBA lerp_k; // backend lerps K -> vertex colour by the texel
 #if defined(MM64)
     bool edge_opaque; // gfx_soft_set_edge_opaque
+    bool line_aa; // gfx_soft_set_line_aa
 #endif
     bool own_edges; // BK_FILLRULE: blended / alpha-tested without AA_EN, each pixel to one triangle of an edge
 #if defined(Q64) || defined(MP3)
@@ -4303,6 +4304,16 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
             gfx_flush();
             gfx_soft_set_edge_opaque(eo);
             rendering_state.edge_opaque = eo;
+        }
+    }
+    {   /* an opaque antialiased draw with neither depth test nor depth write (G_RM_AA_OPA_SURF: 0x2048 of these bits), painted
+         * on what is there: a line on the ground (gfx_soft.c line_aa_batch asks for one without a texture) */
+        extern void gfx_soft_set_line_aa(bool on);
+        const bool la = (rdp.other_mode_l & 0x7FF8u) == 0x2048u;
+        if (la != rendering_state.line_aa) {
+            gfx_flush();
+            gfx_soft_set_line_aa(la);
+            rendering_state.line_aa = la;
         }
     }
     {   /* BK_FILLRULE (gfx_soft.c own_edge): a blended or alpha-tested draw without AA_EN -- the RDP writes such a
