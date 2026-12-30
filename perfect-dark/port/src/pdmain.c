@@ -555,6 +555,9 @@ void mainLoop(void)
 			}
 		}
 
+#ifdef PLATFORM_MIYOO
+		{ extern void videoPipeSync(void); videoPipeSync(); } /* PD_PIPE: the last frame drawn before the stage's memory goes */
+#endif
 		lvStop();
 		mempDisablePool(MEMPOOL_STAGE);
 		mempDisablePool(MEMPOOL_7);
@@ -605,6 +608,17 @@ void mainTick(void)
 				}
 			}
 
+#ifdef PLATFORM_MIYOO
+			{
+				/* PD_PIPE: the whole tick (logic and display list) runs beside the frame in flight. What the game rewrites
+				 * in place while that frame may still read it is taken care of at the writers: a copy (gbi.h's
+				 * gSPSetLights1) or a wait (menu.c's scrolling model, chr.c's hit colours, dyntex.c's water, file.c's
+				 * loads). PD_PIPE_AT=render (tests): only the logic runs beside it. */
+				static s32 atRender = -1;
+				if (atRender < 0) { const char *e = getenv("PD_PIPE_AT"); atRender = e && e[0] == 'r'; }
+				if (atRender) { extern void videoPipeSync(void); videoPipeSync(); }
+			}
+#endif
 			gdl = lvRender(gdl);
 
 			if (debugGetProfileMode() >= 2) {
