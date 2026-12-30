@@ -5361,9 +5361,16 @@ static void gfx_sp_movemem(uint8_t index, uint8_t offset, const void* data) {
 #ifdef F3DEX_GBI_2
         case G_MV_LIGHT: {
             int lightidx = offset / 24 - 2;
-            if (lightidx >= 0 && lightidx <= MAX_LIGHTS) { // skip lookat
+            if (lightidx >= 0 && lightidx <= MAX_LIGHTS) {
                 // NOTE: reads out of bounds if it is an ambient light
                 memcpy(rsp.current_lights + lightidx, data, sizeof(Light_t));
+            } else if (lightidx == -2 || lightidx == -1) {
+                /* gSPLookAtX (offset 0) / gSPLookAtY (24): the axes of shiny surfaces; current_lookat[0] holds Y, [1] X. They were dropped, so
+                 * the shine stood still in the world while the camera turned. As on the N64 they count from the next matrix or light
+                 * count on (that alone sets lights_changed). SNAP_LOOKATMEM=0: dropped, as before. */
+                static int on SAVESTATE_EXCLUDE = -1;
+                if (on < 0) { const char *e = getenv("SNAP_LOOKATMEM"); on = !(e && e[0] == '0'); }
+                if (on) memcpy(rsp.current_lookat + (lightidx == -2 ? 1 : 0), data, sizeof(Light_t));
             }
             break;
         }
