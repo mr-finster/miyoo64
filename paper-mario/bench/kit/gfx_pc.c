@@ -4122,6 +4122,14 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
             }
             u -= pm_su;
             v -= pm_sv;
+            if (i == 0) { /* gfx_soft_2d_step: from the tile's corner, as u and v */
+                extern float gfx_soft_2d_st[4];
+                const float ss = gfx_tile_shift_scale(pm_tiles[pm_prim_tile].shifts), st = gfx_tile_shift_scale(pm_tiles[pm_prim_tile].shiftt);
+                gfx_soft_2d_st[0] = gfx_soft_2d_st[0] * ss - rdp.texture_tile.uls / 4.0f - pm_su;
+                gfx_soft_2d_st[1] = gfx_soft_2d_st[1] * st - rdp.texture_tile.ult / 4.0f - pm_sv;
+                gfx_soft_2d_st[2] *= ss;
+                gfx_soft_2d_st[3] *= st;
+            }
 #endif
             /*
             if ((rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT) {
@@ -4976,6 +4984,18 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
     // dsdx and dtdy are S5.10
     // lrx, lry, ulx, uly are U10.2
     // lrs, lrt are S10.5
+    {   /* A rectangle that is not one to one is filtered where the game asks for it (gfx_soft.c rect_tap): the RDP's own steps, a part of a texel
+         * exact. gfx_sp_tri1_2d takes the start to the tile's corner. PM64_RECTFILTER=0: the nearest texel, as before. */
+        extern bool gfx_soft_2d_step; extern float gfx_soft_2d_st[4];
+        static int on SAVESTATE_EXCLUDE = -1;
+        if (on < 0) { const char *e = getenv("PM64_RECTFILTER"); on = !(e && e[0] == '0'); }
+        gfx_soft_2d_step = on && !flip && (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT &&
+                           (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) != G_CYC_COPY && (dsdx != 1024 || dtdy != 1024);
+        gfx_soft_2d_st[2] = dsdx / 1024.0f;
+        gfx_soft_2d_st[3] = dtdy / 1024.0f;
+        gfx_soft_2d_st[0] = uls / 32.0f - ((ulx & 3) / 4.0f) * gfx_soft_2d_st[2];
+        gfx_soft_2d_st[1] = ult / 32.0f;
+    }
     if (flip) {
         dsdx = -dsdx;
         dtdy = -dtdy;
@@ -5001,9 +5021,10 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
     if (lrx < ulx || lry < uly) {
         static int draw SAVESTATE_EXCLUDE = -1;
         if (draw < 0) { const char *e = getenv("PM64_TEXRECTINV"); draw = e && e[0] == '1'; }
-        if (!draw) { rdp.combine_mode = saved_combine_mode; return; }
+        if (!draw) { extern bool gfx_soft_2d_step; gfx_soft_2d_step = false; rdp.combine_mode = saved_combine_mode; return; }
     }
     gfx_draw_rectangle(ulx, uly, lrx, lry);
+    { extern bool gfx_soft_2d_step; gfx_soft_2d_step = false; }
     rdp.combine_mode = saved_combine_mode;
 }
 
