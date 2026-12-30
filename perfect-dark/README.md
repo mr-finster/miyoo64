@@ -52,6 +52,7 @@ Switches for `App/PerfectDark/launch.sh`, as `export <switch>` lines before the 
 | `PD_FLIPFILL=0` | Mini v4 / Mini Flip: the picture at 640x480 with a border, not full screen |
 | `PD_ROTATE=0` | the picture unturned, for an SDL that turns the panel itself |
 | `GE_PQ=0` | the two cores share each batch of triangles as it comes, as before 1.0.11 (default: the whole picture's 3D is kept as a list and both cores draw rows of it as they go) |
+| `GE_PQASK=0` | a core that is done with its rows gets more of them only between two batches of triangles (default `1`, by cacuracaptors: between two triangles too, so it waits less; the same pictures) |
 | `PD_OUTFREQ=<Hz>` | the sound's output rate (default 48000, the OS mixer's own, so the game's 22 kHz is resampled once, in the game; `32000`: as before 1.0.9) |
 | `PD_MENUBG=0` | the blurred picture behind a menu drawn again for every picture (default `1`: drawn once and kept until something in it changes) |
 | `PD_AUDSRV=0` | the OS's audioserver left at its own priority (default `1`: raised to nice -20 while the game runs, so the sound doesn't break up when the frame rate drops; `2`: SCHED_FIFO) |
