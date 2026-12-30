@@ -80,6 +80,17 @@ In Docker: `docker run --rm --platform linux/amd64 -v "$PWD":/work -w /work mk64
 
 `tools/qemu_run.sh "<your ROM>" <run dir>` runs the build under qemu-arm (no display, no sound) and dumps frames, for checks.
 
+### Test tools
+
+By cacuracaptors ([PR #85](https://github.com/mr-finster/miyoo64/pull/85)), in `port/miyoo/pd_tools.c`. Each does nothing unless its variable is set in `launch.sh`:
+
+| Variable | What it does |
+|---|---|
+| `PD_PAD_RECORD=<file>`, `PD_PAD_PLAY=<file>` | writes the buttons of every frame to a file, or plays them back; the clock is fixed, so the same start plays the same game. `PD_PAD_EXIT=1`: the game ends with the replay |
+| `PD_FRAMEHASH=1` | a sum of every picture in the log, to compare two builds or two settings |
+| `PD_PROF=1` | a profile of the processor's time in `data/prof.txt` |
+| `PD_SHOTS=<frame>,<frame>` | these pictures as files (`PD_SHOTS_DIR`, `PD_SHOTS_PNG=1`) |
+
 ## Layout
 
 - `src/`, `include/`: the game code, from the decompilation by way of the PC port, with the Miyoo changes
