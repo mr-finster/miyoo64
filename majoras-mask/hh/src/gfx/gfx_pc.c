@@ -2302,8 +2302,17 @@ static bool tpe_rgb_lossy(const uint8_t *m) {
     if (m[0] != m[1] && !(c <= G_CCMUX_ENVIRONMENT || c == G_CCMUX_TEXEL0_ALPHA || c == G_CCMUX_LOD_FRACTION)) return true;
     return m[0] == G_CCMUX_NOISE || m[1] == G_CCMUX_CENTER || m[1] == G_CCMUX_K4;
 }
+/* TEXEL0 x TEXEL0: the cc_id takes the texel as 1 wherever it stands, so a square came out as the texel once. The cobwebs of the
+ * Swamp Spider House have such an alpha and hung there far too thick. OOT_TEXSQUARE=0: as before. */
+static bool tpe_square(uint8_t a, uint8_t b, uint8_t c, uint8_t d, uint8_t t) {
+    static int sOn SAVESTATE_EXCLUDE = -1;
+    if (sOn < 0) { const char *e = getenv("OOT_TEXSQUARE"); sOn = !(e && e[0] == '0'); }
+    (void) d;
+    return sOn && c == t && a != b && (a == t || b == t);
+}
 static bool tpe_a_lossy(const uint8_t *m) {
     if (m[6] == G_ACMUX_0) return false;
+    if (tpe_square(m[4], m[5], m[6], m[7], G_ACMUX_TEXEL0)) return true;
     return m[4] != m[5] && (m[6] == G_ACMUX_PRIM_LOD_FRAC || m[5] == G_ACMUX_1);
 }
 static bool tpe_uses_t1(const uint8_t *m, int base) {
@@ -2329,10 +2338,13 @@ static bool gfx_tpe_klerp_cc2(const uint8_t *m) {
            (m[1] == G_CCMUX_PRIMITIVE || m[1] == G_CCMUX_ENVIRONMENT) && m[0] != m[1];
 }
 
+static bool gfx_tpe_alpha_only SAVESTATE_EXCLUDE; /* the plan is for tile 0's squared alpha alone (tpe_square) */
 static int gfx_tpe_plan(bool use_alpha) {
     const uint8_t *m = rdp.cc1;
     int rgb_mode, a_mode;
     bool blend_ok, need;
+
+    gfx_tpe_alpha_only = false;
 
     if (sTpeMode < 0) {
         const char *e = getenv("OOT_TPE");
@@ -2348,6 +2360,7 @@ static int gfx_tpe_plan(bool use_alpha) {
     }
     if (!gfx_cc1_uses_texel1()) blend_ok = true; /* nothing for gfx_blend_tiles to do */
     need = !blend_ok || (tpe_rgb_lossy(m) && !(rgb_mode >= 2)) || (use_alpha && tpe_a_lossy(m) && !(a_mode >= 2));
+    if (need && blend_ok && gfx_cc1_uses_texel1() && !tpe_uses_t1(m, 1) && tpe_square(m[4], m[5], m[6], m[7], G_ACMUX_TEXEL0)) gfx_tpe_alpha_only = true;
     if (!need && gfx_tpe_klerp_cc2(m)) need = true;
     if (!need) return 0;
     if (use_alpha && tpe_a_evaluable(m)) return 3;
@@ -4154,6 +4167,16 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
                                  gfx_shift_exp(rdp.tiles[1].shiftt) > gfx_shift_exp(rdp.tiles[G_TX_RENDERTILE].shiftt))) {
             detail = gfx_detail_tiles_mode(true);
             if (gfx_debug_frame && !detail) port_log("  finer multiply refused: why %d\n", gfx_detail_why);
+        }
+        if (gfx_tpe_alpha_only) { /* a finer tile 1 lerped in stays a detail layer, over tile 0 with its squared alpha */
+            detail = gfx_detail_tiles();
+            if (detail) {
+                static const uint8_t pass[4] = { 15, 15, 31, G_CCMUX_TEXEL0 };
+                uint8_t save[4];
+                memcpy(save, rdp.cc1, 4); memcpy(rdp.cc1, pass, 4);
+                blend_id = gfx_tpe_tiles(3, &blend_w, &blend_h);
+                memcpy(rdp.cc1, save, 4);
+            }
         }
         if (!detail) blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h); /* (0 where a run is too big: the detail layer below) */
         if (blend_id == 0 && !detail && mult) {
