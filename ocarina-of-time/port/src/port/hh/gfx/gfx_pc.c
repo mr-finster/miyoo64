@@ -1089,7 +1089,7 @@ static uint32_t gfx_midframe_resets;
 
 /* Pre-blended two-texture combiners (gfx_blend_tiles): texture ids from the
  * same pool as the cache, so a cache reset drops them too. */
-#define GFX_BLEND_CACHE 32
+#define GFX_BLEND_CACHE 64 /* (32: Termina Field has 35 in one picture and made some of them anew in every one) */
 static struct {
     uint32_t key[16];
     uint32_t texture_id;
@@ -2011,7 +2011,7 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     key[13] = qfrac;
 
     for (i = 0; i < GFX_BLEND_CACHE; i++) {
-        if (gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
+        if (gfx_blend_cache[i].key[0] == key[0] && gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
             gfx_blend_cache[i].last_used_frame = gfx_frame_counter;
             if (gfx_debug_frame) port_log("  blend hit %u %ux%u\n", gfx_blend_cache[i].texture_id, W, H);
             *bw = W;
@@ -2501,7 +2501,7 @@ static uint32_t gfx_tpe_tiles(int plan, uint32_t *bw, uint32_t *bh) {
     key[15] = 0x54504531 ^ ((uint32_t) gfx_tpe_cc2mul << 24); /* 'TPE1' */
 
     for (i = 0; i < GFX_BLEND_CACHE; i++) {
-        if (gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
+        if (gfx_blend_cache[i].key[0] == key[0] && gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
             gfx_blend_cache[i].last_used_frame = gfx_frame_counter;
             *bw = W;
             *bh = H;

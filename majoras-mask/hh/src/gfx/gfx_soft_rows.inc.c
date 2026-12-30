@@ -3,6 +3,18 @@
  * triangle's rows on either core (miyoo_worker): every row's edge bases and interpolants come from y alone
  * (TRI_ROW_SETUP: no row-to-row accumulation), so a share that starts mid-triangle draws exactly the pixels
  * the whole loop would. */
+#if defined(HH_CM_NEON)
+    const Row8Fn fn8 = cm_rows ? row8_pick(&cmt) : NULL; /* the rows eight pixels at a time (gfx_soft_row8.inc.c) */
+    R8Ends k8; R8End re8[R8_ENDS]; int re0 = miny, re1 = miny; bool e8 = false; /* the ends of R8_ENDS rows in one go (r8_ends) */
+    if (sRow8 && maxy - miny >= 3) {
+        const float ec[3] = { e0c, e1c, e2c }, ex[3] = { e0x, e1x, e2x }, ey[3] = { e0y, e1y, e2y }, d[3] = { w0dx, w1dx, w2dx };
+        e8 = r8_tri(&k8, ec, ex, ey, d, inv_area, maxx - minx);
+    }
+#undef TRI_ROW_ENDS8
+#define TRI_ROW_ENDS8                                                                                   \
+        if (e8 && y == re1) { re0 = y; re1 = y + R8_ENDS < maxy ? y + R8_ENDS : maxy; r8_ends(&k8, re0, re1 - re0, re8); } \
+        if (e8 && !(re8[y - re0].near | re8[y - re0].neg)) { xs = minx + re8[y - re0].xs; xe = minx - re8[y - re0].xe; } else
+#endif
     for (int y = miny; y < maxy; y++) {
         TRI_ROW_SETUP
         if (sPld && y + 1 < maxy) { /* OOT_PLD: the next row's lines (z: 32 px a line, colour: 16) */
@@ -14,7 +26,8 @@
         if (cov) memset(cov + idx, 1, (size_t)(xe - xs));
 #if defined(HH_CM_NEON)
         if (cm_rows) { /* the whole row; flat triangles: zero colour steps, so rq.. clamp to the fs* */
-            if (cmt.lean) cm_row_lean(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
+            if (fn8 != NULL && r8_worth(&cmt, xe - xs)) fn8(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw, sW - xs);
+            else if (cmt.lean) cm_row_lean(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else if (cmt.lean2 == 1) cm_row_leana(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else if (cmt.lean2 == 2) cm_row_leans(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else if (cmt.lean2 == 3) cm_row_leanl(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
@@ -304,3 +317,5 @@
             x += span;
         }
     }
+#undef TRI_ROW_ENDS8
+#define TRI_ROW_ENDS8
