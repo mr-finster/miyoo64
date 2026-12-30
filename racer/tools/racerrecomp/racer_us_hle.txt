@@ -1,0 +1,69 @@
+# Star Wars Episode I: Racer (USA): the libultra OS/device functions the runtime replaces, found by our own analysis of the
+# ROM: the call graph, the hardware registers and structures they touch, and a comparison of their code (addresses masked)
+# with the same libultra functions in this repository's other recompiled games. name  vram
+hle_osInvalDCache 80087cc0
+hle_osPiStartDma 80087d70
+hle_osRecvMesg 80087e80
+hle_osCreateMesgQueue 800880e0
+hle_osAiSetFrequency 80088150
+hle_osAiSetNextBuffer 800882b0
+hle_osVirtualToPhysical 80088360
+hle_osAiGetLength 800883e0
+hle_osWritebackDCacheAll 80088ad0
+hle_osContSetCh 80089800
+hle_osContInit 80089870
+hle_osContStartReadData 80089bb0
+hle_osContGetReadData 80089c34
+hle_osViSetMode 8008a2f0
+hle_osViSwapBuffer 8008a360
+hle_osViBlack 8008a3b0
+hle_osPiReadIo 8008a710
+hle_osDpGetStatus 8008ada0
+hle_osSpTaskYielded 8008adb0
+hle_osSetEventMesg 8008ae30
+hle_osSpTaskLoad 8008afbc
+hle_osSpTaskStartGo 8008b14c
+hle_osSpTaskYield 8008b190
+# the Rumble Pak: none (osMotorInit says so)
+hle___osMotorAccess 8008b1b0
+hle_osMotorInit 8008b424
+hle_osInitialize 8008b580
+hle_osCreateThread 8008b810
+hle_osStartThread 8008b960
+hle_osCreateViManager 8008bab0
+hle_osCreatePiManager 8008bdc0
+hle_osSetThreadPri 8008bfb0
+hle_osViSetEvent 8008c090
+# the cartridge's save: a 16 Kbit EEPROM
+hle_osEepromLongRead 8008c100
+hle_osEepromLongWrite 8008c190
+hle_osEepromProbe 8008c280
+hle_osViSetSpecialFeatures 8008c390
+hle_osGetCount 8008c550
+hle_osViGetCurrentFramebuffer 8008c770
+hle_osJamMesg 8008c7b0
+hle_osSendMesg 8008c930
+hle___osDisableInt 8008ca80
+hle___osRestoreInt 8008caa0
+hle_osSetIntMask 80090500
+hle___osSiGetAccess 800905f0
+hle___osSiRelAccess 80090634
+hle_osGetTime 80090660
+hle_osSetTimer 800906f0
+hle___osPiGetAccess 80093820
+hle___osPiRelAccess 80093864
+hle_osPiRawReadIo 80093890
+hle_osWritebackDCache 80093900
+hle_osInvalICache 80093cd0
+hle_osGetThreadPri 800941b0
+hle_osDestroyThread 80095990
+hle_osYieldThread 80097d70
+# the compiler's 64-bit integer <-> floating point helpers (their instructions are not N64Recomp's)
+hle_d_to_ll 8008c560
+hle_f_to_ll 8008c57c
+hle_d_to_ull 8008c598
+hle_f_to_ull 8008c638
+hle_ll_to_d 8008c6d4
+hle_ll_to_f 8008c6ec
+hle_ull_to_d 8008c704
+hle_ull_to_f 8008c738

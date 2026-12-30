@@ -1,0 +1,13 @@
+{
+  "id": "racer",
+  "title": "Episode I Racer",
+  "folder": "Racer",
+  "exe": "racer",
+  "files": ["racer"],
+  "icon": "icon.png",
+  "env": "RACER",
+  "data": "data",
+  "rom": {"name": "Star Wars Episode I - Racer (USA)", "sha1": "3542d5597c8a56ea8f5c63bceae97a24c4c08d58", "size": 33554432},
+  "system": "RACERUSA",
+  "minui_tag": "RACER"
+}
