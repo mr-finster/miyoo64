@@ -2134,6 +2134,28 @@ static bool gfx_tile0_overrun(void) {
     gfx_run_t1 = tmax > (float) h0 + 1.0f ? (int) ((tmax - (float) h0 + 32.0f) / 32.0f) * 32 : 0;
     return (gfx_run_s0 | gfx_run_s1 | gfx_run_t0 | gfx_run_t1) != 0;
 }
+/* The other way round: tile 0 repeats, tile 1 is clamped (a mask, say), and the vertices just loaded use one round of the bake
+ * W x H. The bake repeats as tile 0 does, so its last row was filtered with its first: the row where Milk Road's path begins to
+ * break up into stones had the empty far side of the mask in it, a broken dark line. It is held at its edges then: bit 0 along S,
+ * bit 1 along T. OOT_BAKEEDGE=0: it repeats, as before. */
+static int gfx_bake_edge(uint32_t W, uint32_t H) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("OOT_BAKEEDGE"); on = !(e && e[0] == '0'); }
+    int r = ((rdp.texture_tile.cms & (G_TX_CLAMP | G_TX_MIRROR)) == 0 &&
+             (gfx_tile_cm(rdp.tiles[1].cms, rdp.tiles[1].masks, rdp.tiles[1].uls, rdp.tiles[1].lrs) & G_TX_CLAMP) ? 1 : 0) |
+            ((rdp.texture_tile.cmt & (G_TX_CLAMP | G_TX_MIRROR)) == 0 &&
+             (gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt) & G_TX_CLAMP) ? 2 : 0);
+    if (!on || r == 0) return 0;
+    gfx_overrun_ask = true;
+    const float ks = gfx_tile_shift_scale(rdp.tiles[G_TX_RENDERTILE].shifts) / 32.0f, kt = gfx_tile_shift_scale(rdp.tiles[G_TX_RENDERTILE].shiftt) / 32.0f;
+    const float s0 = rdp.texture_tile.uls * 0.25f, t0 = rdp.texture_tile.ult * 0.25f;
+    for (int i = gfx_vtx_first; r != 0 && i < gfx_vtx_first + gfx_vtx_count && i < MAX_VERTICES; i++) {
+        const float s = rsp.loaded_vertices[i].u * ks - s0, t = rsp.loaded_vertices[i].v * kt - t0;
+        if (s < -1.0f || s > (float) W + 1.0f) r &= ~1;
+        if (t < -1.0f || t > (float) H + 1.0f) r &= ~2;
+    }
+    return r;
+}
 static bool gfx_detail_tiles_mode(bool mul);
 static bool gfx_detail_tiles(void) {
     return gfx_detail_tiles_mode(false);
@@ -4199,10 +4221,14 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         if (!detail) blend_id = gfx_blend_tiles(&blend_w, &blend_h);
     }
     if (!detail) gfx_detail_set(0, 0, 0, 0, 0, NULL, 0, 0, 0, 0);
+    const int bake_edge = blend_id != 0 && uses_t1 ? gfx_bake_edge(blend_w, blend_h) : 0;
     if (blend_id != 0) {
+        static uint32_t edge_id SAVESTATE_EXCLUDE; static int edge_was SAVESTATE_EXCLUDE;
+        if (blend_id == edge_id && bake_edge != edge_was) gfx_flush(); /* queued triangles take the texture's wrap as it was */
+        edge_id = blend_id; edge_was = bake_edge;
         gfx_select_tex0(blend_id);
         gfx_rapi->set_sampler_parameters(0, (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT,
-                                         rdp.texture_tile.cms, rdp.texture_tile.cmt);
+                                         rdp.texture_tile.cms | (bake_edge & 1 ? G_TX_CLAMP : 0), rdp.texture_tile.cmt | (bake_edge & 2 ? G_TX_CLAMP : 0));
     } else if ((used_textures[0] || used_textures[1]) && rendering_state.textures[0] != NULL) {
         gfx_select_tex0(rendering_state.textures[0]->texture_id);
     }
@@ -4239,7 +4265,8 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         }
         if (tri_state.mirror & 1) tex_width *= 2.0f;
         if (tri_state.mirror & 2) tex_height *= 2.0f;
-        tri_state.drop_u = tri_state.drop_v = 1.0f;
+        tri_state.drop_u = bake_edge & 1 ? 1e9f : 1.0f;
+        tri_state.drop_v = bake_edge & 2 ? 1e9f : 1.0f;
         if (detail && gfx_detail_cur.id != 0) {
             int w1, h1;
             if (gfx_soft_tex_size(gfx_detail_cur.id, &w1, &h1)) {
