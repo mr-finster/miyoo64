@@ -661,7 +661,8 @@ typedef struct { const void *px; uint32_t key; int off; } Shrunk;
 static uint32_t *sShrunkPx SAVESTATE_EXCLUDE;
 static Shrunk sShrunk[SHRUNK_N] SAVESTATE_EXCLUDE; /* open addressing on the pointer and key */
 static int sShrunkUsed SAVESTATE_EXCLUDE, sShrunkCnt SAVESTATE_EXCLUDE, sShrunkOn SAVESTATE_EXCLUDE = -1;
-static void shrunk_clear(void) { sShrunkUsed = sShrunkCnt = 0; memset(sShrunk, 0, sizeof(sShrunk)); }
+static void queue_drain(void);
+static void shrunk_clear(void) { queue_drain(); /* (it may read them) */ sShrunkUsed = sShrunkCnt = 0; memset(sShrunk, 0, sizeof(sShrunk)); }
 /* One axis: texel i of n averages [i + 0.5 - bw / 2, i + 0.5 + bw / 2), weights of 256ths summing to 256. */
 static int shrunk_taps(int i, float bw, int n, int ws, int *idx, int *wgt) {
     const float a = (float)i + 0.5f - bw * 0.5f, b = a + bw;
@@ -725,6 +726,24 @@ static const uint32_t *tex_shrunk(const SoftTex *t, float su, float sv, bool pre
     sShrunk[i].px = t->px; sShrunk[i].key = key; sShrunk[i].off = sShrunkUsed;
     sShrunkUsed += w * h; sShrunkCnt++;
     return out;
+}
+/* A flat 2D quad of two triangles, as the display draws many: *one: it is drawn 1:1; else, if it is upright and drawn smaller, the copy of
+ * its texture to read (tex_shrunk). Kept apart so that the picture queue can have the copy made by the game thread before the triangle is given:
+ * the core that draws it then only finds it. */
+static const uint32_t *quad_shrunk(const SoftTex *tex, const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, float inv_area, bool ua, bool *one) {
+    const float iw0 = v0->invw; const bool persp = iw0 > 0.0f; /* (the three are the same) */
+    const float uw0 = persp ? v0->u * iw0 : v0->u, uw1 = persp ? v1->u * iw0 : v1->u, uw2 = persp ? v2->u * iw0 : v2->u;
+    const float vw0 = persp ? v0->v * iw0 : v0->v, vw1 = persp ? v1->v * iw0 : v1->v, vw2 = persp ? v2->v * iw0 : v2->v;
+    const float w0dx = (v2->y - v1->y) * inv_area, w1dx = (v0->y - v2->y) * inv_area, w2dx = (v1->y - v0->y) * inv_area;
+    const float uwdx = w0dx*uw0 + w1dx*uw1 + w2dx*uw2, vwdx = w0dx*vw0 + w1dx*vw1 + w2dx*vw2, k = persp ? 1.0f / iw0 : 1.0f;
+    const float su = fabsf(uwdx * k * (float)tex->w), sv = fabsf(vwdx * k * (float)tex->h);
+    *one = (fabsf(su - 1.0f) <= 0.02f && sv < 1.0f / 64.0f) || (fabsf(sv - 1.0f) <= 0.02f && su < 1.0f / 64.0f);
+    if (*one || gfx_soft_hud_box == 0 || !(su > 1.05f || sv > 1.05f || su < 1.0f / 64.0f)) return NULL;
+    const float w0dy = (v1->x - v2->x) * inv_area, w1dy = (v2->x - v0->x) * inv_area, w2dy = (v0->x - v1->x) * inv_area;
+    const float tu = fabsf((w0dy*uw0 + w1dy*uw1 + w2dy*uw2) * k * (float)tex->w), tv = fabsf((w0dy*vw0 + w1dy*vw1 + w2dy*vw2) * k * (float)tex->h);
+    if (sv < 1.0f / 64.0f && tu < 1.0f / 64.0f && su <= 8.0f && tv <= 8.0f) return tex_shrunk(tex, su, tv, ua);
+    if (su < 1.0f / 64.0f && tv < 1.0f / 64.0f && tu <= 8.0f && sv <= 8.0f) return tex_shrunk(tex, tu, sv, ua); /* turned by 90 degrees */
+    return NULL;
 }
 
 /* Span rasterizer. Per row: solve the three half-plane constraints for an
@@ -1078,18 +1097,10 @@ RASTER_TRI_DEF {
     const float vwdx = w0dx*vw0 + w1dx*vw1 + w2dx*vw2;
     const float swdx = w0dx*iw0 + w1dx*iw1 + w2dx*iw2;
     if (gfx_soft_bilinear && tex && !sPhase3D && iw0 == iw1 && iw1 == iw2 && gfx_soft_hud_pixel()) { /* a 1:1 HUD quad: nearest (X27) */
-        const float k = persp ? 1.0f / iw0 : 1.0f;
-        const float su = fabsf(uwdx * k * (float)tex->w), sv = fabsf(vwdx * k * (float)tex->h);
-        if ((fabsf(su - 1.0f) <= 0.02f && sv < 1.0f / 64.0f) || (fabsf(sv - 1.0f) <= 0.02f && su < 1.0f / 64.0f))
-            use_bilin = false;
-        else if (gfx_soft_hud_box != 0 && (su > 1.05f || sv > 1.05f || su < 1.0f / 64.0f)) { /* drawn smaller, upright: tex_shrunk */
-            const float w0dy = (v1->x - v2->x) * inv_area, w1dy = (v2->x - v0->x) * inv_area, w2dy = (v0->x - v1->x) * inv_area;
-            const float tu = fabsf((w0dy*uw0 + w1dy*uw1 + w2dy*uw2) * k * (float)tex->w), tv = fabsf((w0dy*vw0 + w1dy*vw1 + w2dy*vw2) * k * (float)tex->h);
-            const uint32_t *p = NULL;
-            if (sv < 1.0f / 64.0f && tu < 1.0f / 64.0f && su <= 8.0f && tv <= 8.0f) p = tex_shrunk(tex, su, tv, sUseAlpha);
-            else if (su < 1.0f / 64.0f && tv < 1.0f / 64.0f && tu <= 8.0f && sv <= 8.0f) p = tex_shrunk(tex, tu, sv, sUseAlpha); /* turned by 90 degrees */
-            if (p) { texpx = p; t16 = false; shrunk = use_bilin = true; }
-        }
+        bool one;
+        const uint32_t *const p = quad_shrunk(tex, v0, v1, v2, inv_area, sUseAlpha, &one);
+        if (one) use_bilin = false;
+        else if (p) { texpx = p; t16 = false; shrunk = use_bilin = true; } /* drawn smaller, upright: tex_shrunk */
     }
     if (flat) { crdx = cgdx = cbdx = cadx = 0.0f; } /* flat: no per-pixel colour step */
     /* Fixed-point deltas are invariant too (were rebuilt every 16-px span). */
@@ -1671,16 +1682,21 @@ static uint32_t rq_draw(RqJob *j, int y0, int y1) {
         if ((n = raster_tri_rows(j->st, &j->u.v[0], &j->u.v[1], &j->u.v[2], true, &sh)) > 0) px += n;
     }
     for (int k = 0; k < 3; k++) tRqSk[k] += sh.sk[k];
-    return (uint32_t)px;
+    return j->st->p3 ? (uint32_t)px : 0;
 }
 static uint64_t sRqSk[3] SAVESTATE_EXCLUDE;
 static void rq_done(int worker) { (void)worker; for (int k = 0; k < 3; k++) { sRqSk[k] = tRqSk[k]; tRqSk[k] = 0; } }
 #define RQ_STATES 1024
 static RasterState *sRqState SAVESTATE_EXCLUDE;
 static unsigned sRqStateN SAVESTATE_EXCLUDE, sRqStateOf SAVESTATE_EXCLUDE; /* the states in use, and since which drain */
-/* the queue takes the scenery while it goes straight to the native target */
+static bool queue_2d(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("MK64_QUEUE2D"); on = !(e && e[0] == '0'); }
+    return on;
+}
+/* the queue takes the triangles while they go straight to the native target */
 static inline bool queue_on(void) {
-    if (!rq_ready() || !sUnified || !sPhase3D || sFB != sNatFB || sH > RQ_BAND * RQ_BANDS || sPickF != -1) return false;
+    if (!rq_ready() || !sUnified || (!sPhase3D && !queue_2d()) || sFB != sNatFB || sH > RQ_BAND * RQ_BANDS || sPickF != -1) return false;
     if (!sRqState && !(sRqState = (RasterState *)malloc(RQ_STATES * sizeof(RasterState)))) sRqOn = 0;
     return sRqState != NULL;
 }
@@ -1715,13 +1731,17 @@ static void queue_triangles(const SoftVtx *v, size_t num_tris) {
         const int minx = imax((int)fmin3(v[0].x, v[1].x, v[2].x), ax0), maxx = imin(iceilf(fmax3(v[0].x, v[1].x, v[2].x)), ax1);
         const int miny = imax((int)fmin3(v[0].y, v[1].y, v[2].y), ay0), maxy = imin(iceilf(fmax3(v[0].y, v[1].y, v[2].y)), ay1);
         if (minx >= maxx || miny >= maxy) continue;
+        if (!sPhase3D && st->texp && gfx_soft_bilinear && v[0].invw == v[1].invw && v[1].invw == v[2].invw && gfx_soft_hud_pixel()) { /* raster_tri's own condition */
+            bool one;
+            quad_shrunk(st->texp, &v[0], &v[1], &v[2], 1.0f / edge(&v[0], &v[1], v[2].x, v[2].y), sUseAlpha, &one); /* (may draw the queue first) */
+        }
         const AlphaRows *const ar = rows && maxx - minx >= 24 ? alpha_rows(st->bound, st->texp) : NULL; /* (may draw the queue first) */
         if (sRqStateOf != sRqEpoch) { sRqStateOf = sRqEpoch; if (st != sRqState) { sRqState[0] = *st; st = &sRqState[0]; if (st->texp) st->texp = &st->tex; } sRqStateN = 1; }
         RqJob *const j = rq_slot();
         j->u.v[0] = v[0]; j->u.v[1] = v[1]; j->u.v[2] = v[2];
         j->st = st; j->arows = ar; j->minx = (short)minx; j->maxx = (short)maxx;
         rq_push(miny, maxy, sH, (unsigned)((maxy - miny) * (maxx - minx)) / 2u);
-        gfx_soft_tris++;
+        if (sPhase3D) gfx_soft_tris++;
     }
 }
 static unsigned queue_epoch(void) { return sRqEpoch; }
@@ -1731,10 +1751,8 @@ static unsigned queue_epoch(void) { return sRqEpoch; }
 static uint32_t *sRqBox SAVESTATE_EXCLUDE;
 static unsigned sRqBoxN SAVESTATE_EXCLUDE, sRqBoxOf SAVESTATE_EXCLUDE; /* the copy's pixels in use, and since which drain */
 static bool queue_sprite(const SprJob *s) {
-    static int on SAVESTATE_EXCLUDE = -1;
     const int px = (s->cx1 - s->cx0) * (s->cy1 - s->cy0);
-    if (on < 0) { const char *e = getenv("MK64_QUEUE2D"); on = !(e && e[0] == '0'); }
-    if (!on || !rq_ready() || !sUnified || s->fb != sNatFB || sH > RQ_BAND * RQ_BANDS) { queue_drain(); return false; }
+    if (!queue_2d() || !rq_ready() || !sUnified || s->fb != sNatFB || sH > RQ_BAND * RQ_BANDS) { queue_drain(); return false; }
     if (!rq_held() && px < 2000) return false;
     if (s->boxf) {
         if (!sRqBox) sRqBox = (uint32_t *)malloc(RQ_BOXPX * sizeof(*sRqBox));
@@ -1770,7 +1788,7 @@ static void gfx_soft_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t 
     target_ready();
     if (!sUnified) { if (sPhase3D) sIntDirty = true; else sNatDirty = true; }
 #if defined(MIYOO)
-    if (queue_on()) { queue_triangles(v, num_tris); PROF_END(PROF_R3D); return; }
+    if (queue_on()) { queue_triangles(v, num_tris); PROF_END(sPhase3D ? PROF_R3D : PROF_R2D); return; }
     queue_drain();
 #endif
     RasterState now;
