@@ -583,6 +583,7 @@ static inline bool own_px(const OwnTri *t, int x, float py) {
  * a call; flat triangles come in with zero colour steps. */
 typedef struct {
     const void *px; int w, h, ws, wt, mu, mv; bool t16; /* texture */
+    const void *px1;                                      /* TR_T2: the second one */
     float swdx, uwdx, vwdx, zdx, crdx, cgdx, cbdx, cadx;  /* triangle x-steps */
     float ftw, fth;                                       /* (float)tw, (float)th */
     int32x4_t dacc;                                       /* B G R A 16.16 x-steps */
@@ -704,6 +705,120 @@ static inline int32x4_t ps_dacc(float32x4_t cq, float32x4_t cqb, int span, float
 #define CM_WRAP_RRV(x) ((x) & mv)
 #define CM_WRAP_GU(x) wrapf((x), tw, ws, mu)
 #define CM_WRAP_GV(x) wrapf((x), th, wt, mv)
+/* A span of two textures lerped by the vertex colour (raster_tri's tex1 loop, the same integers): DKR's water, a beach's
+ * sand under it lighter where it is shallow. Both textures are read at the same place, so one set of weights does. */
+typedef struct {
+    const void *p0, *p1; int tw, th, ws, wt, mu, mv; bool t16, bilin, rr, ztest, dmask, alpha, bf; int ablend, amode, amin, zbias; uint16x4_t m;
+} T2Span;
+#define T2_LOOP(TAP32, WU, WV, BIL)                                                                      \
+    for (uint32_t *const end = pf + n; pf < end; pf++, pz++, uf += duf, vf += dvf, zq += zdq, acc = vaddq_s32(acc, dacc)) { \
+        const int uz = clamp16_sh8(zq);                                                                 \
+        if ((ztest) && uz > *pz + zbias) continue;                                              \
+        uint16x8_t T01;                                                                                 \
+        if (BIL) {                                                                                      \
+            const int32_t su = uf - 0x8000, sv = vf - 0x8000;                                           \
+            const int iu0 = WU(su >> 16), iu1 = WU((su >> 16) + 1);                                     \
+            const int b0 = WV(sv >> 16) * tw, b1 = WV((sv >> 16) + 1) * tw;                             \
+            const uint32_t fu = (uint32_t)(su >> 8) & 0xff, fv = (uint32_t)(sv >> 8) & 0xff;            \
+            const uint16x4_t wts = vreinterpret_u16_u32(vcreate_u32(                                     \
+                ((uint64_t)((fv << 16) | (256u - fv)) << 32) | ((fu << 16) | (256u - fu))));              \
+            uint32x2_t X0 = vdup_n_u32(0), Y0 = X0, X1 = X0, Y1 = X0;                                   \
+            TAP32(X0, q->p0, b0 + iu0, 0); TAP32(X0, q->p1, b0 + iu0, 1); TAP32(Y0, q->p0, b0 + iu1, 0); TAP32(Y0, q->p1, b0 + iu1, 1); \
+            TAP32(X1, q->p0, b1 + iu0, 0); TAP32(X1, q->p1, b1 + iu0, 1); TAP32(Y1, q->p0, b1 + iu1, 0); TAP32(Y1, q->p1, b1 + iu1, 1); \
+            const uint16x8_t H0 = vshrq_n_u16(vmlaq_lane_u16(vmulq_lane_u16(vmovl_u8(vreinterpret_u8_u32(X0)), wts, 0), \
+                                                             vmovl_u8(vreinterpret_u8_u32(Y0)), wts, 1), 8); \
+            const uint16x8_t H1 = vshrq_n_u16(vmlaq_lane_u16(vmulq_lane_u16(vmovl_u8(vreinterpret_u8_u32(X1)), wts, 0), \
+                                                             vmovl_u8(vreinterpret_u8_u32(Y1)), wts, 1), 8); \
+            T01 = vshrq_n_u16(vmlaq_lane_u16(vmulq_lane_u16(H0, wts, 2), H1, wts, 3), 8);                \
+        } else {                                                                                        \
+            const int i = WV(vf >> 16) * tw + WU(uf >> 16);                                             \
+            uint32x2_t X0 = vdup_n_u32(0);                                                              \
+            TAP32(X0, q->p0, i, 0); TAP32(X0, q->p1, i, 1);                                             \
+            T01 = vmovl_u8(vreinterpret_u8_u32(X0));                                                    \
+        }                                                                                               \
+        const uint16x4_t T0 = vget_low_u16(T01), T1 = vget_high_u16(T01);                               \
+        const uint16x4_t S = vmin_u16(vqmovun_s32(vshrq_n_s32(acc, 16)), k255);                         \
+        uint16x4_t M;                                                                                   \
+        if (alpha) M = cm_div255(vmla_u16(vmul_u16(T0, vsub_u16(k255, S)), T1, S)); /* rounded down */\
+        else { /* towards the first, as the opaque pairs always were */                                 \
+            const uint16x4_t D01 = cm_div255(vmul_u16(vabd_u16(T1, T0), S));                            \
+            M = vbsl_u16(vcge_u16(T1, T0), vadd_u16(T0, D01), vsub_u16(T0, D01));                       \
+        }                                                                                               \
+        M = cm_div255(vmul_u16(M, q->m));                                                               \
+        if (alpha) {                                                                            \
+            const uint16x4_t F = amode == 0 ? vdup_lane_u16(cm_div255(vmul_u16(T0, S)), 3) : amode == 1 ? vdup_lane_u16(T0, 3) : vdup_lane_u16(S, 3);\
+            const uint16x4_t D = vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vld1_dup_u32(pf))));         \
+            if (bf) {                                                                           \
+                const uint16x4_t Bl = cm_div255(vmla_u16(vmul_u16(M, F), D, vsub_u16(k255, F)));        \
+                M = vbsl_u16(vclt_u16(F, kmin), D, vorr_u16(Bl, a255));                                 \
+                vst1_lane_u32(pf, vreinterpret_u32_u8(vmovn_u16(vcombine_u16(M, M))), 0);               \
+                continue;                                                                               \
+            }                                                                                           \
+            const int fa = vget_lane_u16(F, 0);                                                         \
+            if (fa < amin) continue;                                                                    \
+            if (q->ablend) M = cm_div255(vmla_u16(vmul_u16(M, F), D, vsub_u16(k255, F)));               \
+        }                                                                                               \
+        M = vorr_u16(M, a255);                                                                          \
+        vst1_lane_u32(pf, vreinterpret_u32_u8(vmovn_u16(vcombine_u16(M, M))), 0);                         \
+        if (ztest && dmask) *pz = (uint16_t)uz;                                                         \
+    }
+#define T2_TAP32(v, p, i, l) v = vld1_lane_u32((const uint32_t *)(p) + (i), v, l)
+#define T2_TAP16(v, p, i, l) v = vset_lane_u32(texel_at(p, true, i), v, l)
+/* The water: t2_span with its settings as constants (32-bit textures repeating on powers of two, bilinear, z-tested without a z write,
+ * blended by texel alpha x shade alpha, no tint), in bytes where the products allow it. The same results. */
+static inline __attribute__((always_inline)) void t2_water(const uint32_t *p0, const uint32_t *p1, int lsh, int mu, int mv, int zbias, int amin, uint32_t *pf, uint16_t *pz, int n,
+                                               int32_t uf, int32_t vf, int32_t duf, int32_t dvf, int32_t zq, int32_t zdq, int32x4_t acc, int32x4_t dacc) {
+    const uint16x8_t one = vdupq_n_u16(1);
+    const uint8x8_t kmin = vdup_n_u8((uint8_t)amin), solid = vreinterpret_u8_u32(vdup_n_u32(0xFF000000u));
+    uf -= 0x8000; vf -= 0x8000;
+    for (uint32_t *const end = pf + n; pf < end; pf++, pz++, uf += duf, vf += dvf, zq += zdq, acc = vaddq_s32(acc, dacc)) {
+        if (clamp16_sh8(zq) > *pz + zbias) continue;
+        const int iu = (uf >> 16) & mu, i0 = (((vf >> 16) & mv) << lsh) + iu, i1 = ((((vf >> 16) + 1) & mv) << lsh) + iu;
+        uint32x2_t a0, a1, b0, b1; /* the texel pairs of the two rows, of the first texture (a) and of the second (b) */
+        if (__builtin_expect(iu != mu, 1)) {
+            a0 = vld1_u32(p0 + i0); a1 = vld1_u32(p0 + i1); b0 = vld1_u32(p1 + i0); b1 = vld1_u32(p1 + i1);
+        } else {
+            a0 = vld1_lane_u32(p0 + i0 - mu, vld1_dup_u32(p0 + i0), 1); a1 = vld1_lane_u32(p0 + i1 - mu, vld1_dup_u32(p0 + i1), 1);
+            b0 = vld1_lane_u32(p1 + i0 - mu, vld1_dup_u32(p1 + i0), 1); b1 = vld1_lane_u32(p1 + i1 - mu, vld1_dup_u32(p1 + i1), 1);
+        }
+        const uint32x2x2_t A = vtrn_u32(a0, a1), B = vtrn_u32(b0, b1); /* [upper lower] left, right */
+        const uint16x8_t fu = vdupq_n_u16((uint16_t)((uf >> 8) & 255)), fv = vdupq_n_u16((uint16_t)((vf >> 8) & 255));
+#define T2_LERP(x, y, f) vshrn_n_u16(vmlaq_u16(vshll_n_u8(x, 8), vsubl_u8(y, x), f), 8)
+        const uint8x8_t ha = T2_LERP(vreinterpret_u8_u32(A.val[0]), vreinterpret_u8_u32(A.val[1]), fu);
+        const uint8x8_t hb = T2_LERP(vreinterpret_u8_u32(B.val[0]), vreinterpret_u8_u32(B.val[1]), fu);
+        const uint32x2x2_t H = vtrn_u32(vreinterpret_u32_u8(ha), vreinterpret_u32_u8(hb));
+        const uint8x8_t T = T2_LERP(vreinterpret_u8_u32(H.val[0]), vreinterpret_u8_u32(H.val[1]), fv); /* [first second] */
+#undef T2_LERP
+        const uint16x4_t s = vqshrun_n_s32(acc, 16);
+        const uint8x8_t S = vqmovn_u16(vcombine_u16(s, s));
+        const uint16x8_t P = vmull_u8(T, vreinterpret_u8_u32(vtrn_u32(vreinterpret_u32_u8(vmvn_u8(S)), vreinterpret_u32_u8(S)).val[0]));
+        const uint16x4_t c = vadd_u16(vget_low_u16(P), vget_high_u16(P));
+        const uint16x4_t a = vget_low_u16(vmull_u8(T, S));
+        const uint16x8_t ca = vcombine_u16(c, vdup_lane_u16(a, 3));
+        const uint8x8_t MF = vaddhn_u16(vsraq_n_u16(ca, ca, 8), one); /* [colour, alpha four times] */
+        const uint32x2_t D = vld1_dup_u32(pf);
+        const uint32x2_t W = vtrn_u32(vreinterpret_u32_u8(MF), D).val[0]; /* [colour, under it] */
+        const uint8x8_t F = vreinterpret_u8_u32(vdup_lane_u32(vreinterpret_u32_u8(MF), 1));
+        const uint16x8_t Q = vmull_u8(vreinterpret_u8_u32(W), vreinterpret_u8_u32(vtrn_u32(vreinterpret_u32_u8(F), vreinterpret_u32_u8(vmvn_u8(F))).val[0]));
+        const uint16x4_t m = vadd_u16(vget_low_u16(Q), vget_high_u16(Q));
+        const uint16x8_t mm = vcombine_u16(m, m);
+        const uint8x8_t R = vorr_u8(vaddhn_u16(vsraq_n_u16(mm, mm, 8), one), solid);
+        vst1_lane_u32(pf, vreinterpret_u32_u8(vbsl_u8(vclt_u8(F, kmin), vreinterpret_u8_u32(D), R)), 0);
+    }
+}
+static void __attribute__((noinline)) t2_span(const T2Span *q, uint32_t *pf, uint16_t *pz, int n, int32_t uf, int32_t vf, int32_t duf, int32_t dvf,
+                                              int32_t zq, int32_t zdq, int32x4_t acc, int32x4_t dacc) {
+    const int tw = q->tw, th = q->th, ws = q->ws, wt = q->wt, mu = q->mu, mv = q->mv, zbias = q->zbias, amode = q->amode, amin = q->amin;
+    const bool ztest = q->ztest, dmask = q->dmask, alpha = q->alpha, bf = q->bf;
+    const uint16x4_t k255 = vdup_n_u16(255), a255 = vcreate_u16((uint64_t)255 << 48), kmin = vdup_n_u16((uint16_t)amin);
+    if (!q->t16 && q->rr && q->bilin && ztest && bf && amode == 0 && vget_lane_u64(vreinterpret_u64_u16(q->m), 0) == 0xFF00FF00FFull) {
+        t2_water((const uint32_t *)q->p0, (const uint32_t *)q->p1, __builtin_ctz((unsigned)tw), mu, mv, zbias, amin, pf, pz, n, uf, vf, duf, dvf, zq, zdq, acc, dacc);
+        return;
+    }
+    if (!q->t16 && q->rr && q->bilin) T2_LOOP(T2_TAP32, CM_WRAP_RRU, CM_WRAP_RRV, 1)
+    else if (!q->t16) T2_LOOP(T2_TAP32, CM_WRAP_GU, CM_WRAP_GV, q->bilin)
+    else T2_LOOP(T2_TAP16, CM_WRAP_GU, CM_WRAP_GV, q->bilin)
+}
 /* One row: raster_tri's span loop for this path, float for float (fetch = ...). */
 #define CM_ROW(ALPHA, FOG, ...)                                                                          \
     while (n > 0) {                                                                                     \
@@ -1599,6 +1714,46 @@ static inline void cm_row_neon_skip(const CmTri *T, uint32_t *fb, uint16_t *zp, 
 #undef CM_WRAP_GU
 #undef CM_WRAP_GV
 #undef CM_ROW
+/* A row of the water: cm_row_neon's spans (the same operations for a span's start and step values) with t2_water's pixels. */
+static void __attribute__((noinline)) t2_row(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+                                             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
+    const uint32_t *const p0 = (const uint32_t *)T->px, *const p1 = (const uint32_t *)T->px1;
+    const int lsh = __builtin_ctz((unsigned)T->w), mu = T->mu, mv = T->mv, zbias = T->zbias, amin = T->amin;
+    const float swdx = T->swdx, uwdx = T->uwdx, vwdx = T->vwdx, zdx = T->zdx;
+    const float crdx = T->crdx, cgdx = T->cgdx, cbdx = T->cbdx, cadx = T->cadx;
+    const float32x4_t tsz = { T->ftw, T->ftw, T->fth, T->fth };
+    const int32x4_t dacc = T->dacc;
+    const int32_t zdq = T->zdq;
+    const bool persp = T->persp, ps = T->ps;
+    while (n > 0) {
+        const int span = n > PERSP_SPAN ? PERSP_SPAN : n;
+        const float fspan = (float)span;
+        const float sw_b = sw + swdx * fspan;
+        float rw_b = 0.0f, u_a, v_a, du, dv;
+        if (persp) {
+            rw_b = (sw_b > 1e-12f) ? 1.0f / sw_b : 0.0f;
+            u_a = uw * rw; v_a = vw * rw;
+            const float nu = (uw + uwdx * fspan) * rw_b - u_a;
+            const float nv = (vw + vwdx * fspan) * rw_b - v_a;
+            if (span == PERSP_SPAN) { du = nu * (1.0f / PERSP_SPAN); dv = nv * (1.0f / PERSP_SPAN); }
+            else                    { du = nu / fspan;               dv = nv / fspan; }
+        } else {
+            u_a = uw; v_a = vw; du = uwdx; dv = vwdx;
+        }
+        const float32x4_t fq = { u_a, du, v_a, dv };
+        const int32x4_t tq = vcvtq_n_s32_f32(vminq_f32(vmaxq_f32(vmulq_f32(fq, tsz), vdupq_n_f32(-16000.0f)), vdupq_n_f32(16000.0f)), 16);
+        const float32x2_t zc = vmin_f32(vmax_f32(vdup_n_f32(zf), vdup_n_f32(-1.0f)), vdup_n_f32(2.0f));
+        CM_PS_SCALAR
+        t2_water(p0, p1, lsh, mu, mv, zbias, amin, fb, zp, span, vgetq_lane_s32(tq, 0), vgetq_lane_s32(tq, 2), vgetq_lane_s32(tq, 1), vgetq_lane_s32(tq, 3),
+                 vget_lane_s32(vcvt_s32_f32(vmul_n_f32(zc, 65535.0f * 256.0f)), 0), zdq, vcvtq_n_s32_f32(cq, 16), daccp);
+        zf += zdx * fspan;
+        cr += crdx * fspan; cg += cgdx * fspan; cb += cbdx * fspan; ca += cadx * fspan;
+        uw += uwdx * fspan;
+        vw += vwdx * fspan;
+        sw = sw_b; rw = rw_b;
+        fb += span; zp += span; n -= span;
+    }
+}
 /* DKR_FASTROWS (2026-10-07, the cross-port speed round; super-mario-64's SM64_FASTROWS): raster_tri's row loop, for
  * the triangles whose rows all go to a NEON row (cm_row_lean*, cm_row_neon*, the deferred sky's held rows), in a small
  * function of its own (tri_rows): raster_tri keeps ~45 values live across its row loop and GCC reloaded or spilled
@@ -1607,7 +1762,7 @@ static inline void cm_row_neon_skip(const CmTri *T, uint32_t *fb, uint16_t *zp, 
  * tests in NEON lanes; the row's start values (shade, depth, u/w, v/w, 1/w) as NEON lanes, multiply then add, each
  * rounded as the VFP rounds them (vmla is not fused on ARMv7 NEON; denormals as DKR_SPANVEC's note). They go to the
  * DKR_SPANVEC rows as they are. DKR_FASTROWS=0: raster_tri's own loop. Same pixels. */
-enum { TR_LEAN, TR_FOG, TR_SKIP, TR_NEON, TR_LEANNOZ, TR_SKY, TR_NOZSKIP, TR_NOZ };
+enum { TR_LEAN, TR_FOG, TR_SKIP, TR_NEON, TR_LEANNOZ, TR_SKY, TR_NOZSKIP, TR_NOZ, TR_T2 };
 typedef struct {
     float32x4_t va0, va1, va2, vb0, vb1, vb2; /* each vertex's { b, g, r, a } and { z, u/w, v/w, 1/w } */
     float32x4_t fa;                           /* flat: the shade { b0, g0, r0, a0 } in place of the sums */
@@ -1709,6 +1864,7 @@ static inline __attribute__((always_inline)) uint32_t tri_rows_t(const TriRows *
         case TR_FOG: cm_row_neon_fog(cmt, fb, T->zb + idx, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); break;
         case TR_SKIP: cm_row_neon_skip(cmt, fb, T->zb + idx, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); break;
         case TR_NEON: cm_row_neon(cmt, fb, T->zb + idx, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); break;
+        case TR_T2: t2_row(cmt, fb, T->zb + idx, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); break;
         case TR_LEANNOZ: cm_row_lean_noz(cmt, fb, n, cr, cg, cb, ca, uw, vw, sw, rw, 0); break;
         case TR_SKY: {
             SkyRow *const r = &sSkyRow[sSkyNR];
@@ -1868,8 +2024,21 @@ typedef struct {
     const struct ShaderProgram *sh; const SoftTex *texp, *texp2; SoftTex tex, tex2; uint32_t bound, id2;
     int scX0, scY0, scX1, scY1, vpX, vpY, vpW, vpH;
     int lerpR, lerpG, lerpB, fogR, fogG, fogB, fogA, t2R, t2G, t2B; float gate;
-    bool ua, dt, dm, dec, eo, own, tadd, tlerp, fin, fogpx, t2;
+    bool ua, dt, dm, dec, eo, own, tadd, tlerp, fin, fogpx, t2, t2s;
 } RasterState;
+/* The pair of gfx_soft_set_tex2 has the same alpha in every texel (the two water pictures: both solid): where the factor is 255
+ * the second one alone is then the whole result. Looked at once for each pair of texture contents. */
+static bool t2_same_alpha(uint32_t a, uint32_t b) {
+    static struct { uint32_t a, b, ga, gb; bool same; } c[16] SAVESTATE_EXCLUDE;
+    if (a == 0 || b == 0 || a >= MAX_TEXTURES || b >= MAX_TEXTURES || !sTex[a].valid || !sTex[b].valid || sTex[a].w != sTex[b].w || sTex[a].h != sTex[b].h) return false;
+    __typeof__(c[0]) *const e = &c[(a ^ b * 7) & 15];
+    if (e->a != a || e->b != b || e->ga != sTexGen[a] || e->gb != sTexGen[b]) {
+        e->a = a; e->b = b; e->ga = sTexGen[a]; e->gb = sTexGen[b]; e->same = true;
+        for (int i = 0; i < sTex[a].w * sTex[a].h && e->same; i++)
+            e->same = (texel_at(sTex[a].px, sTex[a].is16, i) ^ texel_at(sTex[b].px, sTex[b].is16, i)) >> 24 == 0;
+    }
+    return e->same;
+}
 static void raster_state(RasterState *r) {
     r->fb = sFB; r->zb = sZB; r->w = sW; r->h = sH;
     r->sh = sCurShader; r->bound = sBoundTex[0]; r->id2 = sTex2Id;
@@ -1879,7 +2048,7 @@ static void raster_state(RasterState *r) {
     r->lerpR = sLerpR; r->lerpG = sLerpG; r->lerpB = sLerpB; r->t2R = sTex2R; r->t2G = sTex2G; r->t2B = sTex2B;
     r->fogR = sFogR; r->fogG = sFogG; r->fogB = sFogB; r->fogA = sFogA; r->gate = sGateScale;
     r->ua = sUseAlpha; r->dt = sDepthTest; r->dm = sDepthMask; r->dec = sZDecal; r->eo = sEdgeOpaque; r->own = sOwnTri;
-    r->tadd = sTexAdd; r->tlerp = sTexLerp; r->fin = sForceIn; r->fogpx = sFogPx; r->t2 = sTex2;
+    r->tadd = sTexAdd; r->tlerp = sTexLerp; r->fin = sForceIn; r->fogpx = sFogPx; r->t2 = sTex2; r->t2s = sTex2 && sUseAlpha && t2_same_alpha(sBoundTex[0], sTex2Id);
 }
 #define RASTER_STATE_NAMES(R)                                                                                       \
     uint32_t *const sFB = (R)->fb; uint16_t *const sZB = (R)->zb; const int sW = (R)->w, sH = (R)->h;                    \
@@ -1932,11 +2101,26 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
      * the bbox reject so off-screen triangles don't pay for it.) */
     const float inv_area = 1.0f / area;
 
-    const SoftTex *tex = RS->texp;
+    /* A see-through pair of textures whose factor is 0 at all three corners (deep water) is the first one times M, with 255 at all
+     * three (the shallows) the second one: the plain rows then, with M as the shade. Four fifths of the water. */
+    SoftVtx t2v[3];
+    const SoftVtx *const q0 = v0, *const q1 = v1, *const q2 = v2; /* as they came, for the queue */
+    (void) q0; (void) q1; (void) q2;
+    int t2_plain = 0;
+    if (__builtin_expect(sTex2, 0) && sUseAlpha) {
+        if ((v0->r | v0->g | v0->b | v1->r | v1->g | v1->b | v2->r | v2->g | v2->b) == 0) t2_plain = 1;
+        else if (RS->t2s && RS->texp && RS->texp->valid && (v0->r & v0->g & v0->b & v1->r & v1->g & v1->b & v2->r & v2->g & v2->b) == 255) t2_plain = 2;
+        if (t2_plain) {
+            t2v[0] = *v0; t2v[1] = *v1; t2v[2] = *v2;
+            for (int i = 0; i < 3; i++) { t2v[i].r = (uint8_t)sTex2R; t2v[i].g = (uint8_t)sTex2G; t2v[i].b = (uint8_t)sTex2B; }
+            v0 = &t2v[0]; v1 = &t2v[1]; v2 = &t2v[2];
+        }
+    }
+    const SoftTex *tex = t2_plain == 2 ? RS->texp2 : RS->texp;
     if (tex && !tex->valid) { if (!bd) untextured_draw(); tex = NULL; }
     const int tmask_u = tex ? pow2mask(tex->w) : -1, tmask_v = tex ? pow2mask(tex->h) : -1;
     const SoftTex *const tex1 = (__builtin_expect(sTex2, 0) && tex && RS->texp2 && RS->texp2->valid &&
-                                 RS->texp2->w == tex->w && RS->texp2->h == tex->h) ? RS->texp2 : NULL;
+                                 RS->texp2->w == tex->w && RS->texp2->h == tex->h && !t2_plain) ? RS->texp2 : NULL;
     const bool tex_edge = sUseAlpha && sCurShader && sCurShader->cc.opt_texture_edge;
     const bool ztest = use_z && sDepthTest;
     /* Magnified-only bilinear (device round 12, fixed round 13): the 4-tap
@@ -2063,12 +2247,16 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
     /* the sprite span skip (span_clear): blended, the alpha from the texture, bilinear, and no
      * constant fog alpha in its place (CM=2's fga); not tried under 24 px wide, where a span's
      * check costs about what it would save */
-    const AlphaRows *const arows = (tex && sUseAlpha && a_tex && use_bilin && !(fogtri && sFogA >= 0) && !tex1 && maxx - minx >= 24 && !bd) ? alpha_rows(sBoundTex[0], tex) : NULL;
+    const AlphaRows *const arows = (tex && sUseAlpha && a_tex && use_bilin && !(fogtri && sFogA >= 0) && !tex1 && maxx - minx >= 24 && !bd) ? alpha_rows(t2_plain == 2 ? sTex2Id : sBoundTex[0], tex) : NULL;
 #if defined(HH_CM_NEON)
     /* The NEON rows (cm_row_neon): z-tested texture x shade, one call a row. */
     /* fogged texture x shade (the fogged scenery) rides the NEON rows too, with the fog step */
     const bool cm_fog = fogtri && rgb_tex && rgb_in && !texmix && !rgb_texa && !tex1;
-    const bool cm_rows = sCmNeon && tex && ztest && (cm_mod || cm_fog);
+    /* the water of two textures (t2_row): what t2_water has as constants */
+    const bool cm_t2 = tex1 && sCmNeon && sFastRows && ztest && !dmask && sUseAlpha && ablend && a_tex && a_in && use_bilin && !fogtri && !t16 && !tex1->is16 &&
+                       ws == WRAP_REPEAT && wt == WRAP_REPEAT && tex1->wrap_s == WRAP_REPEAT && tex1->wrap_t == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0 &&
+                       (sTex2R & sTex2G & sTex2B) == 255;
+    const bool cm_rows = (sCmNeon && tex && ztest && (cm_mod || cm_fog)) || cm_t2;
     if (__builtin_expect(sNozNeon < 0, 0)) { const char *e = getenv("DKR_NOZNEON"); sNozNeon = !(e && e[0] == '0'); }
     const bool cm_noz = sCmNeon && sNozNeon && tex && !ztest && cm_mod; /* the sky (cm_row_neon_noz), no-z sprites (_skip) */
     /* the fogged no-z rows (the scalar CM=2 loops before; the lean rows only, DKR_LEANF): a blended one only on a
@@ -2086,7 +2274,7 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
     OwnTri *const oe = &tj->oe; /* DKR_FILLRULE: the owned-edge test (see own_edge) */
     if (cm_rows || cm_noz || cm_nozf) {
         const int32_t d[4] = { bdq, gdq, rdq, adq };
-        cmt->px = texpx; cmt->w = tw; cmt->h = th; cmt->ws = ws; cmt->wt = wt; cmt->mu = tmask_u; cmt->mv = tmask_v; cmt->t16 = t16;
+        cmt->px = texpx; cmt->w = tw; cmt->h = th; cmt->ws = ws; cmt->wt = wt; cmt->mu = tmask_u; cmt->mv = tmask_v; cmt->t16 = t16; cmt->px1 = cm_t2 ? tex1->px : NULL;
         cmt->swdx = swdx; cmt->uwdx = uwdx; cmt->vwdx = vwdx; cmt->zdx = zdx;
         cmt->crdx = crdx; cmt->cgdx = cgdx; cmt->cbdx = cbdx; cmt->cadx = cadx;
         cmt->ftw = (float)tw; cmt->fth = (float)th;
@@ -2104,7 +2292,7 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
         cmt->ps = ps;
         tZsk = sZSkip ? 4 : 0;
         /* the lean rows (cm_row_lean): bilinear; z-tested opaque (fog or not) or alpha without fog; no-z opaque */
-        cmt->lean = sLeanRows && use_bilin && !t16 &&
+        cmt->lean = sLeanRows && use_bilin && !t16 && !cm_t2 &&
                    (cm_rows ? (!sUseAlpha || sLeanA) : cm_noz ? (sLeanS && (!sUseAlpha || (sLeanA && rrtex))) : true);
     }
     /* the deferred sky (sky_flush): opaque, and nothing else drawn yet this frame */
@@ -2116,7 +2304,7 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
     } else if (!bd) sSkyWin = false;
 #if defined(MIYOO)
     if (!bd && !rqj && !sky_defer) { /* drawn by the loop below: into the queue as it came, set up for each band */
-        if (queue_on() && queue_raw(RS, v0, v1, v2, miny, maxy, maxx - minx)) return 0;
+        if (queue_on() && queue_raw(RS, q0, q1, q2, miny, maxy, maxx - minx)) return 0;
         queue_drain();
     }
 #endif
@@ -2158,7 +2346,7 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
         trr->ek[1] = w1dx > 0.0f ? 0 : w1dx < 0.0f ? 1 : 2;
         trr->ek[2] = w2dx > 0.0f ? 0 : w2dx < 0.0f ? 1 : 2;
         trr->own = own ? oe : NULL; trr->fbuf = fbuf; trr->zb = zb; trr->cmt = cmt; trr->skytri = sSkyNT;
-        trr->tgt = cm_rows ? (cmt->lean ? TR_LEAN : cmt->fog ? TR_FOG : arows ? TR_SKIP : TR_NEON)
+        trr->tgt = cm_t2 ? TR_T2 : cm_rows ? (cmt->lean ? TR_LEAN : cmt->fog ? TR_FOG : arows ? TR_SKIP : TR_NEON)
                 : cm_nozf ? TR_LEANNOZ
                 : sky_defer ? TR_SKY : cmt->lean ? TR_LEANNOZ : arows ? TR_NOZSKIP : TR_NOZ;
 #if defined(MIYOO)
@@ -2407,7 +2595,18 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
             }
             if (__builtin_expect(tex1 != NULL, 0)) {
                 /* two textures lerped by the vertex colour, times sTex2R/G/B (gfx_update_tex2): the
-                 * trophy race flag. Rare, so one plain loop; the alpha as SPAN_LOOP's FA_TEX_0. */
+                 * trophy race flag, the water. t2_span on NEON; else one plain loop, the alpha as SPAN_LOOP's FA_TEX_0. */
+#if defined(HH_CM_NEON)
+                if (sCmNeon && t16 == tex1->is16 && ws == tex1->wrap_s && wt == tex1->wrap_t) {
+                    const T2Span q = { texpx, tex1->px, tw, th, ws, wt, tmask_u, tmask_v, t16, use_bilin, ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0,
+                                       ztest, dmask, sUseAlpha, sUseAlpha && !(ztest && dmask) && ablend, ablend, !a_tex ? 2 : !a_in ? 1 : 0, amin, zbias,
+                                       vcreate_u16((uint64_t)(uint16_t)sTex2B | (uint64_t)(uint16_t)sTex2G << 16 | (uint64_t)(uint16_t)sTex2R << 32) };
+                    const int32_t ac[4] = { bq, gq, rq, aq }, da[4] = { bdq, gdq, rdq, adq };
+                    t2_span(&q, fbuf + idx, zb + idx, span, uf, vf, duf, dvf, zq, zdq, vld1q_s32(ac), vld1q_s32(da));
+                    idx += span;
+                } else
+#endif
+                {
                 const void *const t1px = tex1->px; const bool t116 = tex1->is16;
                 const int ws1 = tex1->wrap_s, wt1 = tex1->wrap_t, mr = sTex2R, mg = sTex2G, mb = sTex2B;
                 for (int i = 0; i < span; i++, idx++, uf += duf, vf += dvf, zq += zdq, rq += rdq, gq += gdq, bq += bdq, aq += adq) {
@@ -2425,9 +2624,10 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
                         u = texel_at(t1px, t116, jv * tw + ju);
                     }
                     const int ta = (t >> 24) & 0xff, tr0 = (t >> 16) & 0xff, tg0 = (t >> 8) & 0xff, tb0 = t & 0xff;
-                    const int tr = tr0 + ((((int)(u >> 16) & 0xff) - tr0) * sr) / 255;
-                    const int tg = tg0 + ((((int)(u >> 8) & 0xff) - tg0) * sg) / 255;
-                    const int tb = tb0 + ((((int)u & 0xff) - tb0) * sb) / 255;
+                    const int ur = (u >> 16) & 0xff, ug = (u >> 8) & 0xff, ub = u & 0xff;
+                    const int tr = sUseAlpha ? div255(tr0 * (255 - sr) + ur * sr) : tr0 + ((ur - tr0) * sr) / 255;
+                    const int tg = sUseAlpha ? div255(tg0 * (255 - sg) + ug * sg) : tg0 + ((ug - tg0) * sg) / 255;
+                    const int tb = sUseAlpha ? div255(tb0 * (255 - sb) + ub * sb) : tb0 + ((ub - tb0) * sb) / 255;
                     int fr = div255(tr * mr), fg = div255(tg * mg), fb = div255(tb * mb);
                     const int fa = !a_tex ? sa : (!a_in ? ta : div255(ta * sa));
                     if (sUseAlpha) {
@@ -2442,6 +2642,7 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
                     }
                     fbuf[idx] = argb((uint8_t)fr, (uint8_t)fg, (uint8_t)fb, 255);
                     if (ztest && dmask) zb[idx] = (uint16_t)uz;
+                }
                 }
             } else if (arows && span_clear(arows, uf, vf, duf, dvf, span, ws, wt)) {
                 idx += span; /* every tap alpha 0: the span draws nothing */

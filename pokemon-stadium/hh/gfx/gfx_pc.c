@@ -2661,6 +2661,39 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     return gfx_blend_cache[pick].texture_id;
 }
 
+/* An alpha of TEXEL0 x TEXEL0: the vertex colours take the texel as 0 and 1, so the square came out as the texel once. The white
+ * field painted on the floor of Pokemon Stadium's arenas has such an alpha: it lay over the sand too thickly. Drawn from a copy
+ * of the texture with its alpha squared then (0: no such alpha). <GAME>_TEXSQUARE=0: the texel once, as before. */
+static uint32_t gfx_square_tex(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    extern bool gfx_soft_square_alpha(uint32_t dst, uint32_t id);
+    const uint8_t *m = rdp.cc1;
+    const struct TextureHashmapNode *n = rendering_state.textures[0];
+    uint32_t key[12] = { 0 };
+    int i, pick = 0;
+    if (m[4] != G_ACMUX_TEXEL0 || m[5] != G_ACMUX_0 || m[6] != G_ACMUX_TEXEL0 || m[7] != G_ACMUX_0 || n == NULL || (rdp.other_mode_h & G_TL_LOD)) return 0;
+    if (on < 0) { const char *e = getenv(HH_ENV("TEXSQUARE")); on = !(e && e[0] == '0'); }
+    if (!on) return 0;
+    key[0] = (uint32_t) (uintptr_t) n; key[1] = n->content_hash; key[9] = n->texture_id; key[11] = 0x53515541; /* 'SQUA' */
+    for (i = 0; i < GFX_BLEND_CACHE; i++) {
+        if (gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
+            gfx_blend_cache[i].last_used_frame = gfx_frame_counter;
+            return gfx_blend_cache[i].texture_id;
+        }
+    }
+    for (i = 0; i < GFX_BLEND_CACHE; i++) {
+        if (!gfx_blend_cache[i].valid) { pick = i; break; }
+        if (gfx_blend_cache[i].last_used_frame < gfx_blend_cache[pick].last_used_frame) pick = i;
+    }
+    gfx_flush(); /* queued triangles may still sample the entry being rewritten */
+    if (gfx_blend_cache[pick].texture_id == 0) gfx_blend_cache[pick].texture_id = gfx_rapi->new_texture();
+    gfx_blend_cache[pick].valid = gfx_soft_square_alpha(gfx_blend_cache[pick].texture_id, n->texture_id);
+    if (!gfx_blend_cache[pick].valid) return 0;
+    memcpy(gfx_blend_cache[pick].key, key, sizeof(key));
+    gfx_blend_cache[pick].last_used_frame = gfx_frame_counter;
+    return gfx_blend_cache[pick].texture_id;
+}
+
 /* (A - K) * TEXEL0 + K, K = PRIM or ENV: OoT's everyday tint (HUD icons, text,
  * file select, pause cursor: G_CC_PRIMITIVE-ENV style). Evaluated with the
  * texel as 1 the vertex colour is A and a modulate loses K; the backend lerps
@@ -4096,7 +4129,12 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         gfx_rapi->set_sampler_parameters(0, (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT,
                                          rdp.texture_tile.cms, rdp.texture_tile.cmt);
     } else if ((used_textures[0] || used_textures[1]) && rendering_state.textures[0] != NULL) {
-        gfx_rapi->select_texture(0, rendering_state.textures[0]->texture_id);
+        const uint32_t sq = use_alpha && !uses_t1 ? gfx_square_tex() : 0;
+        static uint32_t sq_was SAVESTATE_EXCLUDE;
+        if (sq != sq_was) gfx_flush(); /* the queued triangles are drawn with the texture as it was */
+        sq_was = sq;
+        gfx_rapi->select_texture(0, sq != 0 ? sq : rendering_state.textures[0]->texture_id);
+        if (sq != 0) gfx_rapi->set_sampler_parameters(0, (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT, rdp.texture_tile.cms, rdp.texture_tile.cmt);
     }
     if (blend_id == 0 && tri_state.grain) tri_state.grain_r[0] = tri_state.grain_r[1] = tri_state.grain_r[2] = 0; /* no blend: the shade alone, as before */
 

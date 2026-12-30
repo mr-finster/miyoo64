@@ -9173,6 +9173,32 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
     }
     return true;
 }
+/* Texture id with every alpha times itself, as dst (gfx_pc.c gfx_square_tex); its smaller levels too. */
+bool gfx_soft_square_alpha(uint32_t dst, uint32_t id) { PEND_FLUSH();
+    if (dst == 0 || dst >= MAX_TEXTURES || id == 0 || id >= MAX_TEXTURES || !sTex[id].valid) return false;
+    const SoftTex *const t = &sTex[id];
+    const int n = t->w * t->h;
+    uint32_t *out;
+    sTexGen[dst]++;
+    if (sTex[dst].valid && !sTex[dst].is16 && sTex[dst].w == t->w && sTex[dst].h == t->h) out = (uint32_t *)sTex[dst].px;
+    else {
+        const size_t bytes = ((size_t)n * 4 + 15u) & ~(size_t)15;
+        if (sArenaUsed + bytes > TEXARENA_SZ) return false;
+        out = (uint32_t *)&sTexArena[sArenaUsed];
+        sArenaUsed += bytes;
+        sTex[dst].px = out; sTex[dst].is16 = false; sTex[dst].w = t->w; sTex[dst].h = t->h; sTex[dst].valid = true;
+        if (sTex[dst].nlev > 1) sTex[dst].nlev = 1;
+    }
+    for (int i = 0; i < n; i++) {
+        const uint32_t p = texel_at(t->px, t->is16, i), a = p >> 24;
+        out[i] = (p & 0xffffffu) | ((a * a + 127) / 255) << 24;
+    }
+    if (t->nlev > 1) {
+        if (sTex[dst].nlev > 1 && sTex[dst].lev[0] != NULL) rebuild_mips(&sTex[dst]);
+        else { sTex[dst].nlev = 1; sTex[dst].lev[0] = out; build_mips(&sTex[dst]); }
+    } else if (sTex[dst].nlev > 1) { sTex[dst].nlev = 1; sTex[dst].lev[0] = out; }
+    return true;
+}
 /* gfx_blend_tiles' two-tile blend with mirrored images or a tile 1 finer than tile 0 (<GAME>_BLENDFINE): ks x kt texels for
  * each of tile 0's, both tiles filtered where the RDP reads them. (s1, t1): tile 1's texel at tile 0's first one, ds1 / dt1
  * its step. flags: 1 filtered, 2 / 4 tile 1 clamps S / T, 8 / 16 tile 0 does. Each source row is laid out along S once (two
