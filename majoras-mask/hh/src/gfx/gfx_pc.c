@@ -3026,6 +3026,32 @@ struct ShaderProgram {
     int num_inputs;
 };
 
+/* Majora's rooms are drawn with G_LIGHTING_POSITIONAL (z_room.c): a light with kc set (Lights_BindPoint: torches, lamps, fairies) is
+ * then at a place, not in a direction, and grows weaker with the distance. Its place was read as a direction, so rooms with
+ * a lamp in them were lit at random: the wall to blow up in the Oceanside Spider House was white in a dark room. The formula is
+ * the microcode's (F3DZEX2 PosLight 2.08) as GLideN64 has it (gSPPointLightVertexZeldaMM). MM_POINTLIGHT=0: as before. */
+static struct { int16_t pos[3]; uint8_t kc, kl, kq; } gfx_point_light[MAX_LIGHTS + 1] SAVESTATE_EXCLUDE;
+static bool gfx_point_lit(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("MM_POINTLIGHT"); on = !(e && e[0] == '0'); }
+    if (!on || (rsp.geometry_mode & (G_LIGHTING | G_LIGHTING_POSITIONAL)) != (G_LIGHTING | G_LIGHTING_POSITIONAL)) return false;
+    for (int i = 0; i < rsp.current_num_lights - 1; i++) if (gfx_point_light[i].kc != 0) return true;
+    return false;
+}
+static float gfx_point_intensity(int i, const float w[3], const signed char *n) { /* w: the vertex in the world */
+    const float (*m)[4] = (const float (*)[4]) rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1];
+    float l[3], v = 0.0f;
+    for (int k = 0; k < 3; k++) l[k] = (float) gfx_point_light[i].pos[k] - w[k];
+    const float ks = sqrtf(l[0] * l[0] + l[1] * l[1] + l[2] * l[2] * 2.0f);
+    if (!(ks > 0.0f)) return 0.0f;
+    for (int k = 0; k < 3; k++) {
+        const float q = 4.0f * (l[0] * m[k][0] + l[1] * m[k][1] + l[2] * m[k][2]) / ks; /* into model space */
+        v += (q < -1.0f ? -1.0f : q > 1.0f ? 1.0f : q) * (float) n[k] / 128.0f;
+    }
+    const float f = floorf(ks);
+    return (v < -1.0f ? -1.0f : v > 1.0f ? 1.0f : v) /
+           ((f * (float) gfx_point_light[i].kl * 2.0f + f * f * (float) gfx_point_light[i].kq / 8.0f) / 65536.0f + 1.0f);
+}
 static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *vertices) {
 #ifdef PORT_EXP_NOVTX
     return;
@@ -3191,12 +3217,22 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
             unsigned int g = rsp.current_lights[rsp.current_num_lights - 1].col[1];
             unsigned int b = rsp.current_lights[rsp.current_num_lights - 1].col[2];
             
+            const bool point = gfx_point_lit();
+            float world[3] = { 0.0f, 0.0f, 0.0f };
+            if (point) {
+                const float (*m)[4] = (const float (*)[4]) rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1];
+                for (int k = 0; k < 3; k++) world[k] = v->ob[0] * m[0][k] + v->ob[1] * m[1][k] + v->ob[2] * m[2][k] + m[3][k];
+            }
             for (int i = 0; i < rsp.current_num_lights - 1; i++) {
                 float intensity = 0;
+                if (point && gfx_point_light[i].kc != 0) {
+                    intensity = gfx_point_intensity(i, world, vn->n);
+                } else {
                 intensity += vn->n[0] * rsp.current_lights_coeffs[i][0];
                 intensity += vn->n[1] * rsp.current_lights_coeffs[i][1];
                 intensity += vn->n[2] * rsp.current_lights_coeffs[i][2];
                 intensity /= 127.0f;
+                }
                 if (intensity > 0.0f) {
                     r += intensity * rsp.current_lights[i].col[0];
                     g += intensity * rsp.current_lights[i].col[1];
@@ -5577,6 +5613,13 @@ static void gfx_sp_movemem(uint8_t index, uint8_t offset, const void* data) {
             if (lightidx >= 0 && lightidx <= MAX_LIGHTS) {
                 // NOTE: reads out of bounds if it is an ambient light
                 memcpy(rsp.current_lights + lightidx, data, sizeof(Light_t));
+                gfx_point_light[lightidx].kc = ((const uint8_t *) data)[3];
+                if (gfx_point_light[lightidx].kc != 0) { /* PointLight_t (16 bytes; an ambient or plain light is shorter) */
+                    const PointLight_t *pl = (const PointLight_t *) data;
+                    for (int k = 0; k < 3; k++) gfx_point_light[lightidx].pos[k] = pl->pos[k];
+                    gfx_point_light[lightidx].kl = pl->kl;
+                    gfx_point_light[lightidx].kq = pl->kq;
+                }
                 rsp.lights_changed = true; /* a new direction is taken into model space at the next vertex load */
             } else if (lightidx == -2 || lightidx == -1) {
                 /* gSPLookAt: G_MVO_LOOKATX (offset 0) and G_MVO_LOOKATY (24), the texgen axes */
@@ -7089,7 +7132,8 @@ static void gfx_run_dl(Gfx* cmd) {
 #if !defined(TARGET_PSP) && !defined(PORT_GE_CULL) && !defined(PORT_GE_TL)
                 if (seg_ok(seg_addr(cmd->words.w1), C0(12, 8) * sizeof(Vtx)) == NULL) break;
                 if (gfx_vtxfast_on() && C0(12, 8) <= MAX_VERTICES) {
-                    gfx_sp_vertex_v2(C0(12, 8), C0(1, 7) - C0(12, 8), gfx_fi_vtx(seg_addr(cmd->words.w1), C0(12, 8)));
+                    if (gfx_point_lit()) gfx_sp_vertex(C0(12, 8), C0(1, 7) - C0(12, 8), gfx_fi_vtx(seg_addr(cmd->words.w1), C0(12, 8)));
+                    else gfx_sp_vertex_v2(C0(12, 8), C0(1, 7) - C0(12, 8), gfx_fi_vtx(seg_addr(cmd->words.w1), C0(12, 8)));
                     gfx_vtx_first = (uint16_t) (C0(1, 7) - C0(12, 8)); gfx_vtx_count = (uint16_t) C0(12, 8);
                     if (gfx_overrun_ask) tri_state.valid = false; /* gfx_tile0_overrun: its answer is per load */
                     break;
