@@ -1008,7 +1008,44 @@ static int fill_row4(uint32_t *d, const uint32_t *s, const uint16_t *xi, const u
     for (int left = n / 4; left > 0; left -= period, s += shift) {
         const uint16_t *at = T->at; const uint8_t *q = T->t[0];
         int k = left < period ? left : period;
-        do {
+        for (; k >= 2; k -= 2) { /* two steps side by side: alone, each of a step's instructions waits for the one before */
+            const uint32_t *f = s + at[0], *g = s + at[1];
+            at += 2;
+            __asm__ volatile(
+                "vld1.32 {d0-d1}, [%[f]]\n\t"
+                "vld1.8 {d16-d19}, [%[q]]!\n\t"
+                "vld1.8 {d20-d23}, [%[q]]!\n\t"
+                "vld1.32 {d2-d3}, [%[g]]\n\t"
+                "vld1.8 {d24-d27}, [%[q]]!\n\t"
+                "vld1.8 {d28-d31}, [%[q]]!\n\t"
+                "vtbl.8 d4, {d0-d1}, d16\n\t"
+                "vtbl.8 d5, {d0-d1}, d17\n\t"
+                "vtbl.8 d6, {d0-d1}, d18\n\t"
+                "vtbl.8 d7, {d0-d1}, d19\n\t"
+                "vtbl.8 d8, {d2-d3}, d24\n\t"
+                "vtbl.8 d9, {d2-d3}, d25\n\t"
+                "vtbl.8 d10, {d2-d3}, d26\n\t"
+                "vtbl.8 d11, {d2-d3}, d27\n\t"
+                "vmull.u8 q8, d4, d20\n\t"
+                "vmull.u8 q9, d5, d21\n\t"
+                "vmull.u8 q12, d8, d28\n\t"
+                "vmull.u8 q13, d9, d29\n\t"
+                "vmlal.u8 q8, d6, d22\n\t"
+                "vmlal.u8 q9, d7, d23\n\t"
+                "vmlal.u8 q12, d10, d30\n\t"
+                "vmlal.u8 q13, d11, d31\n\t"
+                "vrshrn.i16 d16, q8, #7\n\t"
+                "vrshrn.i16 d17, q9, #7\n\t"
+                "vrshrn.i16 d18, q12, #7\n\t"
+                "vrshrn.i16 d19, q13, #7\n\t"
+                "vorr q8, q8, %q[op]\n\t"
+                "vorr q9, q9, %q[op]\n\t"
+                "vst1.32 {d16-d19}, [%[d]]!\n\t"
+                : [q] "+r" (q), [d] "+r" (d) : [f] "r" (f), [g] "r" (g), [op] "w" (op)
+                : "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9", "d10", "d11", "d16", "d17", "d18", "d19", "d20", "d21", "d22", "d23",
+                  "d24", "d25", "d26", "d27", "d28", "d29", "d30", "d31", "memory");
+        }
+        for (; k > 0; k--) {
             const uint32_t *f = s + *at++;
             __asm__ volatile(
                 "vld1.32 {d0-d1}, [%[f]]\n\t"
@@ -1028,7 +1065,7 @@ static int fill_row4(uint32_t *d, const uint32_t *s, const uint16_t *xi, const u
                 "vst1.32 {d24-d25}, [%[d]]!\n\t"
                 : [q] "+r" (q), [d] "+r" (d) : [f] "r" (f), [op] "w" (op)
                 : "d0", "d1", "d2", "d3", "d4", "d5", "d16", "d17", "d18", "d19", "d20", "d21", "d22", "d23", "d24", "d25", "d26", "d27", "memory");
-        } while (--k);
+        }
     }
     return 1;
 }
@@ -1056,6 +1093,27 @@ static void fill_mix(uint32_t *d, const uint32_t *a, const uint32_t *b, int w, i
     int x = 0;
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
     const uint8x8_t wb = vdup_n_u8((uint8_t)w), wa = vdup_n_u8((uint8_t)(128 - w));
+    for (; x + 8 <= n; x += 8) { /* (not by the intrinsics: this compiler copies the four registers about) */
+        const uint32_t *p = a + x, *q = b + x; uint32_t *o = d + x;
+        __asm__ volatile(
+            "vld1.32 {d0-d3}, [%[p]]\n\t"
+            "vld1.32 {d4-d7}, [%[q]]\n\t"
+            "vmull.u8 q8, d0, %P[wa]\n\t"
+            "vmull.u8 q9, d1, %P[wa]\n\t"
+            "vmull.u8 q10, d2, %P[wa]\n\t"
+            "vmull.u8 q11, d3, %P[wa]\n\t"
+            "vmlal.u8 q8, d4, %P[wb]\n\t"
+            "vmlal.u8 q9, d5, %P[wb]\n\t"
+            "vmlal.u8 q10, d6, %P[wb]\n\t"
+            "vmlal.u8 q11, d7, %P[wb]\n\t"
+            "vrshrn.i16 d16, q8, #7\n\t"
+            "vrshrn.i16 d17, q9, #7\n\t"
+            "vrshrn.i16 d18, q10, #7\n\t"
+            "vrshrn.i16 d19, q11, #7\n\t"
+            "vst1.32 {d16-d19}, [%[o]]\n\t"
+            : : [p] "r" (p), [q] "r" (q), [o] "r" (o), [wa] "w" (wa), [wb] "w" (wb)
+            : "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d16", "d17", "d18", "d19", "d20", "d21", "d22", "d23", "memory");
+    }
     for (; x + 4 <= n; x += 4) {
         const uint8x16_t p = vreinterpretq_u8_u32(vld1q_u32(a + x)), q = vreinterpretq_u8_u32(vld1q_u32(b + x));
         const uint16x8_t l = vmlal_u8(vmull_u8(vget_low_u8(p), wa), vget_low_u8(q), wb), h = vmlal_u8(vmull_u8(vget_high_u8(p), wa), vget_high_u8(q), wb);

@@ -4069,8 +4069,18 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         const bool mult = (tpe_plan & 1) && uses_t1 && gfx_cc1_tex_multiply();
         gfx_run_s0 = gfx_run_s1 = gfx_run_t0 = gfx_run_t1 = 0;
         const bool run = mult && gfx_tile0_overrun();
-        blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h); /* (0 where a run is too big: the detail layer below) */
-        if (blend_id == 0 && mult) {
+        /* TEXEL0 x TEXEL1 with a finer tile 1 (the bark of the trees in the opening's forest: a 16x64 picture four times as big as the
+         * 64x64 grain it is multiplied by): the bake holds one texel of the grain for each of tile 0's, so the grain was gone and
+         * the bark a blur. It is sampled per pixel, as gfx_blend_tiles leaves the finer ones of its lerps. MM_MULFINE=0: baked, as before. */
+        static int sMulFine SAVESTATE_EXCLUDE = -1;
+        if (sMulFine < 0) { const char *e = getenv("MM_MULFINE"); sMulFine = !(e && e[0] == '0'); }
+        if (mult && sMulFine && (gfx_shift_exp(rdp.tiles[1].shifts) > gfx_shift_exp(rdp.tiles[G_TX_RENDERTILE].shifts) ||
+                                 gfx_shift_exp(rdp.tiles[1].shiftt) > gfx_shift_exp(rdp.tiles[G_TX_RENDERTILE].shiftt))) {
+            detail = gfx_detail_tiles_mode(true);
+            if (gfx_debug_frame && !detail) port_log("  finer multiply refused: why %d\n", gfx_detail_why);
+        }
+        if (!detail) blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h); /* (0 where a run is too big: the detail layer below) */
+        if (blend_id == 0 && !detail && mult) {
             /* TEXEL0 x TEXEL1 too big to bake (MM's painted walls): sampled per pixel; the cc_id's cycle-1 colour is
              * already TEXEL0 (tpe_plan). A tile 1 clamped inside its mask (gfx_detail_why 6) still draws as tile 0. */
             detail = gfx_detail_tiles_mode(true);

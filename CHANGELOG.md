@@ -36,6 +36,8 @@ Mini was used, the entry says so.
   - A frame that takes a little too long costs one picture, not seconds at 30, and a level or a race begins at 60. Only
     a scene that is too heavy as a whole goes back to an even 30, and after a short heavy moment (an explosion, a crowd)
     60 is back as soon as there is room again.
+    Pokemon Snap has a stricter rule of its own: two pictures only where both surely fit, because the game itself falls
+    behind when a frame is late.
   - Off: `fps=30` in the game's settings file (each README says where).
 - Diddy Kong Racing 1.1.11, Super Mario 64 1.1.11, Mario Kart 64 1.1.12 and Star Fox 64 1.1.10, with their European
   versions: the Mini's two cores draw at the same time for a whole picture. Before, they shared one triangle after
@@ -80,6 +82,12 @@ Mini was used, the entry says so.
   doubled. In Majora's Mask all messages are drawn that way. In Mario Kart 64 1.1.12 it was the small slanted text: "RACE
   DATA CANNOT BE SAVED FOR GHOST", the Controller Pak message, the best records. Both now look as on the N64. The same is
   in Star Fox 64, F-Zero X, Diddy Kong Racing and Super Mario 64 for whatever they draw smaller.
+- Kirby 64 1.0.1: the effects of the copy abilities (fire, ice, sparks, smoke, and the mixes of two) take about half the
+  time to draw, so 60 should hold better while one is in use. They are dozens of small pictures, each drawn smaller than
+  it is stored and in a new size every time. The picture is also enlarged to the screen in about a quarter less time. The
+  pictures are the same.
+- Majora's Mask 1.0.21: the bark of the trees in the opening's forest is as sharp as on the N64. It was a blur, which made the
+  fog look thicker than it is. The fog itself is the game's own.
 - Pokemon Snap 1.0.2: the opening of every course fills the screen. The N64 draws it inside a black border that a TV hid.
 - Pokemon Snap 1.0.2: things that fly right past the camera are drawn, as on the N64. They were left out for the one
   picture in which they are closest. In Rainbow Cloud a pale puff lights up the whole screen for a moment.
