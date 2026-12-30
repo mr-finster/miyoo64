@@ -5802,13 +5802,9 @@ static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
             if (rsp.current_num_lights > MAX_LIGHTS + 1) rsp.current_num_lights = MAX_LIGHTS + 1;
             if (rsp.current_num_lights < 1) rsp.current_num_lights = 1;
 #endif
-            rsp.lights_changed |= GFX_LIGHTS_ANEW;
+            rsp.lights_changed = 1; /* F3DEX2 writes four bytes from 0x1DA here: the count, and with it a 0 into "the lights are in model
+                                     * space" (0x1DC). (G_MW_FORCEMTX, 0x1D8 to 0x1DB, does not reach it.) */
             break;
-#if defined(RACER)
-        case 0x0C: /* G_MW_FORCEMTX: the word after gSPForceMatrix: its low half is the microcode's "the lights are in model space" */
-            if ((data & 0xFFFF) == 0) rsp.lights_changed = 1;
-            break;
-#endif
 #ifdef F3DEX_GBI_2
         case G_MW_LIGHTCOL: { /* gSPLightColor: a light's colour alone, its direction kept (the pyramid of Rock Star 4) */
             const int l = offset / 24, copy = offset % 24; /* 0: col, 4: its copy colc */
