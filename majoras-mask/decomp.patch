@@ -1936,6 +1936,35 @@ index d7917a6..424e303 100644
                  }
              }
  
+diff --git a/src/code/z_map_disp.c b/src/code/z_map_disp.c
+index e2a77b2..0fbdfcb 100644
+--- a/src/code/z_map_disp.c
++++ b/src/code/z_map_disp.c
+@@ -1259,13 +1259,21 @@ void MapDisp_DrawRooms(PlayState* play, s32 viewX, s32 viewY, s32 viewWidth, s32
+         sCurrentRoomPal[15] = sVisitedRoomPal[15] = sUnvisitedRoomPal[15] = 0;
+     }
+ 
++    /* the port: the renderer reads a palette in the N64's byte order (the room you are in was orange, not blue) */
++    static u16 sRoomPalBE[3][16];
++    for (i = 0; i < 16; i++) {
++        sRoomPalBE[0][i] = (u16)((sUnvisitedRoomPal[i] << 8) | (sUnvisitedRoomPal[i] >> 8));
++        sRoomPalBE[1][i] = (u16)((sVisitedRoomPal[i] << 8) | (sVisitedRoomPal[i] >> 8));
++        sRoomPalBE[2][i] = (u16)((sCurrentRoomPal[i] << 8) | (sCurrentRoomPal[i] >> 8));
++    }
++
+     OPEN_DISPS(play->state.gfxCtx);
+ 
+     Gfx_SetupDL39_Opa(play->state.gfxCtx);
+     gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, pauseCtx->alpha);
+-    gDPLoadTLUT_pal16(POLY_OPA_DISP++, 0, sUnvisitedRoomPal);
+-    gDPLoadTLUT_pal16(POLY_OPA_DISP++, 1, sVisitedRoomPal);
+-    gDPLoadTLUT_pal16(POLY_OPA_DISP++, 2, sCurrentRoomPal);
++    gDPLoadTLUT_pal16(POLY_OPA_DISP++, 0, sRoomPalBE[0]);
++    gDPLoadTLUT_pal16(POLY_OPA_DISP++, 1, sRoomPalBE[1]);
++    gDPLoadTLUT_pal16(POLY_OPA_DISP++, 2, sRoomPalBE[2]);
+     gDPSetTextureLUT(POLY_OPA_DISP++, G_TT_RGBA16);
+ 
+     for (i = 0; i < sSceneNumRooms; i++) {
 diff --git a/src/code/z_message.c b/src/code/z_message.c
 index 4cbd1b6..27a5249 100644
 --- a/src/code/z_message.c
@@ -2972,7 +3001,7 @@ index 0861675..23169ff 100644
  
      this->life = ((s32)((Rand_ZeroOne() * (500.0f + KREG(64))) * 0.01f)) + KREG(65) + 10;
 diff --git a/src/overlays/kaleido_scope/ovl_kaleido_scope/z_kaleido_scope_NES.c b/src/overlays/kaleido_scope/ovl_kaleido_scope/z_kaleido_scope_NES.c
-index 4a5441c..d2ede6a 100644
+index 4a5441c..21cec04 100644
 --- a/src/overlays/kaleido_scope/ovl_kaleido_scope/z_kaleido_scope_NES.c
 +++ b/src/overlays/kaleido_scope/ovl_kaleido_scope/z_kaleido_scope_NES.c
 @@ -1464,6 +1464,9 @@ void KaleidoScope_UpdateSwitchPage(PlayState* play, Input* input) {
@@ -2985,7 +3014,42 @@ index 4a5441c..d2ede6a 100644
              pauseCtx->pageIndex = sPageSwitchNextPageIndex[pauseCtx->nextPageMode];
              pauseCtx->mainState = PAUSE_MAIN_STATE_IDLE;
  
-@@ -2795,12 +2798,18 @@ void KaleidoScope_UpdateOpening(PlayState* play) {
+@@ -2744,29 +2747,11 @@ void KaleidoScope_Draw(PlayState* play) {
+ }
+ 
+ void KaleidoScope_GrayOutTextureRGBA32(u32* texture, u16 pixelCount) {
+-    u32 rgb;
+-    u32 gray;
+-    u16 i;
+-    s32 j;
+-
+-    //! FAKE
+-    if (texture == NULL) {}
+-
+-    for (i = 0; i < pixelCount; i++) {
+-        //! FAKE
+-        j = i;
+-        if ((texture[j] & 0xFFFFFF00) != 0) {
+-            rgb = texture[j] >> 8;
+-            gray = ((((rgb & 0xFF0000) >> 16) + ((rgb & 0xFF00) >> 7) + (rgb & 0xFF)) / 7) & 0xFF;
+-
+-            rgb = gray;
+-            rgb <<= 8;
+-            rgb |= gray;
+-            rgb <<= 8;
+-            rgb |= gray;
+-
+-            texture[j] = (rgb << 8) | (texture[j] & 0xFF);
+-        }
++    /* the icons are the ROM's RGBA bytes: by bytes, not as a word (that made them red ghosts, alpha with the colours) */
++    u8* pixel = (u8*)texture;
++    for (u16 i = 0; i < pixelCount; ++i, pixel += 4) {
++        u8 gray = (pixel[0] + 2 * pixel[1] + pixel[2]) / 7;
++        pixel[0] = pixel[1] = pixel[2] = gray;
+     }
+ }
+ 
+@@ -2795,12 +2780,18 @@ void KaleidoScope_UpdateOpening(PlayState* play) {
              gSaveContext.buttonStatus[EQUIP_SLOT_A] = BTN_DISABLED;
          }
  

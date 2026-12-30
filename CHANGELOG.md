@@ -65,6 +65,9 @@ Mini was used, the entry says so.
   same thing is a cut (Zelda in the crystal, in Ganondorf's hall). In both games 30 FPS or its even pacing could also
   go off for the rest of the session, most likely after a heavy place. Both now stay on. The game itself runs the same
   with the option on and off.
+- Ocarina of Time 1.1.16 (American and European) and Majora's Mask 1.0.21: items you can't use right now are grey in
+  the pause menu, as on the N64. They were see-through and reddish. In Majora's Mask, the room you are in is blue on
+  a temple's map. It was orange and green.
 - Ocarina of Time 1.1.16 and Majora's Mask 1.0.21: some things made of two textures showed only the first one, where that
   one is mirrored. The Keese were yellow like the fire Keese instead of dark blue, the Like Like was striped
   purple instead of brown and yellow, and the top of the mountain over the Southern Swamp was grey and purple instead of
