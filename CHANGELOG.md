@@ -98,6 +98,13 @@ Mini was used, the entry says so.
   Milk Road ends in soft edges and stepping stones, not in a brown sheet. The ice arches in Snowhead Temple are pale, not
   dark and grainy. The cobwebs in the Swamp Spider House are thinner, and the light on the walls of the Fisherman's Hut no
   longer repeats.
+- Majora's Mask 1.0.21 and Ocarina of Time 1.1.16: the ground, the walls and the people are drawn eight pixels at a time,
+  and two textures that belong together are mixed eight dots at a time. The largest part of what the surfaces above cost
+  is won back with it, in most places more. When the memory for textures was full, everything in it was made again within
+  one picture, a jerk every now and then. It fills up much more slowly now. The pictures are the same.
+- Majora's Mask 1.0.21 and Ocarina of Time 1.1.16: if you turn the Mini off or quit while the first start builds the
+  game's data, the program ends at once, and the next start builds it from the beginning. Before, it went on building
+  and then began the game.
 - Pokemon Snap 1.0.2: the opening of every course fills the screen. The N64 draws it inside a black border that a TV hid.
 - Pokemon Snap 1.0.2: things that fly right past the camera are drawn, as on the N64. They were left out for the one
   picture in which they are closest. In Rainbow Cloud a pale puff lights up the whole screen for a moment.
