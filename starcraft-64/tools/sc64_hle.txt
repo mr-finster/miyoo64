@@ -1,0 +1,133 @@
+# StarCraft 64 (USA): what the handheld runtime does in place of the game's libultra.
+# Names come from StarCraft64-recomp's recipe (recipe/ntsc-u/sc64.syms.toml): addresses are taken from there.
+#   hle   <name>  the runtime provides it (hh_recomp.c / hh_sc64.c), renamed hle_<name> for N64Recomp
+#   stub  <name>  a libultra internal only its replaced callers use: stub_<name>, stops with a message if reached
+
+# OS: messages, threads, time, interrupts (hh_os.c)
+hle osCreateMesgQueue
+hle osRecvMesg
+hle osSendMesg
+hle osJamMesg
+hle osSetEventMesg
+hle osCreateThread
+hle osStartThread
+hle osStopThread
+hle osDestroyThread
+hle osSetThreadPri
+hle osGetThreadPri
+hle osYieldThread
+hle osGetTime
+hle osSetTimer
+hle osGetCount
+hle osSetIntMask
+hle __osDisableInt
+hle __osRestoreInt
+hle osInitialize
+hle osGetMemSize
+hle __rmonPanic
+
+# caches, TLB, CPU registers: nothing to do on the host
+hle osInvalDCache
+hle osInvalICache
+hle osWritebackDCache
+hle osWritebackDCacheAll
+hle osVirtualToPhysical
+hle osUnmapTLBAll
+hle osMapTLBRdb
+hle __osProbeTLB
+hle __osGetSR
+hle __osSetSR
+hle __osGetCause
+hle __osSetFpcCsr
+hle __osSetCompare
+hle __osSetGlobalIntMask
+hle __osResetGlobalIntMask
+
+# video (hh_os.c / hh_gfx.c)
+hle osCreateViManager
+hle osViSetMode
+hle osViBlack
+hle osViSetSpecialFeatures
+hle osViSetYScale
+hle osViSwapBuffer
+hle osViGetCurrentFramebuffer
+hle osViGetNextFramebuffer
+hle osViSetEvent
+hle osViGetCurrentLine
+
+# RSP tasks (the renderer and the audio microcode run on the CPU)
+hle osSpTaskLoad
+hle osSpTaskStartGo
+hle __osSpSetStatus
+hle __osSpSetPc
+hle __osSpRawStartDma
+hle __osSpDeviceBusy
+
+# audio
+hle osAiSetFrequency
+hle osAiSetNextBuffer
+hle osAiGetStatus
+hle __osAiDeviceBusy
+
+# cartridge: ROM DMA, and the save chip (FlashRAM at 0x08000000) through the raw PI calls
+hle osCreatePiManager
+hle osPiStartDma
+hle osEPiStartDma
+hle osCartRomInit
+hle osPiGetCmdQueue
+hle osEPiReadIo
+hle osEPiWriteIo
+hle __osPiRawStartDma
+hle __osEPiRawStartDma
+hle __osEPiRawReadIo
+hle __osEPiRawWriteIo
+
+# controllers; no Controller Pak or Rumble Pak (the queries say none is in)
+hle osContInit
+hle osContStartQuery
+hle osContGetQuery
+hle osContStartReadData
+hle osContGetReadData
+hle osMotorInit
+hle __osMotorAccess
+hle __osPfsGetStatus
+hle __osContRamRead
+hle __osContRamWrite
+hle __osSiDeviceBusy
+
+# internals of the functions above
+stub __osException
+stub __osExceptionPreamble
+stub send_mesg
+stub handle_CpU
+stub __osEnqueueAndYield
+stub __osEnqueueThread
+stub __osPopThread
+stub __osDispatchThread
+stub __osCleanupThread
+stub __osDequeueThread
+stub __osTimerServicesInit
+stub __osTimerInterrupt
+stub __osSetTimerIntr
+stub __osInsertTimer
+stub __osViInit
+stub __osViSwapContext
+stub viMgrMain
+stub __osDevMgrMain
+stub __osPiCreateAccessQueue
+stub __osPiGetAccess
+stub __osPiRelAccess
+stub __osSiCreateAccessQueue
+stub __osSiGetAccess
+stub __osSiRelAccess
+stub __osSiRawStartDma
+stub __osSiRawReadIo
+stub __osSiRawWriteIo
+stub __osContGetInitData
+stub __osPackReadData
+stub __osPackRequestData
+stub __osContAddressCrc
+stub __osContDataCrc
+stub __osPfsSelectBank
+stub __osPfsRequestOneChannel
+stub __osPfsGetOneChannelData

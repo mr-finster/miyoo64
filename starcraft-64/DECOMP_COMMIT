@@ -1,0 +1,3 @@
+StarCraft64-recomp 596b2384163055b750d07887add2d05fac00c662 (github.com/n0madic/StarCraft64-recomp, MIT): recipe/ntsc-u and its patched N64Recomp
+N64Recomp ffb39cdad1da5de07eaaa48bd1db4a89a7986771 (github.com/N64Recomp/N64Recomp, MIT): the commit that recipe pins
+No decompilation is used.

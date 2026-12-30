@@ -1,0 +1,24 @@
+# ALLOWLIST. The ROM, N64Recomp's output (the recompiled C made from the ROM) and every build live outside this
+# folder (a private build tree); none of it belongs here. Only source, scripts, docs and original art are tracked.
+*
+!.gitignore
+!README.md
+!README_MIYOO.md
+!DECOMP_COMMIT
+!hh/
+!hh/**
+!miyoo/
+!miyoo/**
+!tools/
+!tools/*.sh
+!tools/*.py
+!tools/*.txt
+*.z64
+*.n64
+*.v64
+*.bin
+*.zip
+*.log
+*.sav
+gen/
+__pycache__/
