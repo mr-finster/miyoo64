@@ -163,16 +163,16 @@ no libc variables in the save-state region, the ROM leak scan, no host paths, an
 ## The second core
 
 Both cores draw a picture together while the game thread (core 0) is still reading its display list. What
-is to be drawn in the 3D goes into a queue (`hh_rowq.h`), in the display list's order, and the
+is to be drawn, the 3D and the flat pictures of the menus and the race display, goes into a queue (`hh_rowq.h`), in the display list's order, and the
 screen is divided into bands of 16 lines. The worker (core 1) takes a band nobody has, draws in it what has come since it was
 last looked at, and goes on to the next; the game thread does the same once the display list is read, or when the queue is
 full. A pixel is in one band, so it is written in the same order as on one core, by the same code from the same
 values: the pictures are the same to the bit. The present thread is on core 1 too; while it doubles a picture onto the panel the
 worker leaves that core to it. Before 1.1.12 one triangle at a time was shared, and one core waited for the other at each.
-The menus' and the race display's flat pictures are drawn by the game thread.
+`MK64_QUEUE2D=0`: the flat pictures are drawn by the game thread, after everything in the queue, as before.
 
 The PERF lines in `console.log` end with the counts, e.g. `| mt on queue 1500 jobs 520000, second core 60% px, waited 180.0 ms,
-full 12`: how often the queue was emptied (once a picture, or a little more), the triangles that went through it, the worker's share of the
+full 12`: how often the queue was emptied (once a picture, or a little more), the triangles and flat pictures that went through it, the worker's share of the
 pixels, how long the game thread waited for it at those ends in all, and how often there was no place left. `threads=1` (or
 `MK64_THREADS=1`) prints `mt off` and draws exactly the same frames. `MK64_QUEUE=0` shares one triangle at a time as before; `MK64_SPLIT`
 counts only then.

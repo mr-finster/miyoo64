@@ -13,7 +13,7 @@ has save states. **There is no game data in it.** It reads the game's data from 
 - **Speed:** the game runs at the N64's own pace. Outside its logos and title it makes 30 frames a second, and the Mini shows
   60 pictures: each frame is drawn twice, first with the camera and everything in it halfway from the frame before, then as the
   game made it. Nothing is blended, so nothing ghosts. Moving textures still change 30 times a second. When there isn't time for
-  both pictures, the game goes back to an even 30 until there is. Heavy views (the villages, battles, the camera looking
+  both pictures, the game goes back to an even 30 until there is (a single frame that takes too long only has one picture). Heavy views (the villages, battles, the camera looking
   down in the fields) mostly stay at 30, and may drop below that. `fps=30` turns it off (below).
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
   quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.

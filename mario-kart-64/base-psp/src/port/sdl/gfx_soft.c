@@ -330,15 +330,21 @@ static void spanskip_census(void) {
                     (unsigned long long)gfx_soft_spanskip_px, (unsigned long long)gfx_soft_spanskip_scans);
 }
 static void queue_drain(void); /* the picture queue (hh_rowq.h): everything given to it is drawn */
+static unsigned sARowsUse[AROWS_N] SAVESTATE_EXCLUDE; /* the queue (its number) that a table was last given to */
+static unsigned queue_epoch(void);
 static const AlphaRows *alpha_rows(uint32_t id, const SoftTex *t) {
     if (__builtin_expect(sSpanSkip < 0, 0)) {
         const char *e = getenv("MK64_SPANSKIP"); sSpanSkip = !(e && e[0] == '0');
         if ((e = getenv("MK64_SPANSKIP_CENSUS")) && e[0] == '1') atexit(spanskip_census);
     }
     if (!sSpanSkip || id == 0 || id >= MAX_TEXTURES || t->w > 4096 || t->h > AROWS_H) return NULL;
-    AlphaRows *r = &sARows[id % AROWS_N];
-    if (r->id == id && r->gen == sTexGen[id] && r->w == t->w && r->h == t->h) return r->never ? NULL : r;
-    queue_drain(); /* (the picture queue may draw with the table in this place) */
+    AlphaRows *r = &sARows[id % AROWS_N], *const r2 = &sARows[(id % AROWS_N) ^ (AROWS_N / 2)];
+    if (r2->id == id) r = r2;
+    if (r->id == id && r->gen == sTexGen[id] && r->w == t->w && r->h == t->h) { sARowsUse[r - sARows] = queue_epoch(); return r->never ? NULL : r; }
+    if (sARowsUse[r - sARows] == queue_epoch()) { /* the picture queue may draw with the table in this place: the other one, or wait */
+        if (sARowsUse[r2 - sARows] != queue_epoch()) r = r2; else queue_drain();
+    }
+    sARowsUse[r - sARows] = queue_epoch();
     r->id = id; r->gen = sTexGen[id]; r->w = t->w; r->h = t->h;
     gfx_soft_spanskip_scans++;
     bool never = true; /* every row opaque from its first column to its last: no box can clear */
@@ -655,7 +661,8 @@ typedef struct { const void *px; uint32_t key; int off; } Shrunk;
 static uint32_t *sShrunkPx SAVESTATE_EXCLUDE;
 static Shrunk sShrunk[SHRUNK_N] SAVESTATE_EXCLUDE; /* open addressing on the pointer and key */
 static int sShrunkUsed SAVESTATE_EXCLUDE, sShrunkCnt SAVESTATE_EXCLUDE, sShrunkOn SAVESTATE_EXCLUDE = -1;
-static void shrunk_clear(void) { sShrunkUsed = sShrunkCnt = 0; memset(sShrunk, 0, sizeof(sShrunk)); }
+static void queue_drain(void);
+static void shrunk_clear(void) { queue_drain(); /* (it may read them) */ sShrunkUsed = sShrunkCnt = 0; memset(sShrunk, 0, sizeof(sShrunk)); }
 /* One axis: texel i of n averages [i + 0.5 - bw / 2, i + 0.5 + bw / 2), weights of 256ths summing to 256. */
 static int shrunk_taps(int i, float bw, int n, int ws, int *idx, int *wgt) {
     const float a = (float)i + 0.5f - bw * 0.5f, b = a + bw;
@@ -719,6 +726,24 @@ static const uint32_t *tex_shrunk(const SoftTex *t, float su, float sv, bool pre
     sShrunk[i].px = t->px; sShrunk[i].key = key; sShrunk[i].off = sShrunkUsed;
     sShrunkUsed += w * h; sShrunkCnt++;
     return out;
+}
+/* A flat 2D quad of two triangles, as the display draws many: *one: it is drawn 1:1; else, if it is upright and drawn smaller, the copy of
+ * its texture to read (tex_shrunk). Kept apart so that the picture queue can have the copy made by the game thread before the triangle is given:
+ * the core that draws it then only finds it. */
+static const uint32_t *quad_shrunk(const SoftTex *tex, const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, float inv_area, bool ua, bool *one) {
+    const float iw0 = v0->invw; const bool persp = iw0 > 0.0f; /* (the three are the same) */
+    const float uw0 = persp ? v0->u * iw0 : v0->u, uw1 = persp ? v1->u * iw0 : v1->u, uw2 = persp ? v2->u * iw0 : v2->u;
+    const float vw0 = persp ? v0->v * iw0 : v0->v, vw1 = persp ? v1->v * iw0 : v1->v, vw2 = persp ? v2->v * iw0 : v2->v;
+    const float w0dx = (v2->y - v1->y) * inv_area, w1dx = (v0->y - v2->y) * inv_area, w2dx = (v1->y - v0->y) * inv_area;
+    const float uwdx = w0dx*uw0 + w1dx*uw1 + w2dx*uw2, vwdx = w0dx*vw0 + w1dx*vw1 + w2dx*vw2, k = persp ? 1.0f / iw0 : 1.0f;
+    const float su = fabsf(uwdx * k * (float)tex->w), sv = fabsf(vwdx * k * (float)tex->h);
+    *one = (fabsf(su - 1.0f) <= 0.02f && sv < 1.0f / 64.0f) || (fabsf(sv - 1.0f) <= 0.02f && su < 1.0f / 64.0f);
+    if (*one || gfx_soft_hud_box == 0 || !(su > 1.05f || sv > 1.05f || su < 1.0f / 64.0f)) return NULL;
+    const float w0dy = (v1->x - v2->x) * inv_area, w1dy = (v2->x - v0->x) * inv_area, w2dy = (v0->x - v1->x) * inv_area;
+    const float tu = fabsf((w0dy*uw0 + w1dy*uw1 + w2dy*uw2) * k * (float)tex->w), tv = fabsf((w0dy*vw0 + w1dy*vw1 + w2dy*vw2) * k * (float)tex->h);
+    if (sv < 1.0f / 64.0f && tu < 1.0f / 64.0f && su <= 8.0f && tv <= 8.0f) return tex_shrunk(tex, su, tv, ua);
+    if (su < 1.0f / 64.0f && tv < 1.0f / 64.0f && tu <= 8.0f && sv <= 8.0f) return tex_shrunk(tex, tu, sv, ua); /* turned by 90 degrees */
+    return NULL;
 }
 
 /* Span rasterizer. Per row: solve the three half-plane constraints for an
@@ -1072,18 +1097,10 @@ RASTER_TRI_DEF {
     const float vwdx = w0dx*vw0 + w1dx*vw1 + w2dx*vw2;
     const float swdx = w0dx*iw0 + w1dx*iw1 + w2dx*iw2;
     if (gfx_soft_bilinear && tex && !sPhase3D && iw0 == iw1 && iw1 == iw2 && gfx_soft_hud_pixel()) { /* a 1:1 HUD quad: nearest (X27) */
-        const float k = persp ? 1.0f / iw0 : 1.0f;
-        const float su = fabsf(uwdx * k * (float)tex->w), sv = fabsf(vwdx * k * (float)tex->h);
-        if ((fabsf(su - 1.0f) <= 0.02f && sv < 1.0f / 64.0f) || (fabsf(sv - 1.0f) <= 0.02f && su < 1.0f / 64.0f))
-            use_bilin = false;
-        else if (gfx_soft_hud_box != 0 && (su > 1.05f || sv > 1.05f || su < 1.0f / 64.0f)) { /* drawn smaller, upright: tex_shrunk */
-            const float w0dy = (v1->x - v2->x) * inv_area, w1dy = (v2->x - v0->x) * inv_area, w2dy = (v0->x - v1->x) * inv_area;
-            const float tu = fabsf((w0dy*uw0 + w1dy*uw1 + w2dy*uw2) * k * (float)tex->w), tv = fabsf((w0dy*vw0 + w1dy*vw1 + w2dy*vw2) * k * (float)tex->h);
-            const uint32_t *p = NULL;
-            if (sv < 1.0f / 64.0f && tu < 1.0f / 64.0f && su <= 8.0f && tv <= 8.0f) p = tex_shrunk(tex, su, tv, sUseAlpha);
-            else if (su < 1.0f / 64.0f && tv < 1.0f / 64.0f && tu <= 8.0f && sv <= 8.0f) p = tex_shrunk(tex, tu, sv, sUseAlpha); /* turned by 90 degrees */
-            if (p) { texpx = p; t16 = false; shrunk = use_bilin = true; }
-        }
+        bool one;
+        const uint32_t *const p = quad_shrunk(tex, v0, v1, v2, inv_area, sUseAlpha, &one);
+        if (one) use_bilin = false;
+        else if (p) { texpx = p; t16 = false; shrunk = use_bilin = true; } /* drawn smaller, upright: tex_shrunk */
     }
     if (flat) { crdx = cgdx = cbdx = cadx = 0.0f; } /* flat: no per-pixel colour step */
     /* Fixed-point deltas are invariant too (were rebuilt every 16-px span). */
@@ -1629,14 +1646,24 @@ static void pick_log(const SoftVtx *v, int phase) {
     port_log_always("PICK   pixel %s %u,%u,%u z %u\n", phase == 0 ? "before" : "after", (c >> 16) & 255, (c >> 8) & 255, c & 255,
                     (unsigned)sZB[sPickY * sW + sPickX]);
 }
+/* A 2D sprite or rectangle with its set-up made: any of its lines can be drawn on their own, by either core (the picture queue; a filtered one
+ * (boxf) only by the game thread: its rows come from a cache; see spr_unbox). In spr_rows the names of the renderer's state are its fields. */
+typedef struct {
+    uint32_t *fb; const void *texpx; float u0, v0, dudx, dvdy;
+    int w, x0, y0, cx0, cx1, cy0, cy1, cr, cg, cb, ca, amin, tw, th, mu, mv, ws, wt, addR, addG, addB; int32_t duf;
+    bool tex, t16, use_alpha, plain, boxf, rgb_tex, rgb_in, a_tex, a_in, rgb_texa, rgb_decal, tadd;
+} SprJob;
+static void spr_rows(const SprJob *j, int ya, int yb);
+static void spr_unbox(SprJob *j, uint32_t *out);
 #if defined(MIYOO)
 /* What the picture queue holds: a triangle's vertices and where its state is. Its set-up is made for each band it is in: the job stays
  * small, and the game thread only notes it. */
-typedef struct { SoftVtx v[3]; const RasterState *st; const AlphaRows *arows; short minx, maxx; } RqJob;
+typedef struct { union { SoftVtx v[3]; SprJob s; } u; const RasterState *st; const AlphaRows *arows; short minx, maxx; } RqJob; /* (st NULL: a 2D sprite) */
 #define RQ_ENV "MK64_QUEUE" /* 0: one triangle at a time shared, as before */
 #include "hh_rowq.h"
 static __thread uint64_t tRqSk[3]; /* the span skip's counts */
 static uint32_t rq_draw(RqJob *j, int y0, int y1) {
+    if (!j->st) { spr_rows(&j->u.s, y0, y1); return 0; } /* (the pixels counted are the 3D's) */
     RtShare sh = { 0, 1, 1, { 0, 0, 0 }, y0, y1, 1, j->arows };
     int px = 0, n;
     /* The NEON rows end a line in groups of four pixels, masked: the lanes past the line's end are read and written back, and where that
@@ -1644,27 +1671,32 @@ static uint32_t rq_draw(RqJob *j, int y0, int y1) {
      * at a band's edge is drawn by the scalar loop, the same pixels. */
     if (y0 % RQ_BAND == 0 && y0 > 0 && j->minx < 4) {
         sh.yb = y0 + 1; sh.band = 2;
-        if ((n = raster_tri_rows(j->st, &j->v[0], &j->v[1], &j->v[2], true, &sh)) > 0) px += n;
+        if ((n = raster_tri_rows(j->st, &j->u.v[0], &j->u.v[1], &j->u.v[2], true, &sh)) > 0) px += n;
         sh.ya = ++y0; sh.yb = y1; sh.band = 1;
     }
     const int last = y1 % RQ_BAND == 0 && j->maxx > j->st->w - 4 && y0 < y1;
     sh.yb = y1 - last;
-    if (sh.ya < sh.yb && (n = raster_tri_rows(j->st, &j->v[0], &j->v[1], &j->v[2], true, &sh)) > 0) px += n;
+    if (sh.ya < sh.yb && (n = raster_tri_rows(j->st, &j->u.v[0], &j->u.v[1], &j->u.v[2], true, &sh)) > 0) px += n;
     if (last) {
         sh.ya = y1 - 1; sh.yb = y1; sh.band = 2;
-        if ((n = raster_tri_rows(j->st, &j->v[0], &j->v[1], &j->v[2], true, &sh)) > 0) px += n;
+        if ((n = raster_tri_rows(j->st, &j->u.v[0], &j->u.v[1], &j->u.v[2], true, &sh)) > 0) px += n;
     }
     for (int k = 0; k < 3; k++) tRqSk[k] += sh.sk[k];
-    return (uint32_t)px;
+    return j->st->p3 ? (uint32_t)px : 0;
 }
 static uint64_t sRqSk[3] SAVESTATE_EXCLUDE;
 static void rq_done(int worker) { (void)worker; for (int k = 0; k < 3; k++) { sRqSk[k] = tRqSk[k]; tRqSk[k] = 0; } }
 #define RQ_STATES 1024
 static RasterState *sRqState SAVESTATE_EXCLUDE;
 static unsigned sRqStateN SAVESTATE_EXCLUDE, sRqStateOf SAVESTATE_EXCLUDE; /* the states in use, and since which drain */
-/* the queue takes the scenery while it goes straight to the native target */
+static bool queue_2d(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("MK64_QUEUE2D"); on = !(e && e[0] == '0'); }
+    return on;
+}
+/* the queue takes the triangles while they go straight to the native target */
 static inline bool queue_on(void) {
-    if (!rq_ready() || !sUnified || !sPhase3D || sFB != sNatFB || sH > RQ_BAND * RQ_BANDS || sPickF != -1) return false;
+    if (!rq_ready() || !sUnified || (!sPhase3D && !queue_2d()) || sFB != sNatFB || sH > RQ_BAND * RQ_BANDS || sPickF != -1) return false;
     if (!sRqState && !(sRqState = (RasterState *)malloc(RQ_STATES * sizeof(RasterState)))) sRqOn = 0;
     return sRqState != NULL;
 }
@@ -1699,14 +1731,40 @@ static void queue_triangles(const SoftVtx *v, size_t num_tris) {
         const int minx = imax((int)fmin3(v[0].x, v[1].x, v[2].x), ax0), maxx = imin(iceilf(fmax3(v[0].x, v[1].x, v[2].x)), ax1);
         const int miny = imax((int)fmin3(v[0].y, v[1].y, v[2].y), ay0), maxy = imin(iceilf(fmax3(v[0].y, v[1].y, v[2].y)), ay1);
         if (minx >= maxx || miny >= maxy) continue;
+        if (!sPhase3D && st->texp && gfx_soft_bilinear && v[0].invw == v[1].invw && v[1].invw == v[2].invw && gfx_soft_hud_pixel()) { /* raster_tri's own condition */
+            bool one;
+            quad_shrunk(st->texp, &v[0], &v[1], &v[2], 1.0f / edge(&v[0], &v[1], v[2].x, v[2].y), sUseAlpha, &one); /* (may draw the queue first) */
+        }
         const AlphaRows *const ar = rows && maxx - minx >= 24 ? alpha_rows(st->bound, st->texp) : NULL; /* (may draw the queue first) */
         if (sRqStateOf != sRqEpoch) { sRqStateOf = sRqEpoch; if (st != sRqState) { sRqState[0] = *st; st = &sRqState[0]; if (st->texp) st->texp = &st->tex; } sRqStateN = 1; }
         RqJob *const j = rq_slot();
-        j->v[0] = v[0]; j->v[1] = v[1]; j->v[2] = v[2];
+        j->u.v[0] = v[0]; j->u.v[1] = v[1]; j->u.v[2] = v[2];
         j->st = st; j->arows = ar; j->minx = (short)minx; j->maxx = (short)maxx;
         rq_push(miny, maxy, sH, (unsigned)((maxy - miny) * (maxx - minx)) / 2u);
-        gfx_soft_tris++;
+        if (sPhase3D) gfx_soft_tris++;
     }
+}
+static unsigned queue_epoch(void) { return sRqEpoch; }
+/* a sprite for the frame: into the queue, unless it is empty and the sprite small. false: it is to be drawn at once. A filtered one (boxf)
+ * has its rows made here, for they come from a cache that only the game thread may use: the queue's job reads the copy. */
+#define RQ_BOXPX (96 * 1024)
+static uint32_t *sRqBox SAVESTATE_EXCLUDE;
+static unsigned sRqBoxN SAVESTATE_EXCLUDE, sRqBoxOf SAVESTATE_EXCLUDE; /* the copy's pixels in use, and since which drain */
+static bool queue_sprite(const SprJob *s) {
+    const int px = (s->cx1 - s->cx0) * (s->cy1 - s->cy0);
+    if (!queue_2d() || !rq_ready() || !sUnified || s->fb != sNatFB || sH > RQ_BAND * RQ_BANDS) { queue_drain(); return false; }
+    if (!rq_held() && px < 2000) return false;
+    if (s->boxf) {
+        if (!sRqBox) sRqBox = (uint32_t *)malloc(RQ_BOXPX * sizeof(*sRqBox));
+        if (sRqBoxOf != sRqEpoch) { sRqBoxOf = sRqEpoch; sRqBoxN = 0; }
+        if (!sRqBox || sRqBoxN + (unsigned)px > RQ_BOXPX) { queue_drain(); return false; }
+    }
+    RqJob *const j = rq_slot();
+    j->u.s = *s;
+    if (s->boxf) { spr_unbox(&j->u.s, sRqBox + sRqBoxN); sRqBoxN += (unsigned)px; }
+    j->st = NULL; j->arows = NULL; j->minx = (short)s->cx0; j->maxx = (short)s->cx1;
+    rq_push(s->cy0, s->cy1, sH, (unsigned)px / 2u);
+    return true;
 }
 /* the PERF line: the queue (how often it was drained, jobs, the second core's share of the pixels, how long the game thread waited at the ends
  * in all, how often there was no place) */
@@ -1720,6 +1778,8 @@ int gfx_soft_queue_line(char *buf, int n) {
 }
 #else
 static void queue_drain(void) { }
+static unsigned queue_epoch(void) { return 1; }
+static bool queue_sprite(const SprJob *s) { (void)s; return false; }
 #endif
 static void gfx_soft_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t num_tris) {
     (void)buf_vbo_len;
@@ -1728,7 +1788,7 @@ static void gfx_soft_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t 
     target_ready();
     if (!sUnified) { if (sPhase3D) sIntDirty = true; else sNatDirty = true; }
 #if defined(MIYOO)
-    if (queue_on()) { queue_triangles(v, num_tris); PROF_END(PROF_R3D); return; }
+    if (queue_on()) { queue_triangles(v, num_tris); PROF_END(sPhase3D ? PROF_R3D : PROF_R2D); return; }
     queue_drain();
 #endif
     RasterState now;
@@ -1933,6 +1993,132 @@ static bool box_v_on(float dvdy) {
     return sVBox && dvdy > 1.02f && dvdy <= 3.0f;
 }
 
+static void spr_rows(const SprJob *j, int ya, int yb) {
+    const bool sTexAdd = j->tadd, tex = j->tex, t16 = j->t16, use_alpha = j->use_alpha, plain = j->plain, boxf = j->boxf;
+    const bool rgb_tex = j->rgb_tex, rgb_in = j->rgb_in, a_tex = j->a_tex, a_in = j->a_in, rgb_texa = j->rgb_texa, rgb_decal = j->rgb_decal;
+    const int sW = j->w, sAddR = j->addR, sAddG = j->addG, sAddB = j->addB, amin = j->amin;
+    const int x0 = j->x0, y0 = j->y0, cx0 = j->cx0, cx1 = j->cx1, cy0 = ya > j->cy0 ? ya : j->cy0, cy1 = yb < j->cy1 ? yb : j->cy1;
+    const int cr = j->cr, cg = j->cg, cb2 = j->cb, ca = j->ca, tw = j->tw, th = j->th, mu = j->mu, mv = j->mv, ws2 = j->ws, wt2 = j->wt;
+    const float u0 = j->u0, v0 = j->v0, dudx = j->dudx, dvdy = j->dvdy; const int32_t duf = j->duf;
+    const void *const texpx = j->texpx; uint32_t *const sFB = j->fb;
+    for (int y = cy0; y < cy1; y++) {
+        uint32_t *row = &sFB[y * sW];
+        if (!tex) { /* solid rect */
+            if (!use_alpha || ca >= 255) {
+                const uint32_t c = argb((uint8_t)cr, (uint8_t)cg, (uint8_t)cb2, 255);
+                for (int x = cx0; x < cx1; x++) row[x] = c;
+            } else if (ca >= amin) {
+                for (int x = cx0; x < cx1; x++) {
+                    const uint32_t d = row[x];
+                    const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
+                    row[x] = argb((uint8_t)((cr*ca + dr*(255-ca))/255), (uint8_t)((cg*ca + dg*(255-ca))/255), (uint8_t)((cb2*ca + db*(255-ca))/255), 255);
+                }
+            }
+            continue;
+        }
+        const float v = v0 + (y - y0 + 0.5f) * dvdy;
+        const int iv = wrapf(ifloorf(v), th, wt2, mv);
+        const int trow_base = iv * tw; /* texel index of this scanline's row start */
+        int32_t uf = to_fix16(u0 + (cx0 - x0 + 0.5f) * dudx);
+        if (plain) {
+            /* 1:1 copy inside the texture: straight run, no wrap per texel. */
+            const int iu0 = uf >> 16;
+            if (duf == 65536 && iu0 >= 0 && iu0 + (cx1 - cx0) <= tw) {
+                const uint32_t *src = (const uint32_t *)texpx + trow_base + iu0;
+                if (!use_alpha) {
+                    for (int x = cx0; x < cx1; x++) row[x] = src[x - cx0] | 0xFF000000u;
+                } else {
+                    for (int x = cx0; x < cx1; x++) {
+                        const uint32_t t = src[x - cx0]; const int ta = (int)(t >> 24);
+                        if (ta < amin) continue;
+                        if (ta >= 255) { row[x] = t | 0xFF000000u; continue; }
+                        const uint32_t d = row[x];
+                        const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
+                        row[x] = argb((uint8_t)((((t>>16)&0xff)*ta + dr*(255-ta))/255), (uint8_t)((((t>>8)&0xff)*ta + dg*(255-ta))/255), (uint8_t)(((t&0xff)*ta + db*(255-ta))/255), 255);
+                    }
+                }
+                continue;
+            }
+            for (int x = cx0; x < cx1; x++, uf += duf) {
+                const uint32_t t = texel_at(texpx, t16, trow_base + wrapf(uf >> 16, tw, ws2, mu));
+                if (!use_alpha) { row[x] = t | 0xFF000000u; continue; }
+                const int ta = (int)(t >> 24);
+                if (ta < amin) continue;
+                if (ta >= 255) { row[x] = t | 0xFF000000u; continue; }
+                const uint32_t d = row[x];
+                const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
+                row[x] = argb((uint8_t)((((t>>16)&0xff)*ta + dr*(255-ta))/255), (uint8_t)((((t>>8)&0xff)*ta + dg*(255-ta))/255), (uint8_t)(((t&0xff)*ta + db*(255-ta))/255), 255);
+            }
+            continue;
+        }
+        /* General: per-channel combiner (RGB and alpha each from the
+         * texel, the input colour, or their product). */
+        uint32_t boxtmp[BOX_MAX];
+        const uint32_t *boxrow = boxf && box_v_on(dvdy)
+                               ? box_rows_v(boxtmp, cx1 - cx0, texpx, t16, v, dvdy, th, wt2, mv, uf, duf, tw, ws2, mu, use_alpha)
+                               : boxf ? box_row_cached(boxtmp, cx1 - cx0, texpx, t16, trow_base, uf, duf, tw, ws2, mu, use_alpha) : NULL;
+        if (!rgb_tex && a_tex && use_alpha) {
+            /* The input colour through the texel's alpha (the minimap's white track): the
+             * pixel the general loop computes, without its per-pixel combiner branches --
+             * mostly transparent texels, rejected on the alpha alone. */
+            const uint32_t cc = argb((uint8_t)cr, (uint8_t)cg, (uint8_t)cb2, 255);
+            const int iu0 = uf >> 16;
+            const bool run = !boxf && duf == 65536 && iu0 >= 0 && iu0 + (cx1 - cx0) <= tw; /* 1:1 inside: no wrap */
+            for (int x = cx0; x < cx1; x++, uf += duf) {
+                const uint32_t t = boxf ? boxrow[x - cx0]
+                                 : texel_at(texpx, t16, trow_base + (run ? iu0 + (x - cx0) : wrapf(uf >> 16, tw, ws2, mu)));
+                const int ta = (int)(t >> 24), fa = a_in ? (ta * ca) / 255 : ta;
+                if (fa < amin) continue;
+                if (fa >= 255) { row[x] = cc; continue; }
+                const uint32_t d = row[x];
+                const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
+                row[x] = argb((uint8_t)((cr*fa + dr*(255-fa))/255), (uint8_t)((cg*fa + dg*(255-fa))/255), (uint8_t)((cb2*fa + db*(255-fa))/255), 255);
+            }
+            continue;
+        }
+        for (int x = cx0; x < cx1; x++, uf += duf) {
+            const uint32_t t = boxf ? boxrow[x - cx0] : texel_at(texpx, t16, trow_base + wrapf(uf >> 16, tw, ws2, mu));
+            const int ta = (t>>24)&0xff;
+            const int tr = rgb_texa ? ta : (t>>16)&0xff, tg = rgb_texa ? ta : (t>>8)&0xff, tb = rgb_texa ? ta : t&0xff;
+            int fr, fg, fb, fa;
+            if (!rgb_tex)     { fr=cr; fg=cg; fb=cb2; }
+            else if (!rgb_in) { fr=tr; fg=tg; fb=tb; }
+            else if (rgb_decal) { fr=(tr*ta + cr*(255-ta))/255; fg=(tg*ta + cg*(255-ta))/255; fb=(tb*ta + cb2*(255-ta))/255; }
+            else if (sTexAdd) { fr=(tr*cr)/255+sAddR; fg=(tg*cg)/255+sAddG; fb=(tb*cb2)/255+sAddB; if (fr>255)fr=255; if (fg>255)fg=255; if (fb>255)fb=255; }
+            else              { fr=(tr*cr)/255; fg=(tg*cg)/255; fb=(tb*cb2)/255; }
+            fa = !a_tex ? ca : (!a_in ? ta : (ta*ca)/255);
+            if (use_alpha) {
+                if (fa < amin) continue;
+                if (fa < 255) {
+                    const uint32_t d = row[x];
+                    const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
+                    fr = (fr*fa + dr*(255-fa))/255;
+                    fg = (fg*fa + dg*(255-fa))/255;
+                    fb = (fb*fa + db*(255-fa))/255;
+                }
+            }
+            row[x] = argb((uint8_t)fr,(uint8_t)fg,(uint8_t)fb,255);
+        }
+    }
+}
+
+/* a filtered sprite's rows made (into out: its drawn columns times its drawn lines), and the sprite as one of that texture, texel by pixel */
+static void spr_unbox(SprJob *j, uint32_t *out) {
+    const int n = j->cx1 - j->cx0, h = j->cy1 - j->cy0;
+    const int32_t uf = to_fix16(j->u0 + (j->cx0 - j->x0 + 0.5f) * j->dudx);
+    uint32_t tmp[BOX_MAX];
+    for (int i = 0; i < h; i++) { /* spr_rows' own steps */
+        const float v = j->v0 + (j->cy0 + i - j->y0 + 0.5f) * j->dvdy;
+        const uint32_t *const row = box_v_on(j->dvdy)
+                                  ? box_rows_v(tmp, n, j->texpx, j->t16, v, j->dvdy, j->th, j->wt, j->mv, uf, j->duf, j->tw, j->ws, j->mu, j->use_alpha)
+                                  : box_row_cached(tmp, n, j->texpx, j->t16, wrapf(ifloorf(v), j->th, j->wt, j->mv) * j->tw, uf, j->duf, j->tw, j->ws, j->mu, j->use_alpha);
+        memcpy(out + i * n, row, (size_t)n * sizeof(*out));
+    }
+    j->texpx = out; j->t16 = false; j->boxf = false;
+    j->x0 = j->cx0; j->y0 = j->cy0; j->u0 = j->v0 = 0.0f; j->dudx = j->dvdy = 1.0f; j->duf = 65536;
+    j->tw = n; j->th = h; j->mu = j->mv = -1; j->ws = j->wt = WRAP_CLAMP;
+}
+
 void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites) {
     (void)buf_vbo_len;
     const Vtx2D *q = (const Vtx2D *)buf_vbo;
@@ -1942,7 +2128,6 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
     /* Normally the 2D phase (native); the opening full-screen fill of a race
      * frame lands on the internal target instead (gfx_pc gfx_rect_on_3d). */
     if (!sUnified && sPhase3D) sIntDirty = true; else sNatDirty = true;
-    queue_drain();
     PROF_BEGIN();
 
     for (size_t s = 0; s < num_sprites; s++) {
@@ -1998,104 +2183,14 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
         const int mu = tex ? pow2mask(tw) : -1, mv = tex ? pow2mask(th) : -1;
         const int ws2 = tex ? tex->wrap_s : 0, wt2 = tex ? tex->wrap_t : 0; /* pinned: the row[] stores are an aliasing barrier */
         const int32_t duf = tex ? to_fix16(dudx) : 0;
-        for (int y = cy0; y < cy1; y++) {
-            uint32_t *row = &sFB[y * sW];
-            if (!tex) { /* solid rect */
-                if (!use_alpha || ca >= 255) {
-                    const uint32_t c = argb((uint8_t)cr, (uint8_t)cg, (uint8_t)cb2, 255);
-                    for (int x = cx0; x < cx1; x++) row[x] = c;
-                } else if (ca >= amin) {
-                    for (int x = cx0; x < cx1; x++) {
-                        const uint32_t d = row[x];
-                        const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
-                        row[x] = argb((uint8_t)((cr*ca + dr*(255-ca))/255), (uint8_t)((cg*ca + dg*(255-ca))/255), (uint8_t)((cb2*ca + db*(255-ca))/255), 255);
-                    }
-                }
-                continue;
-            }
-            const float v = v0 + (y - y0 + 0.5f) * dvdy;
-            const int iv = wrapf(ifloorf(v), th, wt2, mv);
-            const int trow_base = iv * tw; /* texel index of this scanline's row start */
-            int32_t uf = to_fix16(u0 + (cx0 - x0 + 0.5f) * dudx);
-            if (plain) {
-                /* 1:1 copy inside the texture: straight run, no wrap per texel. */
-                const int iu0 = uf >> 16;
-                if (duf == 65536 && iu0 >= 0 && iu0 + (cx1 - cx0) <= tw) {
-                    const uint32_t *src = (const uint32_t *)texpx + trow_base + iu0;
-                    if (!use_alpha) {
-                        for (int x = cx0; x < cx1; x++) row[x] = src[x - cx0] | 0xFF000000u;
-                    } else {
-                        for (int x = cx0; x < cx1; x++) {
-                            const uint32_t t = src[x - cx0]; const int ta = (int)(t >> 24);
-                            if (ta < amin) continue;
-                            if (ta >= 255) { row[x] = t | 0xFF000000u; continue; }
-                            const uint32_t d = row[x];
-                            const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
-                            row[x] = argb((uint8_t)((((t>>16)&0xff)*ta + dr*(255-ta))/255), (uint8_t)((((t>>8)&0xff)*ta + dg*(255-ta))/255), (uint8_t)(((t&0xff)*ta + db*(255-ta))/255), 255);
-                        }
-                    }
-                    continue;
-                }
-                for (int x = cx0; x < cx1; x++, uf += duf) {
-                    const uint32_t t = texel_at(texpx, t16, trow_base + wrapf(uf >> 16, tw, ws2, mu));
-                    if (!use_alpha) { row[x] = t | 0xFF000000u; continue; }
-                    const int ta = (int)(t >> 24);
-                    if (ta < amin) continue;
-                    if (ta >= 255) { row[x] = t | 0xFF000000u; continue; }
-                    const uint32_t d = row[x];
-                    const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
-                    row[x] = argb((uint8_t)((((t>>16)&0xff)*ta + dr*(255-ta))/255), (uint8_t)((((t>>8)&0xff)*ta + dg*(255-ta))/255), (uint8_t)(((t&0xff)*ta + db*(255-ta))/255), 255);
-                }
-                continue;
-            }
-            /* General: per-channel combiner (RGB and alpha each from the
-             * texel, the input colour, or their product). */
-            uint32_t boxtmp[BOX_MAX];
-            const uint32_t *boxrow = boxf && box_v_on(dvdy)
-                                   ? box_rows_v(boxtmp, cx1 - cx0, texpx, t16, v, dvdy, th, wt2, mv, uf, duf, tw, ws2, mu, use_alpha)
-                                   : boxf ? box_row_cached(boxtmp, cx1 - cx0, texpx, t16, trow_base, uf, duf, tw, ws2, mu, use_alpha) : NULL;
-            if (!rgb_tex && a_tex && use_alpha) {
-                /* The input colour through the texel's alpha (the minimap's white track): the
-                 * pixel the general loop computes, without its per-pixel combiner branches --
-                 * mostly transparent texels, rejected on the alpha alone. */
-                const uint32_t cc = argb((uint8_t)cr, (uint8_t)cg, (uint8_t)cb2, 255);
-                const int iu0 = uf >> 16;
-                const bool run = !boxf && duf == 65536 && iu0 >= 0 && iu0 + (cx1 - cx0) <= tw; /* 1:1 inside: no wrap */
-                for (int x = cx0; x < cx1; x++, uf += duf) {
-                    const uint32_t t = boxf ? boxrow[x - cx0]
-                                     : texel_at(texpx, t16, trow_base + (run ? iu0 + (x - cx0) : wrapf(uf >> 16, tw, ws2, mu)));
-                    const int ta = (int)(t >> 24), fa = a_in ? (ta * ca) / 255 : ta;
-                    if (fa < amin) continue;
-                    if (fa >= 255) { row[x] = cc; continue; }
-                    const uint32_t d = row[x];
-                    const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
-                    row[x] = argb((uint8_t)((cr*fa + dr*(255-fa))/255), (uint8_t)((cg*fa + dg*(255-fa))/255), (uint8_t)((cb2*fa + db*(255-fa))/255), 255);
-                }
-                continue;
-            }
-            for (int x = cx0; x < cx1; x++, uf += duf) {
-                const uint32_t t = boxf ? boxrow[x - cx0] : texel_at(texpx, t16, trow_base + wrapf(uf >> 16, tw, ws2, mu));
-                const int ta = (t>>24)&0xff;
-                const int tr = rgb_texa ? ta : (t>>16)&0xff, tg = rgb_texa ? ta : (t>>8)&0xff, tb = rgb_texa ? ta : t&0xff;
-                int fr, fg, fb, fa;
-                if (!rgb_tex)     { fr=cr; fg=cg; fb=cb2; }
-                else if (!rgb_in) { fr=tr; fg=tg; fb=tb; }
-                else if (rgb_decal) { fr=(tr*ta + cr*(255-ta))/255; fg=(tg*ta + cg*(255-ta))/255; fb=(tb*ta + cb2*(255-ta))/255; }
-                else if (sTexAdd) { fr=(tr*cr)/255+sAddR; fg=(tg*cg)/255+sAddG; fb=(tb*cb2)/255+sAddB; if (fr>255)fr=255; if (fg>255)fg=255; if (fb>255)fb=255; }
-                else              { fr=(tr*cr)/255; fg=(tg*cg)/255; fb=(tb*cb2)/255; }
-                fa = !a_tex ? ca : (!a_in ? ta : (ta*ca)/255);
-                if (use_alpha) {
-                    if (fa < amin) continue;
-                    if (fa < 255) {
-                        const uint32_t d = row[x];
-                        const int dr=(d>>16)&0xff, dg=(d>>8)&0xff, db=d&0xff;
-                        fr = (fr*fa + dr*(255-fa))/255;
-                        fg = (fg*fa + dg*(255-fa))/255;
-                        fb = (fb*fa + db*(255-fa))/255;
-                    }
-                }
-                row[x] = argb((uint8_t)fr,(uint8_t)fg,(uint8_t)fb,255);
-            }
+        {
+            SprJob j;
+            j.fb = sFB; j.texpx = texpx; j.u0 = u0; j.v0 = v0; j.dudx = dudx; j.dvdy = dvdy;
+            j.w = sW; j.x0 = x0; j.y0 = y0; j.cx0 = cx0; j.cx1 = cx1; j.cy0 = cy0; j.cy1 = cy1; j.cr = cr; j.cg = cg; j.cb = cb2; j.ca = ca; j.amin = amin;
+            j.tw = tw; j.th = th; j.mu = mu; j.mv = mv; j.ws = ws2; j.wt = wt2; j.addR = sAddR; j.addG = sAddG; j.addB = sAddB; j.duf = duf;
+            j.tex = tex != NULL; j.t16 = t16; j.use_alpha = use_alpha; j.plain = plain; j.boxf = boxf; j.rgb_tex = rgb_tex; j.rgb_in = rgb_in; j.a_tex = a_tex; j.a_in = a_in;
+            j.rgb_texa = rgb_texa; j.rgb_decal = rgb_decal; j.tadd = sTexAdd;
+            if (!queue_sprite(&j)) spr_rows(&j, cy0, cy1);
         }
     }
     PROF_END(PROF_R2D);
