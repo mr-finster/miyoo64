@@ -299,6 +299,11 @@ static void spanskip_census(void) { /* DKR_SPANSKIP_CENSUS=1: the totals at exit
     port_log_always("SPANSKIP %s: %llu spans, %llu px skipped; %llu texture scans\n", sSpanSkip ? "on" : "off",
                     (unsigned long long)SK_CENSUS_SPANS, (unsigned long long)SK_CENSUS_PX, (unsigned long long)gfx_soft_spanskip_scans);
 }
+#if defined(MIYOO)
+static void dq_drain(void); /* the triangle queue (DKR_QUEUE, below) */
+#else
+static void dq_drain(void) { }
+#endif
 static const AlphaRows *alpha_rows(uint32_t id, const SoftTex *t) {
     if (__builtin_expect(sSpanSkip < 0, 0)) {
         const char *e = getenv("DKR_SPANSKIP"); sSpanSkip = !(e && e[0] == '0');
@@ -307,6 +312,7 @@ static const AlphaRows *alpha_rows(uint32_t id, const SoftTex *t) {
     if (!sSpanSkip || id == 0 || id >= MAX_TEXTURES || t->w > 4096 || t->h > 256) return NULL;
     AlphaRows *r = &sARows[id % AROWS_N];
     if (r->id == id && r->gen == sTexGen[id] && r->w == t->w && r->h == t->h) return r->full ? NULL : r;
+    if (r->id) dq_drain(); /* a queued triangle may still read this slot's rows */
     r->id = id; r->gen = sTexGen[id]; r->w = t->w; r->h = t->h;
     gfx_soft_spanskip_scans++;
     r->full = true;
@@ -1423,9 +1429,11 @@ static void sky_flush_lines(int y0, int y1) {
         sSkyHead[y] = -1;
     }
 }
+static uint8_t sSkyQd[SKY_LINES] SAVESTATE_EXCLUDE; /* DKR_QUEUE: the lines whose held sky is in the queue already */
 static void sky_flush(void) {
+    dq_drain();
     sSkyWin = false;
-    if (sSkyNR) sky_flush_lines(sSkyY0, sSkyY1);
+    if (sSkyNR) { sky_flush_lines(sSkyY0, sSkyY1); memset(sSkyQd, 0, sizeof sSkyQd); }
     sSkyNR = sSkyNT = 0; sSkyY0 = SKY_LINES; sSkyY1 = 0;
 }
 static int sBlendBF SAVESTATE_EXCLUDE = -1; /* DKR_BLENDBF=0: the blend with its branch (A/B) */
@@ -1713,11 +1721,152 @@ static void tr_job(void *arg) {
 }
 static int sTrMinPx SAVESTATE_EXCLUDE = -1;
 static uint32_t sTrTris SAVESTATE_EXCLUDE, sTrSplits SAVESTATE_EXCLUDE; /* the PERF line's split count */
+/* DKR_QUEUE (2026-12-30, cacuracaptors, MIT; default 1): the triangles go into a queue instead of being drawn one at a time.
+ * The split above hands over one triangle, and each core waits for the other at its end; the small ones (three of four)
+ * are drawn by this core alone. Profiled on a Mini Plus, the second core waited 7 to 11 ms of a 17 to 21 ms frame.
+ * Everything a triangle's rows read is in its TriRows and CmTri once raster_tri has set them up, so that is what is queued:
+ *  - the second core draws a band of rows at the bottom of the picture as the triangles come in, while this one goes on
+ *    with the display list;
+ *  - when something needs the picture (dq_drain: the 2D, a triangle for the scalar loops, the frame's end) both take
+ *    strips of the rows left, this core from the top and the other from its band upwards, until none is left.
+ * A row is drawn by one core, through the whole queue in order: the same pixels as one at a time. The held sky under a
+ * blended triangle is queued too (an entry with no triangle: lines to draw). The band's size follows the last frames
+ * (sDqBand): smaller when this core had to wait for the other at the end, bigger when the other ran out of rows.
+ * DKR_QUEUE=0: the split above. */
+#include <malloc.h>
+#include <sched.h>
+#define DQ_N 1536
+#define DQ_START 4      /* the second core starts with this many queued */
+typedef struct __attribute__((aligned(64))) { TriRows trr; CmTri cmt; OwnTri oe; int flat; } DqEnt;
+static DqEnt *sDq SAVESTATE_EXCLUDE;
+static int16_t sDqY[DQ_N][2] SAVESTATE_EXCLUDE;          /* each one's rows; the triangle's or (sDqSky) the held sky's */
+static uint8_t sDqSky[DQ_N] SAVESTATE_EXCLUDE;
+static int sDqOn SAVESTATE_EXCLUDE = -1, sDqW SAVESTATE_EXCLUDE, sDqH SAVESTATE_EXCLUDE;
+static volatile int sDqN SAVESTATE_EXCLUDE, sDqEnd SAVESTATE_EXCLUDE; /* entries the second core may read; no more come */
+static volatile uint32_t sDqRows SAVESTATE_EXCLUDE;      /* the rows nobody has: top | bottom << 16 */
+static bool sDqRun SAVESTATE_EXCLUDE;                    /* the second core is on it */
+static float sDqBand SAVESTATE_EXCLUDE = 0.45f;          /* its band, a part of the picture's rows */
+static struct { int from; uint32_t px, strips; uint64_t sk_spans, sk_px; } sDqJob SAVESTATE_EXCLUDE;
+static struct { uint32_t drains, ents, wait, starve, strips, scalar, two, frames; } sDqSt SAVESTATE_EXCLUDE; /* the QUEUE line */
+static bool sUnified; /* (defined with the targets) */
+static bool sDqIn SAVESTATE_EXCLUDE; /* inside gfx_soft_draw_triangles, whose time is counted there */
+
+static uint32_t dq_rows(int i, int lo, int hi) { /* entry i's part in the rows lo .. hi - 1 */
+    const int y0 = sDqY[i][0] > lo ? sDqY[i][0] : lo, y1 = sDqY[i][1] < hi ? sDqY[i][1] : hi;
+    if (y0 >= y1) return 0;
+    if (sDqSky[i]) return sky_lines_step(y0, y1, 1);
+    const DqEnt *const e = &sDq[i];
+    TriRows t = e->trr;
+    CmTri c = e->cmt; /* this core's own: DKR_ZSKIP counts in it */
+    t.cmt = &c;
+    if (t.own) t.own = &e->oe;
+    return e->flat ? tri_rows_f(&t, y0, y1, 1) : tri_rows_s(&t, y0, y1, 1);
+}
+static bool dq_claim(bool top, int *lo, int *hi) { /* the next strip of the rows left: a third of them, at least 8 */
+    uint32_t s = __atomic_load_n(&sDqRows, __ATOMIC_ACQUIRE);
+    for (;;) {
+        const int a = (int)(s & 0xffffu), b = (int)(s >> 16);
+        if (a >= b) return false;
+        int n = (b - a) / 3;
+        if (n < 8) n = b - a < 12 ? b - a : 8;
+        *lo = top ? a : b - n; *hi = top ? a + n : b;
+        const uint32_t t = top ? (uint32_t)(a + n) | (uint32_t)b << 16 : (uint32_t)a | (uint32_t)(b - n) << 16;
+        if (__atomic_compare_exchange_n(&sDqRows, &s, t, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return true;
+    }
+}
+static void dq_worker(void *arg) {
+    (void)arg;
+    const uint64_t s0 = tSkSpans, p0 = tSkPx;
+    const int lo = sDqJob.from, h = sDqH;
+    uint32_t px = 0, strips = 0;
+    int i = 0, a, b;
+    for (unsigned spins = 0;;) {
+        const bool end = __atomic_load_n(&sDqEnd, __ATOMIC_ACQUIRE) != 0; /* read first: the count after it is the last */
+        const int n = __atomic_load_n(&sDqN, __ATOMIC_ACQUIRE);
+        if (i < n) { for (; i < n; i++) px += dq_rows(i, lo, h); spins = 0; continue; }
+        if (end) break;
+        __asm__ volatile("yield");
+        if ((++spins & 255u) == 0) sched_yield(); /* (the present and audio threads live on this core) */
+    }
+    while (dq_claim(false, &a, &b)) { for (int k = 0; k < i; k++) px += dq_rows(k, a, b); strips++; }
+    sDqJob.px = px; sDqJob.strips = strips;
+    sDqJob.sk_spans = tSkSpans - s0; sDqJob.sk_px = tSkPx - p0;
+}
+static bool dq_ready(void) {
+    if (__builtin_expect(sDqOn < 0, 0)) {
+        const char *e = getenv("DKR_QUEUE");
+        sDqOn = !(e && e[0] == '0');
+        if (sDqOn && !(sDq = (DqEnt *)memalign(64, DQ_N * sizeof(DqEnt)))) sDqOn = 0;
+    }
+    return sDqOn && sUnified && sH <= SKY_LINES && miyoo_worker_ready();
+}
+static void dq_push(void) { /* entry sDqW is filled in */
+    sDqW++;
+    __atomic_store_n(&sDqN, sDqW, __ATOMIC_RELEASE);
+    if (!sDqRun && sDqW >= DQ_START) {
+        sDqH = sH;
+        sDqJob.from = sH - (int)(sDqBand * (float)sH);
+        sDqRows = (uint32_t)sDqJob.from << 16;
+        sDqEnd = 0; sDqRun = true;
+        miyoo_worker_run(dq_worker, NULL);
+    }
+}
+static void dq_drain(void) {
+    if (!sDqW) return;
+    PROF_BEGIN();
+    uint32_t px = 0;
+    if (sDqRun) {
+        int a, b;
+        const int n = sDqW;
+        __atomic_store_n(&sDqEnd, 1, __ATOMIC_RELEASE);
+        while (dq_claim(true, &a, &b)) for (int k = 0; k < n; k++) px += dq_rows(k, a, b);
+        const u32 t = port_time_us();
+        gMiyooWdGame = WD_WORKER_WAIT;
+        miyoo_worker_wait();
+        gMiyooWdGame = WD_RUN;
+        const u32 w = port_time_us() - t;
+        sDqRun = false;
+        px += sDqJob.px; tSkSpans += sDqJob.sk_spans; tSkPx += sDqJob.sk_px;
+        sTrSplits += (uint32_t)n; sTrSplitPx += px;
+        sDqSt.wait += w; sDqSt.strips += sDqJob.strips;
+        if (n >= 150) { /* a picture's 3D, not a few triangles of the HUD */
+            if (w > 250u) sDqBand -= 0.02f;
+            else if (sDqJob.strips > 1) sDqBand += 0.01f;
+            if (sDqBand < 0.15f) sDqBand = 0.15f;
+            if (sDqBand > 0.9f) sDqBand = 0.9f;
+        }
+    } else for (int k = 0; k < sDqW; k++) px += dq_rows(k, 0, sH);
+    sTrPx += px;
+    sDqSt.drains++; sDqSt.ents += (uint32_t)sDqW;
+    sDqW = 0; sDqN = 0;
+    if (!sDqIn) PROF_END(PROF_R3D);
+}
+/* a blended triangle over the rows y0 .. y1 - 1: the held sky under it first (sky_flush_lines) */
+static void dq_sky(int y0, int y1) {
+    if (y0 < sSkyY0) y0 = sSkyY0;
+    if (y1 > sSkyY1) y1 = sSkyY1;
+    while (y0 < y1 && sSkyQd[y0]) y0++;
+    while (y1 > y0 && sSkyQd[y1 - 1]) y1--;
+    if (y0 >= y1) return;
+    if (sDqW >= DQ_N) dq_drain();
+    memset(sSkyQd + y0, 1, (size_t)(y1 - y0));
+    sDqSky[sDqW] = 1; sDqY[sDqW][0] = (int16_t)y0; sDqY[sDqW][1] = (int16_t)y1;
+    dq_push();
+}
+static void dq_line(void) { /* the QUEUE line, a frame's */
+    extern void port_log_always(const char *fmt, ...);
+    const float f = sDqSt.frames ? (float)sDqSt.frames : 1.0f;
+    if (sDqSt.drains)
+        port_log_always("QUEUE a frame: drains %.1f entries %.0f wait %.2f ms strips %.1f band %.2f | drained for scalar triangles %.1f, for the 2D %.1f\n",
+                        sDqSt.drains / f, sDqSt.ents / f, sDqSt.wait / f / 1000.0f, sDqSt.strips / f, sDqBand, sDqSt.scalar / f, sDqSt.two / f);
+    memset(&sDqSt, 0, sizeof sDqSt);
+}
 /* main.c's PERF line: this window's split triangles, the split share of the pixels drawn, the worker's jobs and sleeps */
 int gfx_soft_mt_line(char *buf, int n) {
     unsigned jobs = 0, sleeps = 0;
     unsigned long long spins = 0;
     miyoo_worker_stats(&jobs, &sleeps, &spins);
+    dq_line();
     const int r = snprintf(buf, n, " | mt %s split %u/%u tris %.0f%% px, jobs %u, sleeps %u", miyoo_worker_ready() ? "on" : "off",
                            (unsigned)sTrSplits, (unsigned)sTrTris, sTrPx ? 100.0 * (double)sTrSplitPx / (double)sTrPx : 0.0, jobs, sleeps);
     sTrSplits = sTrTris = 0;
@@ -1974,6 +2123,11 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
         if (miny < sSkyY0) sSkyY0 = miny;
         if (maxy > sSkyY1) sSkyY1 = maxy;
     } else sSkyWin = false;
+#if defined(MIYOO)
+    const bool dq = dq_ready();
+    if (sUseAlpha && sSkyNR && dq) dq_sky(miny, maxy);
+    else
+#endif
     if (sUseAlpha && sSkyNR) sky_flush_lines(miny, maxy); /* a blend reads what is under it */
 #endif
 
@@ -2015,6 +2169,16 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
                 : cm_nozf ? TR_LEANNOZ
                 : sky_defer ? TR_SKY : cmt.lean ? TR_LEANNOZ : arows ? TR_NOZSKIP : TR_NOZ;
 #if defined(MIYOO)
+        if (dq && trr.tgt != TR_SKY) { /* DKR_QUEUE */
+            if (sDqW >= DQ_N) dq_drain();
+            DqEnt *const e = &sDq[sDqW];
+            e->trr = trr; e->cmt = cmt; e->flat = flat;
+            if (own) e->oe = oe;
+            sDqSky[sDqW] = 0; sDqY[sDqW][0] = (int16_t)miny; sDqY[sDqW][1] = (int16_t)maxy;
+            dq_push();
+            sTrTris++;
+            return (int)((area < 0.0f ? -area : area) * 0.5f); /* about: its pixels are counted when they are drawn */
+        }
         if (sTrMinPx < 0) { const char *e = getenv("DKR_SPLIT"); sTrMinPx = e && e[0] ? atoi(e) : TR_SPLIT_PX; }
         if (miyoo_worker_ready() && trr.tgt != TR_SKY && maxy - miny >= TR_SPLIT_ROWS &&
             (area < 0.0f ? -area : area) >= 2.0f * (float)sTrMinPx) {
@@ -2038,6 +2202,9 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
         if (sky_defer) sSkyNT++;
         return (int)tri_px;
     }
+#endif
+#if defined(MIYOO)
+    if (sDqW) { sDqSt.scalar++; dq_drain(); } /* the loops below draw at once */
 #endif
     for (int y = miny; y < maxy; y++) {
         const float py = y + 0.5f;
@@ -2395,6 +2562,9 @@ static void gfx_soft_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t 
     const SoftVtx *v = (const SoftVtx *)buf_vbo;
     target_ready();
     if (!sUnified) { if (sPhase3D) { sIntDirty = true; sIntClean = false; } else sNatDirty = true; }
+#if defined(MIYOO)
+    sDqIn = true;
+#endif
     for (size_t i = 0; i < num_tris; i++) {
         const int px = raster_tri(&v[i*3+0], &v[i*3+1], &v[i*3+2], true);
         /* Profiling counters are 3D-only: this path also serves the ortho
@@ -2402,6 +2572,9 @@ static void gfx_soft_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t 
          * pixels here understated the GFX3D line's ns/px (round 13). */
         if (sPhase3D && px >= 0) { gfx_soft_tris++; gfx_soft_span_px += (uint32_t)px; }
     }
+#if defined(MIYOO)
+    sDqIn = false;
+#endif
     PROF_END(sPhase3D ? PROF_R3D : PROF_R2D);
 }
 /* gfx_pc tells us when a batch is real perspective geometry (the sky quads
@@ -2585,6 +2758,9 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
     const SoftTex *tex = (sCurShader && sCurShader->cc.used_textures[0]) ? &sTex[sBoundTex[0]] : NULL;
     if (tex && !tex->valid) { untextured_draw(); tex = NULL; }
     const bool modulate = !sCurShader || sCurShader->cc.num_inputs > 0;
+#if defined(MIYOO)
+    if (sDqW) { sDqSt.two++; dq_drain(); }
+#endif
     sNatDirty = true; /* gfx_pc switches to the 2D phase before calling us */
     PROF_BEGIN();
 
@@ -3033,6 +3209,20 @@ static void gfx_soft_end_frame(void) {
                  (unsigned) gfx_soft_frames_rendered, (unsigned) sHudTris, (unsigned) sHudPoint, (unsigned) sHudBilin, (unsigned) sHudExact);
     sHudTris = sHudPoint = sHudBilin = sHudExact = 0;
     gfx_soft_frames_rendered++;
+#if defined(MIYOO)
+    sDqSt.frames++;
+#endif
+    { /* DKR_FRAMEHASH=1 (tests): a hash of every finished picture in the log, to compare two settings (with DKR_FAST=1, whose
+       * clock makes a run repeat) */
+        static int on SAVESTATE_EXCLUDE = -1;
+        if (on < 0) { const char *e = getenv("DKR_FRAMEHASH"); on = e && e[0] == '1'; }
+        if (on && sNatFB) {
+            extern void port_log_always(const char *fmt, ...);
+            uint32_t x = 2166136261u;
+            for (int i = 0, n = sNatW * sNatH; i < n; i++) x = (x ^ (sNatFB[i] & 0xFFFFFFu)) * 16777619u;
+            port_log_always("FHASH %u %08x\n", (unsigned)gfx_soft_frames_rendered, (unsigned)x);
+        }
+    }
     select_target(false); /* leave native current for present/menu/dumps */
 }
 static void gfx_soft_finish_render(void) { }
