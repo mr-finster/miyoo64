@@ -2522,13 +2522,80 @@ static bool gfx_shade_lerp_on(void) {
     if (sOn < 0) { const char *e = getenv("OOT_SHADELERP"); sOn = !(e && e[0] == '0'); }
     return sOn;
 }
-static void gfx_update_tex_lerp(uint32_t cc_id, bool cc2) {
+/* OOT_CC2ADD: a cycle 2 with a second term, X * COMBINED + Y with Y not 0 and one of the two the shade: Snowhead Temple's ice
+ * arches are texel * PRIM + SHADE. Cycle 2 is folded into the vertex colour with the texel as 1, and the texel then multiplied
+ * all of it, the added light as well: dark where the N64 is pale. Such a result is a * S * T + b * T + c * S + d (S the shade, T
+ * cycle 1's texel) with constants per draw: found here by trying the two cycles at the corners, checked in between, drawn so by
+ * gfx_soft.c (cm_row_leanb; the vertex colour is the shade then, as with OOT_SHADELERP). False: not this form, or without a
+ * second term. OOT_CC2ADD=0: as before. */
+static float cc2t_in(uint8_t m, int slot, float comb, float s, int ch, bool *bad) {
+    const uint8_t *prim = (const uint8_t *) &rdp.prim_color, *env = (const uint8_t *) &rdp.env_color;
+    switch (m) {
+        case G_CCMUX_COMBINED: return comb;
+        case G_CCMUX_PRIMITIVE: return prim[ch];
+        case G_CCMUX_SHADE: return s;
+        case G_CCMUX_ENVIRONMENT: return env[ch];
+        case G_CCMUX_TEXEL0: case G_CCMUX_TEXEL1: *bad = true; return 0.0f;
+        default: break;
+    }
+    if (slot == 2) {
+        switch (m) {
+            case G_CCMUX_PRIMITIVE_ALPHA: return prim[3];
+            case G_CCMUX_ENV_ALPHA: return env[3];
+            case G_CCMUX_PRIM_LOD_FRAC: return rdp.prim_lod_frac;
+            default: if (m < 16) *bad = true; return 0.0f;
+        }
+    }
+    if (m == G_CCMUX_1 && slot != 1) return 255.0f;
+    if ((slot == 0 && m == G_CCMUX_NOISE) || (slot == 1 && (m == G_CCMUX_CENTER || m == G_CCMUX_K4))) *bad = true;
+    return 0.0f;
+}
+static bool gfx_cc_two_term(uint32_t cc_id, float k[4][3]) {
+    static int sOn SAVESTATE_EXCLUDE = -1;
+    const uint8_t *c2 = rdp.cc2;
+    if (sOn < 0) { const char *e = getenv("OOT_CC2ADD"); sOn = !(e && e[0] == '0'); }
+    if (!sOn || (!rdp.cc2_pass && c2[1] >= 8 && c2[3] == 7) || (!rdp.cc2_pass && c2[3] == G_CCMUX_COMBINED && (c2[0] == c2[1] || c2[2] >= 16))) return false; /* A * C, or COMBINED: no second term */
+    bool bad = false, term = false;
+    for (int ch = 0; ch < 3; ch++) {
+        float g[3][3];
+        for (int i = 0; i < 9; i++) {
+            const float t = (float) (i / 3) * 127.5f, s = (float) (i % 3) * 127.5f;
+            float v[4];
+            for (int j = 0; j < 4; j++) { /* cycle 1 by the cc_id, as gfx_eval_vertex_color with the texel t */
+                const uint8_t code = (cc_id >> (j * 3)) & 7;
+                const bool one = (j == 0 && (cc_id & CC_FLAG_RGB_A_ONE)) || (j == 3 && (cc_id & CC_FLAG_RGB_D_ONE));
+                if (code == CC_TEXEL0A || code == CC_LOD) return false;
+                v[j] = code == CC_0 ? (one ? 255.0f : 0.0f) : code == CC_TEXEL0 || code == CC_TEXEL1 ? t : code == CC_SHADE ? s
+                     : ((const uint8_t *) (code == CC_PRIM ? &rdp.prim_color : &rdp.env_color))[ch];
+            }
+            const float comb = (v[0] - v[1]) * v[2] / 255.0f + v[3];
+            g[i / 3][i % 3] = rdp.cc2_pass ? comb : (cc2t_in(c2[0], 0, comb, s, ch, &bad) - cc2t_in(c2[1], 1, comb, s, ch, &bad)) *
+                              cc2t_in(c2[2], 2, comb, s, ch, &bad) / 255.0f + cc2t_in(c2[3], 3, comb, s, ch, &bad);
+            if (bad) return false;
+        }
+        const float d = g[0][0], b = g[2][0] - d, c = g[0][2] - d, a = g[2][2] - g[2][0] - c;
+        for (int i = 0; i < 9; i++) {
+            const float t = (float) (i / 3) * 0.5f, s = (float) (i % 3) * 0.5f;
+            const float e = g[i / 3][i % 3] - ((a * s + b) * t + c * s + d);
+            if (e > 1.0f || e < -1.0f) return false;
+        }
+        if (a > 510.0f || a < -510.0f || b > 510.0f || b < -510.0f || c > 510.0f || c < -510.0f || d > 510.0f || d < -510.0f) return false;
+        if (c > 1.0f || c < -1.0f || d > 1.0f || d < -1.0f) term = true;
+        k[0][ch] = a; k[1][ch] = b; k[2][ch] = c; k[3][ch] = d;
+    }
+    return term;
+}
+static float gfx_bil_cur[4][3] SAVESTATE_EXCLUDE;
+static bool gfx_bil_on SAVESTATE_EXCLUDE;
+
+static void gfx_update_tex_lerp(uint32_t cc_id, bool cc2, bool rect) {
     extern void gfx_scegu_set_tex_lerp(bool on, uint8_t r, uint8_t g, uint8_t b);
     extern void gfx_scegu_set_tex_lerpv(bool on);
     uint32_t bits = cc_id & 0xfff;
     uint8_t a = bits & 7, b = (bits >> 3) & 7, c = (bits >> 6) & 7, d = (bits >> 9) & 7;
-    bool on = false, lv = false;
+    bool on = false, lv = false, bil = false;
     struct RGBA k = { 0, 0, 0, 0 };
+    float bk[4][3];
     if (!cc2 && c == CC_TEXEL0 && b == d && (b == CC_PRIM || b == CC_ENV) && (a != b || (cc_id & CC_FLAG_RGB_A_ONE)) &&
         !(cc_id & CC_FLAG_RGB_D_ONE)) {
         k = b == CC_PRIM ? rdp.prim_color : rdp.env_color;
@@ -2560,11 +2627,14 @@ static void gfx_update_tex_lerp(uint32_t cc_id, bool cc2) {
             on = lv = true;
         }
     }
-    if (on != rendering_state.tex_lerp || lv != rendering_state.lerp_v ||
+    if (cc2 && !on && !rect && tri_state.use_texture && gfx_cc_two_term(cc_id, bk)) on = lv = bil = true;
+    if (on != rendering_state.tex_lerp || lv != rendering_state.lerp_v || bil != gfx_bil_on || (bil && memcmp(bk, gfx_bil_cur, sizeof(bk)) != 0) ||
         (on && (k.r != rendering_state.lerp_k.r || k.g != rendering_state.lerp_k.g || k.b != rendering_state.lerp_k.b))) {
         gfx_flush();
         gfx_scegu_set_tex_lerpv(lv);
         gfx_scegu_set_tex_lerp(on, k.r, k.g, k.b);
+        if (bil) { extern void gfx_scegu_set_tex_bil(const float k[4][3]); gfx_scegu_set_tex_bil(bk); memcpy(gfx_bil_cur, bk, sizeof(bk)); }
+        gfx_bil_on = bil;
         rendering_state.tex_lerp = on;
         rendering_state.lerp_v = lv;
         rendering_state.lerp_k = k;
@@ -4199,6 +4269,11 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         }
     }
     tri_state.cc2 = two_cycle && !rdp.cc2_pass;
+    /* cycle 1 may have the second term itself, under a cycle 2 that passes it on: (1 - SHADE) * TEXEL0 + SHADE (OOT_CC2ADD) */
+    if (two_cycle && rdp.cc2_pass && tri_state.use_texture && ((cc_id >> 6) & 7) != CC_0 && ((cc_id >> 9) & 7) == CC_SHADE) {
+        float k[4][3];
+        if (gfx_cc_two_term(cc_id, k)) tri_state.cc2 = true;
+    }
     // Cycle 2 is folded into the vertex colour, so the rasterizer must modulate
     // by it even when cycle 1 alone has no vertex input (OoT's two-texture room
     // combiners: lerp(TEXEL0, TEXEL1) in cycle 1, * SHADE in cycle 2).
@@ -4208,7 +4283,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         gfx_scegu_set_force_in(tri_state.cc2);
         rendering_state.force_in = tri_state.cc2;
     }
-    gfx_update_tex_lerp(cc_id, tri_state.cc2);
+    gfx_update_tex_lerp(cc_id, tri_state.cc2, false);
     tri_state.color_mode = tri_state.cc2 ? 2 : comb->color_mode;
     tri_state.alpha_255 = comb->alpha_255;
     tri_state.needs_lod = comb->needs_lod;
@@ -5103,7 +5178,7 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
         cc_id = (cc_id & ~(0xfff000u | CC_FLAG_ALPHA_A_ONE | CC_FLAG_ALPHA_D_ONE)) | ((uint32_t) CC_TEXEL0 << 21);
     }
     if (gfx_trace_frames > 0) port_log("  2d: cc %08X\n", (unsigned) cc_id);
-    gfx_update_tex_lerp(cc_id, rect2t);
+    gfx_update_tex_lerp(cc_id, rect2t, true);
     struct ColorCombiner *comb = gfx_lookup_or_create_color_combiner(cc_id);
     struct ShaderProgram *prg = comb->prg;
     if (gfx_trace_frames > 0) port_log("  2d: prg %p\n", prg);
@@ -7380,7 +7455,7 @@ void gfx_overlay_state_dirty(void) {
         extern void gfx_scegu_set_tex_lerpv(bool on);
         extern void gfx_soft_set_own_edges(bool on);
         gfx_scegu_set_force_in(false);
-        gfx_scegu_set_tex_lerpv(false);
+        gfx_scegu_set_tex_lerpv(false); gfx_bil_on = false;
         gfx_scegu_set_tex_lerp(false, 0, 0, 0);
         gfx_soft_set_own_edges(false);
     }

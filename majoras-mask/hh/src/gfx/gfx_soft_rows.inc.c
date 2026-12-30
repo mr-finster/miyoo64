@@ -18,6 +18,7 @@
             else if (cmt.lean2 == 1) cm_row_leana(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else if (cmt.lean2 == 2) cm_row_leans(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else if (cmt.lean2 == 3) cm_row_leanl(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
+            else if (cmt.lean2 == 6) cm_row_leanb(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else if (cmt.lean2 == 4) cm_row_leanz(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else if (cmt.lean2 == 5) cm_row_leanlz(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else cm_row_neon(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
@@ -145,6 +146,7 @@
                     else if (!rgb_tex)  { fr=sr; fg=sg; fb=sb; }                                        \
                     else if (!rgb_in)   { fr=tr; fg=tg; fb=tb; }                                        \
                     else if (texlerp)   { fr=lkr+((sr-lkr)*tr)/255; fg=lkg+((sg-lkg)*tg)/255; fb=lkb+((sb-lkb)*tb)/255; } \
+                    else if (texbil)    { fr=bil_n(sr,tr,bilk,2); fg=bil_n(sg,tg,bilk,1); fb=bil_n(sb,tb,bilk,0); } \
                     else if (texlerpv)  { fr=sr+((lkr-sr)*tr)/255; fg=sg+((lkg-sg)*tg)/255; fb=sb+((lkb-sb)*tb)/255; } \
                     else if (texadd)    { fr=tr+sr; fg=tg+sg; fb=tb+sb;                                 \
                                           fr = fr>255?255:fr; fg = fg>255?255:fg; fb = fb>255?255:fb; } \

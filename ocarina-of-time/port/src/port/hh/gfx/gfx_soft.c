@@ -791,6 +791,8 @@ static int sLerpR, sLerpG, sLerpB;
 static bool sFogPx;
 static bool sFogZ SAVESTATE_EXCLUDE; static float sFogZA SAVESTATE_EXCLUDE, sFogZB SAVESTATE_EXCLUDE; /* round 74 */
 static int sFogR, sFogG, sFogB, sFogA = -1;
+static bool sTexBil;       /* with sTexLerp and sTexLerpV, OOT_CC2ADD: out = (a * vertex + b) * texel + c * vertex + d (gfx_scegu_set_tex_bil) */
+static int16_t sBilK[4][4]; /* its a b c d, per lane B G R A: 16 * 256 / 255 of the 0..255 value (the last one 16) */
 static bool sForceIn;      /* 2-cycle: the vertex colour carries cycle 2, always modulate */
 static bool sUiMode;       /* HUD/menu triangles (game UI tags): not bilinear (F-Zero X's rule -- MK64 smooths them since the user's A/B; OoT's A/B pending); area-filtered when squeezed */
 
@@ -989,6 +991,7 @@ typedef struct {
     bool lean;    /* the rows go to cm_row_lean (OOT_WATERLEAN / OOT_OPAQUELEAN; raster_tri checks the conditions) */
     uint8_t lean2; /* 1: cm_row_leana (OOT_ALPHALEAN), 2: cm_row_leans (OOT_SKYLEAN), 3: cm_row_leanl (OOT_LERPLEAN);
                     * raster_tri checks the conditions */
+    int16x4_t bil[4]; /* cm_row_leanb: the two-term combine's a b c d */
     uint16x4_t lk; /* cm_row_leanl: the (A - K) * TEXEL0 + K tint's K (B G R lanes, 0 in A) */
     int zskip;     /* OOT_ZSKIP (CM_ROW): 4 while the triangle's spans are tested, counting down on misses; 0: off */
 } CmTri;
@@ -1747,7 +1750,8 @@ cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         uint16x4_t Tx; __VA_ARGS__                                                                      \
         CM_LDETAIL_##DETAIL                                                                             \
         const uint16x4_t S = vmin_u16(vqshrun_n_s32(acc, 16), v255);                                    \
-        uint16x4_t M = vsub_u16(vadd_u16(lk, cm_div255_lean(vmul_u16(vqsub_u16(S, lk), Tx))),             \
+        uint16x4_t M = BIL ? cm_bil(S, Tx, bka, bkb, bkc, bkd)                                          \
+                     : vsub_u16(vadd_u16(lk, cm_div255_lean(vmul_u16(vqsub_u16(S, lk), Tx))),             \
                                 cm_div255_lean(vmul_u16(vqsub_u16(lk, S), Tx)));                        \
         int fa = 255;                                                                                   \
         if (ALPHA) {                                                                                    \
@@ -1770,9 +1774,18 @@ cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
 static int sLerpLean SAVESTATE_EXCLUDE = 1; /* cm_row_leanl (2026-10-02); OOT_LERPLEAN=0: those rows in the scalar loops */
 static int sDetClamp SAVESTATE_EXCLUDE = 1; /* the detail layer over a clamped / odd tile 0 in cm_row_leana (2026-10-04); OOT_DETCLAMP=0: scalar */
 static int sDetLerp SAVESTATE_EXCLUDE = 1;  /* the detail layer under the tint in cm_row_leanl (2026-10-04); OOT_DETLERP=0: scalar */
-static void __attribute__((noinline))
-cm_row_leanl(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
-             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
+/* OOT_CC2ADD (gfx_pc.c, gfx_cc_two_term): (a * S + b) * T + c * S + d, S the shade, T the texel, in 1/16 steps, held in
+ * 0..255 at the end as the RDP holds its result; bil_n is the same on one channel */
+static inline uint16x4_t cm_bil(uint16x4_t S, uint16x4_t T, int16x4_t a, int16x4_t b, int16x4_t c, int16x4_t d) {
+    const int16x4_t s7 = vreinterpret_s16_u16(vshl_n_u16(S, 7)), t7 = vreinterpret_s16_u16(vshl_n_u16(T, 7));
+    const int16x4_t m = vqadd_s16(vqrdmulh_s16(s7, a), b), k = vqadd_s16(vqrdmulh_s16(s7, c), d);
+    const int16x4_t o = vqadd_s16(vqrdmulh_s16(t7, m), k);
+    return vget_low_u16(vmovl_u8(vqrshrun_n_s16(vcombine_s16(o, o), 4)));
+}
+static inline __attribute__((always_inline)) void
+cm_row_leanlb(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw, const bool BIL) {
+    const int16x4_t bka = T->bil[0], bkb = T->bil[1], bkc = T->bil[2], bkd = T->bil[3];
     const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull);
     const uint16x4_t v255 = vdup_n_u16(255), lk = T->lk;
     const void *const px = T->px;
@@ -1829,6 +1842,16 @@ cm_row_leanl(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
 #define CM_ROW_PIXELS CM_PIXELS_LEAN
 #undef CM_ROW_SKIPPED
 #define CM_ROW_SKIPPED(s)
+}
+static void __attribute__((noinline))
+cm_row_leanl(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
+    cm_row_leanlb(T, fb, zp, n, zf, cr, cg, cb, ca, uw, vw, sw, rw, false);
+}
+static void __attribute__((noinline))
+cm_row_leanb(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
+    cm_row_leanlb(T, fb, zp, n, zf, cr, cg, cb, ca, uw, vw, sw, rw, true);
 }
 /* OOT_NOZLEAN (2026-10-04): the blended texture x shade rows drawn without a z test (raster_tri's scalar SPAN_LOOP with
  * ZTEST 0 and the plain modulate: the inside of Ganon's Castle, ~40,000 px a frame of a 64x128 layer) in NEON rows:
@@ -2423,6 +2446,12 @@ static int sTwiceReq SAVESTATE_EXCLUDE, sTwiceDone SAVESTATE_EXCLUDE;
  * per-triangle pixel count is summed after it. The edge notes (OOT_EDGETINT's ordered list) of the worker's share go
  * to their own list, appended in row order after the wait (edge_note). UI triangles (the HUD's small quads, the box
  * filter's spans) are not split. OOT_THREADS=1 (debug.cfg threads=1): one core, for A/B. */
+static inline int bil_qr(int x, int y) { return (2 * x * y + 32768) >> 16; }
+static inline int bil_n(int s, int t, const int16_t k[4][4], int l) { /* cm_bil on lane l */
+    const int o = bil_qr(t << 7, bil_qr(s << 7, k[0][l]) + k[1][l]) + bil_qr(s << 7, k[2][l]) + k[3][l];
+    const int v = (o + 8) >> 4;
+    return v < 0 ? 0 : v > 255 ? 255 : v;
+}
 typedef struct {
     float a0, a1, a2, bl0, bl1, bl2, r0, r1, r2, g0, g1, g2, z0, z1, z2, iw0, iw1, iw2, uw0, uw1, uw2, vw0, vw1,
         vw2, cadx, cbdx, cgdx, crdx, e0c, e0x, e0y, e1c, e1x, e1y, e2c, e2x, e2y, inv_area, swdx, uwdx, vwdx,
@@ -2445,6 +2474,7 @@ typedef struct {
     OwnTri oe;
     /* the render state the rows read (OOT_BATCHBAND: a waiting triangle's, whatever the state is by then) */
     bool use_alpha, ui_mode;
+    int16_t bilk[4][4]; bool texbil;
     SoftDetail det;
     SoftTex dtexc; /* *dtex, copied (OOT_BATCHBAND: its slot may be uploaded again) */
 } RasterRows;
@@ -2479,6 +2509,7 @@ static uint32_t __attribute__((noinline)) raster_rows(const RasterRows *RR, int 
     const OwnTri oe = RR->oe;
     const bool sUseAlpha = RR->use_alpha, sUiMode = RR->ui_mode; /* (the globals' names: the loop's text reads them) */
     const SoftDetail sDetail = RR->det;
+    const bool texbil = RR->texbil; const int16_t (*const bilk)[4] = RR->bilk;
     uint32_t tri_px = 0;
 #include "gfx_soft_rows.inc.c"
     return tri_px;
@@ -2504,6 +2535,7 @@ static uint32_t __attribute__((noinline)) raster_rows(const RasterRows *RR, int 
         (RR).texlerpv = texlerpv; (RR).use_bilin = use_bilin; (RR).ztest = ztest; (RR).tex = tex; \
         (RR).dtex = dtex; (RR).texpx = texpx; (RR).fbuf = fbuf; (RR).zb = zb; (RR).cov = cov; (RR).oe = oe; \
         (RR).use_alpha = sUseAlpha; (RR).ui_mode = sUiMode; (RR).det = sDetail; \
+        (RR).texbil = texlerpv && sTexBil; memcpy((RR).bilk, sBilK, sizeof(sBilK)); \
         if (dtex) { (RR).dtexc = *dtex; (RR).dtex = &(RR).dtexc; } \
         RASTER_ROWS_PACK_CMT(RR) \
     } while (0)
@@ -3039,7 +3071,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
     /* OOT_DETLERP (2026-10-04): with the detail layer too, on a 32-bit tile 0, tile 1 bilinear (the Song of Storms'
      * cloud cover in Kakariko and the field: ~33,000 pixels a frame of a two-tile tint, blended, in the scalar loops) */
     const bool lerp_rows = sLerpLean && sCmNeon && tex && ztest && use_bilin &&
-                           (!dtex || (sDetLerp && dbilin && !t16 && !dtex->is16)) && texlerp && rgb_tex && rgb_in &&
+                           (!dtex || (sDetLerp && dbilin && !t16 && !dtex->is16)) && (texlerp || (texlerpv && sTexBil)) && rgb_tex && rgb_in &&
                            !rgb_texa && !(sTwiceReq && sUseAlpha && !dmask) &&
                            (t16 || sBil64 != 0 || !(ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0));
     /* OOT_NOZLEAN (2026-10-04): blended texture x shade without a z test, bilinear, not fogged, no detail layer
@@ -3141,6 +3173,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
         /* OOT_LERPLEAN: the tint rows (the conditions above, lerp_rows) */
         if (noz_rows) { cmt.lean = false; cmt.lean2 = 4; }
         if (lerp_rows) { cmt.lean = false; cmt.lean2 = 3; cmt.lk = (uint16x4_t){ (uint16_t)lkb, (uint16_t)lkg, (uint16_t)lkr, 0 }; }
+        if (lerp_rows && texlerpv) { cmt.lean2 = 6; for (int i = 0; i < 4; i++) cmt.bil[i] = vld1_s16(sBilK[i]); }
     }
 #endif
 
@@ -3231,7 +3264,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
         R.ek2 = w2dx > 0.0f ? 0 : w2dx < 0.0f ? 1 : 2;
         R.cov = cov; R.fbuf = fbuf; R.zb = zb; R.t = &cmt;
         R.fn = cmt.lean ? cm_row_lean : cmt.lean2 == 1 ? cm_row_leana : cmt.lean2 == 2 ? cm_row_leans
-             : cmt.lean2 == 3 ? cm_row_leanl : cmt.lean2 == 4 ? cm_row_leanz : cm_row_neon; /* as the loop below */
+             : cmt.lean2 == 3 ? cm_row_leanl : cmt.lean2 == 6 ? cm_row_leanb : cmt.lean2 == 4 ? cm_row_leanz : cm_row_neon; /* as the loop below */
 #if defined(MIYOO)
         if (sPendOn) { /* OOT_BATCHBAND: its rows wait (pend_drain) */
             PendTri *p = pend_slot(1, area, minx, maxx, miny, maxy, sPhase3D, cmt.enote);
@@ -4501,7 +4534,17 @@ void gfx_soft_draw_bg(const void *img, int img_w, int img_h, int fmt, const uint
 }
 void gfx_scegu_set_tex_lerp(bool on, uint8_t r, uint8_t g, uint8_t b) { sTexLerp = on; sLerpR = r; sLerpG = g; sLerpB = b; }
 /* OOT_SHADELERP (gfx_pc gfx_update_tex_lerp): the lerp runs from the vertex colour (the shade) toward K */
-void gfx_scegu_set_tex_lerpv(bool on) { sTexLerpV = on; }
+void gfx_scegu_set_tex_lerpv(bool on) { sTexLerpV = on; sTexBil = false; }
+/* after gfx_scegu_set_tex_lerpv(true): OOT_CC2ADD's constants per channel r g b, 0..255 values; the alpha is vertex x texel */
+void gfx_scegu_set_tex_bil(const float k[4][3]) {
+    static const float one[4] = { 255.0f, 0.0f, 0.0f, 0.0f };
+    static const uint8_t lane[3] = { 2, 1, 0 };
+    for (int i = 0; i < 4; i++) {
+        const float sc = i == 0 ? 16.0f * 256.0f / 255.0f * 256.0f / 255.0f : i == 3 ? 16.0f : 16.0f * 256.0f / 255.0f;
+        for (int c = 0; c < 4; c++) sBilK[i][c < 3 ? lane[c] : 3] = (int16_t)lrintf((c < 3 ? k[i][c] : one[i]) * sc);
+    }
+    sTexBil = true;
+}
 
 /* Half-resolution sky. OoT draws the skybox first, over the whole screen, and
  * the world then covers most of it: ~57k of the frame's ~190k 3D pixels in
