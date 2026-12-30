@@ -69,6 +69,9 @@ Mini was used, the entry says so.
   same thing is a cut (Zelda in the crystal, in Ganondorf's hall). In both games 30 FPS or its even pacing could also
   go off for the rest of the session, most likely after a heavy place. Both now stay on. The game itself runs the same
   with the option on and off.
+- Ocarina of Time 1.1.16 (American and European) and Majora's Mask 1.0.21: items you can't use right now are grey in
+  the pause menu, as on the N64. They were see-through and reddish. In Majora's Mask, the room you are in is blue on
+  a temple's map. It was orange and green.
 - Ocarina of Time 1.1.16 and Majora's Mask 1.0.21: some things made of two textures showed only the first one, where that
   one is mirrored. The Keese were yellow like the fire Keese instead of dark blue, the Like Like was striped
   purple instead of brown and yellow, and the top of the mountain over the Southern Swamp was grey and purple instead of
@@ -100,13 +103,17 @@ Mini was used, the entry says so.
   entry gives a hint first and the full answer when you ask for it, and what you already have is ticked off by itself
   from your save. Its pictures are made on the Mini from your own ROM, if you want them. The American version has no
   guide.
+- Super Smash Bros. 1.1.12: Dream Land's two ponds look as on the N64. The big one was dark green and white, and the grass
+  showed through the small one.
+- Pilotwings 64 1.0.5: Kiwi's and Robin's hang gliders have their colours, pink and white, and blue with stripes. Their
+  sails were grey.
+- Doom 64 1.0.1: where the light flickers or glows, walls and floors are as bright as on the N64. They were a little too dark.
 - Banjo-Kazooie 1.0.8, Doom 64 1.0.1, Kirby 64 1.0.1, Mario Party 3 1.0.1, Mega Man 64 1.0.1, Pilotwings 64 1.0.5,
   Pokemon Snap 1.0.2, Quest 64 1.0.1, The New Tetris 1.0.4 and Yoshi's Story 1.0.1 have the palettes of 16 colours
   side by side, from alondero, that Wave Race 64 1.0.1 had first ([PR
   #77](https://github.com/mr-finster/miyoo64/pull/77)). No picture that was compared changes.
 - The other games are changed only by the lines above that say every game: Dr. Mario 64 1.0.3, F-Zero X 1.1.9, GoldenEye
-  007 1.1.12, Harvest Moon 64 1.0.8, Majora's Mask 1.0.21, Super Smash Bros. 1.1.12, Wave Race 64 1.0.2, and the American
-  Ocarina of Time 1.1.16.
+  007 1.1.12, Harvest Moon 64 1.0.8, Majora's Mask 1.0.21, Wave Race 64 1.0.2, and the American Ocarina of Time 1.1.16.
 - Not in this repository, its releases or the All Game Pack: Automobili Lamborghini for the Mini by alondero, built on
   this project's handheld layer. It is its own
   [download](https://github.com/alondero/automobililamborghini-recomp/releases/latest).

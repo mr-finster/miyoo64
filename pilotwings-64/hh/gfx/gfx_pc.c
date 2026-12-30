@@ -2224,6 +2224,7 @@ static int gfx_blendfrac SAVESTATE_EXCLUDE = -1;
 /* Cycle 1 mixes TEXEL0 and TEXEL1 (OoT's room/water/effect combiners): bind a
  * cached pre-blend of both tiles as the one texture. Returns its id (0 = draw
  * tile 0 as before) and the blended texture size in *bw, *bh. */
+static int gfx_blendmirror SAVESTATE_EXCLUDE = -1; /* PW64_BLENDMIRROR=0: a mirrored image on either tile is refused, tile 0 alone, as before */
 static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     const uint8_t *m = rdp.cc1;
     struct TextureHashmapNode *n0 = rendering_state.textures[0], *n1 = rendering_state.textures[1];
@@ -2241,7 +2242,10 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
                         gfx_tile1_shift(false) == 0 && gfx_tile1_shift(true) == 0);
 
     if (same) n1 = n0; /* tile 1's unit imported tile 0's descriptor: the same node */
-    if (n0 == NULL || n1 == NULL || n0->mirror != 0 || n1->mirror != 0 || !(importable || same)) {
+    /* A mirrored image is kept doubled (both halves), so wrapping over the doubled size mirrors it: its period doubles
+     * below (as in the two Zeldas). Kiwi's hang glider, seams times a pink and white sail, was grey. */
+    if (gfx_blendmirror < 0) { const char *e = getenv("PW64_BLENDMIRROR"); gfx_blendmirror = !(e && e[0] == '0'); }
+    if (n0 == NULL || n1 == NULL || ((n0->mirror | n1->mirror) != 0 && !gfx_blendmirror) || !(importable || same)) {
         if (gfx_debug_frame) port_log("  blend skip n0 %p n1 %p tmem %u/%u\n", (void *) n0, (void *) n1, rdp.texture_tile.tmem, rdp.tiles[1].tmem);
         return 0;
     }
@@ -2264,6 +2268,10 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
         w1 = w0;
         h1 = h0;
     }
+    w0 <<= n0->mirror & 1;
+    h0 <<= (n0->mirror >> 1) & 1;
+    w1 <<= n1->mirror & 1;
+    h1 <<= (n1->mirror >> 1) & 1;
     W = w0;
     H = h0;
     // Tile 1 repeats with its own period in tile-0 texels (its shift scales
@@ -2277,6 +2285,18 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
         uint32_t sh = gfx_tile1_shift(true);
         uint32_t p = sh == 0 ? h1 : sh <= 10 ? h1 << sh : (h1 >> (16 - sh));
         if (p > H) H = p;
+    }
+    int ends = 0;
+    if (rgb_mode == 4 && gfx_blendmirror && !same && !(gfx_is_pow2(w1) && gfx_is_pow2(h1)) && gfx_is_pow2(w0) && gfx_is_pow2(h0)) {
+        /* a tile 1 of an odd size (a glider's sail of 31 rows, clamped): all of it, not tile 0's 2 rows, and past its ends the
+         * colour of the end, not its start again: the image is twice as long, its last quarter stands for what lies before 0 */
+        const uint32_t ss = gfx_tile1_shift(false), st = gfx_tile1_shift(true);
+        if (ss <= 10) while (W < (w1 << ss)) W <<= 1;
+        if (st <= 10) while (H < (h1 << st)) H <<= 1;
+        if (ss <= 10 && st <= 10) {
+            if ((rdp.tiles[1].cms & G_TX_CLAMP) && W <= 128) { W <<= 1; ends |= 8; }
+            if ((rdp.tiles[1].cmt & G_TX_CLAMP) && H <= 128) { H <<= 1; ends |= 16; }
+        }
     }
     if (W * H > 256 * 256) {
         return 0;
@@ -2295,7 +2315,7 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     key[10] = n1->texture_id;
     /* tile 1 filtered as the RDP filters it (bilinear unless G_TF_POINT), clamped as it says */
     const int filt1 = ((rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT ? 1 : 0) |
-                      ((rdp.tiles[1].cms & G_TX_CLAMP) ? 2 : 0) | ((rdp.tiles[1].cmt & G_TX_CLAMP) ? 4 : 0);
+                      ((rdp.tiles[1].cms & G_TX_CLAMP) ? 2 : 0) | ((rdp.tiles[1].cmt & G_TX_CLAMP) ? 4 : 0) | ends;
     if (gfx_blendfrac < 0) { const char *e = getenv("PW64_BLENDFRAC"); gfx_blendfrac = !(e && e[0] == '0'); }
     if (gfx_blendfrac && (filt1 & 1) && gfx_tile1_shift(false) == 0 && gfx_tile1_shift(true) == 0) {
         dq_s = (int) (rdp.texture_tile.uls & 3) - (int) (rdp.tiles[1].uls & 3);
@@ -3815,7 +3835,13 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
      * -- without it they drew grey (device round 10). BK_TEXEL1=0: never (A/B). */
     static int sTexel1 = -1;
     if (sTexel1 < 0) { const char *e = getenv("PW64_TEXEL1"); sTexel1 = !(e && e[0] == '0'); }
-    bool uses_t1 = sTexel1 && !(rdp.other_mode_h & G_TL_LOD) && (used_textures[0] || used_textures[1]) && gfx_cc1_uses_texel1();
+    /* A plain product of the two textures is no step between two mip levels, LOD on or off: tile 1 is a picture of its own
+     * (Robin's hang glider: seams times a blue sail with stripes, it was grey). PW64_LODMUL=0: tile 0 alone, as before. */
+    static int sLodMul = -1;
+    if (sLodMul < 0) { const char *e = getenv("PW64_LODMUL"); sLodMul = !(e && e[0] == '0'); }
+    const bool lod_mul = sLodMul && ((rdp.cc1[0] == G_CCMUX_TEXEL0 && rdp.cc1[2] == G_CCMUX_TEXEL1) || (rdp.cc1[0] == G_CCMUX_TEXEL1 && rdp.cc1[2] == G_CCMUX_TEXEL0)) &&
+                         rdp.cc1[1] >= 8 && rdp.cc1[3] == 7;
+    bool uses_t1 = sTexel1 && (!(rdp.other_mode_h & G_TL_LOD) || lod_mul) && (used_textures[0] || used_textures[1]) && gfx_cc1_uses_texel1();
 #else
     bool uses_t1 = (used_textures[0] || used_textures[1]) && gfx_cc1_uses_texel1();
 #endif
