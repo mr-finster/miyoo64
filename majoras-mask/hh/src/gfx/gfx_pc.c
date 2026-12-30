@@ -988,7 +988,13 @@ static void gfx_generate_cc(struct ColorCombiner *comb, uint32_t cc_id) {
         c[1][i] = (cc_id >> (12 + i * 3)) & 7;
     }
     for (int i = 0; i < 2; i++) {
-        if (c[i][0] == c[i][1] || c[i][2] == CC_0) {
+        /* (1 - 0) * X: the 1 is CC_0 here and told by a flag (CC_FLAG_*_A_ONE), so it looked like (0 - 0) * X and X was dropped:
+         * an alpha of (1 - 0) * TEXEL1, a mask over a repeating picture, drew as no mask at all (Milk Road's path a brown sheet with
+         * a hard edge where the N64 has its stepping stones). OOT_ONEMUL=0: dropped, as before. */
+        static int sOneMul SAVESTATE_EXCLUDE = -1;
+        if (sOneMul < 0) { const char *e = getenv("OOT_ONEMUL"); sOneMul = !(e && e[0] == '0'); }
+        const bool one = sOneMul && c[i][1] == CC_0 && (cc_id & (i ? CC_FLAG_ALPHA_A_ONE : CC_FLAG_RGB_A_ONE)) != 0;
+        if ((c[i][0] == c[i][1] && !one) || c[i][2] == CC_0) {
             c[i][0] = c[i][1] = c[i][2] = 0;
         }
         uint8_t input_number[8] = {0};
