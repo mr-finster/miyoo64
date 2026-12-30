@@ -31,7 +31,7 @@
 #include <unistd.h>
 #include <ultra64.h>
 #include "system.h"
-#include "savestate.h"
+#include "kit/savestate.h"
 
 extern int sched_getcpu(void);
 extern const uint32_t port_build_stamp;
