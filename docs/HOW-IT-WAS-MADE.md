@@ -2,7 +2,7 @@
 
 ## The approach
 
-17 of the games start from their community decompilation: C source that the decomp project has matched against the original game, function by function. The other 8 (Dr. Mario 64, Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64, Yoshi's Story and Cruis'n USA) use none: N64Recomp turns the code in the player's own ROM into C. That code is what runs on the Miyoo. It is compiled for the Mini's ARM CPU, not emulated.
+17 of the games start from their community decompilation: C source that the decomp project has matched against the original game, function by function. The other 12 (Dr. Mario 64, Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64, Yoshi's Story, Cruis'n USA, Star Wars Episode I: Racer, Rush 2: Extreme Racing USA, Pokemon Stadium and StarCraft 64) use none: N64Recomp turns the code in the player's own ROM into C. That code is what runs on the Miyoo. It is compiled for the Mini's ARM CPU, not emulated.
 
 What this project adds around it:
 
