@@ -1192,6 +1192,28 @@ static uint32_t tex_bytes_per_row(uint32_t width, uint32_t siz);
 /* (turned at each step: a multiplication carries upwards only, and two pixels one green step apart, in the top bits of
  * their words, came out as no change) */
 #define HASH_STEP(h, w) ((((h) >> 15 | (h) << 17) ^ (w)) * 16777619u)
+/* CUSA_HASHALL (default 1): every word of a block, not every fourth. A palette of 256 colours is 512 bytes: a game that writes a few of its
+ * colours anew, or a few texels of a texture, left the old picture up wherever they fell between the samples. On NEON eight words a
+ * step, fewer instructions than one sample in four one by one. CUSA_HASHALL=0: sampled, as before. */
+static uint32_t hash_words(uint32_t h, const uint32_t *w, uint32_t nw) {
+    uint32_t l[8], i;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    uint32x4_t a = vdupq_n_u32(h), b = vdupq_n_u32(~h);
+    const uint32x4_t m = vdupq_n_u32(16777619u);
+    for (; nw >= 8; nw -= 8, w += 8) {
+        a = vmulq_u32(veorq_u32(a, vld1q_u32(w)), m); b = vmulq_u32(veorq_u32(b, vld1q_u32(w + 4)), m);
+        a = vsraq_n_u32(a, a, 16); b = vsraq_n_u32(b, b, 16);
+    }
+    vst1q_u32(l, a); vst1q_u32(l + 4, b);
+#else
+    for (i = 0; i < 8; i++) l[i] = i < 4 ? h : ~h;
+    for (; nw >= 8; nw -= 8, w += 8)
+        for (i = 0; i < 8; i++) { l[i] = (l[i] ^ w[i]) * 16777619u; l[i] += l[i] >> 16; }
+#endif
+    for (i = 0; i < 8; i++) h = HASH_STEP(h, l[i]);
+    while (nw--) h = HASH_STEP(h, *w++);
+    return h;
+}
 static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
     // FNV-1a style over words.  Larger blocks are sampled (every 4th word plus
     // the last one): the buffers the game rewrites change broadly, and this
@@ -1200,6 +1222,9 @@ static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
         const uint32_t *w = (const uint32_t *) p;
         uint32_t nw = n >> 2;
         if (nw > 64) {
+            static int all SAVESTATE_EXCLUDE = -1;
+            if (all < 0) { const char *e = getenv("CUSA_HASHALL"); all = !(e && e[0] == '0'); }
+            if (all) return hash_words(h, w, nw);
             const uint32_t *end = w + nw;
             h = HASH_STEP(h, end[-1]);
             for (; w < end; w += 4) {
