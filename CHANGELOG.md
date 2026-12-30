@@ -88,6 +88,16 @@ Mini was used, the entry says so.
   pictures are the same.
 - Majora's Mask 1.0.21: the bark of the trees in the opening's forest is as sharp as on the N64. It was a blur, which made the
   fog look thicker than it is. The fog itself is the game's own.
+- Majora's Mask 1.0.21: torches, lamps and fairies light the rooms as on the N64. The game gives such a light a place, and
+  the port took the place for a direction, so walls near a torch were far too bright or lit from the wrong side. Beneath
+  the Well and the Ghost Hut were bright yellow and white, and the wall to blow up in the Oceanside Spider House was white
+  in a dark room.
+- Majora's Mask 1.0.21 and Ocarina of Time 1.1.16: more surfaces made of two textures look as on the N64. Some showed only
+  the first of the two: the ground of Mountain Village in spring, of the Road to Ikana and of Ikana Graveyard, the snow and
+  the houses of Goron Village, and in Ocarina the walls of Hyrule Castle's courtyard and the granny's potion. The path in
+  Milk Road ends in soft edges and stepping stones, not in a brown sheet. The ice arches in Snowhead Temple are pale, not
+  dark and grainy. The cobwebs in the Swamp Spider House are thinner, and the light on the walls of the Fisherman's Hut no
+  longer repeats.
 - Pokemon Snap 1.0.2: the opening of every course fills the screen. The N64 draws it inside a black border that a TV hid.
 - Pokemon Snap 1.0.2: things that fly right past the camera are drawn, as on the N64. They were left out for the one
   picture in which they are closest. In Rainbow Cloud a pale puff lights up the whole screen for a moment.
