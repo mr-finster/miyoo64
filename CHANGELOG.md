@@ -85,6 +85,9 @@ Mini was used, the entry says so.
   picture in which they are closest. In Rainbow Cloud a pale puff lights up the whole screen for a moment.
 - Pokemon Snap 1.0.2: shiny things shine as on the N64: the crystals and the eggs in the Cave, and with the same code
   Staryu, Starmie and Magneton. Their shine moves with the camera now. Before, the colours lay on the wrong sides.
+- Paper Mario 1.1.12, and its European (PAL) version: small pictures in the menus that the game draws larger or smaller
+  than they are, like the choices in a battle, are filtered as on the N64. Lines of them were missing, and with them
+  parts of their outlines.
 - Cruis'n USA: the coloured bar of the rev counter in the dashboard follows the engine at every step. It stood still for
   a few steps at a time, and then jumped.
 - Perfect Dark 1.0.12, and its European (PAL) version: menus are lighter. The blurred picture behind a menu was drawn
