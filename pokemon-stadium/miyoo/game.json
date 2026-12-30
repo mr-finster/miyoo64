@@ -1,0 +1,13 @@
+{
+  "id": "pks",
+  "title": "Pokemon Stadium",
+  "folder": "PokemonStadium",
+  "exe": "pokestadium",
+  "files": ["pokestadium"],
+  "icon": "icon.png",
+  "env": "PKS",
+  "data": "data",
+  "rom": {"name": "Pokemon Stadium (USA)", "sha1": "ed7bef5a306f88c0a6e96b15e71fee2ef32058f3", "size": 33554432},
+  "system": "POKEMONSTADIUM",
+  "minui_tag": "PKS"
+}
