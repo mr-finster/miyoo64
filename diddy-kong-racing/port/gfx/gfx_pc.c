@@ -2717,7 +2717,9 @@ static void gfx_update_tex_lerp(uint32_t cc_id, bool cc2) {
  * TEXEL0 alone (the flag flat). When the rest of the combine is a constant multiplier M (both
  * cycles evaluated with the texels as 1 give one colour for any shade) and tile 1 is the render
  * tile's twin at the other TMEM half, the vertex rgb carries K and gfx_soft lerps the two texels
- * per pixel, times M. DKR_TEX2=0: off; 1 (the default): opaque draws only; 2: blended ones too. */
+ * per pixel, times M. The water of the lagoons and bays is a blended one: over shallow sand its second texture is pale and
+ * the sand shows, drawn as TEXEL0 alone it was the deep blue up to the beach. DKR_TEX2=0: off; 1: opaque draws only, as
+ * before; 2 (the default): blended ones too. */
 static int gfx_tex2_mode SAVESTATE_EXCLUDE = -1;
 static void gfx_update_tex2(uint32_t cc_id, bool use_t1, bool use_alpha) {
     extern void gfx_soft_set_tex2(bool on, uint32_t id1, uint8_t r, uint8_t g, uint8_t b);
@@ -2727,7 +2729,7 @@ static void gfx_update_tex2(uint32_t cc_id, bool use_t1, bool use_alpha) {
     uint32_t id1 = 0;
     struct RGBA m = { 255, 255, 255, 255 };
     tri_state.tex2 = 0;
-    if (gfx_tex2_mode < 0) { const char *e = getenv("DKR_TEX2"); gfx_tex2_mode = e ? atoi(e) : 1; }
+    if (gfx_tex2_mode < 0) { const char *e = getenv("DKR_TEX2"); gfx_tex2_mode = e ? atoi(e) : 2; }
     if (gfx_tex2_mode && use_t1 && (gfx_tex2_mode == 2 || !use_alpha) &&
         a == CC_TEXEL1 && b == CC_TEXEL0 && d == CC_TEXEL0 && (c == CC_SHADE || c == CC_PRIM || c == CC_ENV) &&
         !(cc_id & (CC_FLAG_RGB_A_ONE | CC_FLAG_RGB_D_ONE)) && !tri_state.raw1 && !rendering_state.tex_lerp &&
