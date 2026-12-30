@@ -361,8 +361,12 @@ void videoShutdown(void) {}
 
 /* The menu blur (menugfx.c): the last rendered frame averaged down to w x h RGBA5551, big-endian
  * as the N64's g_BlurBuffer. */
+static u32 sBlurGen; /* PD_MBLURCACHE (menu.c): a new capture, a new key for the kept menu background */
+u32 videoBlurGen(void) { return sBlurGen; }
+
 void videoCaptureBlur(u8 *dst, s32 w, s32 h)
 {
+	sBlurGen++;
 	extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
 	int fw = 0, fh = 0;
 	const uint32_t *fb = gfx_soft_get_framebuffer(&fw, &fh);
