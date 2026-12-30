@@ -169,8 +169,7 @@ last looked at, and goes on to the next; the game thread does the same once the 
 full. A pixel is in one band, so it is written in the same order as on one core, by the same code from the same
 values: the pictures are the same to the bit. The present thread is on core 1 too; while it doubles a picture onto the panel the
 worker leaves that core to it. Before 1.1.12 one triangle at a time was shared, and one core waited for the other at each.
-Flat pictures that are drawn smaller (some letters and icons) are the game thread's: it empties the queue for them first. `MK64_QUEUE2D=0`:
-all flat pictures are, as before.
+`MK64_QUEUE2D=0`: the flat pictures are drawn by the game thread, after everything in the queue, as before.
 
 The PERF lines in `console.log` end with the counts, e.g. `| mt on queue 1500 jobs 520000, second core 60% px, waited 180.0 ms,
 full 12`: how often the queue was emptied (once a picture, or a little more), the triangles and flat pictures that went through it, the worker's share of the

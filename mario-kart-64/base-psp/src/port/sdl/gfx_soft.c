@@ -1636,13 +1636,14 @@ static void pick_log(const SoftVtx *v, int phase) {
                     (unsigned)sZB[sPickY * sW + sPickX]);
 }
 /* A 2D sprite or rectangle with its set-up made: any of its lines can be drawn on their own, by either core (the picture queue; a filtered one
- * (boxf) only by the game thread: its rows come from a cache). In spr_rows the names of the renderer's state are its fields. */
+ * (boxf) only by the game thread: its rows come from a cache; see spr_unbox). In spr_rows the names of the renderer's state are its fields. */
 typedef struct {
     uint32_t *fb; const void *texpx; float u0, v0, dudx, dvdy;
     int w, x0, y0, cx0, cx1, cy0, cy1, cr, cg, cb, ca, amin, tw, th, mu, mv, ws, wt, addR, addG, addB; int32_t duf;
     bool tex, t16, use_alpha, plain, boxf, rgb_tex, rgb_in, a_tex, a_in, rgb_texa, rgb_decal, tadd;
 } SprJob;
 static void spr_rows(const SprJob *j, int ya, int yb);
+static void spr_unbox(SprJob *j, uint32_t *out);
 #if defined(MIYOO)
 /* What the picture queue holds: a triangle's vertices and where its state is. Its set-up is made for each band it is in: the job stays
  * small, and the game thread only notes it. */
@@ -1724,15 +1725,26 @@ static void queue_triangles(const SoftVtx *v, size_t num_tris) {
     }
 }
 static unsigned queue_epoch(void) { return sRqEpoch; }
-/* a sprite for the frame: into the queue, unless it is empty and the sprite small. false: it is to be drawn at once */
+/* a sprite for the frame: into the queue, unless it is empty and the sprite small. false: it is to be drawn at once. A filtered one (boxf)
+ * has its rows made here, for they come from a cache that only the game thread may use: the queue's job reads the copy. */
+#define RQ_BOXPX (96 * 1024)
+static uint32_t *sRqBox SAVESTATE_EXCLUDE;
+static unsigned sRqBoxN SAVESTATE_EXCLUDE, sRqBoxOf SAVESTATE_EXCLUDE; /* the copy's pixels in use, and since which drain */
 static bool queue_sprite(const SprJob *s) {
     static int on SAVESTATE_EXCLUDE = -1;
     const int px = (s->cx1 - s->cx0) * (s->cy1 - s->cy0);
     if (on < 0) { const char *e = getenv("MK64_QUEUE2D"); on = !(e && e[0] == '0'); }
-    if (!on || s->boxf || !rq_ready() || !sUnified || s->fb != sNatFB || sH > RQ_BAND * RQ_BANDS) { queue_drain(); return false; }
+    if (!on || !rq_ready() || !sUnified || s->fb != sNatFB || sH > RQ_BAND * RQ_BANDS) { queue_drain(); return false; }
     if (!rq_held() && px < 2000) return false;
+    if (s->boxf) {
+        if (!sRqBox) sRqBox = (uint32_t *)malloc(RQ_BOXPX * sizeof(*sRqBox));
+        if (sRqBoxOf != sRqEpoch) { sRqBoxOf = sRqEpoch; sRqBoxN = 0; }
+        if (!sRqBox || sRqBoxN + (unsigned)px > RQ_BOXPX) { queue_drain(); return false; }
+    }
     RqJob *const j = rq_slot();
-    j->u.s = *s; j->st = NULL; j->arows = NULL; j->minx = (short)s->cx0; j->maxx = (short)s->cx1;
+    j->u.s = *s;
+    if (s->boxf) { spr_unbox(&j->u.s, sRqBox + sRqBoxN); sRqBoxN += (unsigned)px; }
+    j->st = NULL; j->arows = NULL; j->minx = (short)s->cx0; j->maxx = (short)s->cx1;
     rq_push(s->cy0, s->cy1, sH, (unsigned)px / 2u);
     return true;
 }
@@ -2070,6 +2082,23 @@ static void spr_rows(const SprJob *j, int ya, int yb) {
             row[x] = argb((uint8_t)fr,(uint8_t)fg,(uint8_t)fb,255);
         }
     }
+}
+
+/* a filtered sprite's rows made (into out: its drawn columns times its drawn lines), and the sprite as one of that texture, texel by pixel */
+static void spr_unbox(SprJob *j, uint32_t *out) {
+    const int n = j->cx1 - j->cx0, h = j->cy1 - j->cy0;
+    const int32_t uf = to_fix16(j->u0 + (j->cx0 - j->x0 + 0.5f) * j->dudx);
+    uint32_t tmp[BOX_MAX];
+    for (int i = 0; i < h; i++) { /* spr_rows' own steps */
+        const float v = j->v0 + (j->cy0 + i - j->y0 + 0.5f) * j->dvdy;
+        const uint32_t *const row = box_v_on(j->dvdy)
+                                  ? box_rows_v(tmp, n, j->texpx, j->t16, v, j->dvdy, j->th, j->wt, j->mv, uf, j->duf, j->tw, j->ws, j->mu, j->use_alpha)
+                                  : box_row_cached(tmp, n, j->texpx, j->t16, wrapf(ifloorf(v), j->th, j->wt, j->mv) * j->tw, uf, j->duf, j->tw, j->ws, j->mu, j->use_alpha);
+        memcpy(out + i * n, row, (size_t)n * sizeof(*out));
+    }
+    j->texpx = out; j->t16 = false; j->boxf = false;
+    j->x0 = j->cx0; j->y0 = j->cy0; j->u0 = j->v0 = 0.0f; j->dudx = j->dvdy = 1.0f; j->duf = 65536;
+    j->tw = n; j->th = h; j->mu = j->mv = -1; j->ws = j->wt = WRAP_CLAMP;
 }
 
 void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites) {
