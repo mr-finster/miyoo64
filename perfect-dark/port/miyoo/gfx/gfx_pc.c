@@ -1530,6 +1530,19 @@ static inline bool gfx_tlut16(uint32_t siz) {
     return on && siz == G_IM_SIZ_16b && (rdp.other_mode_h & (3U << G_MDSFT_TEXTLUT)) != G_TT_NONE && rdp.palette != NULL;
 }
 
+/* PD_TLMEMO: a texture's texels hashed once a picture (nothing writes them while a display list runs but the screen
+ * copies, which start a new generation: sTexHashGen) */
+static struct { const uint8_t *p; uint32_t stride, bytes, rows, h, gen; } sTexHash[256] SAVESTATE_EXCLUDE;
+static uint32_t sTexHashGen SAVESTATE_EXCLUDE = 1;
+static int sTexHashOn SAVESTATE_EXCLUDE;
+static uint32_t hash_texels(uint32_t h, const uint8_t *src, uint32_t stride, uint32_t bytes, uint32_t rows) {
+    const uint32_t k = (((uint32_t)(uintptr_t)src >> 3) * 2654435761u ^ bytes * 40503u ^ rows * 961u) >> 24;
+    if (sTexHashOn && sTexHash[k].gen == sTexHashGen && sTexHash[k].p == src && sTexHash[k].stride == stride &&
+        sTexHash[k].bytes == bytes && sTexHash[k].rows == rows) return sTexHash[k].h;
+    for (uint32_t y = 0; y < rows; y++) h = hash_bytes(h, src + y * stride, bytes);
+    sTexHash[k].p = src; sTexHash[k].stride = stride; sTexHash[k].bytes = bytes; sTexHash[k].rows = rows; sTexHash[k].h = h; sTexHash[k].gen = sTexHashGen;
+    return h;
+}
 static uint32_t gfx_texture_content_hash(int tile, uint32_t fmt, uint32_t siz) {
     const uint8_t *src = gfx_tex_src(tile);
     uint32_t stride = rdp.loaded_texture[gfx_tex_slot(tile)].stride_bytes;
@@ -1563,18 +1576,15 @@ static uint32_t gfx_texture_content_hash(int tile, uint32_t fmt, uint32_t siz) {
     }
     if (stride == 0) {
         uint32_t size = rdp.loaded_texture[gfx_tex_slot(tile)].size_bytes;
-        h = hash_bytes(h, src, size > 4096 ? 4096 : size);
+        h = hash_texels(h, src, 0, size > 4096 ? 4096 : size, 1);
     } else {
         uint32_t width, height;
         gfx_tile_size(tile, &width, &height);
         uint32_t row_bytes = tex_bytes_per_row(width, siz);
-        uint32_t y;
         if (width * height > 8192) {
             height = 8192 / (width ? width : 1);
         }
-        for (y = 0; y < height; y++) {
-            h = hash_bytes(h, src + y * stride, row_bytes);
-        }
+        h = hash_texels(h, src, stride, row_bytes, height);
     }
     if (gfx_pd_mergepal >= 0 && fmt == G_IM_FMT_CI && siz == G_IM_SIZ_4b) {
         h = hash_bytes(h ^ 0x6d657267u, rdp.tmem_pal + gfx_pd_mergepal * 32, 32);
@@ -2470,11 +2480,14 @@ struct ShaderProgram {
     int num_inputs;
 };
 
+static int sTlMemo SAVESTATE_EXCLUDE = -1; /* PD_TLMEMO, see gfx_emit_vertex */
+static void proj_forget(size_t first, size_t n);
 static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const HVtx *vertices) {
     /* A load that runs past the vertex buffer keeps the vertices that fit (F3DEX2's v0 - n can also wrap below 0):
      * the RSP would write past its buffer into DMEM, this wrote past loaded_vertices over the rest of rsp. */
     if (dest_index >= MAX_VERTICES) return;
     if (n_vertices > MAX_VERTICES - dest_index) n_vertices = MAX_VERTICES - dest_index;
+    proj_forget(dest_index, n_vertices);
 #ifdef PORT_EXP_NOVTX
     return;
 #endif
@@ -2532,7 +2545,11 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const HVtx *vert
         if (sVtxNeon) {
             const float t0 = temp_vec[0], t1 = temp_vec[1], t2 = temp_vec[2], t3 = temp_vec[3];
             vst1q_f32(proj_vec, vmlaq_n_f32(vmlaq_n_f32(vmlaq_n_f32(vmulq_n_f32(mp0, t0), mp1, t1), mp2, t2), mp3, t3));
-            vst1q_f32(view_vec, vmlaq_n_f32(vmlaq_n_f32(vmlaq_n_f32(vmulq_n_f32(mv0, t0), mv1, t1), mv2, t2), mv3, t3));
+            if (__builtin_expect(gfx_debug_frame || sTlMemo <= 0, 0)) vst1q_f32(view_vec, vmlaq_n_f32(vmlaq_n_f32(vmlaq_n_f32(vmulq_n_f32(mv0, t0), mv1, t1), mv2, t2), mv3, t3));
+            else { /* z alone (the LOD fraction): x and y are read by the debug prints only */
+                view_vec[0] = view_vec[1] = 0.0f;
+                view_vec[2] = ((t0 * _MVn[0][2] + t1 * _MVn[1][2]) + t2 * _MVn[2][2]) + t3 * _MVn[3][2];
+            }
         } else
 #endif
         {
@@ -3693,6 +3710,17 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
 }
 
 
+/* PD_TLMEMO (2026-12-30, cacuracaptors, MIT; default 1): what every triangle did again for the vertices it shares --
+ * the divide and the viewport (sProj: once a loaded vertex and viewport) -- and every texture change for the texels
+ * (gfx_texture_content_hash: once a picture and texture). The same results. PD_TLMEMO=0: each time, as before. */
+static struct { float x, y, z, invw; uint32_t gen; } sProj[MAX_VERTICES] SAVESTATE_EXCLUDE; /* rsp.loaded_vertices[]'s */
+static uint32_t sProjGen SAVESTATE_EXCLUDE = 1;
+static struct XYWidthHeight sProjVp SAVESTATE_EXCLUDE;
+static void proj_forget(size_t first, size_t n) { for (; n; n--, first++) sProj[first].gen = 0; }
+static inline void proj_viewport(void) { /* before a triangle's vertices */
+    if (memcmp(&sProjVp, &rdp.viewport, sizeof sProjVp) != 0) { sProjVp = rdp.viewport; sProjGen++; }
+}
+
 /* Emit one vertex of the current triangle into the GE buffer. */
 static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id, int lod) {
     psp_fast_t *out = &buf_vbo[buf_num_vert];
@@ -3704,7 +3732,11 @@ static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id
     /* Software rasterizer: the GE is gone, so project here. cv->_x.._w are clip
      * space (set in gfx_sp_vertex, interpolated by the clipper). Perspective
      * divide -> NDC, then the viewport maps NDC to screen pixels (y flipped). */
-    {
+    const uint32_t memo = (uint32_t)((uintptr_t)cv - (uintptr_t)rsp.loaded_vertices); /* (a clipped vertex: elsewhere) */
+    const uint32_t vi = memo < sizeof rsp.loaded_vertices && sTlMemo > 0 ? memo / (uint32_t)sizeof(struct LoadedVertex) : MAX_VERTICES;
+    if (vi < MAX_VERTICES && sProj[vi].gen == sProjGen) {
+        out->x = sProj[vi].x; out->y = sProj[vi].y; out->z = sProj[vi].z; out->invw = sProj[vi].invw;
+    } else {
         const float w = cv->_w;
         const float inv = (w > 1e-6f || w < -1e-6f) ? 1.0f / w : 0.0f;
         out->x = (float)rdp.viewport.x + (cv->_x * inv * 0.5f + 0.5f) * (float)rdp.viewport.width;
@@ -3715,6 +3747,7 @@ static inline void gfx_emit_vertex(const struct LoadedVertex *cv, uint32_t cc_id
          * bug h; the SM64 port 5cd6699). */
         out->z = cv->_z * inv * 0.5f + 0.5f;
         out->invw = (inv > 0.0f) ? inv : 0.0f; // <=0: rasterizer falls back to affine
+        if (vi < MAX_VERTICES) { sProj[vi].x = out->x; sProj[vi].y = out->y; sProj[vi].z = out->z; sProj[vi].invw = out->invw; sProj[vi].gen = sProjGen; }
     }
 #endif
     if (tri_state.use_texture) {
@@ -3822,6 +3855,7 @@ static void gfx_emit_triangle(const struct LoadedVertex *a, const struct LoadedV
                      rendering_state.textures[0] ? (int) rendering_state.textures[0]->texture_id : -1);
     }
 #endif
+    proj_viewport();
     gfx_emit_vertex(a, cc_id, lod);
     gfx_emit_vertex(b, cc_id, lod);
     gfx_emit_vertex(c, cc_id, lod);
@@ -4522,6 +4556,7 @@ static void gfx_rdp_raw_triangle(const uint32_t *w) {
     int k;
 
     memcpy(save, d, sizeof(save));
+    proj_forget(BASE, 7);
     for (k = 0; k < 7; k++)
         gfx_rdp_raw_vertex(&d[k], w, cx[k], cy[k], y0, xh, dxhdy);
     rsp.geometry_mode &= ~G_CULL_BOTH; /* the RDP draws either winding */
@@ -4535,6 +4570,7 @@ static void gfx_rdp_raw_triangle(const uint32_t *w) {
     rsp.geometry_mode = gm;
     rsp.is_persp = is_persp;
     memcpy(d, save, sizeof(save));
+    proj_forget(BASE, 7);
 }
 
 static void gfx_rdp_raw_push(uint32_t lo) {
@@ -6391,6 +6427,7 @@ static void gfx_run_dl(Gfx* cmd) {
             case G_COPYFB_EXT:
                 gfx_flush();
                 pd_copy_framebuffer(C0(11, 11), C0(0, 11), (int16_t) C1(16, 16), (int16_t) C1(0, 16));
+                sTexHashGen++;
                 break;
             case G_INVALTEXCACHE_EXT:
                 /* the content-hashed cache never serves stale data for changed bytes; a reset is the safe
@@ -6612,6 +6649,8 @@ void gfx_start_frame(void) {
 }
 
 void gfx_run(Gfx *commands) {
+    if (sTlMemo < 0) { const char *e = getenv("PD_TLMEMO"); sTlMemo = !(e && e[0] == '0'); sTexHashOn = sTlMemo; }
+    sProjGen++; sTexHashGen++;
     gfx_sp_reset();
     gfx_cmd_budget = 0;
     { /* PD_TRACE_AT=<n>: log display list n (counted per gfx_run) command by command */

@@ -532,11 +532,12 @@ static void box_row(uint32_t *out, int n, const void *px, bool t16, int rowbase,
 #define BOXC_ENTS 4096u
 #define BOXC_HASH 8192u          /* power of two, 2x BOXC_ENTS */
 typedef struct { uintptr_t px; int32_t rowbase, uf, duf; uint32_t misc, gen, off, frame; } BoxEnt;
-static uint32_t *sBoxPx SAVESTATE_EXCLUDE;
-static BoxEnt *sBoxEnt SAVESTATE_EXCLUDE;
-static uint16_t *sBoxHash SAVESTATE_EXCLUDE;   /* 1 + index into sBoxEnt, 0 = empty */
-static uint32_t sBoxUsed SAVESTATE_EXCLUDE, sBoxN SAVESTATE_EXCLUDE;
-static int sBoxState SAVESTATE_EXCLUDE;        /* 0 = not set up yet, 1 = on, -1 = off (A/B or no memory) */
+/* each core's own (RTL): the 2D is drawn by both (PD_2DQ). A key has its texture's generation: no stale row is found. */
+static RTL uint32_t *sBoxPx RTX;
+static RTL BoxEnt *sBoxEnt RTX;
+static RTL uint16_t *sBoxHash RTX;   /* 1 + index into sBoxEnt, 0 = empty */
+static RTL uint32_t sBoxUsed RTX, sBoxN RTX;
+static RTL int sBoxState RTX;        /* 0 = not set up yet, 1 = on, -1 = off (A/B or no memory) */
 extern u32 gfx_soft_frames_rendered;
 
 static void box_cache_clear(void) {
@@ -7231,6 +7232,72 @@ static void tj_rows_batch(const SoftVtx *v, size_t ntris) {
     if (!(lo >= -1e6f && hi <= 1e6f)) { lo = -1e6f; hi = 1e6f; }
     tj_rows_add((int)lo - 2, (int)hi + 2);
 }
+#if defined(HH_PQ) && !defined(MP3)
+/* PD_TJ2 (2026-12-30, cacuracaptors, MIT; default 1): the search for cracks -- every row's unwritten bits, and the rows
+ * with a pixel to look at -- on both cores before the fill, which then visits those rows alone. The fill read a row's
+ * bits when it was two rows above it: a row it has written since is read again only if it had not been read then
+ * (tj2_touch), so it sees what it saw. PD_TJ2=0: row by row, as before. */
+static int sTj2 SAVESTATE_EXCLUDE = -1;
+static uint64_t *sTj2Bits SAVESTATE_EXCLUDE, *sTj2Cand SAVESTATE_EXCLUDE; static uint8_t *sTj2Any SAVESTATE_EXCLUDE; static int sTj2Cap SAVESTATE_EXCLUDE;
+static struct { const uint16_t *zb; int w, h, nw, lo, hi; bool cand; } sTj2Job SAVESTATE_EXCLUDE;
+static void tj2_cand_row(int nw, int w, int h, int y) {
+    static const uint64_t kOut[TJ_BITW] = { ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull };
+    const uint64_t *const bc = sTj2Bits + (size_t)y * nw;
+    const uint64_t *const bu = y > 0 ? bc - nw : kOut, *const r2u = y > 1 ? bc - 2 * nw : kOut;
+    const uint64_t *const bd = y + 1 < h ? bc + nw : kOut, *const r2d = y + 2 < h ? bc + 2 * nw : kOut;
+    const uint64_t endm = (w & 63) ? (1ull << (w & 63)) - 1 : ~0ull;
+    const bool edge = y == 0 || y == h - 1;
+    uint64_t *const cand = sTj2Cand + (size_t)y * nw, any = 0;
+    for (int k = 0; k < nw; k++) { /* tj_fill's own test, below */
+        const uint64_t c = bc[k];
+        if (c == 0) { cand[k] = 0; continue; }
+        const uint64_t m = k == nw - 1 ? endm : ~0ull, wc = ~c & m;
+        const uint64_t wp = k ? ~bc[k - 1] : 0, wn = k + 1 < nw ? ~bc[k + 1] & (k + 1 == nw - 1 ? endm : ~0ull) : 0;
+        const uint64_t l1 = wc << 1 | wp >> 63, l2 = wc << 2 | wp >> 62, r1 = wc >> 1 | wn << 63, r2 = wc >> 2 | wn << 62;
+        const uint64_t a1 = ~bu[k], b1 = ~bd[k];
+        uint64_t v = (a1 & (b1 | ~r2d[k])) | (~r2u[k] & b1) | (l1 & (r1 | r2)) | (l2 & r1);
+        if (edge) {
+            const uint64_t l3 = wc << 3 | wp >> 61, l4 = wc << 4 | wp >> 60, r3 = wc >> 3 | wn << 61, r4 = wc >> 4 | wn << 60;
+            v |= (l1 & (r3 | r4)) | (l2 & (r2 | r3)) | (l3 & (r1 | r2)) | (l4 & r1);
+        }
+        cand[k] = c & v & m; any |= cand[k];
+    }
+    sTj2Any[y] = any != 0;
+}
+static void tj2_rows(int lo, int hi) {
+    const int w = sTj2Job.w, nw = sTj2Job.nw;
+    for (int y = lo; y < hi; y++) {
+        if (sTj2Job.cand) tj2_cand_row(nw, w, sTj2Job.h, y);
+        else tj_row_bits(sTj2Job.zb + (size_t)y * w, w, sTj2Bits + (size_t)y * nw);
+    }
+}
+static void tj2_help(void *unused) { (void)unused; tj2_rows(sTj2Job.lo, sTj2Job.hi); }
+static bool tj2_scan(const uint16_t *zb, int w, int h, int nw) {
+    if (sTj2 < 0) { const char *e = getenv("PD_TJ2"); sTj2 = !(e && e[0] == '0'); }
+    if (sTj2 <= 0 || tlPq || !miyoo_worker_ready()) return false;
+    if (sTj2Cap < h * nw) {
+        free(sTj2Bits); free(sTj2Cand); free(sTj2Any);
+        sTj2Bits = malloc((size_t)h * nw * 8); sTj2Cand = malloc((size_t)h * nw * 8); sTj2Any = malloc((size_t)h * nw);
+        sTj2Cap = sTj2Bits && sTj2Cand && sTj2Any ? h * nw : 0;
+        if (!sTj2Cap) return false;
+    }
+    split_stop();
+    sTj2Job.zb = zb; sTj2Job.w = w; sTj2Job.h = h; sTj2Job.nw = nw; sTj2Job.lo = h / 2; sTj2Job.hi = h;
+    for (int pass = 0; pass < 2; pass++) { /* every row's bits, then the rows to look at */
+        sTj2Job.cand = pass == 1;
+        miyoo_worker_run(tj2_help, NULL);
+        tj2_rows(0, h / 2);
+        miyoo_worker_wait();
+    }
+    return true;
+}
+/* the fill at row y has written row r: its bits again if they had not been read yet, and the rows around it */
+static void tj2_touch(const uint16_t *zb, int w, int h, int nw, int y, int r) {
+    if (r < y + 3) return;
+    tj_row_bits(zb + (size_t)r * w, w, sTj2Bits + (size_t)r * nw);
+    for (int k = r - 2; k <= r + 2; k++) if (k > y && k < h) tj2_cand_row(nw, w, h, k);
+}
+#endif
 static void __attribute__((noinline)) tj_fill(void) {
     if (sTjFill <= 0 || !sTjMask || sTjMaskW != sW || sTjMaskH != sH || !sFB || !sZB) return;
     if (gfx_soft_depth_written && sW <= TJ_BITW * 64) {
@@ -7255,12 +7322,22 @@ static void __attribute__((noinline)) tj_fill(void) {
         tj_rows_none();
 #endif
         if (ylo > yhi) goto done;
+#if defined(HH_PQ) && !defined(MP3)
+        const bool two = tj2_scan(zb, w, h, nw);
+        if (!two)
+#endif
+        {
         if (ylo > 0) tj_row_bits(zb + (size_t)(ylo - 1) * w, w, bu);
         if (ylo > 1) tj_row_bits(zb + (size_t)(ylo - 2) * w, w, r2u);
         tj_row_bits(zb + (size_t)ylo * w, w, bc);
         if (ylo + 1 < h) tj_row_bits(zb + (size_t)(ylo + 1) * w, w, bd);
+        }
         const uint64_t endm = (w & 63) ? (1ull << (w & 63)) - 1 : ~0ull; /* the last word's pixels */
         for (int y = ylo; y <= yhi; y++) {
+#if defined(HH_PQ) && !defined(MP3)
+            if (two && !sTj2Any[y]) continue;
+            if (!two)
+#endif
             if (y + 2 < h) tj_row_bits(zb + (size_t)(y + 2) * w, w, r2d); else memset(r2d, 0xFF, TJ_BITW * sizeof(uint64_t));
             /* the pixels to look at: the unwritten ones with written depth on both sides of a gap short enough for
              * tj_gap (its first tests, 64 pixels at once): 1 or 2 along the column or the row, up to 4 along the top
@@ -7268,6 +7345,10 @@ static void __attribute__((noinline)) tj_fill(void) {
              * Mario Party 3's Thwomp Pull); tj_gap still decides. */
             uint64_t cand[TJ_BITW];
             const bool edge = y == 0 || y == h - 1;
+#if defined(HH_PQ) && !defined(MP3)
+            if (two) memcpy(cand, sTj2Cand + (size_t)y * nw, (size_t)nw * 8);
+            else
+#endif
             for (int k = 0; k < nw; k++) {
                 const uint64_t c = bc[k];
                 if (c == 0) { cand[k] = 0; continue; }
@@ -7327,6 +7408,9 @@ static void __attribute__((noinline)) tj_fill(void) {
                             fb[j] = paint ? 0xFFFF0000u | (uint32_t)(sTjZ[q] >> 8) : sTjCol[q]; zb[j] = sTjZ[q];
                         }
                         gfx_soft_tj_px += (uint32_t)(nseen - first);
+#if defined(HH_PQ) && !defined(MP3)
+                        if (two) for (int q = first, last = -1; q < nseen; q++) { const int r = sTjList[q] / w; if (r != last) { tj2_touch(zb, w, h, nw, y, r); last = r; } }
+#endif
                     }
                 }
             }
@@ -7832,7 +7916,7 @@ typedef struct __attribute__((aligned(16))) {
 static int sTextV SAVESTATE_EXCLUDE = -1;
 static const uint32_t *box_rows_v(uint32_t *out, int n, uint32_t texid, const void *px, bool t16, float vc, float dv,
                                   int th, int wt, int mv, int32_t uf, int32_t duf, int tw, int ws, int mu, bool premul) {
-    static uint32_t sr[BOX_MAX], sg[BOX_MAX], sb[BOX_MAX], sa[BOX_MAX]; /* sized for BOX_MAX: kept off the stack */
+    static RTL uint32_t sr[BOX_MAX] RTX, sg[BOX_MAX] RTX, sb[BOX_MAX] RTX, sa[BOX_MAX] RTX; /* sized for BOX_MAX: kept off the stack */
     uint32_t tmp[BOX_MAX], sw = 0;
     int32_t v = to_fix16(vc - dv * 0.5f);
     const int32_t end = v + to_fix16(dv);
@@ -7911,16 +7995,31 @@ float gfx_soft_2d_st[4] SAVESTATE_EXCLUDE; /* s, t, ds, dt */
 #endif
 static int sBilin2DOn SAVESTATE_EXCLUDE = -1;
 static int s2dSkip SAVESTATE_EXCLUDE = -1; /* GE_2DSKIP (see the sprite loop) */
-void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites) { PEND_FLUSH();
+/* what a 2D call reads beside the render state: kept with it in the queue (PD_2DQ) */
+typedef struct { bool force_ain, alerp, flip, bilin; int alerp_k; } Draw2D;
+static bool pq2d_push(const Vtx2D *q, size_t n);
+static void draw_2d(const Vtx2D *q, size_t num_sprites, const Draw2D *d2);
+void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites) {
+    (void)buf_vbo_len;
+#if defined(HH_PQ)
+    if (pq2d_push((const Vtx2D *)buf_vbo, num_sprites)) return;
+#endif
+    PEND_FLUSH();
     if (sMbSkip) return; /* PD_MBLURCACHE */
     def_resolve_all(); /* deferred backgrounds: before anything drawn outside raster_tri */
-    (void)buf_vbo_len;
-    const Vtx2D *q = (const Vtx2D *)buf_vbo;
-    const SoftTex *tex = (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])) ? &sTex[sBoundTex[0]] : NULL;
+    sNatDirty = true; /* gfx_pc switches to the 2D phase before calling us */
+    const Draw2D d2 = { sForceAIn, sALerp, gfx_soft_rect_flip, gfx_soft_2d_bilin, sALerpK };
+    PROF_BEGIN();
+    draw_2d((const Vtx2D *)buf_vbo, num_sprites, &d2);
+    PROF_END(PROF_R2D);
+}
+/* the sprites' rows tlRowLo .. tlRowHi - 1 (all of them outside the queue) */
+static void draw_2d(const Vtx2D *q, size_t num_sprites, const Draw2D *d2) {
+    const bool sForceAIn = d2->force_ain, sALerp = d2->alerp, gfx_soft_rect_flip = d2->flip, gfx_soft_2d_bilin = d2->bilin; /* (the queue's, not the current ones) */
+    const int sALerpK = d2->alerp_k;
+    const SoftTex *tex = (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])) ? (sTexOverride ? sTexOverride : &sTex[sBoundTex[0]]) : NULL;
     if (tex && !tex->valid) tex = NULL;
     const bool modulate = !sCurShader || sCurShader->cc.num_inputs > 0;
-    sNatDirty = true; /* gfx_pc switches to the 2D phase before calling us */
-    PROF_BEGIN();
 
     for (size_t s = 0; s < num_sprites; s++) {
         const Vtx2D *a = &q[s*2+0], *b = &q[s*2+1];
@@ -7962,7 +8061,7 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
          * prim, which is what nearly every HUD sprite and menu tile uses). */
         const bool use_alpha = sUseAlpha;
         const int amin = use_alpha ? ((sCurShader && sCurShader->cc.opt_texture_edge) ? 0x55 : 8) : 0;
-        if (!tex && (!use_alpha || ca >= 255) && cx0 == 0 && cy0 == 0 && cx1 == sW && cy1 == sH && sFB == sNatFB) {
+        if (!tex && (!use_alpha || ca >= 255) && cx0 == 0 && cy0 == 0 && cx1 == sW && cy1 == sH && sFB == sNatFB && !tlPq) {
             /* covers the whole target: deferred (see sNatFill) */
             sNatStale = true;
 #if defined(MP3)
@@ -7971,7 +8070,10 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
             sNatFill = argb((uint8_t)cr, (uint8_t)cg, (uint8_t)cb2, 255);
             continue;
         }
-        target_ready();
+        if (cy0 < tlRowLo) cy0 = tlRowLo;
+        if (cy1 > tlRowHi) cy1 = tlRowHi;
+        if (cy0 >= cy1) continue;
+        if (!tlPq) target_ready(); /* (the queue has the clear, by rows) */
         const bool rgb_tex = tex && sCurShader && sCurShader->rgb_tex, rgb_in = !sCurShader || sCurShader->rgb_in || sForceIn;
         const bool a_tex = tex && sCurShader && sCurShader->a_tex, a_in = !sCurShader || sCurShader->a_in || sForceIn || sForceAIn;
         const bool rgb_texa = sCurShader && sCurShader->rgb_texa;
@@ -8230,7 +8332,6 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
             }
         }
     }
-    PROF_END(PROF_R2D);
 }
 
 /* -------------------------------------------------------------- frame --- */
@@ -9704,9 +9805,13 @@ typedef struct {
     short y0, y1;               /* the rows its triangles touch */
     float cost;                 /* about its work on each of them (pixels, and the set-up) */
     bool clear;                 /* the target's rows to fill, no triangles */
+    bool two;                   /* PD_2DQ: n sprites from sPq2V[v0] on, drawn by draw_2d */
+    Draw2D d2;
 } PqCmd;
 static PqCmd *sPqCmd SAVESTATE_EXCLUDE;      /* PQ_CMDS batches */
 static SoftVtx *sPqVtx SAVESTATE_EXCLUDE;    /* PQ_VTX of them */
+#define PQ_2D 2048
+static Vtx2D sPq2V[PQ_2D] SAVESTATE_EXCLUDE; static int sPq2N SAVESTATE_EXCLUDE; /* the sprites' */
 static int sPqW SAVESTATE_EXCLUDE, sPqV SAVESTATE_EXCLUDE;      /* the game thread's: batches and vertices in */
 static volatile int sPqN SAVESTATE_EXCLUDE;                     /* batches the second core may draw */
 static volatile int sPqEnd SAVESTATE_EXCLUDE;                   /* no more come */
@@ -9731,7 +9836,7 @@ unsigned gfx_soft_pq_n SAVESTATE_EXCLUDE, gfx_soft_pq_wait SAVESTATE_EXCLUDE, gf
          gfx_soft_pq_idle SAVESTATE_EXCLUDE, gfx_soft_pq_row SAVESTATE_EXCLUDE, gfx_soft_pq_cmds SAVESTATE_EXCLUDE, gfx_soft_pq_gave SAVESTATE_EXCLUDE; /* hh_gfx.c's QUEUE line reads and clears them */
 extern int gfx_soft_holdlog, gfx_soft_census_on;
 static int sPqOn SAVESTATE_EXCLUDE = -1;
-static bool pq_ready(void) {
+static bool pq_ready_in(bool is3d) {
     if (sPqOn < 0) {
         const char *e = getenv("GE_PQ"), *h = getenv("GE_HALFSKY"), *o = getenv("GE_SPLIT");
         { const char *a = getenv("GE_PQASK"); sPqAskOn = !(a && a[0] == '0'); }
@@ -9741,8 +9846,9 @@ static bool pq_ready(void) {
             sPqOn = sPqCmd && sPqVtx;
         }
     }
-    return sPqOn && sPhase3D && sUnified && !sSkyPass && gfx_trace_frames <= 0 && !gfx_soft_holdlog && miyoo_worker_ready();
+    return sPqOn && sPhase3D == is3d && sUnified && !sSkyPass && gfx_trace_frames <= 0 && !gfx_soft_holdlog && miyoo_worker_ready();
 }
+static bool pq_ready(void) { return pq_ready_in(true); }
 static bool pq_give(int i, int k);
 static void pq_state(const PqCmd *c) {
     rs_load(&c->st);
@@ -9768,6 +9874,7 @@ static void pq_batch(int i, int k0, bool share) {
         return;
     }
     pq_state(c);
+    if (c->two) { draw_2d(&sPq2V[c->v0], (size_t)n, &c->d2); sTexOverride = NULL; return; }
     if (gfx_soft_defer && k0 == 0) { /* as gfx_soft_draw_triangles_now */
         if (!sUseAlpha && !sDepthTest && !sDepthMask && def_record(v, (size_t)n)) { sTexOverride = NULL; return; }
         if (sDefN) {
@@ -9915,20 +10022,9 @@ static void pq_worker(void *unused) {
     tlRowLo = 0; tlRowHi = 0x7fffffff;
     tlSplit = NULL; tlPq = 0;
 }
-/* the held triangles (at the queue's end) as a batch with the state they were given */
-static void pq_push(int n) {
+/* before a batch goes in */
+static void pq_open(void) {
     PqCmd *c;
-    const AlphaRows *rows = NULL;
-    if (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])) {
-        const uint32_t id = sBoundTex[0];
-        const SoftVtx *const held = &sPqVtx[sPqV];
-        if (id < MAX_TEXTURES && sUseAlpha && sCurShader->a_tex && sTex[id].valid) {
-            rows = alpha_rows(id, &sTex[id]); /* may draw the queue first, to take the place of a table in use */
-            if (sPqW == 0 && held != sPqVtx) memmove(sPqVtx, held, (size_t)n * 3 * sizeof *held);
-            if (rows) sARowsUse[rows - sARows] = sPqEpoch;
-        }
-        for (int i = 0; i < 2; i++) if (sBoundTex[i] < MAX_TEXTURES) sTexUse[sBoundTex[i]] = sPqEpoch; if (sGrain.id < MAX_TEXTURES) sTexUse[sGrain.id] = sPqEpoch;
-    }
     if (sPqW == 0) { /* the first: the target, and the second core starts */
         if (gfx_soft_defer < 0) { const char *e = getenv("GE_DEFER"); gfx_soft_defer = !(e && e[0] == '0'); }
         if (sCmNoZ < 0) sCmNoZ = !(getenv("GE_CMNOZ") && getenv("GE_CMNOZ")[0] == '0');
@@ -9946,10 +10042,26 @@ static void pq_push(int n) {
         c->clear = true; c->fill = sNatFill;
         sNatStale = false;
     }
+}
+/* the held triangles (at the queue's end) as a batch with the state they were given */
+static void pq_push(int n) {
+    PqCmd *c;
+    const AlphaRows *rows = NULL;
+    if (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])) {
+        const uint32_t id = sBoundTex[0];
+        const SoftVtx *const held = &sPqVtx[sPqV];
+        if (id < MAX_TEXTURES && sUseAlpha && sCurShader->a_tex && sTex[id].valid) {
+            rows = alpha_rows(id, &sTex[id]); /* may draw the queue first, to take the place of a table in use */
+            if (sPqW == 0 && held != sPqVtx) memmove(sPqVtx, held, (size_t)n * 3 * sizeof *held);
+            if (rows) sARowsUse[rows - sARows] = sPqEpoch;
+        }
+        for (int i = 0; i < 2; i++) if (sBoundTex[i] < MAX_TEXTURES) sTexUse[sBoundTex[i]] = sPqEpoch; if (sGrain.id < MAX_TEXTURES) sTexUse[sGrain.id] = sPqEpoch;
+    }
+    pq_open();
     c = &sPqCmd[sPqW++];
     rs_save(&c->st);
     c->tex0 = sBoundTex[0]; c->tex1 = sBoundTex[1];
-    c->clear = false;
+    c->clear = c->two = false;
     c->v0 = sPqV; c->n = n;
     c->arows = rows;
     c->has_tex = sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1]);
@@ -9968,6 +10080,45 @@ static void pq_push(int n) {
     gfx_soft_tris += (uint32_t)n;
     sPqV += n * 3;
     __atomic_store_n(&sPqN, sPqW, __ATOMIC_RELEASE);
+}
+/* PD_2DQ (2026-12-30, cacuracaptors, MIT; default 1): the 2D phase's sprites through the queue too -- the text, the HUD,
+ * the lights' glares were the game thread's alone (up to 7 ms a picture in Perfect Dark's Pelagic II) with the second core
+ * idle. Each is a batch with the state it was given; both cores draw their rows of all of them in order. The queue is
+ * drawn when the phase changes, so it never holds both. PD_2DQ=0: at once, on the game thread. */
+static int s2dQ SAVESTATE_EXCLUDE = -1;
+static bool pq2d_push(const Vtx2D *q, size_t n) {
+    if (s2dQ < 0) { const char *e = getenv("PD_2DQ"); s2dQ = !(e && e[0] == '0'); }
+    if (!s2dQ || n == 0 || n > 256 || sMbSkip || sPhase3D || sFB != sNatFB || sPickX >= 0 || !pq_ready_in(false)) return false;
+    const bool textured = sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1]);
+    const SoftTex *const tex = textured ? &sTex[sBoundTex[0]] : NULL;
+    const int X0 = imax(sScX0, 0), X1 = imin(sScX1, sW), Y0 = imax(sScY0, 0), Y1 = imin(sScY1, sH);
+    int a = sH, b = 0; float work = 0.0f;
+    for (size_t i = 0; i < n; i++) {
+        const int xa = imax(imin(q[i * 2].x, q[i * 2 + 1].x), X0), xb = imin(imax(q[i * 2].x, q[i * 2 + 1].x) + 1, X1); /* (+ 1: a flipped glyph kept a pixel thin) */
+        const int ya = imax(imin(q[i * 2].y, q[i * 2 + 1].y), Y0), yb = imin(imax(q[i * 2].y, q[i * 2 + 1].y) + 1, Y1);
+        if (!tex && q[i * 2 + 1].a >= 255 - (sUseAlpha ? 0 : 255) && xa == 0 && xb == sW && ya == 0 && yb == sH) return false; /* the whole picture: a clear (sNatFill) */
+        if (xb <= xa || yb <= ya) continue;
+        if (ya < a) a = ya; if (yb > b) b = yb;
+        work += (float)(yb - ya) * ((float)(xb - xa) * (tex ? 3.0f : 0.3f) + 40.0f);
+    }
+    PEND_ONLY();
+    if (a >= b) { sNatDirty = true; return true; } /* outside the scissor */
+    if (sPq2N + (int)n * 2 > PQ_2D || sPqW >= PQ_CMDS - 2) pq_drain();
+    if (textured) for (int i = 0; i < 2; i++) if (sBoundTex[i] < MAX_TEXTURES) sTexUse[sBoundTex[i]] = sPqEpoch;
+    pq_open();
+    PqCmd *const c = &sPqCmd[sPqW++];
+    memset(c, 0, sizeof *c);
+    rs_save(&c->st); c->st.depth_test = c->st.depth_mask = false; /* no depth here (pq_batch, pq_drain) */
+    c->tex0 = sBoundTex[0]; c->tex1 = sBoundTex[1];
+    c->has_tex = textured; if (textured) c->tex = *tex;
+    c->two = true;
+    c->d2 = (Draw2D){ sForceAIn, sALerp, gfx_soft_rect_flip, gfx_soft_2d_bilin, sALerpK };
+    memcpy(&sPq2V[sPq2N], q, n * 2 * sizeof *q);
+    c->v0 = sPq2N; c->n = (int)n; sPq2N += (int)n * 2;
+    c->y0 = (short)a; c->y1 = (short)b; c->cost = work / (float)(b - a);
+    sNatDirty = true;
+    __atomic_store_n(&sPqN, sPqW, __ATOMIC_RELEASE);
+    return true;
 }
 /* everything kept is drawn: both cores on it */
 static void pq_drain(void) {
@@ -10002,9 +10153,9 @@ static void pq_drain(void) {
     gfx_soft_spanskip_spans += job.skip_spans + sPqSkipN; gfx_soft_spanskip_px += job.skip_px + sPqSkipPx;
     gfx_soft_pq_n++; gfx_soft_pq_wait += tw; gfx_soft_pq_starve += sPqStarve; gfx_soft_pq_strip += sPqTook; gfx_soft_pq_gave += sPqGave + tlPqGiven; gfx_soft_pq_cmds += (unsigned)sPqW;
     if (sHoldPq && sHoldN > 0 && sPqV > 0) memmove(sPqVtx, &sPqVtx[sPqV], (size_t)sHoldN * 3 * sizeof *sPqVtx); /* (held, not in the queue yet) */
-    sPqW = sPqV = 0; sPqN = 0;
+    sPqW = sPqV = sPq2N = 0; sPqN = 0;
     sPqEpoch++;
-    PORT_PROF_ADD(PROF_R3D, port_time_us() - t0 - sPqAway);
+    PORT_PROF_ADD(sPhase3D ? PROF_R3D : PROF_R2D, port_time_us() - t0 - sPqAway);
 }
 #endif
 static SoftVtx sHold[512 * 3] SAVESTATE_EXCLUDE;
