@@ -9665,7 +9665,11 @@ static int sPqFirst SAVESTATE_EXCLUDE;                          /* the second co
 /* the end: index 0 the game thread, 1 the second core */
 static volatile int sPqIdle[2] SAVESTATE_EXCLUDE;               /* done with its rows */
 static volatile int sPqAsk[2] SAVESTATE_EXCLUDE;                /* asked for rows: 1 the question, 2 the answer in sPqGive */
-static struct { int lo, hi, i; bool dw; } sPqGive[2] SAVESTATE_EXCLUDE;
+static struct { int lo, hi, i, k; bool dw; } sPqGive[2] SAVESTATE_EXCLUDE; /* rows, the batch and its triangle to go on from */
+/* GE_PQASK (2026-12-30, cacuracaptors, MIT): 1 (default) = a core asked for rows answers between two triangles, inside the
+ * batch it is drawing; 0 = between two batches only (the other core waited out the batch, ~2 ms a picture in Perfect
+ * Dark's first mission). The rest of the batch goes with the rows: the same triangles in the same order on every row. */
+static int sPqAskOn SAVESTATE_EXCLUDE = -1;
 #define PQ_STEP 24
 static struct { uint32_t *fb; uint16_t *zb; int w, h; bool dw; } sPqT SAVESTATE_EXCLUDE; /* the target; depth written before */
 static uint32_t sPqStarve SAVESTATE_EXCLUDE, sPqTook SAVESTATE_EXCLUDE, sPqWpx SAVESTATE_EXCLUDE; /* the second core's (read after its job): time without a batch, strips, pixels */
@@ -9674,12 +9678,13 @@ static __thread uint32_t tlPqGiven; /* times it gave rows away */
 static uint32_t sPqAway SAVESTATE_EXCLUDE; /* the audio's turns inside a drain, out of the drawing's time */
 static uint32_t sPqSkipN SAVESTATE_EXCLUDE, sPqSkipPx SAVESTATE_EXCLUDE;
 unsigned gfx_soft_pq_n SAVESTATE_EXCLUDE, gfx_soft_pq_wait SAVESTATE_EXCLUDE, gfx_soft_pq_starve SAVESTATE_EXCLUDE, gfx_soft_pq_strip SAVESTATE_EXCLUDE,
-         gfx_soft_pq_row SAVESTATE_EXCLUDE, gfx_soft_pq_cmds SAVESTATE_EXCLUDE, gfx_soft_pq_gave SAVESTATE_EXCLUDE; /* hh_gfx.c's QUEUE line reads and clears them */
+         gfx_soft_pq_idle SAVESTATE_EXCLUDE, gfx_soft_pq_row SAVESTATE_EXCLUDE, gfx_soft_pq_cmds SAVESTATE_EXCLUDE, gfx_soft_pq_gave SAVESTATE_EXCLUDE; /* hh_gfx.c's QUEUE line reads and clears them */
 extern int gfx_soft_holdlog, gfx_soft_census_on;
 static int sPqOn SAVESTATE_EXCLUDE = -1;
 static bool pq_ready(void) {
     if (sPqOn < 0) {
         const char *e = getenv("GE_PQ"), *h = getenv("GE_HALFSKY"), *o = getenv("GE_SPLIT");
+        { const char *a = getenv("GE_PQASK"); sPqAskOn = !(a && a[0] == '0'); }
         sPqOn = !(e && e[0] == '0') && !(h && h[0] > '0') && !(o && strcmp(o, "old") == 0) && !getenv("GE_PICK") && !getenv("GE_PXCENSUS");
         if (sPqOn) {
             sPqCmd = (PqCmd *)malloc(PQ_CMDS * sizeof(PqCmd)); sPqVtx = (SoftVtx *)malloc(PQ_VTX * sizeof(SoftVtx));
@@ -9688,8 +9693,19 @@ static bool pq_ready(void) {
     }
     return sPqOn && sPhase3D && sUnified && !sSkyPass && gfx_trace_frames <= 0 && !gfx_soft_holdlog && miyoo_worker_ready();
 }
-static void pq_batch(const PqCmd *c) {
-    const SoftVtx *v = &sPqVtx[c->v0];
+static bool pq_give(int i, int k);
+static void pq_state(const PqCmd *c) {
+    rs_load(&c->st);
+    sBoundTex[0] = c->tex0; sBoundTex[1] = c->tex1;
+    tlSplit->arows = c->arows;
+    sTexOverride = c->has_tex ? &c->tex : NULL;
+}
+/* batch i from its triangle k0 on (k0 > 0: the rest of one the other core began, its marks and backgrounds done);
+ * share: its rows may be given away between two triangles */
+static void pq_batch(int i, int k0, bool share) {
+    const PqCmd *const c = &sPqCmd[i];
+    const SoftVtx *v = &sPqVtx[c->v0 + k0 * 3];
+    const int me = tlPq - 1;
     const int n = c->n;
     bool cover = false;
     if (c->clear) {
@@ -9701,11 +9717,8 @@ static void pq_batch(const PqCmd *c) {
         if (c->st.depth_test && c->st.depth_mask) gfx_soft_depth_written = true;
         return;
     }
-    rs_load(&c->st);
-    sBoundTex[0] = c->tex0; sBoundTex[1] = c->tex1;
-    tlSplit->arows = c->arows;
-    sTexOverride = c->has_tex ? &c->tex : NULL;
-    if (gfx_soft_defer) { /* as gfx_soft_draw_triangles_now */
+    pq_state(c);
+    if (gfx_soft_defer && k0 == 0) { /* as gfx_soft_draw_triangles_now */
         if (!sUseAlpha && !sDepthTest && !sDepthMask && def_record(v, (size_t)n)) { sTexOverride = NULL; return; }
         if (sDefN) {
             if (sUseAlpha) { def_resolve_batch(v, (size_t)n); sTexOverride = c->has_tex ? &c->tex : NULL; }
@@ -9713,10 +9726,15 @@ static void pq_batch(const PqCmd *c) {
         }
     }
     if (cover) sDefOp = DEF_OP_COVER;
-    tj_mark_batch(v, (size_t)n, 0);
+    if (k0 == 0) tj_mark_batch(v, (size_t)n, 0);
     if (sDepthTest && sDepthMask) gfx_soft_depth_written = true;
-    const float lo = (float)tlRowLo - 1.0f, hi = (float)tlRowHi + 1.0f;
-    for (int i = 0; i < n; i++, v += 3) {
+    float lo = (float)tlRowLo - 1.0f;
+    const float hi = (float)tlRowHi + 1.0f;
+    for (int k = k0; k < n; k++, v += 3) {
+        if (share && k > k0 && __atomic_load_n(&sPqAsk[me], __ATOMIC_RELAXED) == 1 && pq_give(i, k)) {
+            pq_state(c); sDefOp = DEF_OP_NONE; /* (the backgrounds are resolved: nothing left to cover) */
+            lo = (float)tlRowLo - 1.0f;
+        }
         if ((v[0].y < lo && v[1].y < lo && v[2].y < lo) || (v[0].y > hi && v[1].y > hi && v[2].y > hi)) continue;
         const int px = raster_tri(&v[0], &v[1], &v[2], true);
         if (px > 0) tlPqPx += (uint32_t)px;
@@ -9732,17 +9750,19 @@ static void pq_band_begin(int lo, int hi) {
 }
 static void pq_band_end(void) { def_resolve_all(); }
 /* the row that halves the work of the batches i..n-1 in the rows lo..hi-1; -1 = too little to share */
-static int pq_half(int i, int n, int lo, int hi) {
+static int pq_half(int i, int k, int n, int lo, int hi) {
     float w[32], sum = 0.0f, half = 0.0f;
     const int step = (hi - lo + 31) / 32;
     if (hi - lo < 8) return -1;
     memset(w, 0, sizeof w);
     for (; i < n; i++) {
         const PqCmd *const c = &sPqCmd[i];
+        const float cost = k > 0 ? c->cost * (float)(c->n - k) / (float)c->n : c->cost; /* (the first: from its triangle k) */
+        k = 0;
         int a = c->y0 > lo ? c->y0 : lo, b = c->y1 < hi ? c->y1 : hi;
         if (c->clear || a >= b) continue;
         a = (a - lo) / step; b = (b - 1 - lo) / step;
-        for (; a <= b; a++) w[a] += c->cost;
+        for (; a <= b; a++) w[a] += cost;
     }
     for (int k = 0; k < 32; k++) sum += w[k];
     if (sum * (float)step < 3000.0f) return -1;
@@ -9752,23 +9772,30 @@ static int pq_half(int i, int n, int lo, int hi) {
     }
     return -1;
 }
-/* the batches i.. of the rows lo..hi-1 to the end, as far as this core keeps them */
-static void pq_range(int me, int lo, int hi, int i) {
+/* asked for rows: the half of the work left from batch i's triangle k on, if there is enough (this core keeps the lower) */
+static __attribute__((noinline)) bool pq_give(int i, int k) {
+    const int me = tlPq - 1;
+    if (__atomic_load_n(&sPqAsk[me], __ATOMIC_ACQUIRE) != 1) return false;
+    const int m = pq_half(i, k, __atomic_load_n(&sPqN, __ATOMIC_ACQUIRE), tlRowLo, tlRowHi);
+    if (m <= 0) {
+        if (sPqAskOn) __atomic_store_n(&sPqAsk[me], 3, __ATOMIC_RELEASE); /* it only gets less: not counted again */
+        return false;
+    }
+    def_resolve_all(); /* of all its rows, before some go */
+    sPqGive[me].lo = tlRowLo; sPqGive[me].hi = m; sPqGive[me].i = i; sPqGive[me].k = k; sPqGive[me].dw = gfx_soft_depth_written;
+    tlRowLo = m;
+    __atomic_store_n(&sPqIdle[me ^ 1], 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&sPqAsk[me], 2, __ATOMIC_RELEASE);
+    tlPqGiven++;
+    return true;
+}
+/* the batches from i's triangle k on of the rows lo..hi-1 to the end, as far as this core keeps them */
+static void pq_range(int lo, int hi, int i, int k) {
     const int n = __atomic_load_n(&sPqN, __ATOMIC_ACQUIRE); /* (no more come) */
     tlRowLo = lo; tlRowHi = hi;
-    while (i < n) {
-        if (__atomic_load_n(&sPqAsk[me], __ATOMIC_ACQUIRE) == 1) {
-            const int m = pq_half(i, n, tlRowLo, tlRowHi);
-            if (m > 0) {
-                def_resolve_all(); /* of all its rows, before some go */
-                sPqGive[me].lo = tlRowLo; sPqGive[me].hi = m; sPqGive[me].i = i; sPqGive[me].dw = gfx_soft_depth_written;
-                tlRowLo = m;
-                __atomic_store_n(&sPqIdle[me ^ 1], 0, __ATOMIC_RELEASE);
-                __atomic_store_n(&sPqAsk[me], 2, __ATOMIC_RELEASE);
-                tlPqGiven++;
-            }
-        }
-        pq_batch(&sPqCmd[i++]);
+    for (; i < n; i++, k = 0) {
+        pq_give(i, k);
+        pq_batch(i, k, sPqAskOn != 0);
     }
     pq_band_end();
 }
@@ -9776,20 +9803,22 @@ static void pq_range(int me, int lo, int hi, int i) {
 static __attribute__((noinline)) bool pq_ask(int me) {
     const int o = me ^ 1;
     unsigned n = 0;
+    const uint32_t t0 = me == 0 ? port_time_us() : 0;
     __atomic_store_n(&sPqIdle[me], 1, __ATOMIC_RELEASE);
     __atomic_store_n(&sPqAsk[o], 1, __ATOMIC_RELEASE);
     for (;;) {
         const bool idle = __atomic_load_n(&sPqIdle[o], __ATOMIC_ACQUIRE) != 0; /* read first: an answer before it is then seen */
         if (__atomic_load_n(&sPqAsk[o], __ATOMIC_ACQUIRE) == 2) break;
-        if (idle) return false;
+        if (idle) { if (me == 0) gfx_soft_pq_idle += port_time_us() - t0; return false; }
         split_relax();
         if ((++n & 127u) == 0) sched_yield();
     }
+    if (me == 0) gfx_soft_pq_idle += port_time_us() - t0;
     pq_band_begin(sPqGive[o].lo, sPqGive[o].hi);
     gfx_soft_depth_written = sPqGive[o].dw;
     return true;
 }
-static void pq_finish(int me) { while (pq_ask(me)) pq_range(me, tlRowLo, tlRowHi, sPqGive[me ^ 1].i); }
+static void pq_finish(int me) { while (pq_ask(me)) pq_range(tlRowLo, tlRowHi, sPqGive[me ^ 1].i, sPqGive[me ^ 1].k); }
 /* the second core waits for a batch after the first i: how many there are, 0 when no more come, -1 when there are rows to
  * take meanwhile (a function of its own, so that a profile tells the wait from the work) */
 static __attribute__((noinline)) int pq_next(int i, uint32_t *starve) {
@@ -9820,17 +9849,17 @@ static void pq_worker(void *unused) {
             if (!__atomic_compare_exchange_n(&sPqTop, &t, l, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) continue; /* (the game thread took them) */
             def_resolve_all();
             pq_band_begin(l, lo);
-            for (int k = 0; k < i; k++) pq_batch(&sPqCmd[k]);
+            for (int k = 0; k < i; k++) pq_batch(k, 0, false);
             pq_band_end();
             lo = l; tlRowLo = lo; tlRowHi = sPqT.h; /* the depth-written flag is the same: of the same batches */
             took++;
             continue;
         }
-        while (i < have && !__atomic_load_n(&sPqEnd, __ATOMIC_RELAXED)) pq_batch(&sPqCmd[i++]);
+        while (i < have && !__atomic_load_n(&sPqEnd, __ATOMIC_RELAXED)) { pq_batch(i, 0, sPqAskOn != 0); i++; }
         if (i < have) break; /* the end: pq_range shares the rest */
     }
     while (!__atomic_load_n(&sPqEnd, __ATOMIC_ACQUIRE)) split_relax();
-    pq_range(1, lo, sPqT.h, i);
+    pq_range(tlRowLo, sPqT.h, i, 0); /* (tlRowLo: some may be given away already) */
     pq_finish(1);
     sPqStarve = starve; sPqTook = took; sPqGave = tlPqGiven; sPqWpx = tlPqPx; sPqSkipN = job.skip_spans; sPqSkipPx = job.skip_px;
     tlRowLo = 0; tlRowHi = 0x7fffffff;
@@ -9907,7 +9936,7 @@ static void pq_drain(void) {
     tlPqGiven = 0;
     {
         const int top = __atomic_exchange_n(&sPqTop, 0, __ATOMIC_ACQ_REL);
-        if (top > 0) { pq_band_begin(0, top); pq_range(0, 0, top, 0); }
+        if (top > 0) { pq_band_begin(0, top); pq_range(0, top, 0, 0); }
         gfx_soft_pq_row += (unsigned)top;
     }
     tw = port_time_us();

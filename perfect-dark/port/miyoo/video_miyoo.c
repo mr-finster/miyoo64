@@ -187,12 +187,12 @@ void videoEndFrame(void)
 			 * batches, the game thread's time after its own rows, the second core's time without a batch */
 			static u32 last[3];
 			const u32 now3[3] = { gPortProfFrame[PROF_R3D], gPortProfFrame[PROF_R2D], gPortProfFrame[PROF_TEX] };
-			extern unsigned gfx_soft_pq_n, gfx_soft_pq_wait, gfx_soft_pq_starve, gfx_soft_pq_strip, gfx_soft_pq_row, gfx_soft_pq_cmds, gfx_soft_pq_gave;
-			sysLogPrintf(LOG_NOTE, "DRAW 3d %.2f 2d %.2f tex %.2f ms | queue %.2f batches %.0f wait %.2f starve %.2f ms",
+			extern unsigned gfx_soft_pq_idle, gfx_soft_pq_n, gfx_soft_pq_wait, gfx_soft_pq_starve, gfx_soft_pq_strip, gfx_soft_pq_row, gfx_soft_pq_cmds, gfx_soft_pq_gave;
+			sysLogPrintf(LOG_NOTE, "DRAW 3d %.2f 2d %.2f tex %.2f ms | queue %.2f batches %.0f wait %.2f (idle %.2f) starve %.2f ms gave %.1f",
 				(u32)(now3[0] - last[0]) / 60000.0, (u32)(now3[1] - last[1]) / 60000.0, (u32)(now3[2] - last[2]) / 60000.0,
-				gfx_soft_pq_n / 60.0, gfx_soft_pq_cmds / 60.0, gfx_soft_pq_wait / 60000.0, gfx_soft_pq_starve / 60000.0);
+				gfx_soft_pq_n / 60.0, gfx_soft_pq_cmds / 60.0, gfx_soft_pq_wait / 60000.0, gfx_soft_pq_idle / 60000.0, gfx_soft_pq_starve / 60000.0, gfx_soft_pq_gave / 60.0);
 			for (s32 i = 0; i < 3; ++i) last[i] = now3[i];
-			gfx_soft_pq_n = gfx_soft_pq_wait = gfx_soft_pq_starve = gfx_soft_pq_strip = gfx_soft_pq_gave = gfx_soft_pq_row = gfx_soft_pq_cmds = 0;
+			gfx_soft_pq_idle = gfx_soft_pq_n = gfx_soft_pq_wait = gfx_soft_pq_starve = gfx_soft_pq_strip = gfx_soft_pq_gave = gfx_soft_pq_row = gfx_soft_pq_cmds = 0;
 		}
 		perfN = 0;
 		perfRenderUs = perfMaxRenderUs = perfIntervalUs = perfMaxIntervalUs = 0;
