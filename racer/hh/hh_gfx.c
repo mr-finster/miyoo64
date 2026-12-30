@@ -401,11 +401,11 @@ static void hh_perf_frame(uint32_t render_us)
         { /* the picture queue (gfx_soft.c RACER_PQ), a frame: drawn, batches, the game thread's time after its own rows (with what
            * it got of the other's), the second core's time without a batch, the times it took more rows, the times one gave the
            * other rows at the end; the rows left to the game thread */
-            extern unsigned gfx_soft_pq_n, gfx_soft_pq_wait, gfx_soft_pq_starve, gfx_soft_pq_strip, gfx_soft_pq_row, gfx_soft_pq_cmds, gfx_soft_pq_gave;
+            extern unsigned gfx_soft_pq_idle, gfx_soft_pq_n, gfx_soft_pq_wait, gfx_soft_pq_starve, gfx_soft_pq_strip, gfx_soft_pq_row, gfx_soft_pq_cmds, gfx_soft_pq_gave;
             if (gfx_soft_pq_n)
-                port_log_always("QUEUE %.2f batches %.0f wait %.2f ms starve %.2f ms took %.1f gave %.1f rows %u\n", gfx_soft_pq_n / n, gfx_soft_pq_cmds / n,
-                                gfx_soft_pq_wait / n / 1000.0f, gfx_soft_pq_starve / n / 1000.0f, gfx_soft_pq_strip / n, gfx_soft_pq_gave / n, gfx_soft_pq_row / gfx_soft_pq_n);
-            gfx_soft_pq_n = gfx_soft_pq_wait = gfx_soft_pq_starve = gfx_soft_pq_strip = gfx_soft_pq_gave = gfx_soft_pq_row = gfx_soft_pq_cmds = 0;
+                port_log_always("QUEUE %.2f batches %.0f wait %.2f (idle %.2f) ms starve %.2f ms took %.1f gave %.1f rows %u\n", gfx_soft_pq_n / n, gfx_soft_pq_cmds / n,
+                                gfx_soft_pq_wait / n / 1000.0f, gfx_soft_pq_idle / n / 1000.0f, gfx_soft_pq_starve / n / 1000.0f, gfx_soft_pq_strip / n, gfx_soft_pq_gave / n, gfx_soft_pq_row / gfx_soft_pq_n);
+            gfx_soft_pq_idle = gfx_soft_pq_n = gfx_soft_pq_wait = gfx_soft_pq_starve = gfx_soft_pq_strip = gfx_soft_pq_gave = gfx_soft_pq_row = gfx_soft_pq_cmds = 0;
         }
 #endif
         sPerfYields = hh_rsp_yields;
