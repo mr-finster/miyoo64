@@ -1928,7 +1928,7 @@ static int gfx_blend_mode(uint8_t a, uint8_t b, uint8_t c, uint8_t d, uint8_t t0
     bool uses0 = a == t0 || b == t0 || c == t0 || d == t0 || (t0a != 0xff && c == t0a);
     bool uses1 = a == t1 || b == t1 || c == t1 || d == t1 || (t1a != 0xff && c == t1a);
     if (!uses1) return 0;
-    if ((t0a == 0xff ? c == G_ACMUX_0 : c >= 16) && a != t0a) return d == t1 ? 1 : 0; /* (x - y) * 0 + d */
+    if ((t0a == 0xff ? c == G_ACMUX_0 : c >= 16) && a != t0a && gfx_pair_all()) return d == t1 ? 1 : 0; /* (x - y) * 0 + d */
     if (a == t1 && b == t0 && d == t0) return 2;
     if (a == t0 && b == t1 && d == t1) return 3;
     if (!uses0) return 1;
