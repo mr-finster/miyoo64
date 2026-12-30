@@ -2128,12 +2128,27 @@ typedef union {
     gsSPLight(&name.l[0],1),    \
     gsSPLight(&name.a,2)
 
+#ifdef PLATFORM_MIYOO
+/* PD_PIPE: the lights go to the display list by address and the game rewrites some (title, menus) while building the
+ * next frame, which the renderer one frame behind would read changed: a copy of this frame's in the frame's own
+ * memory (gfxAllocate, double-buffered like the vertices) */
+extern void *gfxAllocate(unsigned int size);
+#define gSPSetLights1(pkt,name)    \
+{                                  \
+    Lights1 *_lc = (Lights1 *)gfxAllocate(sizeof(Lights1)); \
+    *_lc = (name);                 \
+    gSPNumLights(pkt,NUMLIGHTS_1); \
+    gSPLight(pkt,&_lc->l[0],1);    \
+    gSPLight(pkt,&_lc->a,2);       \
+}
+#else
 #define gSPSetLights1(pkt,name)    \
 {                                  \
     gSPNumLights(pkt,NUMLIGHTS_1); \
     gSPLight(pkt,&name.l[0],1);    \
     gSPLight(pkt,&name.a,2);       \
 }
+#endif
 
 #define gsSPSetLights1(name)    \
     gsSPNumLights(NUMLIGHTS_1), \

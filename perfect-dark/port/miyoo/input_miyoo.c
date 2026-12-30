@@ -227,6 +227,10 @@ static void buildPad(void)
 	sPad.button = b;
 	sPad.stick_x = (s8)sx;
 	sPad.stick_y = (s8)sy;
+	{
+		extern void pdPadFilter(OSContPad *pad); /* pd_tools.c: PD_PAD_RECORD / PD_PAD_PLAY */
+		pdPadFilter(&sPad);
+	}
 }
 
 s32 inputReadController(s32 idx, OSContPad *npad)

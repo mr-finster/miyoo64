@@ -167,6 +167,10 @@ void dyntexTickRoom(s32 roomnum, Vtx *vertices)
 		return;
 	}
 
+#ifdef PLATFORM_MIYOO
+	{ extern void videoPipeSync(void); videoPipeSync(); } /* PD_PIPE: the frame in flight reads these vertices */
+#endif
+
 	for (i = 0; i < g_DyntexRooms[index].numtypes; i++) {
 		struct dyntextype *type = &g_DyntexTypes[g_DyntexRooms[index].typelistoffset + i];
 		s32 mins = 32767;

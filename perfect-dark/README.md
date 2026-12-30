@@ -40,6 +40,7 @@ In the game's own menus, A selects and B goes back. In the MENU overlay, up and 
 | Setting | Effect |
 |---|---|
 | `Game.UnlockAll=1` | every mission open (default `0`: missions unlock as you play, as on the N64) |
+| `Video.Pipeline=1` | pipelined rendering, as on the N64: the frame is drawn on the second core while the game runs the next one, so it runs faster and shows one frame later. Also in the game: Options > Extended Options > Video > Pipelined Rendering (default `0`; `PD_PIPE=0/1` wins over it) |
 | `Audio.Gain=<percent>` | the output level (default 80; 100 is the game's full mix) |
 | `Audio.BassCut=<Hz>` | cuts the low bass the Mini's speaker buzzes on (default 100; `0` turns it off) |
 
@@ -51,7 +52,9 @@ Switches for `App/PerfectDark/launch.sh`, as `export <switch>` lines before the 
 |---|---|
 | `PD_FLIPFILL=0` | Mini v4 / Mini Flip: the picture at 640x480 with a border, not full screen |
 | `PD_ROTATE=0` | the picture unturned, for an SDL that turns the panel itself |
+| `GE_PQASK=0` | a core that has drawn its rows waits for the other's whole batch before it gets half of what is left (default: only for the triangle in hand; the same picture) |
 | `GE_PQ=0` | the two cores share each batch of triangles as it comes, as before 1.0.11 (default: the whole picture's 3D is kept as a list and both cores draw rows of it as they go) |
+| `PD_MBLURCACHE=0` | the blurred background behind the menus drawn again every frame (default: drawn once and kept while the menu is open; the picture is the same) |
 | `PD_OUTFREQ=<Hz>` | the sound's output rate (default 48000, the OS mixer's own, so the game's 22 kHz is resampled once, in the game; `32000`: as before 1.0.9) |
 
 ## Known issues
