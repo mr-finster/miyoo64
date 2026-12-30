@@ -566,7 +566,7 @@ static HFX_COLD int hfx_tri_rows(const HfxTri *hx, const DsRows *Rp, bool water)
             if (fogtri && fga >= 0 && !a_tex && sDsAllow && sDsP3D && !sSkyPass && !sDsTag && !sUiMode &&  \
                 ztest && sUseAlpha && !dmask && zbias == 0 && !tex_edge && tex && !rgb_texa && !fastw && !texlerpv && \
                 (!dtex || (dbilin && !t16 && !dtex->is16 && ws == WRAP_REPEAT && wt == WRAP_REPEAT &&    \
-                           tmask_u >= 0 && tmask_v >= 0))) {                                            \
+                           tmask_u >= 0 && tmask_v >= 0 && !sDetail.clamps && !sDetail.clampt))) {      \
                 PEND_DRAIN(); /* MM_BATCHBAND: the layer tests the depth of what waits */             \
                 const int hx_r = hfx_draw(v0, v1, v2, use_z, minx, miny, maxx, maxy);                   \
                 if (hx_r != -2) return hx_r;                                                            \

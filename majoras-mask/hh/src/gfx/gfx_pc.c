@@ -2245,7 +2245,7 @@ static bool gfx_detail_tiles_mode(bool mul, bool any) {
     cmt1 = gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt);
     /* the multiply form takes a clamped tile 1 too (MM's painted walls: the brick tile clamped at its 32x32 size) */
     int dclamp = 0;
-    if (mul && rdp.tiles[1].masks != 0 && rdp.tiles[1].maskt != 0) {
+    if ((mul || gfx_pair_all()) && rdp.tiles[1].masks != 0 && rdp.tiles[1].maskt != 0) { /* (a lerp too: the light on the walls of the Fisherman's Hut) */
         dclamp = ((cms1 & G_TX_CLAMP) ? 1 : 0) | ((cmt1 & G_TX_CLAMP) ? 2 : 0);
         cms1 &= ~G_TX_CLAMP;
         cmt1 &= ~G_TX_CLAMP;

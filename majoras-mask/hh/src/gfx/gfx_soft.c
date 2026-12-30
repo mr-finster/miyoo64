@@ -791,8 +791,8 @@ bool gfx_soft_set_detail(uint32_t id1, int es, int et, int32_t offs, int32_t off
                          int clamps, int clampt, int sizes, int sizet) {
     sDetail.id = 0;
     sDetail.mul = mul;
-    sDetail.clamps = mul && clamps && sizes > 0;
-    sDetail.clampt = mul && clampt && sizet > 0;
+    sDetail.clamps = clamps && sizes > 0;
+    sDetail.clampt = clampt && sizet > 0;
     sDetail.offs_raw = offs;
     sDetail.offt_raw = offt;
     sDetail.cmaxs = sizes > 0 ? (int32_t)((uint32_t)sizes << 16) - 1 : 0;
@@ -1061,6 +1061,7 @@ typedef struct {
     uint32_t dpmu, dpmv, doffs, dofft;
     uint16x4_t dwt, dwinv;   /* tile 1's weight per lane, and 256 - it */
     uint16x4_t dless;        /* what tile 1 loses before it is multiplied, * 256 / 255 */
+    int32_t dls, dlt, dhis, dhit; /* cm_row_leanac: tile 1's raw offsets and the last coordinates it is held at (0: not clamped) */
     bool dmul;               /* colour = tile 0 x tile 1 (sDetail.mul; dwt's colour lanes are 0 then), alpha by the weights */
     bool detail, dbilin;
     /* Per-pixel fog (fogtri, no constant alpha): after the modulate, lerp to the fog colour
@@ -1464,10 +1465,15 @@ static inline uint16x4_t cm_div255_lean(uint16x4_t m) { /* cm_div255: (m + (m >>
         const uint8x8_t Y8 = vreinterpret_u8_u32(vcreate_u32(((uint64_t)d << 32) | b));                 \
         CM_LLERP2(X8, Y8)
 #define CM_LDETAIL_0
+/* DCL (cm_row_leanac): tile 1 clamped at its size on an axis: held half a texel inside it, so that no tap wraps round */
+static inline int32_t cm_dhold(int32_t c, int32_t hi) { return c < 0x8000 ? 0x8000 : c > hi ? hi : c; }
+enum { DCL = 0 };
 #define CM_LDETAIL_1                                                                                    \
         {                                                                                               \
-            const int32_t du1 = (int32_t)((((uint32_t)(uf >> dsrs) << dsls) + doffs) & dpmu);           \
-            const int32_t dv1 = (int32_t)((((uint32_t)(vf >> dsrt) << dslt) + dofft) & dpmv);           \
+            const int32_t du1 = DCL && T->dhis != 0 ? cm_dhold((int32_t)((uint32_t)(uf >> dsrs) << dsls) + T->dls, T->dhis) \
+                                         : (int32_t)((((uint32_t)(uf >> dsrs) << dsls) + doffs) & dpmu); \
+            const int32_t dv1 = DCL && T->dhit != 0 ? cm_dhold((int32_t)((uint32_t)(vf >> dsrt) << dslt) + T->dlt, T->dhit) \
+                                         : (int32_t)((((uint32_t)(vf >> dsrt) << dslt) + dofft) & dpmv); \
             uint16x4_t T1x;                                                                             \
             {                                                                                           \
                 const int32_t uf = du1, vf = dv1; const int tw = dw1; uint16x4_t Tx;                    \
@@ -1731,9 +1737,9 @@ static int sAlphaSkip SAVESTATE_EXCLUDE = 1; /* CM_LBILINI's early alpha test (2
     }
 static int sAlphaLean SAVESTATE_EXCLUDE = 1; /* cm_row_leana (2026-10-01); OOT_ALPHALEAN=0: those rows on cm_row_neon */
 static int sSkyLean SAVESTATE_EXCLUDE = 1;   /* cm_row_leans (2026-10-01); OOT_SKYLEAN=0: the sky on cm_row_neon */
-static void __attribute__((noinline))
-cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
-             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
+static inline __attribute__((always_inline)) void
+cm_row_leana_(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw, const bool DCL) {
     const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull);
     const uint16x4_t v255 = vdup_n_u16(255);
     const void *const px = T->px;
@@ -1802,6 +1808,18 @@ cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
 #define CM_ROW_PIXELS CM_PIXELS_LEAN
 #undef CM_ROW_SKIPPED
 #define CM_ROW_SKIPPED(s)
+}
+static void __attribute__((noinline))
+cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
+    cm_row_leana_(T, fb, zp, n, zf, cr, cg, cb, ca, uw, vw, sw, rw, false);
+}
+/* with a detail layer clamped on an axis (cmt.lean2 7) */
+static void __attribute__((noinline))
+cm_row_leanac(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
+    if (!T->detail) __builtin_unreachable();
+    cm_row_leana_(T, fb, zp, n, zf, cr, cg, cb, ca, uw, vw, sw, rw, true);
 }
 /* OOT_LERPLEAN (2026-10-02, FPS round 2): the z-tested bilinear rows whose colour is the (A - K) * TEXEL0 + K tint
  * (texlerp: the shade toward the constant K by the texel) in NEON rows. Before, raster_tri sent them to its scalar loops
@@ -2480,6 +2498,7 @@ static void sky_texels_change(const void *px) { (void)px; }
 
 static int sDecalDz SAVESTATE_EXCLUDE = -1; /* OOT_DECALDZ, see raster_tri */
 static int sUiLoop SAVESTATE_EXCLUDE = 1;    /* raster_tri's CM 5 tint loops (2026-10-01); OOT_UILOOP=0: the generic loops */
+static int sDetHold SAVESTATE_EXCLUDE = 1; /* a clamped detail layer in cm_row_leanac; MM_DETHOLD=0: the scalar loops */
 static int sDetMul SAVESTATE_EXCLUDE = 1; /* the detail layer's multiply form in the NEON rows; MM_DETMUL=0: the scalar loop */
 static int sNearIn SAVESTATE_EXCLUDE = 1;    /* raster_tri's in-texture nearest spans (2026-10-01); OOT_NEARIN=0: wrapf always */
 static int sUiNeon SAVESTATE_EXCLUDE = 1;    /* the UI tint span in NEON (ui_tint_n, 2026-10-01); OOT_UINEON=0: the scalar CM 5 loop */
@@ -3327,7 +3346,9 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
      * lean row takes it. Not a doubled triangle's blend-twice draw nor fastwater's (cmt.extra / tinta: cm_row_leana
      * takes neither). OOT_DETCLAMP=0: the scalar loops, as before. */
     const bool dneon_g = !dneon_rr && sDetClamp && sAlphaLean && use_bilin && dbilin && !(sTwiceReq && sUseAlpha && !dmask) && !fastw_top;
-    const bool dneon = dtex && (!sDetail.mul || (sDetMul && !sDetail.clamps && !sDetail.clampt)) && ztest && cm_mod && !t16 && !dtex->is16 && (dneon_rr || dneon_g);
+    const bool dheld = sDetail.clamps || sDetail.clampt; /* DCL: cm_row_leanac, or the scalar loops */
+    const bool dneon = dtex && (!sDetail.mul || sDetMul) &&
+                       (!dheld || (sDetHold && sAlphaLean && use_bilin && dbilin && !(sTwiceReq && sUseAlpha && !dmask) && !fastw_top)) && ztest && cm_mod && !t16 && !dtex->is16 && (dneon_rr || dneon_g);
     /* A fogged triangle whose constant combiner alpha the factor displaced (fga >= 0) takes the rows
      * too, with that alpha (amode 3): the Deku Tree basement's water, detail layer and all, drew
      * every pixel in the scalar loops (61% of the frame under qemu). OOT_CMFGA=0: scalar, as before. */
@@ -3338,7 +3359,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
     /* OOT_DETLERP (2026-10-04): with the detail layer too, on a 32-bit tile 0, tile 1 bilinear (the Song of Storms'
      * cloud cover in Kakariko and the field: ~33,000 pixels a frame of a two-tile tint, blended, in the scalar loops) */
     const bool lerp_rows = sLerpLean && sCmNeon && tex && ztest && use_bilin &&
-                           (!dtex || (sDetLerp && !sDetail.mul && dbilin && !t16 && !dtex->is16)) && (texlerp || (texlerpv && sTexBil)) && rgb_tex && rgb_in &&
+                           (!dtex || (sDetLerp && !sDetail.mul && !sDetail.clamps && !sDetail.clampt && dbilin && !t16 && !dtex->is16)) && (texlerp || (texlerpv && sTexBil)) && rgb_tex && rgb_in &&
                            !rgb_texa && !(sTwiceReq && sUseAlpha && !dmask) &&
                            (t16 || sBil64 != 0 || !(ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0));
     /* OOT_NOZLEAN (2026-10-04): blended texture x shade without a z test, bilinear, not fogged, no detail layer
@@ -3441,6 +3462,11 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
             (!dtex || dbilin) && (t16 || sBil64 != 0 || !(ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0)) &&
             (cmt.alpha || !(ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0)))
             cmt.lean2 = 1;
+        if (dtex && dheld) { /* (dneon's conditions) */
+            cmt.lean = false; cmt.lean2 = 7;
+            cmt.dls = sDetail.offs_raw; cmt.dlt = sDetail.offt_raw;
+            cmt.dhis = sDetail.clamps ? sDetail.cmaxs - 0x7FFF : 0; cmt.dhit = sDetail.clampt ? sDetail.cmaxt - 0x7FFF : 0;
+        }
         /* OOT_SKYLEAN: the sky's texture-only rows, bilinear */
         if (!cmt.lean && sSkyLean && cmt.texonly && cmt.bilin && (t16 || sBil64 != 0 || !(ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0)))
             cmt.lean2 = 2;
@@ -3570,7 +3596,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
         R.ek2 = w2dx > 0.0f ? 0 : w2dx < 0.0f ? 1 : 2;
         R.cov = cov; R.fbuf = fbuf; R.zb = zb; R.t = &cmt;
         R.fn = cmt.lean ? cm_row_lean : cmt.lean2 == 1 ? cm_row_leana : cmt.lean2 == 2 ? cm_row_leans
-             : cmt.lean2 == 3 ? cm_row_leanl : cmt.lean2 == 6 ? cm_row_leanb : cmt.lean2 == 4 ? cm_row_leanz : cmt.lean2 == 5 ? cm_row_leanlz : cm_row_neon; /* as the loop below */
+             : cmt.lean2 == 3 ? cm_row_leanl : cmt.lean2 == 6 ? cm_row_leanb : cmt.lean2 == 7 ? cm_row_leanac : cmt.lean2 == 4 ? cm_row_leanz : cmt.lean2 == 5 ? cm_row_leanlz : cm_row_neon; /* as the loop below */
 #if defined(MIYOO)
         if (sPendOn) { /* MM_BATCHBAND: its rows wait (pend_drain) */
             PendTri *p = pend_slot(1, area, minx, maxx, miny, maxy, sPhase3D, cmt.enote);
@@ -4644,6 +4670,7 @@ static void gfx_soft_init(void) {
     { const char *e = getenv("OOT_LERPLEAN"); if (e && e[0] == '0') sLerpLean = 0; }
     { const char *e = getenv("OOT_DETCLAMP"); if (e && e[0] == '0') sDetClamp = 0; }
     { const char *e = getenv("MM_DETMUL"); if (e && e[0] == '0') sDetMul = 0; }
+    { const char *e = getenv("MM_DETHOLD"); if (e && e[0] == '0') sDetHold = 0; }
     { const char *e = getenv("OOT_DETLERP"); if (e && e[0] == '0') sDetLerp = 0; }
     { const char *e = getenv("OOT_NOZLEAN"); if (e && e[0] == '0') sNoZLean = 0; }
     { const char *e = getenv("OOT_CLAMPTAP"); if (e && e[0] == '0') sClampTap = 0; }
