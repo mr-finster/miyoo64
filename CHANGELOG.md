@@ -82,10 +82,10 @@ Mini was used, the entry says so.
   doubled. In Majora's Mask all messages are drawn that way. In Mario Kart 64 1.1.12 it was the small slanted text: "RACE
   DATA CANNOT BE SAVED FOR GHOST", the Controller Pak message, the best records. Both now look as on the N64. The same is
   in Star Fox 64, F-Zero X, Diddy Kong Racing and Super Mario 64 for whatever they draw smaller.
-- Kirby 64 1.0.1: the effects of the copy abilities (fire, ice, sparks, smoke, and the mixes of two) take less time to draw,
-  so 60 holds better while one is in use. They are up to a hundred small pictures, each drawn smaller than it is stored and
-  in a new size every time. The work of filtering them is less than half of what it was. The picture is also enlarged to
-  the screen in about a quarter less time. The pictures are the same.
+- Kirby 64 1.0.1: the effects of the copy abilities (fire, ice, sparks, smoke, and the mixes of two) take about half the
+  time to draw, so 60 should hold better while one is in use. They are dozens of small pictures, each drawn smaller than
+  it is stored and in a new size every time. The picture is also enlarged to the screen in about a quarter less time. The
+  pictures are the same.
 - Majora's Mask 1.0.21: the bark of the trees in the opening's forest is as sharp as on the N64. It was a blur, which made the
   fog look thicker than it is. The fog itself is the game's own.
 - Pokemon Snap 1.0.2: the opening of every course fills the screen. The N64 draws it inside a black border that a TV hid.
