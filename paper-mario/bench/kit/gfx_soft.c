@@ -2543,6 +2543,27 @@ typedef struct __attribute__((aligned(16))) {
 } Vtx2D; /* must match gfx_pc.c's VertexColor layout/stride (16 bytes) */
 
 static void draw_2d_impl(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites);
+/* A texture rectangle drawn larger or smaller than its texels, with the filter on: its S and T as the RDP steps them, in texels (at the first
+ * pixel and per pixel; gfx_pc.c gfx_dp_texture_rectangle), and the RDP's three-texel filter. Before, such a rectangle took the nearest texel:
+ * pictures drawn smaller lost rows and columns, larger ones had steps. */
+bool gfx_soft_2d_step SAVESTATE_EXCLUDE;
+float gfx_soft_2d_st[4] SAVESTATE_EXCLUDE; /* s, t, ds, dt */
+static inline uint32_t rect_mix(uint32_t a, uint32_t b, uint32_t c, int fu, int fv) { /* a + (b - a) fu + (c - a) fv, 8 bits of fraction */
+    uint32_t o = 0;
+    for (int k = 0; k < 32; k += 8) {
+        const int p = (int) ((a >> k) & 255), v = p + ((((int) ((b >> k) & 255) - p) * fu + ((int) ((c >> k) & 255) - p) * fv + 128) >> 8);
+        o |= (uint32_t) (v < 0 ? 0 : v > 255 ? 255 : v) << k;
+    }
+    return o;
+}
+static uint32_t rect_tap(const SoftTex *t, int32_t uf, int32_t vf, int mu, int mv) {
+    const int u0 = wrapf(uf >> 16, t->w, t->wrap_s, mu), u1 = wrapf((uf >> 16) + 1, t->w, t->wrap_s, mu);
+    const int v0 = wrapf(vf >> 16, t->h, t->wrap_t, mv) * t->w, v1 = wrapf((vf >> 16) + 1, t->h, t->wrap_t, mv) * t->w;
+    const int fu = (uf >> 8) & 255, fv = (vf >> 8) & 255;
+    const uint32_t b = texel_at(t->px, t->is16, v0 + u1), c = texel_at(t->px, t->is16, v1 + u0);
+    return fu + fv < 256 ? rect_mix(texel_at(t->px, t->is16, v0 + u0), b, c, fu, fv) : rect_mix(texel_at(t->px, t->is16, v1 + u1), c, b, 256 - fu, 256 - fv);
+}
+
 void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites) {
     const int ppon = sPpX != -1 && pp_on(); const uint32_t ppb = ppon ? sFB[sPpY * sW + sPpX] : 0;
 #ifdef PM64
@@ -2643,6 +2664,8 @@ static void draw_2d_impl(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites
         if (!plain && sBgCopy && !gen && tex && !t16 && rgb_tex && !rgb_texa && !use_alpha &&
             (!rgb_in || (!rgb_decal && !sTexAdd && cr == 255 && cg == 255 && cb2 == 255)))
             plain = true;
+        const bool rstep = gfx_soft_2d_step && tex && sW == 320 && sH == 240; /* (rect_tap) */
+        if (rstep) plain = false;
         const int tw = tex ? tex->w : 0, th = tex ? tex->h : 0;
         const int mu = tex ? pow2mask(tw) : -1, mv = tex ? pow2mask(th) : -1;
 #ifdef PM64
@@ -2651,9 +2674,11 @@ static void draw_2d_impl(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites
 #else
         const int ws2 = tex ? tex->wrap_s : 0, wt2 = tex ? tex->wrap_t : 0; /* pinned: the row[] stores are an aliasing barrier */
 #endif
-        const int32_t duf = tex ? to_fix16(dudx) : 0;
+        const int32_t duf = tex ? to_fix16(rstep ? gfx_soft_2d_st[2] : dudx) : 0;
+        const int32_t rs0 = rstep ? to_fix16(gfx_soft_2d_st[0] + (cx0 - x0) * gfx_soft_2d_st[2]) : 0;
         for (int y = cy0; y < cy1; y++) {
             uint32_t *row = &sFB[y * sW];
+            const int32_t rt = rstep ? to_fix16(gfx_soft_2d_st[1] + (y - y0) * gfx_soft_2d_st[3]) : 0;
 #ifdef PM64
             if (gen) { /* generic combiner, per pixel */
                 const float gv = v0 + (y - y0 + 0.5f) * dvdy;
@@ -2666,7 +2691,7 @@ static void draw_2d_impl(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites
                  * blend below. PM64_GEN2DLOOP=0: the loop below. */
                 static int sGen2dLoop = -1;
                 if (sGen2dLoop < 0) { const char *e = getenv("PM64_GEN2DLOOP"); sGen2dLoop = !(e && e[0] == '0'); }
-                if (sGen2dLoop && !sGen.shroud && tex && sGen.t0 && ((gfast == 11 && !gtex1) || (gfast == 12 && gtex1))) {
+                if (sGen2dLoop && !rstep && !sGen.shroud && tex && sGen.t0 && ((gfast == 11 && !gtex1) || (gfast == 12 && gtex1))) {
                     const int k10 = sGen.k1[0], k11 = sGen.k1[1], k12 = sGen.k1[2];
                     const int k20 = sGen.k2[0], k21 = sGen.k2[1], k22 = sGen.k2[2];
                     const int k30 = sGen.k3s[0] + 0x80, k31 = sGen.k3s[1] + 0x80, k32 = sGen.k3s[2] + 0x80;
@@ -2706,7 +2731,8 @@ static void draw_2d_impl(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites
                 }
                 for (int x = cx0; x < cx1; x++, guf += duf) {
                     uint32_t t0 = 0, t1 = 0;
-                    if (tex) { const uint32_t tt = texel_at(texpx, t16, giv * tw + wrapf((guf >> 16) + gso, tw, ws2, mu)); if (sGen.t0) t0 = tt; else t1 = tt; }
+                    if (tex) { const uint32_t tt = rstep ? rect_tap(tex, rs0 + (x - cx0) * duf + (gso << 16), rt + (gto << 16), mu, mv)
+                                                         : texel_at(texpx, t16, giv * tw + wrapf((guf >> 16) + gso, tw, ws2, mu)); if (sGen.t0) t0 = tt; else t1 = tt; }
                     if (gtex1) {
                         /* TEXEL1 at its own tile's shift and corner (gen_t1, as the triangles take it), not at tile 0's
                          * scale plus the corners' whole-texel difference: the bulb glow (effects/bulb_glow.c: the
@@ -2796,7 +2822,7 @@ static void draw_2d_impl(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites
              * texel, the input colour, or their product). */
             if (sOdOn > 0 && sOdAll >= sOdFrom) sOd[OD_2DGENERAL] += (uint64_t) (cx1 - cx0);
             for (int x = cx0; x < cx1; x++, uf += duf) {
-                const uint32_t t = texel_at(texpx, t16, trow_base + wrapf(uf >> 16, tw, ws2, mu));
+                const uint32_t t = rstep ? rect_tap(tex, rs0 + (x - cx0) * duf, rt, mu, mv) : texel_at(texpx, t16, trow_base + wrapf(uf >> 16, tw, ws2, mu));
                 const int ta = (t>>24)&0xff;
                 const int tr = rgb_texa ? ta : (t>>16)&0xff, tg = rgb_texa ? ta : (t>>8)&0xff, tb = rgb_texa ? ta : t&0xff;
                 int fr, fg, fb, fa;

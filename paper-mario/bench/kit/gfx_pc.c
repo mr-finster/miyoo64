@@ -1065,6 +1065,28 @@ static uint32_t tex_bytes_per_row(uint32_t width, uint32_t siz);
 /* (turned at each step: a multiplication carries upwards only, and two pixels one green step apart, in the top bits of
  * their words, came out as no change) */
 #define HASH_STEP(h, w) ((((h) >> 15 | (h) << 17) ^ (w)) * 16777619u)
+/* PM64_HASHALL (default 1): every word of a block, not every fourth. A palette of 256 colours is 512 bytes: a game that writes a few of its
+ * colours anew, or a few texels of a texture, left the old picture up wherever they fell between the samples. On NEON eight words a
+ * step, fewer instructions than one sample in four one by one. PM64_HASHALL=0: sampled, as before. */
+static uint32_t hash_words(uint32_t h, const uint32_t *w, uint32_t nw) {
+    uint32_t l[8], i;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    uint32x4_t a = vdupq_n_u32(h), b = vdupq_n_u32(~h);
+    const uint32x4_t m = vdupq_n_u32(16777619u);
+    for (; nw >= 8; nw -= 8, w += 8) {
+        a = vmulq_u32(veorq_u32(a, vld1q_u32(w)), m); b = vmulq_u32(veorq_u32(b, vld1q_u32(w + 4)), m);
+        a = vsraq_n_u32(a, a, 16); b = vsraq_n_u32(b, b, 16);
+    }
+    vst1q_u32(l, a); vst1q_u32(l + 4, b);
+#else
+    for (i = 0; i < 8; i++) l[i] = i < 4 ? h : ~h;
+    for (; nw >= 8; nw -= 8, w += 8)
+        for (i = 0; i < 8; i++) { l[i] = (l[i] ^ w[i]) * 16777619u; l[i] += l[i] >> 16; }
+#endif
+    for (i = 0; i < 8; i++) h = HASH_STEP(h, l[i]);
+    while (nw--) h = HASH_STEP(h, *w++);
+    return h;
+}
 static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
     // FNV-1a style over words.  Larger blocks are sampled (every 4th word plus
     // the last one): the buffers the game rewrites change broadly, and this
@@ -1073,6 +1095,9 @@ static inline uint32_t hash_bytes(uint32_t h, const uint8_t *p, uint32_t n) {
         const uint32_t *w = (const uint32_t *) p;
         uint32_t nw = n >> 2;
         if (nw > 64) {
+            static int all SAVESTATE_EXCLUDE = -1;
+            if (all < 0) { const char *e = getenv("PM64_HASHALL"); all = !(e && e[0] == '0'); }
+            if (all) return hash_words(h, w, nw);
             const uint32_t *end = w + nw;
             h = HASH_STEP(h, end[-1]);
             for (; w < end; w += 4) {
@@ -4122,6 +4147,14 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
             }
             u -= pm_su;
             v -= pm_sv;
+            if (i == 0) { /* gfx_soft_2d_step: from the tile's corner, as u and v */
+                extern float gfx_soft_2d_st[4];
+                const float ss = gfx_tile_shift_scale(pm_tiles[pm_prim_tile].shifts), st = gfx_tile_shift_scale(pm_tiles[pm_prim_tile].shiftt);
+                gfx_soft_2d_st[0] = gfx_soft_2d_st[0] * ss - rdp.texture_tile.uls / 4.0f - pm_su;
+                gfx_soft_2d_st[1] = gfx_soft_2d_st[1] * st - rdp.texture_tile.ult / 4.0f - pm_sv;
+                gfx_soft_2d_st[2] *= ss;
+                gfx_soft_2d_st[3] *= st;
+            }
 #endif
             /*
             if ((rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT) {
@@ -4976,6 +5009,18 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
     // dsdx and dtdy are S5.10
     // lrx, lry, ulx, uly are U10.2
     // lrs, lrt are S10.5
+    {   /* A rectangle that is not one to one is filtered where the game asks for it (gfx_soft.c rect_tap): the RDP's own steps, a part of a texel
+         * exact. gfx_sp_tri1_2d takes the start to the tile's corner. PM64_RECTFILTER=0: the nearest texel, as before. */
+        extern bool gfx_soft_2d_step; extern float gfx_soft_2d_st[4];
+        static int on SAVESTATE_EXCLUDE = -1;
+        if (on < 0) { const char *e = getenv("PM64_RECTFILTER"); on = !(e && e[0] == '0'); }
+        gfx_soft_2d_step = on && !flip && (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT &&
+                           (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) != G_CYC_COPY && (dsdx != 1024 || dtdy != 1024);
+        gfx_soft_2d_st[2] = dsdx / 1024.0f;
+        gfx_soft_2d_st[3] = dtdy / 1024.0f;
+        gfx_soft_2d_st[0] = uls / 32.0f - ((ulx & 3) / 4.0f) * gfx_soft_2d_st[2];
+        gfx_soft_2d_st[1] = ult / 32.0f;
+    }
     if (flip) {
         dsdx = -dsdx;
         dtdy = -dtdy;
@@ -5001,9 +5046,10 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
     if (lrx < ulx || lry < uly) {
         static int draw SAVESTATE_EXCLUDE = -1;
         if (draw < 0) { const char *e = getenv("PM64_TEXRECTINV"); draw = e && e[0] == '1'; }
-        if (!draw) { rdp.combine_mode = saved_combine_mode; return; }
+        if (!draw) { extern bool gfx_soft_2d_step; gfx_soft_2d_step = false; rdp.combine_mode = saved_combine_mode; return; }
     }
     gfx_draw_rectangle(ulx, uly, lrx, lry);
+    { extern bool gfx_soft_2d_step; gfx_soft_2d_step = false; }
     rdp.combine_mode = saved_combine_mode;
 }
 
