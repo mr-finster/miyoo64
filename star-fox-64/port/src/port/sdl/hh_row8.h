@@ -284,7 +284,6 @@ ROW8_FN(row8_g, 0, 1, 1, 1)   ROW8_FN(row8_gb, 1, 1, 1, 1) /* texel lerp and fog
 ROW8_FN(row8_gbf, 1, 1, 0, 1) /* a blast's: one shade */
 #undef ROW8_FN
 static const Row8Fn kRow8[2][2][2] = { { { row8_o, row8_os }, { row8_oz, row8_ozs } }, { { row8_b, row8_bs }, { row8_bz, row8_bzs } } };
-static int sRow8 SAVESTATE_EXCLUDE = -1;
 static bool row8_on(void) {
     if (__builtin_expect(sRow8 < 0, 0)) { const char *e = getenv("SF64_ROW8"); sRow8 = !(e && e[0] == '0'); }
     return sRow8 && sBilCache;

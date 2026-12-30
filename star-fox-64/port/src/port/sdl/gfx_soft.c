@@ -748,7 +748,13 @@ int gfx_soft_neon_on(void) { return sCmNeon; } /* the present's squeeze follows 
  * window each, so one play session times both on the device. Called at each PERF line: returns the
  * mode the window just ended used (-1: no NEON build), then flips it when alternating. */
 static int sNeonAlt SAVESTATE_EXCLUDE;
-int gfx_soft_neon_alt_active(void) { return sNeonAlt; } /* neon=alt: every PERF window prints */
+static int sRow8 SAVESTATE_EXCLUDE = -1, sRow8Alt SAVESTATE_EXCLUDE; /* hh_row8.h: eight pixels at a time; row8=alt in the display cfg: on and off in turn, as neon=alt */
+int gfx_soft_neon_alt_active(void) { return sNeonAlt | sRow8Alt; } /* neon=alt, row8=alt: every PERF window prints */
+int gfx_soft_row8_step(void) { /* at each PERF line, after neon_alt_step: what the window used */
+    const int used = sRow8 != 0;
+    if (sRow8Alt) sRow8 = !sRow8;
+    return used;
+}
 int gfx_soft_neon_alt_step(void) {
     const int used = sCmNeon;
     if (sNeonAlt) sCmNeon = !sCmNeon;
@@ -867,6 +873,7 @@ cm_row_neon_cs(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int xc,
 
 #if !defined(HH_CM_NEON)
 int gfx_soft_neon_alt_active(void) { return 0; }
+int gfx_soft_row8_step(void) { return 0; }
 int gfx_soft_neon_alt_step(void) { return -1; }
 #endif
 
@@ -2694,6 +2701,10 @@ static int cfg_neon(void) {
     FILE *f = fopen(path, "r");
     if (!f) return -1;
     while (fgets(line, sizeof(line), f)) {
+        if (strncmp(line, "row8=", 5) == 0 && !getenv("SF64_ROW8")) { /* hh_row8.h: 0 off, alt: on and off in turn */
+            sRow8Alt = strncmp(line + 5, "alt", 3) == 0; sRow8 = line[5] != '0';
+            fprintf(stderr, "row8: %s (row8= in %s)\n", sRow8Alt ? "alternating each PERF window" : sRow8 ? "on" : "off", path);
+        }
         if (strncmp(line, "neon=", 5) != 0) continue;
         if (line[5] == '0' || line[5] == '1') n = line[5] - '0';
         else if (strncmp(line + 5, "alt", 3) == 0) n = 2; /* alternate by PERF window */

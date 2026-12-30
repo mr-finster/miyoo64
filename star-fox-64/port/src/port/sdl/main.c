@@ -283,14 +283,14 @@ static void prof_iteration_end(u32 iter_us, int rendered) {
     const u32 ur = port_audio_out_underruns();
     const u32 mixes = port_audio_thread_mixes();
 #define AVG(i) ((float)sSum[i] / (1000.0f * sN))
-    extern int gfx_soft_neon_alt_step(void);
+    extern int gfx_soft_neon_alt_step(void), gfx_soft_row8_step(void);
     const int neon = gfx_soft_neon_alt_step(); /* the mode this window used (neon=alt flips it after) */
-    port_log_always("PERF work %.1f ms avg (iter %.1f, max %.1f, sleep %.1f) rendered %u/%u | logic %.1f audio %.1f gfx %.1f = interp %.1f + r3d %.1f + r2d %.1f + tex %.1f + comp %.1f + clr %.1f + pres %.1f | flip(thread) %.1f | 3d-res %dx%d | underruns +%u backstop-mixes +%u ring %u gaps %u | neon %d\n",
+    port_log_always("PERF work %.1f ms avg (iter %.1f, max %.1f, sleep %.1f) rendered %u/%u | logic %.1f audio %.1f gfx %.1f = interp %.1f + r3d %.1f + r2d %.1f + tex %.1f + comp %.1f + clr %.1f + pres %.1f | flip(thread) %.1f | 3d-res %dx%d | underruns +%u backstop-mixes +%u ring %u gaps %u | neon %d row8 %d\n",
              AVG(PROF_ITER) - AVG(PROF_SLEEP), AVG(PROF_ITER), sMax / 1000.0f, AVG(PROF_SLEEP), sRendered, sN,
              AVG(PROF_LOGIC), AVG(PROF_AUDIO), AVG(PROF_GFX) - AVG(PROF_SLEEP), (float)interp / (1000.0f * sN),
              AVG(PROF_R3D), AVG(PROF_R2D), AVG(PROF_TEX), AVG(PROF_COMP), AVG(PROF_CLR), AVG(PROF_PRES),
              (float)sFlipSum / (1000.0f * sN), iw, ih, ur - sUnderrunsPrev, mixes - sMixPrev,
-             port_audio_out_take_ring_min(), port_audio_out_gaps(), neon);
+             port_audio_out_take_ring_min(), port_audio_out_gaps(), neon, gfx_soft_row8_step());
 #undef AVG
     { /* the deferred backdrops (gfx_soft.c defer_batch): how often the gate let a frame defer */
         extern uint32_t gfx_soft_defer_frames, gfx_soft_defer_partials, gfx_soft_defer_capped, gfx_soft_defer_early;
