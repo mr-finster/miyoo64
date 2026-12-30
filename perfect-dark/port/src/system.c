@@ -155,7 +155,11 @@ s32 sysArgGetInt(const char *arg, s32 defval)
 s32 sysFixClock(void)
 {
 	static s32 on = -1;
-	if (on < 0) { const char *e = getenv("PD_FIXCLOCK"); on = e && e[0] && e[0] != '0'; }
+	if (on < 0) {
+		extern s32 pdPadReplayOn(void); /* pd_tools.c: a pad record or replay fixes the clock too */
+		const char *e = getenv("PD_FIXCLOCK");
+		on = (e && e[0] && e[0] != '0') || pdPadReplayOn();
+	}
 	return on;
 }
 
