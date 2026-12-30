@@ -81,6 +81,8 @@ Mini was used, the entry says so.
   DATA CANNOT BE SAVED FOR GHOST", the Controller Pak message, the best records. Both now look as on the N64. The same is
   in Star Fox 64, F-Zero X, Diddy Kong Racing and Super Mario 64 for whatever they draw smaller.
 - Pokemon Snap 1.0.2: the opening of every course fills the screen. The N64 draws it inside a black border that a TV hid.
+- Pokemon Snap 1.0.2: things that fly right past the camera are drawn, as on the N64. They were left out for the one
+  picture in which they are closest. In Rainbow Cloud a pale puff lights up the whole screen for a moment.
 - Perfect Dark 1.0.12, and its European (PAL) version: menus are lighter. The blurred picture behind a menu was drawn
   again for every picture, three times over the whole screen, and it was the largest part of the work while a menu is
   open. It is now drawn once and kept until something in it changes. The menus look the same. The idea is from
@@ -107,6 +109,8 @@ Mini was used, the entry says so.
   showed through the small one.
 - Pilotwings 64 1.0.5: Kiwi's and Robin's hang gliders have their colours, pink and white, and blue with stripes. Their
   sails were grey.
+- The New Tetris 1.0.4: in the opening's flight, two walls that meet far away met in a row of long teeth. The teeth are
+  now half as long or gone. The N64 stores the distance of things twice as finely there, and the port does so too now.
 - Doom 64 1.0.1: where the light flickers or glows, walls and floors are as bright as on the N64. They were a little too dark.
 - Banjo-Kazooie 1.0.8, Doom 64 1.0.1, Kirby 64 1.0.1, Mario Party 3 1.0.1, Mega Man 64 1.0.1, Pilotwings 64 1.0.5,
   Pokemon Snap 1.0.2, Quest 64 1.0.1, The New Tetris 1.0.4 and Yoshi's Story 1.0.1 have the palettes of 16 colours
