@@ -40,8 +40,9 @@ The game's own default layout, one key for each button.
 | R1 | repair the engines (it slows you down) | | R |
 | X / Y | the view / look back | | C-up / C-down |
 | L2 / R2 | roll left / right | | C-left / C-right |
+| SELECT | | | L |
 | START | pause | OK | START |
-| MENU | the port's menu: save states, CONTROLS, EXIT GAME | the same | |
+| MENU | the port's menu | the same | none: save states, controls, exit |
 
 Boost: hold UP at full speed until the light at the speed turns green, then let go of A and press it again. The engines get
 hot while you boost: let go before they burn.

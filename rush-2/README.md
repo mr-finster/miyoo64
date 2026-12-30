@@ -6,8 +6,9 @@ Mini's ARM CPU. It runs on this repository's handheld layer (libultra's OS on co
 the audio microcode in C, the Miyoo kit). No decompilation and no symbols of the game are used: the functions are found
 in the ROM itself.
 
-**0.1.0, a first version to try: nothing here was tried on a Mini yet.** What was seen working, on the PC build of the
-same code and, where it says so, on the ARM program under an emulator:
+**0.1.0, a beta.** On our Miyoo Mini a race held an even 30 pictures a second. Only a few minutes were played there, so
+please report what you find. What was seen working on the PC build of the same code and, where it says so, on the ARM program under an
+emulator:
 
 - one race on all seven cities, the Half Pipe and Crash, forwards, and backwards with the mirror and the fog on; the Stunt
   arena; practice; a circuit of 28 races, left and gone on with after a restart; records, setup and the pause menu;
@@ -45,7 +46,7 @@ The keys are the game's own layout, one for each button; its CONTROLS screen (SE
 | L2 | horn | C-left | C-right |
 | SELECT | abort: gives up a stuck car and puts it back on the road | Z | C-up |
 | START | pause | OK | START |
-| MENU | the port's menu: save states, CONTROLS, EXIT GAME | the same | |
+| MENU | the port's menu | the same | none: save states, controls, exit |
 
 On SELECT TRACK and SELECT CAR, left and right choose; up and down go through the options in the box (backward, mirror, fog,
 wind, laps, drones; transmission, colours), and left and right then change the one that is lit.
@@ -62,8 +63,8 @@ are there again at the next start. ENTER CODE and the circuit's codes are the ga
 
 ## Known issues
 
-- Not tried on a Mini: neither the speed nor the sound were seen or heard there. Counted in instructions, a race should hold 30
-  pictures a second; the start with all cars and a car on fire may not.
+- Played for a few minutes on a Mini, in races only. Counted in instructions, the start with all cars and a car on fire may drop
+  below 30 pictures a second.
 - One controller, so no game for two players. The Rumble Pak is not there either.
 - Only the USA ROM: the replaced libultra calls are a list of its addresses.
 

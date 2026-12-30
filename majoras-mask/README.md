@@ -21,6 +21,17 @@ Download `MajorasMask-miyoo.zip` from https://miyoo-n64.pages.dev, and install i
 - The first start builds the game data from your ROM once, into `App/MajorasMask/data/` (about 49 MB). After that
   the ROM is not read again; keep it on the card anyway, as an update may need to rebuild the data.
 
+## The European version
+
+Made by [SunnyBoon](https://github.com/SunnyBoon): its own download, `MajorasMaskPAL-miyoo.zip`, which installs beside the American
+version as `App/MajorasMaskPAL` with its own saves.
+
+- **The Legend of Zelda: Majora's Mask (Europe), Rev 1**, SHA-1 `bb4e4757d10727c7584c59c1f2e5f44196e9c293`
+- English, German, French and Spanish: FILE SELECT > OPTIONS, or MENU > LANGUAGE for the Mini's menu alone
+- MENU > GUIDE: an offline guide with 301 entries in 12 groups. It gives hints first and ticks off what you have by your save. Its
+  pictures are made on the Mini from your own ROM, if you want them.
+- The controls are the American version's, below.
+
 ## Controls
 
 | Miyoo | Does |

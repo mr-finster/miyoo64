@@ -8,9 +8,9 @@ and compiled for the Mini's ARM CPU. It runs on this repository's handheld layer
 **No decompilation is used.** The game's functions are found by our own analysis of the ROM (`tools/pksrecomp`), and the
 libultra calls the runtime replaces were identified by us from the code's call graph and hardware accesses.
 
-**A prototype, not a release:** the menus and rental battles were played on a Mini v4, the battles at the game's own 30
-pictures a second. On the PC the opening, the title, the demos, the menus, the rental Pokemon and Poke Cup battles work,
-and each of the 151 Pokemon was put in a battle and looked at. What is not tried yet is under
+**0.0.1, a beta:** the menus and rental battles were played on a Mini v4 and on a Mini, the battles at about the game's own
+30 pictures a second. On the PC the cups, the Gym Leader Castle and the nine mini-games were played to their ends, and each
+of the 151 Pokemon was put in a battle and looked at. What is not tried yet is under
 [Known issues](#known-issues).
 
 **No game data is included**, here or in the zip. As with the PC recompilations, the executable holds the game's code
@@ -18,7 +18,8 @@ recompiled to ARM, but none of the ROM's data or assets: the pictures, sounds, t
 the Miyoo, and the release gates check that no 32-byte block of the ROM is in the zip. This repository holds no code
 generated from the ROM at all. You need your own ROM.
 
-There is no zip to download yet: [build it](#building-the-miyoo-zip).
+Download `PokemonStadium-miyoo.zip` from https://miyoo-n64.pages.dev, and install it as the
+[top-level README](../README.md#install) says.
 
 ## Your ROM
 
@@ -49,12 +50,11 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 
 ## Known issues
 
-- Tried on a Mini v4 only. Its menus, drawn at 640x480, run at 28 to 30 pictures a second (the game's own rate is 30).
-- Two cup rounds, the whole Gym Leader Castle and the nine mini-games were played to the end on a PC build only. The
-  Gallery was not tried.
+- Tried on a Mini v4 and a Mini. The menus, drawn at 640x480, run at 28 to 30 pictures a second on a Mini v4 (the game's own rate is 30).
+- Two cup rounds, the whole Gym Leader Castle and the nine mini-games were played to the end on a PC build only.
 - Ekans' Hoop Hurl always throws at full strength: the d-pad is the stick, and it has no half way.
 - Not there: the Transfer Pak (and with it the GB Tower and your own Pokemon from a cartridge) and more than one player.
-- The pictures were not compared with an N64's.
+- Only the menus, the arenas and a battle were compared with the N64's own picture.
 - Only the 1.0 USA ROM: the replaced libultra calls are a list of its addresses.
 
 ## More
