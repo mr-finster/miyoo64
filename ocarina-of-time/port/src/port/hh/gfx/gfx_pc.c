@@ -6673,6 +6673,11 @@ static void gfx_run_dl(Gfx* cmd) {
                 // Exact frustum planes (the guard-band clip_rej is too loose to
                 // ever cull); far is left out, as OoT's microcode does not clip it.
                 uint32_t first = C0(0, 16) / 2, last = C1(0, 16) / 2, rej = rsp.is_persp ? 0x1fu : 0u;
+                /* The near plane does not count here: this microcode (F3DZEX.NoN) tests the sides, the far plane and w < 0 (its mask is 0x70B0).
+                 * So a list whose box lies between the eye and the near plane is drawn, not dropped: a wall or a body right in front
+                 * of the camera. OOT_CULLNEAR=1: dropped, as before. */
+                static int cullnear SAVESTATE_EXCLUDE = -1;
+                if (cullnear < 0) { const char *e = getenv("OOT_CULLNEAR"); cullnear = e != NULL && e[0] == '1'; }
                 if (first < MAX_VERTICES && last < MAX_VERTICES && first <= last) {
                     for (uint32_t i = first; i <= last && rej != 0; i++) {
                         const struct LoadedVertex *cv = &rsp.loaded_vertices[i];
@@ -6681,7 +6686,7 @@ static void gfx_run_dl(Gfx* cmd) {
                         if (cv->_x > cv->_w) out |= 2;
                         if (cv->_y < -cv->_w) out |= 4;
                         if (cv->_y > cv->_w) out |= 8;
-                        if (cv->_z < -cv->_w) out |= 16;
+                        if (cullnear ? cv->_z < -cv->_w : cv->_w < 0.0f) out |= 16;
                         rej &= out;
                     }
                     if (gfx_debug_frame) {

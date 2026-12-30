@@ -3929,6 +3929,18 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     (void) v1;
 }
 
+/* The game's 3D viewport has the depth scale 1023 and the offset 0: the N64 gives the whole z-buffer to z/w 0..1, twice as fine
+ * as the usual 511 and 511. Taken as the usual one, two walls that cross far away met in a row of long teeth (the flight through
+ * the temple in the opening). What is nearer (z/w < 0: the turning logo) all gets depth 0 on the N64, where the later of two equal
+ * depths wins; here it keeps its order in the first 64th. TNT_VPZ=0: as before. */
+#define VP_NEAR (1.0f / 64.0f)
+static bool gfx_vp_far SAVESTATE_EXCLUDE = false;
+static void gfx_vp_depth(int scale, int trans) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("TNT_VPZ"); on = !(e != NULL && e[0] == '0'); }
+    gfx_vp_far = on && scale == 1023 && trans == 0;
+}
+
 
 /* Emit one vertex of the current triangle into the GE buffer. */
 static void gfx_make_vertex(psp_fast_t *out, const struct LoadedVertex *cv, uint32_t cc_id, int lod) {
@@ -3949,7 +3961,11 @@ static void gfx_make_vertex(psp_fast_t *out, const struct LoadedVertex *cv, uint
          * The kit passed z/w through, so everything nearer than z/w = 0 (about twice the near
          * plane) clamped to depth 0 and lost its order: the gun against walls, decals (round-24
          * bug h; the SM64 port 5cd6699). */
-        out->z = cv->_z * inv * 0.5f + 0.5f;
+        if (gfx_vp_far) {
+            const float q = cv->_z * inv;
+            out->z = q >= 0.0f ? VP_NEAR + q * (1.0f - VP_NEAR) : VP_NEAR * (1.0f + q);
+        } else
+            out->z = cv->_z * inv * 0.5f + 0.5f;
         out->invw = (inv > 0.0f) ? inv : 0.0f; // <=0: rasterizer falls back to affine
     }
 #endif
@@ -5136,6 +5152,7 @@ static uint32_t gfx_raw_sc[4];
 static bool gfx_raw_sc_valid;
 
 static void gfx_calc_and_set_viewport(const Vp_t *viewport) {
+    gfx_vp_depth(viewport->vscale[2], viewport->vtrans[2]);
     // 2 bits fraction
     float width = 2.0f * viewport->vscale[0] / 4.0f;
     float height = 2.0f * viewport->vscale[1] / 4.0f;
