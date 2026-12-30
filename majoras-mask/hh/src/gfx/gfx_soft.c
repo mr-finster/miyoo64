@@ -1002,14 +1002,13 @@ static inline bool own_px(const OwnTri *t, int x, float py) {
  * first, exact for every quotient that fits. The snap loop: the first pixel really inside per the linear edge
  * functions, against rounding in the divisions. rw: 1/w at the row's start; each span's end reciprocal is the next
  * span's start, carried, so one divide a span.) */
-#define TRI_ROW_ENDS8 /* (gfx_soft_rows.inc.c: the ends from r8_ends where they are sure) */
 #define TRI_ROW_SETUP                                                                                   \
         const float py = y + 0.5f;                                                                      \
         const float b0 = (e0c - (py - e0y) * e0x) * inv_area;                                           \
         const float b1 = (e1c - (py - e1y) * e1x) * inv_area;                                           \
         const float b2 = (e2c - (py - e2y) * e2x) * inv_area;                                           \
         int xs = minx, xe = maxx;                                                                       \
-        TRI_ROW_ENDS8 {                                                                                 \
+        {                                                                                               \
             const float bs[3] = { b0, b1, b2 }, ds[3] = { w0dx, w1dx, w2dx };                           \
             for (int i = 0; i < 3; i++) {                                                               \
                 if (ds[i] > 0.0f) {                                                                     \
@@ -1103,6 +1102,7 @@ typedef struct {
     uint8_t lean2; /* 1: cm_row_leana (OOT_ALPHALEAN), 2: cm_row_leans (OOT_SKYLEAN), 3: cm_row_leanl (OOT_LERPLEAN);
                     * raster_tri checks the conditions */
     int16x4_t bil[4]; /* cm_row_leanb: the two-term combine's a b c d */
+    uint16x4_t white; /* cm_row_leanz: 255 in the colour lanes where the colour is the shade alone, the texture only an alpha */
     uint16x4_t lk; /* cm_row_leanl: the (A - K) * TEXEL0 + K tint's K (B G R lanes, 0 in A) */
     int zskip;     /* OOT_ZSKIP (CM_ROW): 4 while the triangle's spans are tested, counting down on misses; 0: off */
 } CmTri;
@@ -1997,7 +1997,7 @@ static int sRow8 SAVESTATE_EXCLUDE = 1; /* those rows eight pixels at a time (gf
     for (uint32_t *pf = fb; pf < end; pf++, pz++, uf += duf, vf += dvf, acc = vaddq_s32(acc, dacc)) {   \
         uint16x4_t Tx; __VA_ARGS__                                                                      \
         const uint16x4_t S = vmin_u16(vqshrun_n_s32(acc, 16), v255);                                    \
-        uint16x4_t M = cm_div255_lean(vmul_u16(Tx, S));                                                 \
+        uint16x4_t M = cm_div255_lean(vmul_u16(vorr_u16(Tx, white), S));                                                 \
         const int fa = AM == 0 ? (int)vget_lane_u16(M, 3) : AM == 1 ? (int)vget_lane_u16(Tx, 3)          \
                      : (int)vget_lane_u16(S, 3);                                                        \
         if (fa < amin) continue;                                                                        \
@@ -2015,7 +2015,7 @@ static void __attribute__((noinline))
 cm_row_leanz(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
              float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
     const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull);
-    const uint16x4_t v255 = vdup_n_u16(255);
+    const uint16x4_t v255 = vdup_n_u16(255), white = T->white;
     const void *const px = T->px;
     const uint32_t *const px32 = (const uint32_t *)T->px;
     const int tw = T->w, th = T->h, ws = T->ws, wt = T->wt, mu = T->mu, mv = T->mv;
@@ -3418,8 +3418,9 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
                            !rgb_texa && !(sTwiceReq && sUseAlpha && !dmask) &&
                            (t16 || sBil64 != 0 || !(ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0));
     /* OOT_NOZLEAN (2026-10-04): blended texture x shade without a z test, bilinear, not fogged, no detail layer
-     * (cm_row_leanz); a blend-twice copy (cmt.extra) never comes without z */
-    const bool noz_rows = sNoZLean && sAlphaLean && sCmNeon && tex && !ztest && cm_mod && sUseAlpha && use_bilin && !dtex && !fogtri &&
+     * (cm_row_leanz); a blend-twice copy (cmt.extra) never comes without z. Or shade alone under the texture's alpha: a lamp's
+     * beam, dust in the light (Beneath the Well: 16,000 pixels a picture one by one in the scalar loop) */
+    const bool noz_rows = sNoZLean && sAlphaLean && sCmNeon && tex && !ztest && (cm_mod || !rgb_tex) && sUseAlpha && use_bilin && !dtex && !fogtri &&
                           (t16 || sBil64 != 0 || !(ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0));
     /* MM_SKYLERP: the same tint without a z test, opaque, not fogged, no detail layer (cm_row_leanlz) */
     const bool lerpz_rows = sSkyLerp && sLerpLean && sCmNeon && tex && !ztest && use_bilin && !dtex && texlerp && rgb_tex &&
@@ -3526,7 +3527,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
         if (!cmt.lean && sSkyLean && cmt.texonly && cmt.bilin && (t16 || sBil64 != 0 || !(ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0)))
             cmt.lean2 = 2;
         /* OOT_LERPLEAN: the tint rows (the conditions above, lerp_rows) */
-        if (noz_rows) { cmt.lean = false; cmt.lean2 = 4; }
+        if (noz_rows) { cmt.lean = false; cmt.lean2 = 4; cmt.white = vcreate_u16(cm_mod ? 0ull : 0x000000FF00FF00FFull); }
         if (lerp_rows) { cmt.lean = false; cmt.lean2 = 3; cmt.lk = (uint16x4_t){ (uint16_t)lkb, (uint16_t)lkg, (uint16_t)lkr, 0 }; }
         if (lerp_rows && texlerpv) { cmt.lean2 = 6; for (int i = 0; i < 4; i++) cmt.bil[i] = vld1_s16(sBilK[i]); }
         if (lerpz_rows) { cmt.lean = false; cmt.lean2 = 5; cmt.lk = (uint16x4_t){ (uint16_t)lkb, (uint16_t)lkg, (uint16_t)lkr, 0 }; }

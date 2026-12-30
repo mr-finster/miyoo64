@@ -5,15 +5,6 @@
  * the whole loop would. */
 #if defined(HH_CM_NEON)
     const Row8Fn fn8 = cm_rows ? row8_pick(&cmt) : NULL; /* the rows eight pixels at a time (gfx_soft_row8.inc.c) */
-    R8Ends k8; R8End re8[R8_ENDS]; int re0 = miny, re1 = miny; bool e8 = false; /* the ends of R8_ENDS rows in one go (r8_ends) */
-    if (sRow8 && maxy - miny >= 3) {
-        const float ec[3] = { e0c, e1c, e2c }, ex[3] = { e0x, e1x, e2x }, ey[3] = { e0y, e1y, e2y }, d[3] = { w0dx, w1dx, w2dx };
-        e8 = r8_tri(&k8, ec, ex, ey, d, inv_area, maxx - minx);
-    }
-#undef TRI_ROW_ENDS8
-#define TRI_ROW_ENDS8                                                                                   \
-        if (e8 && y == re1) { re0 = y; re1 = y + R8_ENDS < maxy ? y + R8_ENDS : maxy; r8_ends(&k8, re0, re1 - re0, re8); } \
-        if (e8 && !(re8[y - re0].near | re8[y - re0].neg)) { xs = minx + re8[y - re0].xs; xe = minx - re8[y - re0].xe; } else
 #endif
     for (int y = miny; y < maxy; y++) {
         TRI_ROW_SETUP
@@ -313,5 +304,3 @@
             x += span;
         }
     }
-#undef TRI_ROW_ENDS8
-#define TRI_ROW_ENDS8

@@ -1,6 +1,6 @@
 /* The world's rows, eight pixels at a time (included by gfx_soft.c after cm_row_leanb; the same file in Ocarina of Time and Majora's
- * Mask; after hh_row8.h of Star Fox 64). The rows of cm_row_lean, cm_row_leana, cm_row_leanac, cm_row_leanl and cm_row_leanb: z-tested,
- * bilinear, solid or blended, with fog, the second texture layer and the tints.
+ * Mask; after hh_row8.h of Star Fox 64). The rows of cm_row_lean, cm_row_leana, cm_row_leanac, cm_row_leanl, cm_row_leanb and cm_row_leanz: bilinear,
+ * z-tested or not, solid or blended, with fog, the second texture layer and the tints.
  *
  * Those make one pixel after the other, and on the Cortex-A7 nearly every instruction of a pixel waits for the one before it: about 110
  * cycles a pixel, 175 with the second layer, 290 blended and fogged. Here eight go side by side, a colour a register (vld4 / vst4):
@@ -107,7 +107,7 @@ r8_block(const CmTri *T, const R8Row *R, uint32_t *fb, uint16_t *zp, int n, cons
          const int32x4_t acc, const int32x4_t dacc, uint8_t *pm, const int ALPHA, const int DETAIL, const int TINT) {
     const uint16x8_t one = vdupq_n_u16(1);
     const int32x4_t k4 = vld1q_s32(kR8Four);
-    const int amode = T->amode; const bool fog = T->fog, dmask = T->dmask;
+    const int amode = T->amode; const bool fog = T->fog, dmask = T->dmask && T->lean2 != 4;
     const bool a0 = ALPHA && (amode == 0 || amode == 1 || amode == 4); /* the texel's alpha is read */
     uint32_t *fo = fb; uint16_t *zo = zp;
     uint32_t ftmp[8] __attribute__((aligned(16))); uint16_t ztmp[8] __attribute__((aligned(16)));
@@ -159,6 +159,7 @@ r8_block(const CmTri *T, const R8Row *R, uint32_t *fb, uint16_t *zp, int n, cons
         if (a0) R8_MIX(3);
 #undef R8_MIX
     }
+    if (ALPHA && T->lean2 == 4) { const uint8x8_t w = vdup_lane_u8(vreinterpret_u8_u16(T->white), 0); X.val[0] = vorr_u8(X.val[0], w); X.val[1] = vorr_u8(X.val[1], w); X.val[2] = vorr_u8(X.val[2], w); }
     /* the shade */
     if (R->flat) S = R->S;
     else {
@@ -266,6 +267,7 @@ r8_row(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, float zf, float32x4_t 
     }
     /* OOT_SKYDEFER: cm_row_lean's marking rows */
     uint8_t *pm = !ALPHA && !TINT && T->lean && sLeanZ && T->zbias == 0 && T->dmask && sDsMarking ? sDsMask + (fb - sDsFB) : NULL;
+    const bool zt = T->lean2 != 4; /* cm_row_leanz's: no depth */
     bool fresh = true; /* uvA, cA are this span's */
     float32x2_t uvA = persp ? vmul_n_f32(uvw, rw) : uvw;
     float32x4_t cA = pshade ? vmulq_n_f32(C, rw) : C;
@@ -287,7 +289,7 @@ r8_row(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, float zf, float32x4_t 
             }
             zold[b] = vld1q_u16(zo);
             uz[b] = vcombine_u16(vqshrun_n_s32(vaddq_s32(Z, kZ), 8), vqshrun_n_s32(vaddq_s32(Z, kZ4), 8));
-            keep[b] = vand_u8(keep[b], vmovn_u16(vcleq_u16(uz[b], vqaddq_u16(zold[b], bias))));
+            if (zt) keep[b] = vand_u8(keep[b], vmovn_u16(vcleq_u16(uz[b], vqaddq_u16(zold[b], bias))));
             __asm__("vmov %0, %1, %P2" : "=r"(m[b][0]), "=r"(m[b][1]) : "w"(keep[b]));
             Z = vaddq_s32(Z, vdupq_n_s32((int32_t)((uint32_t)zdq * 8u)));
         }
@@ -343,12 +345,12 @@ NAME(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,                         
 R8_ROW(row8_o, 0, 0, 0)  R8_ROW(row8_od, 0, 1, 0)  R8_ROW(row8_a, 1, 0, 0)  R8_ROW(row8_ad, 1, 1, 0)
 R8_ROW(row8_ot, 0, 0, 1) R8_ROW(row8_odt, 0, 1, 1) R8_ROW(row8_at, 1, 0, 1) R8_ROW(row8_adt, 1, 1, 1)
 #undef R8_ROW
-/* the triangle's rows, or NULL: the old ones (the depth must be tested, the filter on; no fastwater tint) */
+/* the triangle's rows, or NULL: the old ones (the filter must be on; no fastwater tint) */
 static Row8Fn row8_pick(const CmTri *T) {
     static const Row8Fn f[2][2][2] = { { { row8_o, row8_od }, { row8_a, row8_ad } }, { { row8_ot, row8_odt }, { row8_at, row8_adt } } };
     const int k = T->lean2;
-    if (!sRow8 || !T->bilin || T->texonly || !(T->lean || k == 1 || k == 3 || k == 6 || k == 7)) return NULL;
-    if (T->zbias < 0 || T->tinta != 0 || T->extra < 0 || T->extra > 1 || (T->detail && !T->dbilin)) return NULL;
+    if (!sRow8 || !T->bilin || (T->texonly && k != 4) || !(T->lean || k == 1 || k == 3 || k == 4 || k == 6 || k == 7)) return NULL;
+    if ((k != 4 && T->zbias < 0) || T->tinta != 0 || T->extra < 0 || T->extra > 1 || (T->detail && !T->dbilin)) return NULL;
     if (T->alpha && (T->amin < 0 || T->amin > 255 || (T->amode >= 3 && (T->fgac < 0 || T->fgac > 255)))) return NULL;
     return f[k == 3 || k == 6][T->alpha ? 1 : 0][T->detail ? 1 : 0];
 }
