@@ -424,7 +424,7 @@ hfx_row(const HfxTri *Hx, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul; const uint16x4_t dless = T->dless;
         HFX_ROWF(1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV))
         return;
     }
@@ -482,7 +482,7 @@ hfx_row_w(const HfxTri *Hx, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul; const uint16x4_t dless = T->dless;
         if (T->extra) { const int LX = 1; CM_ROW(0, 1, 1, 1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV)) }
         else          { const int LX = 0; CM_ROW(0, 1, 1, 1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV)) }
         return;
@@ -548,7 +548,7 @@ static HFX_COLD int hfx_tri_rows(const HfxTri *hx, const DsRows *Rp, bool water)
                 hx.c.dsls = sDetail.sls; hx.c.dsrs = sDetail.srs; hx.c.dslt = sDetail.slt; hx.c.dsrt = sDetail.srt; \
                 hx.c.doffs = sDetail.offs; hx.c.dofft = sDetail.offt;                                   \
                 hx.c.dwt = vld1_u16(sDetail.w); hx.c.dwinv = vld1_u16(winv);                            \
-                hx.c.dmul = sDetail.mul != 0;                                                           \
+                hx.c.dmul = sDetail.mul != 0; hx.c.dless = vdup_n_u16(0);                                \
                 if (hx.c.dmul) hx.c.dwt = vand_u16(hx.c.dwt, vcreate_u16(0xFFFF000000000000ull));       \
             }                                                                                           \
             hx.comb = !rgb_tex ? 3 : !rgb_in ? 2 : texlerp ? 1 : texadd ? 4 : 0;                        \
@@ -566,7 +566,7 @@ static HFX_COLD int hfx_tri_rows(const HfxTri *hx, const DsRows *Rp, bool water)
             if (fogtri && fga >= 0 && !a_tex && sDsAllow && sDsP3D && !sSkyPass && !sDsTag && !sUiMode &&  \
                 ztest && sUseAlpha && !dmask && zbias == 0 && !tex_edge && tex && !rgb_texa && !fastw && !texlerpv && \
                 (!dtex || (dbilin && !t16 && !dtex->is16 && ws == WRAP_REPEAT && wt == WRAP_REPEAT &&    \
-                           tmask_u >= 0 && tmask_v >= 0))) {                                            \
+                           tmask_u >= 0 && tmask_v >= 0 && !sDetail.clamps && !sDetail.clampt))) {      \
                 PEND_DRAIN(); /* MM_BATCHBAND: the layer tests the depth of what waits */             \
                 const int hx_r = hfx_draw(v0, v1, v2, use_z, minx, miny, maxx, maxy);                   \
                 if (hx_r != -2) return hx_r;                                                            \

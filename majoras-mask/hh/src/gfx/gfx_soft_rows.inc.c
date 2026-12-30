@@ -3,6 +3,9 @@
  * triangle's rows on either core (miyoo_worker): every row's edge bases and interpolants come from y alone
  * (TRI_ROW_SETUP: no row-to-row accumulation), so a share that starts mid-triangle draws exactly the pixels
  * the whole loop would. */
+#if defined(HH_CM_NEON)
+    const Row8Fn fn8 = cm_rows ? row8_pick(&cmt) : NULL; /* the rows eight pixels at a time (gfx_soft_row8.inc.c) */
+#endif
     for (int y = miny; y < maxy; y++) {
         TRI_ROW_SETUP
         if (sPld && y + 1 < maxy) { /* OOT_PLD: the next row's lines (z: 32 px a line, colour: 16) */
@@ -14,10 +17,13 @@
         if (cov) memset(cov + idx, 1, (size_t)(xe - xs));
 #if defined(HH_CM_NEON)
         if (cm_rows) { /* the whole row; flat triangles: zero colour steps, so rq.. clamp to the fs* */
-            if (cmt.lean) cm_row_lean(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
+            if (fn8 != NULL && r8_worth(&cmt, xe - xs)) fn8(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw, sW - xs);
+            else if (cmt.lean) cm_row_lean(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else if (cmt.lean2 == 1) cm_row_leana(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else if (cmt.lean2 == 2) cm_row_leans(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else if (cmt.lean2 == 3) cm_row_leanl(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
+            else if (cmt.lean2 == 6) cm_row_leanb(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
+            else if (cmt.lean2 == 7) cm_row_leanac(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else if (cmt.lean2 == 4) cm_row_leanz(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else if (cmt.lean2 == 5) cm_row_leanlz(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             else cm_row_neon(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
@@ -106,7 +112,7 @@
                                                   : (int32_t)((((uint32_t)(vf >> dd.srt) << dd.slt) + dd.offt) & dpmv); \
                     const uint32_t t1d = dbilin ? bilerp(dpx, d16, dw1, dh1, WRAP_REPEAT, WRAP_REPEAT, du1, dv1, dw1 - 1, dh1 - 1) \
                                                 : texel_at(dpx, d16, (dv1 >> 16) * dw1 + (du1 >> 16));   \
-                    const uint32_t t = dd.mul ? detail_mul(T0, t1d, dd.w) : detail_mix(T0, t1d, dd.w);
+                    const uint32_t t = dd.mul ? detail_mul(T0, t1d, dd.w, (uint32_t)dd.mul >> 8) : detail_mix(T0, t1d, dd.w);
 #define FETCH_DBILINEAR                                                                                \
                     const uint32_t t0d = bilerp(texpx, t16, tw, th, ws, wt, uf, vf, tmask_u, tmask_v);  \
                     DETAIL_TEXEL(t0d)
@@ -145,6 +151,7 @@
                     else if (!rgb_tex)  { fr=sr; fg=sg; fb=sb; }                                        \
                     else if (!rgb_in)   { fr=tr; fg=tg; fb=tb; }                                        \
                     else if (texlerp)   { fr=lkr+((sr-lkr)*tr)/255; fg=lkg+((sg-lkg)*tg)/255; fb=lkb+((sb-lkb)*tb)/255; } \
+                    else if (texbil)    { fr=bil_n(sr,tr,bilk,2); fg=bil_n(sg,tg,bilk,1); fb=bil_n(sb,tb,bilk,0); } \
                     else if (texlerpv)  { fr=sr+((lkr-sr)*tr)/255; fg=sg+((lkg-sg)*tg)/255; fb=sb+((lkb-sb)*tb)/255; } \
                     else if (texadd)    { fr=tr+sr; fg=tg+sg; fb=tb+sb;                                 \
                                           fr = fr>255?255:fr; fg = fg>255?255:fg; fb = fb>255?255:fb; } \

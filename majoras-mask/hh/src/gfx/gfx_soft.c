@@ -112,7 +112,8 @@ typedef struct {
     bool is16;          /* device round 10: 5551 stored 16-bit, not expanded */
     bool linear;        /* the game's filter for it: not G_TF_POINT (OOT_HUDTRI=2) */
 } SoftTex;
-static uint32_t sTexGen[MAX_TEXTURES] SAVESTATE_EXCLUDE; /* bumped whenever a texture's texels are (re)written: box row cache key */
+static uint32_t sTexGen[MAX_TEXTURES] SAVESTATE_EXCLUDE; /* a new number whenever a texture's texels are (re)written: box row cache key */
+static uint32_t sTexGenN SAVESTATE_EXCLUDE; /* the last one: no two writes share it, two textures can have the same memory one after the other (tex_take) */
 
 /* Texture arena + table excluded from savestates: 12 MB would bloat every
  * state, and the cache is flushed on load so textures re-import from the
@@ -126,6 +127,30 @@ static SoftTex sTex[MAX_TEXTURES] SAVESTATE_EXCLUDE;
  * zip is code only and should be ~1 MB). Allocated once in gfx_soft_init. */
 static uint8_t *sTexArena SAVESTATE_EXCLUDE;
 static size_t sArenaUsed SAVESTATE_EXCLUDE; /* bytes */
+/* A texture written again (a scrolled pair, an animated picture) took new arena memory, or its own after everything that waited had been
+ * drawn. After a few hundred pictures the arena was full and all of it was made anew within one picture: Termina Field's heaviest, a
+ * third more than the others. Now the old memory is kept here with the picture it was left in, and from the next picture on (what waits
+ * is drawn by a picture's end) a texture of that size takes it. OOT_TEXREUSE=0: as before. */
+#define TEX_LEFT_N 64
+static struct { void *px; uint32_t bytes, pic; } sTexLeft[TEX_LEFT_N] SAVESTATE_EXCLUDE;
+static int sTexLeftN SAVESTATE_EXCLUDE, sTexReuse SAVESTATE_EXCLUDE = 1;
+static uint32_t sTexPic SAVESTATE_EXCLUDE; /* counts pictures */
+static inline size_t tex_bytes(const SoftTex *t) { return ((size_t)t->w * t->h * (t->is16 ? 2 : 4) + 15u) & ~(size_t)15; }
+static void tex_leave(const SoftTex *t) {
+    if (!sTexReuse || !t->valid || t->px == NULL || sTexLeftN == TEX_LEFT_N) return;
+    sTexLeft[sTexLeftN].px = (void *)t->px; sTexLeft[sTexLeftN].bytes = (uint32_t)tex_bytes(t); sTexLeft[sTexLeftN++].pic = sTexPic;
+}
+static void *tex_take(size_t bytes) { /* NULL: the arena is full */
+    for (int i = 0; i < sTexLeftN; i++) if (sTexLeft[i].bytes == bytes && sTexLeft[i].pic != sTexPic) {
+        void *const px = sTexLeft[i].px;
+        sTexLeft[i] = sTexLeft[--sTexLeftN];
+        return px;
+    }
+    if (sArenaUsed + bytes > TEXARENA_SZ) return NULL;
+    void *const px = &sTexArena[sArenaUsed];
+    sArenaUsed += bytes;
+    return px;
+}
 
 /* RGBA5551 (a<<15|b<<10|g<<5|r, gfx_pc's layout) -> ARGB8888. 5->8 bits by
  * replication (x<<3|x>>2): cheap, and we are trading a cache miss for a few
@@ -220,7 +245,8 @@ static void gfx_soft_upload_texture(const uint8_t *buf, int width, int height, u
     const bool src16 = (type == GU_PSM_5551);
     const bool is16 = src16 && !tex32_expand(n);
     const size_t bytes = ((n * (is16 ? 2 : 4)) + 15u) & ~(size_t)15; /* keep 16-byte alignment */
-    if (sArenaUsed + bytes > TEXARENA_SZ) {
+    void *const dst = tex_take(bytes);
+    if (dst == NULL) {
         /* Never wrap in place: older SoftTex entries point into the arena and
          * would alias. gfx_pc checks texman_can_hold() before importing and
          * does a coordinated cache flush (gfx_texture_cache_reset ->
@@ -230,8 +256,7 @@ static void gfx_soft_upload_texture(const uint8_t *buf, int width, int height, u
         if (sFullLogs < 8) { sFullLogs++; port_log("gfx_soft: tex arena full, dropping %dx%d upload\n", width, height); }
         return;
     }
-    void *dst = &sTexArena[sArenaUsed];
-    sArenaUsed += bytes;
+    tex_leave(&sTex[id]);
     if (is16) {
         memcpy(dst, buf, n * 2); /* store 5551 verbatim, unpacked lazily at fetch */
     } else if (src16) { /* TEX32: expanded once here */
@@ -242,7 +267,7 @@ static void gfx_soft_upload_texture(const uint8_t *buf, int width, int height, u
         for (size_t i = 0; i < n; i++) d[i] = argb(buf[i*4+0], buf[i*4+1], buf[i*4+2], buf[i*4+3]);
     }
     sTex[id].px = dst; sTex[id].is16 = is16; sTex[id].w = width; sTex[id].h = height; sTex[id].valid = true;
-    sTexGen[id]++; /* box row cache key */
+    sTexGen[id] = ++sTexGenN; /* box row cache key */
     { /* OOT_TEXDUMP=<dir>: every upload as RGB PPM + alpha PGM (debug). */
         static const char *sTd; static int sTdInit;
         if (!sTdInit) { sTdInit = 1; sTd = getenv("OOT_TEXDUMP"); }
@@ -747,7 +772,7 @@ typedef struct {
     uint32_t offs, offt;     /* 16.16 offsets in tile-1 texels, inside the period */
     uint16_t w[4];           /* tile 1's weight per channel: B G R A */
     float area;              /* 2^(es + et): tile-1 texels per tile-0 texel, by area */
-    int mul;                 /* colour = tile 0 x tile 1 (MM's painted walls), alpha still mixed by w[3]: scalar rows only */
+    int mul;                 /* (bits 8-31: B G R taken off tile 1 first) colour = tile 0 x tile 1 (MM's painted walls), alpha still mixed by w[3]: scalar rows only */
     int clamps, clampt;      /* tile 1 clamped to its tile size on that axis (mul only): coordinates not wrapped */
     int32_t offs_raw, offt_raw; /* the offsets before the period's modulo (clamped axes) */
     int32_t cmaxs, cmaxt;    /* the last 16.16 coordinate inside the tile (clamped axes) */
@@ -755,10 +780,10 @@ typedef struct {
 static SoftDetail sDetail SAVESTATE_EXCLUDE;
 /* The multiply form (TEXEL1 * TEXEL0): colour channels multiplied as the combiner rounds a product (x * y / 255),
  * alpha mixed by w[3] as detail_mix does */
-static inline uint32_t detail_mul(uint32_t t0, uint32_t t1, const uint16_t w[4]) {
+static inline uint32_t detail_mul(uint32_t t0, uint32_t t1, const uint16_t w[4], uint32_t less) { /* less: tile 1 less that colour (SoftDetail.mul >> 8) */
     uint32_t out = 0;
     for (int i = 0; i < 3; i++) {
-        const uint32_t a = (t0 >> (i * 8)) & 0xff, b = (t1 >> (i * 8)) & 0xff;
+        const uint32_t a = (t0 >> (i * 8)) & 0xff, k = (less >> (i * 8)) & 0xff, b1 = (t1 >> (i * 8)) & 0xff, b = b1 > k ? b1 - k : 0;
         const uint32_t p = a * b + 128u;
         out |= ((p + (p >> 8)) >> 8) << (i * 8);
     }
@@ -791,8 +816,8 @@ bool gfx_soft_set_detail(uint32_t id1, int es, int et, int32_t offs, int32_t off
                          int clamps, int clampt, int sizes, int sizet) {
     sDetail.id = 0;
     sDetail.mul = mul;
-    sDetail.clamps = mul && clamps && sizes > 0;
-    sDetail.clampt = mul && clampt && sizet > 0;
+    sDetail.clamps = clamps && sizes > 0;
+    sDetail.clampt = clampt && sizet > 0;
     sDetail.offs_raw = offs;
     sDetail.offt_raw = offt;
     sDetail.cmaxs = sizes > 0 ? (int32_t)((uint32_t)sizes << 16) - 1 : 0;
@@ -867,6 +892,14 @@ static int sLerpR, sLerpG, sLerpB;
 static bool sFogPx;
 static bool sFogZ SAVESTATE_EXCLUDE; static float sFogZA SAVESTATE_EXCLUDE, sFogZB SAVESTATE_EXCLUDE; /* round 74 */
 static int sFogR, sFogG, sFogB, sFogA = -1;
+static bool sTexBil;       /* with sTexLerp and sTexLerpV, OOT_CC2ADD: out = (a * vertex + b) * texel + c * vertex + d (gfx_scegu_set_tex_bil) */
+static int16_t sBilK[4][4]; /* its a b c d, per lane B G R A: 16 * 256 / 255 of the 0..255 value (the last one 16) */
+static inline int bil_qr(int x, int y) { return (2 * x * y + 32768) >> 16; }
+static inline int bil_n(int s, int t, const int16_t k[4][4], int l) { /* cm_bil on lane l */
+    const int o = bil_qr(t << 7, bil_qr(s << 7, k[0][l]) + k[1][l]) + bil_qr(s << 7, k[2][l]) + k[3][l];
+    const int v = (o + 8) >> 4;
+    return v < 0 ? 0 : v > 255 ? 255 : v;
+}
 static bool sForceIn;      /* 2-cycle: the vertex colour carries cycle 2, always modulate */
 static bool sUiMode;       /* HUD/menu triangles (game UI tags): not bilinear (F-Zero X's rule -- MK64 smooths them since the user's A/B; OoT's A/B pending); area-filtered when squeezed */
 
@@ -1058,6 +1091,8 @@ typedef struct {
     const void *dpx; int dw, dmu, dmv, dsls, dsrs, dslt, dsrt;
     uint32_t dpmu, dpmv, doffs, dofft;
     uint16x4_t dwt, dwinv;   /* tile 1's weight per lane, and 256 - it */
+    uint16x4_t dless;        /* what tile 1 loses before it is multiplied, * 256 / 255 */
+    int32_t dls, dlt, dhis, dhit; /* cm_row_leanac: tile 1's raw offsets and the last coordinates it is held at (0: not clamped) */
     bool dmul;               /* colour = tile 0 x tile 1 (sDetail.mul; dwt's colour lanes are 0 then), alpha by the weights */
     bool detail, dbilin;
     /* Per-pixel fog (fogtri, no constant alpha): after the modulate, lerp to the fog colour
@@ -1066,6 +1101,8 @@ typedef struct {
     bool lean;    /* the rows go to cm_row_lean (OOT_WATERLEAN / OOT_OPAQUELEAN; raster_tri checks the conditions) */
     uint8_t lean2; /* 1: cm_row_leana (OOT_ALPHALEAN), 2: cm_row_leans (OOT_SKYLEAN), 3: cm_row_leanl (OOT_LERPLEAN);
                     * raster_tri checks the conditions */
+    int16x4_t bil[4]; /* cm_row_leanb: the two-term combine's a b c d */
+    uint16x4_t white; /* cm_row_leanz: 255 in the colour lanes where the colour is the shade alone, the texture only an alpha */
     uint16x4_t lk; /* cm_row_leanl: the (A - K) * TEXEL0 + K tint's K (B G R lanes, 0 in A) */
     int zskip;     /* OOT_ZSKIP (CM_ROW): 4 while the triangle's spans are tested, counting down on misses; 0: off */
 } CmTri;
@@ -1170,7 +1207,7 @@ static inline uint16x4_t cm_div255(uint16x4_t m) {
  * on it in an inner scope (uf, vf, tw and Tx shadowed), then the lerp, as detail_mix:
  *   (t0 * (256 - w) + t1 * w + 128) >> 8   in u16 (the two products sum to <= 255*256) */
 /* The multiply form (MM's painted walls): tile 0's colour weight is tile 1's colour, 0..255 as 0..256 */
-#define CM_DMUL(T1) vbsl_u16(vcreate_u16(0x0000FFFFFFFFFFFFull), vsra_n_u16(T1, T1, 7), dwinv)
+#define CM_DMUL(T1) vbsl_u16(vcreate_u16(0x0000FFFFFFFFFFFFull), vqsub_u16(vsra_n_u16(T1, T1, 7), dless), dwinv)
 #define CM_DETAIL_0
 #define CM_DETAIL_1                                                                                     \
         {                                                                                               \
@@ -1367,7 +1404,7 @@ cm_row_neon(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul; const uint16x4_t dless = T->dless;
         const bool dbilin = T->dbilin;
         /* Round 61: the Deku Tree water's case -- fogged at the constant alpha (amode 3), both layers bilinear
          * 64-bit taps -- with amode, dbilin and ablend constants, so the per-pixel branch chains fold away
@@ -1460,10 +1497,15 @@ static inline uint16x4_t cm_div255_lean(uint16x4_t m) { /* cm_div255: (m + (m >>
         const uint8x8_t Y8 = vreinterpret_u8_u32(vcreate_u32(((uint64_t)d << 32) | b));                 \
         CM_LLERP2(X8, Y8)
 #define CM_LDETAIL_0
+/* DCL (cm_row_leanac): tile 1 clamped at its size on an axis: held half a texel inside it, so that no tap wraps round */
+static inline int32_t cm_dhold(int32_t c, int32_t hi) { return c < 0x8000 ? 0x8000 : c > hi ? hi : c; }
+enum { DCL = 0 };
 #define CM_LDETAIL_1                                                                                    \
         {                                                                                               \
-            const int32_t du1 = (int32_t)((((uint32_t)(uf >> dsrs) << dsls) + doffs) & dpmu);           \
-            const int32_t dv1 = (int32_t)((((uint32_t)(vf >> dsrt) << dslt) + dofft) & dpmv);           \
+            const int32_t du1 = DCL && T->dhis != 0 ? cm_dhold((int32_t)((uint32_t)(uf >> dsrs) << dsls) + T->dls, T->dhis) \
+                                         : (int32_t)((((uint32_t)(uf >> dsrs) << dsls) + doffs) & dpmu); \
+            const int32_t dv1 = DCL && T->dhit != 0 ? cm_dhold((int32_t)((uint32_t)(vf >> dsrt) << dslt) + T->dlt, T->dhit) \
+                                         : (int32_t)((((uint32_t)(vf >> dsrt) << dslt) + dofft) & dpmv); \
             uint16x4_t T1x;                                                                             \
             {                                                                                           \
                 const int32_t uf = du1, vf = dv1; const int tw = dw1; uint16x4_t Tx;                    \
@@ -1548,7 +1590,7 @@ cm_row_lean(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul; const uint16x4_t dless = T->dless;
         if (T->alpha) {
             if (T->extra) { const int LX = 1; CM_ROW(0, 1, 1, 1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV)) }
             else          { const int LX = 0; CM_ROW(0, 1, 1, 1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV)) }
@@ -1727,9 +1769,9 @@ static int sAlphaSkip SAVESTATE_EXCLUDE = 1; /* CM_LBILINI's early alpha test (2
     }
 static int sAlphaLean SAVESTATE_EXCLUDE = 1; /* cm_row_leana (2026-10-01); OOT_ALPHALEAN=0: those rows on cm_row_neon */
 static int sSkyLean SAVESTATE_EXCLUDE = 1;   /* cm_row_leans (2026-10-01); OOT_SKYLEAN=0: the sky on cm_row_neon */
-static void __attribute__((noinline))
-cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
-             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
+static inline __attribute__((always_inline)) void
+cm_row_leana_(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw, const bool DCL) {
     const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull);
     const uint16x4_t v255 = vdup_n_u16(255);
     const void *const px = T->px;
@@ -1754,7 +1796,7 @@ cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul; const uint16x4_t dless = T->dless;
         if (fog) { CM_ROW(0, 0, 1, 1, CM_LBILINI32(0)) } else { CM_ROW(0, 0, 1, 0, CM_LBILINI32(0)) }
         return;
     }
@@ -1786,7 +1828,7 @@ cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul; const uint16x4_t dless = T->dless;
         if (rr) { CM_LEANA_AM(1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV)) }
         else    { CM_LEANA_AM(1, CM_LBILINI32(0)) } /* OOT_DETCLAMP: tile 0 clamped or odd-sized */
         return;
@@ -1798,6 +1840,18 @@ cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
 #define CM_ROW_PIXELS CM_PIXELS_LEAN
 #undef CM_ROW_SKIPPED
 #define CM_ROW_SKIPPED(s)
+}
+static void __attribute__((noinline))
+cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
+    cm_row_leana_(T, fb, zp, n, zf, cr, cg, cb, ca, uw, vw, sw, rw, false);
+}
+/* with a detail layer clamped on an axis (cmt.lean2 7) */
+static void __attribute__((noinline))
+cm_row_leanac(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
+    if (!T->detail) __builtin_unreachable();
+    cm_row_leana_(T, fb, zp, n, zf, cr, cg, cb, ca, uw, vw, sw, rw, true);
 }
 /* OOT_LERPLEAN (2026-10-02, FPS round 2): the z-tested bilinear rows whose colour is the (A - K) * TEXEL0 + K tint
  * (texlerp: the shade toward the constant K by the texel) in NEON rows. Before, raster_tri sent them to its scalar loops
@@ -1826,7 +1880,8 @@ cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         uint16x4_t Tx; __VA_ARGS__                                                                      \
         CM_LDETAIL_##DETAIL                                                                             \
         const uint16x4_t S = vmin_u16(vqshrun_n_s32(acc, 16), v255);                                    \
-        uint16x4_t M = vsub_u16(vadd_u16(lk, cm_div255_lean(vmul_u16(vqsub_u16(S, lk), Tx))),             \
+        uint16x4_t M = BIL ? cm_bil(S, Tx, bka, bkb, bkc, bkd)                                          \
+                     : vsub_u16(vadd_u16(lk, cm_div255_lean(vmul_u16(vqsub_u16(S, lk), Tx))),             \
                                 cm_div255_lean(vmul_u16(vqsub_u16(lk, S), Tx)));                        \
         int fa = 255;                                                                                   \
         if (ALPHA) {                                                                                    \
@@ -1849,9 +1904,18 @@ cm_row_leana(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
 static int sLerpLean SAVESTATE_EXCLUDE = 1; /* cm_row_leanl (2026-10-02); OOT_LERPLEAN=0: those rows in the scalar loops */
 static int sDetClamp SAVESTATE_EXCLUDE = 1; /* the detail layer over a clamped / odd tile 0 in cm_row_leana (2026-10-04); OOT_DETCLAMP=0: scalar */
 static int sDetLerp SAVESTATE_EXCLUDE = 1;  /* the detail layer under the tint in cm_row_leanl (2026-10-04); OOT_DETLERP=0: scalar */
-static void __attribute__((noinline))
-cm_row_leanl(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
-             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
+/* OOT_CC2ADD (gfx_pc.c, gfx_cc_two_term): (a * S + b) * T + c * S + d, S the shade, T the texel, in 1/16 steps, held in
+ * 0..255 at the end as the RDP holds its result; bil_n is the same on one channel */
+static inline uint16x4_t cm_bil(uint16x4_t S, uint16x4_t T, int16x4_t a, int16x4_t b, int16x4_t c, int16x4_t d) {
+    const int16x4_t s7 = vreinterpret_s16_u16(vshl_n_u16(S, 7)), t7 = vreinterpret_s16_u16(vshl_n_u16(T, 7));
+    const int16x4_t m = vqadd_s16(vqrdmulh_s16(s7, a), b), k = vqadd_s16(vqrdmulh_s16(s7, c), d);
+    const int16x4_t o = vqadd_s16(vqrdmulh_s16(t7, m), k);
+    return vget_low_u16(vmovl_u8(vqrshrun_n_s16(vcombine_s16(o, o), 4)));
+}
+static inline __attribute__((always_inline)) void
+cm_row_leanlb(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw, const bool BIL) {
+    const int16x4_t bka = T->bil[0], bkb = T->bil[1], bkc = T->bil[2], bkd = T->bil[3];
     const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull);
     const uint16x4_t v255 = vdup_n_u16(255), lk = T->lk;
     const void *const px = T->px;
@@ -1897,7 +1961,7 @@ cm_row_leanl(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
         const uint32_t *const dpx32 = (const uint32_t *)T->dpx;
         const int dw1 = T->dw, dmu = T->dmu, dmv = T->dmv, dsls = T->dsls, dsrs = T->dsrs, dslt = T->dslt, dsrt = T->dsrt;
         const uint32_t dpmu = T->dpmu, dpmv = T->dpmv, doffs = T->doffs, dofft = T->dofft;
-        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul;
+        const uint16x4_t dwt = T->dwt, dwinv = T->dwinv; const bool dmul = T->dmul; const uint16x4_t dless = T->dless;
         if (rr) { CM_LEANL_AM(1, CM_LBILIN_RR32(px32, mu, CM_WRAP_RRV)) } else { CM_LEANL_AM(1, CM_LBILINI32(0)) }
         return;
     }
@@ -1909,6 +1973,21 @@ cm_row_leanl(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
 #undef CM_ROW_SKIPPED
 #define CM_ROW_SKIPPED(s)
 }
+static void __attribute__((noinline))
+cm_row_leanl(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
+    cm_row_leanlb(T, fb, zp, n, zf, cr, cg, cb, ca, uw, vw, sw, rw, false);
+}
+static void __attribute__((noinline))
+cm_row_leanb(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+             float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
+    cm_row_leanlb(T, fb, zp, n, zf, cr, cg, cb, ca, uw, vw, sw, rw, true);
+}
+#define R8_HELD 1    /* tile 1 clamped (dhis, dhit) or multiplied (dmul, dless) */
+#define R8_TWOTERM 1 /* cm_row_leanb's combine */
+typedef void (*Row8Fn)(const CmTri *, uint32_t *, uint16_t *, int, float, float, float, float, float, float, float, float, float, int);
+static int sRow8 SAVESTATE_EXCLUDE = 1; /* those rows eight pixels at a time (gfx_soft_row8.inc.c); OOT_ROW8=0: one at a time */
+#include "gfx_soft_row8.inc.c"
 /* OOT_NOZLEAN (2026-10-04): the blended texture x shade rows drawn without a z test (raster_tri's scalar SPAN_LOOP with
  * ZTEST 0 and the plain modulate: the inside of Ganon's Castle, ~40,000 px a frame of a 64x128 layer) in NEON rows:
  * CM_PIXELS_LEANA's pixel without the depth test, the depth write and the decal bias (the scalar loop makes none of
@@ -1918,7 +1997,7 @@ cm_row_leanl(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
     for (uint32_t *pf = fb; pf < end; pf++, pz++, uf += duf, vf += dvf, acc = vaddq_s32(acc, dacc)) {   \
         uint16x4_t Tx; __VA_ARGS__                                                                      \
         const uint16x4_t S = vmin_u16(vqshrun_n_s32(acc, 16), v255);                                    \
-        uint16x4_t M = cm_div255_lean(vmul_u16(Tx, S));                                                 \
+        uint16x4_t M = cm_div255_lean(vmul_u16(vorr_u16(Tx, white), S));                                                 \
         const int fa = AM == 0 ? (int)vget_lane_u16(M, 3) : AM == 1 ? (int)vget_lane_u16(Tx, 3)          \
                      : (int)vget_lane_u16(S, 3);                                                        \
         if (fa < amin) continue;                                                                        \
@@ -1936,7 +2015,7 @@ static void __attribute__((noinline))
 cm_row_leanz(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
              float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
     const uint16x4_t a255 = vcreate_u16(0x00FF000000000000ull);
-    const uint16x4_t v255 = vdup_n_u16(255);
+    const uint16x4_t v255 = vdup_n_u16(255), white = T->white;
     const void *const px = T->px;
     const uint32_t *const px32 = (const uint32_t *)T->px;
     const int tw = T->w, th = T->h, ws = T->ws, wt = T->wt, mu = T->mu, mv = T->mv;
@@ -2456,6 +2535,7 @@ static void sky_texels_change(const void *px) { (void)px; }
 
 static int sDecalDz SAVESTATE_EXCLUDE = -1; /* OOT_DECALDZ, see raster_tri */
 static int sUiLoop SAVESTATE_EXCLUDE = 1;    /* raster_tri's CM 5 tint loops (2026-10-01); OOT_UILOOP=0: the generic loops */
+static int sDetHold SAVESTATE_EXCLUDE = 1; /* a clamped detail layer in cm_row_leanac; MM_DETHOLD=0: the scalar loops */
 static int sDetMul SAVESTATE_EXCLUDE = 1; /* the detail layer's multiply form in the NEON rows; MM_DETMUL=0: the scalar loop */
 static int sNearIn SAVESTATE_EXCLUDE = 1;    /* raster_tri's in-texture nearest spans (2026-10-01); OOT_NEARIN=0: wrapf always */
 static int sUiNeon SAVESTATE_EXCLUDE = 1;    /* the UI tint span in NEON (ui_tint_n, 2026-10-01); OOT_UINEON=0: the scalar CM 5 loop */
@@ -2467,6 +2547,7 @@ static int sUiNeon SAVESTATE_EXCLUDE = 1;    /* the UI tint span in NEON (ui_tin
  * and never faults; the addresses stay inside the target: the next row is inside the triangle's box), so the pixels
  * are the same whatever it does to the time; the Bench view "..., prefetch ON" decides. */
 static int sPld SAVESTATE_EXCLUDE;
+static int sBake8 SAVESTATE_EXCLUDE = 1; /* two textures made into one eight texels at a time (gfx_soft_bake.inc.c); OOT_BAKE8=0: one at a time */
 static int sBlendNeon SAVESTATE_EXCLUDE = 1; /* gfx_soft_blend_textures's NEON loops (OOT_BLENDNEON, 2026-10-04) */
 static int sTpeRows SAVESTATE_EXCLUDE = 1; /* tpe_eval_fast's row reads (OOT_TPEROWS, 2026-10-04) */
 static int sTpeFast SAVESTATE_EXCLUDE = 1; /* gfx_soft_eval_texels's operand sources (OOT_TPEFAST, 2026-10-02; see tpe_eval_fast) */
@@ -2582,7 +2663,7 @@ typedef struct {
     int minx, maxx, sw, ek0, ek1, ek2;        /* ek: each edge's w_i_dx > 0 (0), < 0 (1), == 0 (2) */
     bool flat, persp;
     uint8_t *cov; uint32_t *fbuf; uint16_t *zb;
-    CmRowFn fn; const CmTri *t;
+    CmRowFn fn; Row8Fn fn8; const CmTri *t; /* fn8: the same rows eight pixels at a time, or NULL */
 } TriRows;
 static uint32_t __attribute__((noinline)) tri_rows(const TriRows *R, int y, const int maxy) {
     const float e0c = R->e0c, e0x = R->e0x, e0y = R->e0y, e1c = R->e1c, e1x = R->e1x, e1y = R->e1y;
@@ -2591,12 +2672,29 @@ static uint32_t __attribute__((noinline)) tri_rows(const TriRows *R, int y, cons
     const int minx = R->minx, maxx = R->maxx, sW = R->sw, ek0 = R->ek0, ek1 = R->ek1, ek2 = R->ek2;
     const float32x4_t D3 = { w0dx, w1dx, w2dx, 0.0f };
     uint32_t px = 0;
+    R8Ends k8; R8End re[R8_ENDS]; int re0 = y, re1 = y; bool e8 = false; /* the ends of R8_ENDS rows in one go (r8_ends) */
+    if (sRow8 && maxy - y >= 3) {
+        const float ec[3] = { e0c, e1c, e2c }, ex[3] = { e0x, e1x, e2x }, ey[3] = { e0y, e1y, e2y }, d[3] = { w0dx, w1dx, w2dx };
+        e8 = r8_tri(&k8, ec, ex, ey, d, inv_area, maxx - minx);
+    }
     for (; y < maxy; y++) {
+        int xs, xe; float32x4_t W;
+        if (e8) {
+            if (y == re1) { re0 = y; re1 = y + R8_ENDS < maxy ? y + R8_ENDS : maxy; r8_ends(&k8, re0, re1 - re0, re); }
+            const R8End *const e = &re[y - re0];
+            if (!(e->near | e->neg)) {
+                xs = minx + e->xs; xe = minx - e->xe;
+                if (xs >= xe) continue;
+                W = vld1q_f32(e->w);
+                goto row;
+            }
+        }
+        {
         const float py = y + 0.5f;
         const float b0 = (e0c - (py - e0y) * e0x) * inv_area;
         const float b1 = (e1c - (py - e1y) * e1x) * inv_area;
         const float b2 = (e2c - (py - e2y) * e2x) * inv_area;
-        int xs = minx, xe = maxx;
+        xs = minx; xe = maxx;
 #define TRI_EDGE(EK, BS, DS)                                                                            \
         if (EK == 0) {                                                                                  \
             if (BS < 0.0f) {                                                                            \
@@ -2615,7 +2713,6 @@ static uint32_t __attribute__((noinline)) tri_rows(const TriRows *R, int y, cons
 #undef TRI_EDGE
         if (xs >= xe) continue;
         const float32x4_t B3 = { b0, b1, b2, 0.0f };
-        float32x4_t W;
         for (;;) { /* the snap: the first pixel with b_i + o * w_i_dx >= 0 for all three */
             W = vmlaq_n_f32(B3, D3, (float)(xs - minx));
             const uint32x4_t ge = vcgeq_f32(W, vdupq_n_f32(0.0f));
@@ -2624,6 +2721,8 @@ static uint32_t __attribute__((noinline)) tri_rows(const TriRows *R, int y, cons
             if (++xs >= xe) break;
         }
         if (xs >= xe) continue;
+        }
+    row:;
         const int n = xe - xs, idx = y * sW + xs;
         px += (uint32_t)n; /* fill/overdraw proxy (before z-reject), as TRI_ROW_SETUP */
         if (R->cov) memset(R->cov + idx, 1, (size_t)n);
@@ -2635,6 +2734,11 @@ static uint32_t __attribute__((noinline)) tri_rows(const TriRows *R, int y, cons
         if (R->flat) A = R->fa;
         const float sw = vgetq_lane_f32(B, 2);
         const float rw = R->persp ? ((sw > 1e-12f) ? 1.0f / sw : 0.0f) : 0.0f;
+        if (R->fn8 != NULL && r8_worth(R->t, n)) {
+            R->fn8(R->t, R->fbuf + idx, R->zb + idx, n, vgetq_lane_f32(B, 3), vgetq_lane_f32(A, 2), vgetq_lane_f32(A, 1),
+                   vgetq_lane_f32(A, 0), vgetq_lane_f32(A, 3), vgetq_lane_f32(B, 0), vgetq_lane_f32(B, 1), sw, rw, sW - xs);
+            continue;
+        }
         R->fn(R->t, R->fbuf + idx, R->zb + idx, n, vgetq_lane_f32(B, 3), vgetq_lane_f32(A, 2), vgetq_lane_f32(A, 1),
               vgetq_lane_f32(A, 0), vgetq_lane_f32(A, 3), vgetq_lane_f32(B, 0), vgetq_lane_f32(B, 1), sw, rw);
     }
@@ -2673,6 +2777,7 @@ typedef struct {
     OwnTri oe;
     /* the render state the rows read (MM_BATCHBAND: a waiting triangle's, whatever the state is by then) */
     bool use_alpha, ui_mode;
+    int16_t bilk[4][4]; bool texbil;
     SoftDetail det;
     SoftTex dtexc; /* *dtex, copied (MM_BATCHBAND: its slot may be uploaded again) */
 } RasterRows;
@@ -2707,6 +2812,7 @@ static uint32_t __attribute__((noinline)) raster_rows(const RasterRows *RR, int 
     const OwnTri oe = RR->oe;
     const bool sUseAlpha = RR->use_alpha, sUiMode = RR->ui_mode; /* (the globals' names: the loop's text reads them) */
     const SoftDetail sDetail = RR->det;
+    const bool texbil = RR->texbil; const int16_t (*const bilk)[4] = RR->bilk;
     uint32_t tri_px = 0;
 #include "gfx_soft_rows.inc.c"
     return tri_px;
@@ -2732,6 +2838,7 @@ static uint32_t __attribute__((noinline)) raster_rows(const RasterRows *RR, int 
         (RR).texlerpv = texlerpv; (RR).use_bilin = use_bilin; (RR).ztest = ztest; (RR).tex = tex; \
         (RR).dtex = dtex; (RR).texpx = texpx; (RR).fbuf = fbuf; (RR).zb = zb; (RR).cov = cov; (RR).oe = oe; \
         (RR).use_alpha = sUseAlpha; (RR).ui_mode = sUiMode; (RR).det = sDetail; \
+        (RR).texbil = texlerpv && sTexBil; memcpy((RR).bilk, sBilK, sizeof(sBilK)); \
         if (dtex) { (RR).dtexc = *dtex; (RR).dtex = &(RR).dtexc; } \
         RASTER_ROWS_PACK_CMT(RR) \
     } while (0)
@@ -3294,7 +3401,9 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
      * lean row takes it. Not a doubled triangle's blend-twice draw nor fastwater's (cmt.extra / tinta: cm_row_leana
      * takes neither). OOT_DETCLAMP=0: the scalar loops, as before. */
     const bool dneon_g = !dneon_rr && sDetClamp && sAlphaLean && use_bilin && dbilin && !(sTwiceReq && sUseAlpha && !dmask) && !fastw_top;
-    const bool dneon = dtex && (!sDetail.mul || (sDetMul && !sDetail.clamps && !sDetail.clampt)) && ztest && cm_mod && !t16 && !dtex->is16 && (dneon_rr || dneon_g);
+    const bool dheld = sDetail.clamps || sDetail.clampt; /* DCL: cm_row_leanac, or the scalar loops */
+    const bool dneon = dtex && (!sDetail.mul || sDetMul) &&
+                       (!dheld || (sDetHold && sAlphaLean && use_bilin && dbilin && !(sTwiceReq && sUseAlpha && !dmask) && !fastw_top)) && ztest && cm_mod && !t16 && !dtex->is16 && (dneon_rr || dneon_g);
     /* A fogged triangle whose constant combiner alpha the factor displaced (fga >= 0) takes the rows
      * too, with that alpha (amode 3): the Deku Tree basement's water, detail layer and all, drew
      * every pixel in the scalar loops (61% of the frame under qemu). OOT_CMFGA=0: scalar, as before. */
@@ -3305,12 +3414,13 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
     /* OOT_DETLERP (2026-10-04): with the detail layer too, on a 32-bit tile 0, tile 1 bilinear (the Song of Storms'
      * cloud cover in Kakariko and the field: ~33,000 pixels a frame of a two-tile tint, blended, in the scalar loops) */
     const bool lerp_rows = sLerpLean && sCmNeon && tex && ztest && use_bilin &&
-                           (!dtex || (sDetLerp && !sDetail.mul && dbilin && !t16 && !dtex->is16)) && texlerp && rgb_tex && rgb_in &&
+                           (!dtex || (sDetLerp && !sDetail.mul && !sDetail.clamps && !sDetail.clampt && dbilin && !t16 && !dtex->is16)) && (texlerp || (texlerpv && sTexBil)) && rgb_tex && rgb_in &&
                            !rgb_texa && !(sTwiceReq && sUseAlpha && !dmask) &&
                            (t16 || sBil64 != 0 || !(ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0));
     /* OOT_NOZLEAN (2026-10-04): blended texture x shade without a z test, bilinear, not fogged, no detail layer
-     * (cm_row_leanz); a blend-twice copy (cmt.extra) never comes without z */
-    const bool noz_rows = sNoZLean && sAlphaLean && sCmNeon && tex && !ztest && cm_mod && sUseAlpha && use_bilin && !dtex && !fogtri &&
+     * (cm_row_leanz); a blend-twice copy (cmt.extra) never comes without z. Or shade alone under the texture's alpha: a lamp's
+     * beam, dust in the light (Beneath the Well: 16,000 pixels a picture one by one in the scalar loop) */
+    const bool noz_rows = sNoZLean && sAlphaLean && sCmNeon && tex && !ztest && (cm_mod || !rgb_tex) && sUseAlpha && use_bilin && !dtex && !fogtri &&
                           (t16 || sBil64 != 0 || !(ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0));
     /* MM_SKYLERP: the same tint without a z test, opaque, not fogged, no detail layer (cm_row_leanlz) */
     const bool lerpz_rows = sSkyLerp && sLerpLean && sCmNeon && tex && !ztest && use_bilin && !dtex && texlerp && rgb_tex &&
@@ -3354,13 +3464,13 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
             static int sFwTint SAVESTATE_EXCLUDE = -1;
             if (sFwTint < 0) { const char *e = getenv("OOT_FWTINT"); sFwTint = e ? atoi(e) : 64; if (sFwTint < 0) sFwTint = 0; if (sFwTint > 255) sFwTint = 255; }
             if (sFwTint) {
-                static const void *sAvgPx SAVESTATE_EXCLUDE; static uint16x4_t sAvg SAVESTATE_EXCLUDE;
-                if (sAvgPx != texpx) {
+                static const void *sAvgPx SAVESTATE_EXCLUDE; static uint16x4_t sAvg SAVESTATE_EXCLUDE; static uint32_t sAvgGen SAVESTATE_EXCLUDE;
+                if (sAvgPx != texpx || sAvgGen != sTexGenN) {
                     uint32_t sb = 0, sg = 0, sr = 0, sa = 0; const int n = tw * th;
                     for (int i = 0; i < n; i++) { const uint32_t c = ((const uint32_t *)texpx)[i];
                         sb += c & 0xFF; sg += (c >> 8) & 0xFF; sr += (c >> 16) & 0xFF; sa += c >> 24; }
                     sAvg = (uint16x4_t){ (uint16_t)(sb / n), (uint16_t)(sg / n), (uint16_t)(sr / n), (uint16_t)(sa / n) };
-                    sAvgPx = texpx;
+                    sAvgPx = texpx; sAvgGen = sTexGenN;
                 }
                 /* OOT_FWGLASS (debug.cfg fwglass=, default 1; the user: "can the tint be transparent"): a teal glass
                  * -- the pixel multiplied by the texture's mean colour scaled so its brightest channel is 255, so the
@@ -3386,6 +3496,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
             cmt.doffs = sDetail.offs; cmt.dofft = sDetail.offt;
             cmt.dwt = vld1_u16(sDetail.w); cmt.dwinv = vld1_u16(winv); cmt.dbilin = dbilin;
             cmt.dmul = sDetail.mul != 0;
+            { const uint32_t k = (uint32_t)sDetail.mul >> 8; const uint16_t kv[4] = { (uint16_t)((k & 255) * 257 >> 8), (uint16_t)((k >> 8 & 255) * 257 >> 8), (uint16_t)((k >> 16) * 257 >> 8), 0 }; cmt.dless = vld1_u16(kv); }
             if (cmt.dmul) cmt.dwt = vand_u16(cmt.dwt, vcreate_u16(0xFFFF000000000000ull));
         }
         /* OOT_WATERLEAN: the folded water rows (cm_row_neon's round-61 cases) in cm_row_lean, where every test they
@@ -3407,12 +3518,18 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
             (!dtex || dbilin) && (t16 || sBil64 != 0 || !(ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0)) &&
             (cmt.alpha || !(ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0)))
             cmt.lean2 = 1;
+        if (dtex && dheld) { /* (dneon's conditions) */
+            cmt.lean = false; cmt.lean2 = 7;
+            cmt.dls = sDetail.offs_raw; cmt.dlt = sDetail.offt_raw;
+            cmt.dhis = sDetail.clamps ? sDetail.cmaxs - 0x7FFF : 0; cmt.dhit = sDetail.clampt ? sDetail.cmaxt - 0x7FFF : 0;
+        }
         /* OOT_SKYLEAN: the sky's texture-only rows, bilinear */
         if (!cmt.lean && sSkyLean && cmt.texonly && cmt.bilin && (t16 || sBil64 != 0 || !(ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0)))
             cmt.lean2 = 2;
         /* OOT_LERPLEAN: the tint rows (the conditions above, lerp_rows) */
-        if (noz_rows) { cmt.lean = false; cmt.lean2 = 4; }
+        if (noz_rows) { cmt.lean = false; cmt.lean2 = 4; cmt.white = vcreate_u16(cm_mod ? 0ull : 0x000000FF00FF00FFull); }
         if (lerp_rows) { cmt.lean = false; cmt.lean2 = 3; cmt.lk = (uint16x4_t){ (uint16_t)lkb, (uint16_t)lkg, (uint16_t)lkr, 0 }; }
+        if (lerp_rows && texlerpv) { cmt.lean2 = 6; for (int i = 0; i < 4; i++) cmt.bil[i] = vld1_s16(sBilK[i]); }
         if (lerpz_rows) { cmt.lean = false; cmt.lean2 = 5; cmt.lk = (uint16x4_t){ (uint16_t)lkb, (uint16_t)lkg, (uint16_t)lkr, 0 }; }
     }
 #endif
@@ -3513,7 +3630,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
                                  (uint32_t)(fga >= 0) << 12 | (uint32_t)(dtex != NULL) << 13 | (uint32_t)sUseAlpha << 14 |
                                  (uint32_t)use_bilin << 15 | (uint32_t)t16 << 16 | (uint32_t)own << 17 |
                                  (uint32_t)pshade << 18 | (uint32_t)persp << 19 | (uint32_t)flat << 20 |
-                                 (uint32_t)(ws != WRAP_REPEAT || wt != WRAP_REPEAT) << 21 | (uint32_t)sDetail.mul << 22 |
+                                 (uint32_t)(ws != WRAP_REPEAT || wt != WRAP_REPEAT) << 21 | (uint32_t)(sDetail.mul != 0) << 22 |
                                  (uint32_t)(cls == 2) << 23 |
                                  (cls == 0 ? (1u << 24) | ((uint32_t)(cmt.lean ? 99 : cmt.lean2) << 25) : 0u);
             scstat_add(cls, sig, apx);
@@ -3535,7 +3652,8 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
         R.ek2 = w2dx > 0.0f ? 0 : w2dx < 0.0f ? 1 : 2;
         R.cov = cov; R.fbuf = fbuf; R.zb = zb; R.t = &cmt;
         R.fn = cmt.lean ? cm_row_lean : cmt.lean2 == 1 ? cm_row_leana : cmt.lean2 == 2 ? cm_row_leans
-             : cmt.lean2 == 3 ? cm_row_leanl : cmt.lean2 == 4 ? cm_row_leanz : cmt.lean2 == 5 ? cm_row_leanlz : cm_row_neon; /* as the loop below */
+             : cmt.lean2 == 3 ? cm_row_leanl : cmt.lean2 == 6 ? cm_row_leanb : cmt.lean2 == 7 ? cm_row_leanac : cmt.lean2 == 4 ? cm_row_leanz : cmt.lean2 == 5 ? cm_row_leanlz : cm_row_neon; /* as the loop below */
+        R.fn8 = row8_pick(&cmt);
 #if defined(MIYOO)
         if (sPendOn) { /* MM_BATCHBAND: its rows wait (pend_drain) */
             PendTri *p = pend_slot(1, area, minx, maxx, miny, maxy, sPhase3D, cmt.enote);
@@ -3566,6 +3684,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
         tri_px = rows_split(&RR, miny, maxy);
     }
 #else
+    const bool texbil = texlerpv && sTexBil; const int16_t (*const bilk)[4] = sBilK;
 #include "gfx_soft_rows.inc.c"
 #endif
     CEN_SPAN(tri_px);
@@ -4606,9 +4725,15 @@ static void gfx_soft_init(void) {
     { const char *e = getenv("OOT_ALPHALEAN"); if (e && e[0] == '0') sAlphaLean = 0; }
     { const char *e = getenv("OOT_SKYLEAN"); if (e && e[0] == '0') sSkyLean = 0; }
     { const char *e = getenv("OOT_LEANZ"); if (e && e[0] == '0') sLeanZ = 0; }
+    #if defined(HH_CM_NEON)
+    { const char *e = getenv("OOT_ROW8"); if (e && e[0] == '0') sRow8 = 0; }
+#endif
+    { const char *e = getenv("OOT_TEXREUSE"); if (e && e[0] == '0') sTexReuse = 0; }
+    { const char *e = getenv("OOT_BAKE8"); if (e && e[0] == '0') sBake8 = 0; }
     { const char *e = getenv("OOT_LERPLEAN"); if (e && e[0] == '0') sLerpLean = 0; }
     { const char *e = getenv("OOT_DETCLAMP"); if (e && e[0] == '0') sDetClamp = 0; }
     { const char *e = getenv("MM_DETMUL"); if (e && e[0] == '0') sDetMul = 0; }
+    { const char *e = getenv("MM_DETHOLD"); if (e && e[0] == '0') sDetHold = 0; }
     { const char *e = getenv("OOT_DETLERP"); if (e && e[0] == '0') sDetLerp = 0; }
     { const char *e = getenv("OOT_NOZLEAN"); if (e && e[0] == '0') sNoZLean = 0; }
     { const char *e = getenv("OOT_CLAMPTAP"); if (e && e[0] == '0') sClampTap = 0; }
@@ -4670,6 +4795,7 @@ void gfx_soft_set_pause_background_active(bool on) {
 }
 
 static void gfx_soft_start_frame(void) {
+    sTexPic++;
     scstat_frame(); /* MM_SCALARSTAT */
     sky_settle();
     sZSaved = false; /* issue 12: a depth copy from the last frame is stale */
@@ -4940,7 +5066,17 @@ void gfx_soft_draw_bg(const void *img, int img_w, int img_h, int fmt, const uint
 }
 void gfx_scegu_set_tex_lerp(bool on, uint8_t r, uint8_t g, uint8_t b) { sTexLerp = on; sLerpR = r; sLerpG = g; sLerpB = b; }
 /* OOT_SHADELERP (gfx_pc gfx_update_tex_lerp): the lerp runs from the vertex colour (the shade) toward K */
-void gfx_scegu_set_tex_lerpv(bool on) { sTexLerpV = on; }
+void gfx_scegu_set_tex_lerpv(bool on) { sTexLerpV = on; sTexBil = false; }
+/* after gfx_scegu_set_tex_lerpv(true): OOT_CC2ADD's constants per channel r g b, 0..255 values; the alpha is vertex x texel */
+void gfx_scegu_set_tex_bil(const float k[4][3]) {
+    static const float one[4] = { 255.0f, 0.0f, 0.0f, 0.0f };
+    static const uint8_t lane[3] = { 2, 1, 0 };
+    for (int i = 0; i < 4; i++) {
+        const float sc = i == 0 ? 16.0f * 256.0f / 255.0f * 256.0f / 255.0f : i == 3 ? 16.0f : 16.0f * 256.0f / 255.0f;
+        for (int c = 0; c < 4; c++) sBilK[i][c < 3 ? lane[c] : 3] = (int16_t)lrintf((c < 3 ? k[i][c] : one[i]) * sc);
+    }
+    sTexBil = true;
+}
 
 /* Half-resolution sky. OoT draws the skybox first, over the whole screen, and
  * the world then covers most of it: ~57k of the frame's ~190k 3D pixels in
@@ -5271,6 +5407,7 @@ static inline uint32_t blend_n_texel(BlendN *b, uint32_t p0, uint32_t p1) {
     return vget_lane_u32(vreinterpret_u32_u8(vqmovn_u16(vcombine_u16(n, n))), 0);
 }
 #endif
+#include "gfx_soft_bake.inc.c"
 bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int base_s, int base_t,
                              int uls1, int ult1, int shs1, int sht1, int rgb_mode, int a_mode,
                              int krgb_src, const uint8_t krgb[3], int ka_src, uint8_t ka, bool filt, uint32_t qfrac) {
@@ -5278,20 +5415,39 @@ bool gfx_soft_blend_textures(uint32_t dst, uint32_t id0, uint32_t id1, int W, in
     const SoftTex *t0 = &sTex[id0], *t1 = &sTex[id1];
     if (!t0->valid || !t1->valid || W <= 0 || H <= 0 || W * H > 256 * 256) return false;
     uint32_t *out;
-    sTexGen[dst]++; /* rewritten, possibly in place: box row cache key */
-    if (sTex[dst].valid && !sTex[dst].is16 && sTex[dst].w == W && sTex[dst].h == H) {
+    sTexGen[dst] = ++sTexGenN; /* rewritten, possibly in place: box row cache key */
+    if (!sTexReuse && sTex[dst].valid && !sTex[dst].is16 && sTex[dst].w == W && sTex[dst].h == H) {
         out = (uint32_t *)sTex[dst].px;
         sky_texels_change(out); /* rewritten in place: a kept sky triangle may read them */
     } else {
         const size_t bytes = ((size_t)W * H * 4 + 15u) & ~(size_t)15;
-        if (sArenaUsed + bytes > TEXARENA_SZ) return false;
-        out = (uint32_t *)&sTexArena[sArenaUsed];
-        sArenaUsed += bytes;
+        if ((out = (uint32_t *)tex_take(bytes)) == NULL) return false;
+        tex_leave(&sTex[dst]);
         sTex[dst].px = out; sTex[dst].is16 = false; sTex[dst].w = W; sTex[dst].h = H; sTex[dst].valid = true;
     }
     if (sBlendFast < 0) { const char *e = getenv("OOT_BLENDFAST"); sBlendFast = !(e && e[0] == '0'); }
     if (sBlendBil < 0) { const char *e = getenv("OOT_BLENDBIL"); sBlendBil = !(e && e[0] == '0'); }
     if (!sBlendBil) filt = false;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    if (sBake8 && sBlendNeon && sBlendFast && W <= BLEND_MAXW && t1->w <= BLEND_MAXW) { /* OOT_BAKE8 */
+        static int sA[BLEND_MAXW] SAVESTATE_EXCLUDE, sB[BLEND_MAXW] SAVESTATE_EXCLUDE, sQ[BLEND_MAXW] SAVESTATE_EXCLUDE;
+        const bool f = filt && ((shs1 >= 1 && shs1 <= 8) || (sht1 >= 1 && sht1 <= 8));
+        for (int x = 0; x < W; x++) {
+            if (f) hh_tile_taps(base_s + x, qfrac & 3, shs1, uls1, (qfrac >> 4) & 3, t1->w, true, &sA[x], &sB[x], &sQ[x]);
+            else sA[x] = hh_wrap(hh_tile_coord(base_s + x, shs1) - uls1, t1->w);
+        }
+        BkSpec S = { .mul = 0 };
+        for (int l = 0; l < 4; l++) { /* as blend_n_setup: P + (Q - P) * K / 255 */
+            const int md = l < 3 ? rgb_mode : a_mode, ks = l < 3 ? krgb_src : ka_src;
+            const bool swap = md == 1 || md == 3;
+            S.src[l][0] = (uint8_t)(swap ? l : 4 + l); S.src[l][1] = S.src[l][3] = (uint8_t)(swap ? 4 + l : l);
+            S.src[l][2] = md < 2 || ks == 0 || (l < 3 && ks != 1 && ks != 2) ? 10 : ks == 1 ? 3 : 7;
+            S.k[l][2] = md < 2 ? 0 : l < 3 ? krgb[2 - l] : ka;
+            if (md >= 2 && l < 3 && ks != 0 && ks != 1) S.src[l][2] = 7; /* (any other source: tile 1's alpha, as there) */
+        }
+        if (bk_bake(out, t0, t1, W, H, base_t, ult1, shs1, sht1, sA, f ? sA : NULL, sB, sQ, (qfrac >> 2) & 3, (qfrac >> 6) & 3, false, &S)) return true;
+    }
+#endif
     if (filt && W <= BLEND_MAXW && ((shs1 >= 1 && shs1 <= 8) || (sht1 >= 1 && sht1 <= 8))) {
         /* The fast loop's selections and lerps, with tile 1 read through hh_tile_taps. */
         static int sC0[BLEND_MAXW] SAVESTATE_EXCLUDE, sCa[BLEND_MAXW] SAVESTATE_EXCLUDE,
@@ -5656,6 +5812,7 @@ static void tpe_eval_fast(uint32_t *out, const SoftTex *t0, const SoftTex *t1, i
         }
     }
 }
+int gfx_soft_eval_mul; /* the bake times a texel once more: bits 0, 1 the colour by tile 1, tile 0, bits 2, 3 the alpha */
 bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int base_s, int base_t, int uls1,
                           int ult1, int shs1, int sht1, const uint8_t m[8], const uint8_t k[9], bool keep_alpha,
                           int filt1, int os, int ot, int run) {
@@ -5663,19 +5820,19 @@ bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H
      * tile 0's edge texels go on while tile 1 repeats. Tile 0 is laid out at that size first; the rest is as ever. */
     if (dst == 0 || dst >= MAX_TEXTURES || id0 == 0 || id0 >= MAX_TEXTURES || id1 >= MAX_TEXTURES) return false;
     const SoftTex *t0 = &sTex[id0], *t1 = id1 != 0 ? &sTex[id1] : NULL;
+    const int emul = t1 != NULL ? gfx_soft_eval_mul : 0;
     if (!t0->valid || (t1 != NULL && !t1->valid) || W <= 0 || H <= 0 || W * H > 256 * 256 || W > BLEND_MAXW) {
         return false;
     }
     uint32_t *out;
-    sTexGen[dst]++; /* rewritten, possibly in place: box row cache key */
-    if (sTex[dst].valid && !sTex[dst].is16 && sTex[dst].w == W && sTex[dst].h == H) {
+    sTexGen[dst] = ++sTexGenN; /* rewritten, possibly in place: box row cache key */
+    if (!sTexReuse && sTex[dst].valid && !sTex[dst].is16 && sTex[dst].w == W && sTex[dst].h == H) {
         out = (uint32_t *)sTex[dst].px;
         sky_texels_change(out); /* rewritten in place: a kept sky triangle may read them */
     } else {
         const size_t bytes = ((size_t)W * H * 4 + 15u) & ~(size_t)15;
-        if (sArenaUsed + bytes > TEXARENA_SZ) return false;
-        out = (uint32_t *)&sTexArena[sArenaUsed];
-        sArenaUsed += bytes;
+        if ((out = (uint32_t *)tex_take(bytes)) == NULL) return false;
+        tex_leave(&sTex[dst]);
         sTex[dst].px = out; sTex[dst].is16 = false; sTex[dst].w = W; sTex[dst].h = H; sTex[dst].valid = true;
     }
     SoftTex t0r;
@@ -5709,7 +5866,20 @@ bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H
         }
         tp = &taps;
     }
-    if (sTpeFast) { tpe_eval_fast(out, t0, t1, W, H, base_t, ult1, sht1, sCol1, m, k, keep_alpha, tp); return true; }
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    if (sBake8 && sTpeFast && sTpeRows) { /* OOT_BAKE8 */
+        static const uint8_t kLane[4] = { 2, 1, 0, 3 };
+        BkSpec S = { .mul = emul };
+        for (int l = 0; l < 4; l++) for (int sl = 0; sl < 4; sl++) {
+            const int ch = kLane[l]; int kv = 0;
+            int sx = l == 3 && keep_alpha ? (sl == 3 ? 0 : 4 + sl) : ch < 3 ? tpe_src_rgb(m[sl], sl, k, ch, &kv) : tpe_src_a(m[4 + sl], sl, k, &kv);
+            S.src[l][sl] = (uint8_t)(sx == 0 ? l : sx == 1 ? 4 + l : sx == 2 ? 3 : sx == 3 ? 7 : 8 + sl);
+            S.k[l][sl] = (uint8_t)kv;
+        }
+        if (bk_bake(out, t0, t1, W, H, base_t, ult1, shs1, sht1, sCol1, tp != NULL ? sCa1 : NULL, sCb1, sCw1, taps.fs, taps.ft, taps.ct, &S)) return true;
+    }
+#endif
+    if (sTpeFast) { tpe_eval_fast(out, t0, t1, W, H, base_t, ult1, sht1, sCol1, m, k, keep_alpha, tp); if (emul) goto mul; return true; }
     for (int y = 0; y < H; y++) {
         const int r0 = (y % t0->h) * t0->w;
         const int r1 = t1 != NULL ? hh_wrap(hh_tile_coord(base_t + y, sht1) - ult1, t1->h) * t1->w : 0;
@@ -5729,6 +5899,22 @@ bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H
             orow[x] = argb((uint8_t)c[0], (uint8_t)c[1], (uint8_t)c[2], (uint8_t)c[3]);
         }
     }
+    if (!emul) return true;
+mul: /* cycle 2's texel (gfx_tpe_cc2_texel) */
+    for (int y = 0; y < H; y++) {
+        const int r0 = (y % t0->h) * t0->w, r1 = hh_wrap(hh_tile_coord(base_t + y, sht1) - ult1, t1->h) * t1->w;
+        const uint32_t *const qf = tp != NULL ? tpe_row_filt(t1, tp, base_t + y, sht1, ult1, W) : NULL;
+        for (int x = 0; x < W; x++) {
+            const uint32_t p0 = texel_at(t0->px, t0->is16, r0 + x % t0->w), p1 = qf != NULL ? qf[x] : texel_at(t1->px, t1->is16, r1 + sCol1[x]);
+            const uint32_t c = emul & 1 ? p1 : p0, a = emul & 4 ? p1 : p0, v = out[y * W + x];
+            uint32_t o = 0;
+            for (int i = 0; i < 4; i++) {
+                const uint32_t q = (v >> (i * 8)) & 255;
+                o |= (i < 3 ? (emul & 3 ? div255(q * ((c >> (i * 8)) & 255)) : q) : emul & 12 ? div255(q * (a >> 24)) : q) << (i * 8);
+            }
+            out[y * W + x] = o;
+        }
+    }
     return true;
 }
 void gfx_scegu_sync_pending(void) { }
@@ -5744,7 +5930,7 @@ int  texman_can_hold(unsigned int num, unsigned int bytes) {
     return sArenaUsed + (size_t) bytes * (tex32_expand(bytes / 2u) ? 2u : 1u) <= TEXARENA_SZ;
 }
 void texman_bind_tex(unsigned int num) { sBoundTex[sTexUploadTile] = num; }
-void texman_clear(void) { sky_settle(); sArenaUsed = 0; memset(sTex, 0, sizeof(sTex)); sNextTexId = 1; box_cache_clear(); sDetail.id = 0; }
+void texman_clear(void) { sky_settle(); sArenaUsed = 0; sTexLeftN = 0; memset(sTex, 0, sizeof(sTex)); sNextTexId = 1; box_cache_clear(); sDetail.id = 0; }
 
 /* Framebuffer readback (copy_framebuffer): the race-start wipe and the
  * stadium TV screens ask for small patches of the PREVIOUS frame at N64

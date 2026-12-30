@@ -984,7 +984,13 @@ static void gfx_generate_cc(struct ColorCombiner *comb, uint32_t cc_id) {
         c[1][i] = (cc_id >> (12 + i * 3)) & 7;
     }
     for (int i = 0; i < 2; i++) {
-        if (c[i][0] == c[i][1] || c[i][2] == CC_0) {
+        /* (1 - 0) * X: the 1 is CC_0 here and told by a flag (CC_FLAG_*_A_ONE), so it looked like (0 - 0) * X and X was dropped:
+         * an alpha of (1 - 0) * TEXEL1, a mask over a repeating picture, drew as no mask at all (Milk Road's path a brown sheet with
+         * a hard edge where the N64 has its stepping stones). OOT_ONEMUL=0: dropped, as before. */
+        static int sOneMul SAVESTATE_EXCLUDE = -1;
+        if (sOneMul < 0) { const char *e = getenv("OOT_ONEMUL"); sOneMul = !(e && e[0] == '0'); }
+        const bool one = sOneMul && c[i][1] == CC_0 && (cc_id & (i ? CC_FLAG_ALPHA_A_ONE : CC_FLAG_RGB_A_ONE)) != 0;
+        if ((c[i][0] == c[i][1] && !one) || c[i][2] == CC_0) {
             c[i][0] = c[i][1] = c[i][2] = 0;
         }
         uint8_t input_number[8] = {0};
@@ -1083,7 +1089,7 @@ static uint32_t gfx_midframe_resets;
 
 /* Pre-blended two-texture combiners (gfx_blend_tiles): texture ids from the
  * same pool as the cache, so a cache reset drops them too. */
-#define GFX_BLEND_CACHE 32
+#define GFX_BLEND_CACHE 64 /* (32: Termina Field has 35 in one picture and made some of them anew in every one) */
 static struct {
     uint32_t key[16];
     uint32_t texture_id;
@@ -1800,12 +1806,27 @@ static void import_texture(int tile) {
     import_texture_any(tile, mirror);
 }
 
+/* OOT_PAIRALL: two kinds of tile pairs were drawn as tile 0 alone. Tile 1 on tile 0's own load (the same TMEM, format, pitch, masks
+ * and wrap; its corner or shift differs): the potion in the granny's shop, one picture scrolled two ways -- blended with tile 0's
+ * texture as tile 1. And a common period too big to bake, a picture stretched over eight others: the walls of the castle's
+ * courtyard -- tile 1 per pixel then (gfx_detail_tiles). OOT_PAIRALL=0: as before. */
+static bool gfx_pair_all(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("OOT_PAIRALL"); on = !(e && e[0] == '0'); }
+    return on != 0;
+}
 /* Tile 1 (TEXEL1) through the tile-0 import path: swap its descriptor in. Only
  * when it reads a different TMEM load than tile 0 (OoT: tile 1 at 0x100 for
- * room materials, 0x80 for the sky). */
+ * room materials, 0x80 for the sky), or the same one wrapped or mirrored otherwise. */
 static bool gfx_tile1_importable(void) {
     int s1 = gfx_lt_find(rdp.tiles[1].tmem, false);
-    return s1 != gfx_lt_find(rdp.texture_tile.tmem, false) && rdp.loaded_texture[s1].valid;
+    if (s1 == gfx_lt_find(rdp.texture_tile.tmem, false)) { /* tile 0's own load: tile 1 is a texture of its own if it wraps or mirrors otherwise */
+        return gfx_pair_all() && rdp.loaded_texture[s1].valid && rdp.tiles[1].tmem == rdp.texture_tile.tmem && rdp.tiles[1].fmt == rdp.texture_tile.fmt &&
+               rdp.tiles[1].siz == rdp.texture_tile.siz && rdp.tiles[1].line_size_bytes == rdp.texture_tile.line_size_bytes &&
+               (rdp.tiles[1].masks != rdp.texture_tile.masks || rdp.tiles[1].maskt != rdp.texture_tile.maskt ||
+                rdp.tiles[1].cms != rdp.texture_tile.cms_raw || rdp.tiles[1].cmt != rdp.texture_tile.cmt_raw);
+    }
+    return rdp.loaded_texture[s1].valid;
 }
 
 static void import_texture_tile1(void) {
@@ -1827,11 +1848,28 @@ static void import_texture_tile1(void) {
     rdp.texture_tile = save;
 }
 
+static bool gfx_tile1_same_load(void) {
+    return !gfx_tile1_importable() && gfx_lt_find(rdp.tiles[1].tmem, false) == gfx_lt_find(rdp.texture_tile.tmem, false) &&
+           rdp.tiles[1].tmem == rdp.texture_tile.tmem && rdp.tiles[1].fmt == rdp.texture_tile.fmt &&
+           rdp.tiles[1].siz == rdp.texture_tile.siz && rdp.tiles[1].line_size_bytes == rdp.texture_tile.line_size_bytes &&
+           rdp.tiles[1].masks == rdp.texture_tile.masks && rdp.tiles[1].maskt == rdp.texture_tile.maskt &&
+           rdp.tiles[1].cms == rdp.texture_tile.cms_raw && rdp.tiles[1].cmt == rdp.texture_tile.cmt_raw &&
+           rdp.tiles[1].masks != 0 && rdp.tiles[1].maskt != 0;
+}
 static bool gfx_is_pow2(uint32_t v) { return v != 0 && (v & (v - 1)) == 0; }
 
 /* The lerp factor in the rgb C slot: constant(s) into k[] (returns 0), or a
  * texel alpha (1 = tile 0, 2 = tile 1). -1 = not a per-draw constant.
- * LOD_FRACTION is taken as 0 (the near level, what the port drew before). */
+ * LOD_FRACTION: under a gSPTexture with no mip levels every pixel is "distant" for the RDP and the fraction is 255 (as
+ * gfx_lod_cc2 of Ocarina of Time has it for cycle 2), so a lerp by it is tile 1 alone: the light around a warp showed the
+ * wrong one of its two moving layers. With levels: 0, the near one. OOT_LODCC1=0: always 0, as before. */
+static uint8_t gfx_tex_max_level SAVESTATE_EXCLUDE;
+static bool gfx_lodcc1_on(void) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("OOT_LODCC1"); on = !(e && e[0] == '0'); }
+    return on != 0;
+}
+static uint8_t gfx_blend_lod(void) { return gfx_lodcc1_on() && gfx_tex_max_level == 0 ? 255 : 0; }
 static int gfx_blend_k_rgb(uint8_t c, uint8_t k[3]) {
     const uint8_t *prim = (const uint8_t *) &rdp.prim_color, *env = (const uint8_t *) &rdp.env_color;
     int ch;
@@ -1843,7 +1881,7 @@ static int gfx_blend_k_rgb(uint8_t c, uint8_t k[3]) {
         case G_CCMUX_PRIMITIVE_ALPHA: k[0] = k[1] = k[2] = rdp.prim_color.a; return 0;
         case G_CCMUX_ENV_ALPHA: k[0] = k[1] = k[2] = rdp.env_color.a; return 0;
         case G_CCMUX_PRIM_LOD_FRAC: k[0] = k[1] = k[2] = rdp.prim_lod_frac; return 0;
-        case G_CCMUX_LOD_FRACTION: k[0] = k[1] = k[2] = 0; return 0;
+        case G_CCMUX_LOD_FRACTION: k[0] = k[1] = k[2] = gfx_blend_lod(); return 0;
         default: if (c >= 15) { k[0] = k[1] = k[2] = 0; return 0; } return -1;
     }
 }
@@ -1855,7 +1893,8 @@ static int gfx_blend_k_alpha(uint8_t c, uint8_t *k) {
         case G_ACMUX_PRIMITIVE: *k = rdp.prim_color.a; return 0;
         case G_ACMUX_ENVIRONMENT: *k = rdp.env_color.a; return 0;
         case G_ACMUX_PRIM_LOD_FRAC: *k = rdp.prim_lod_frac; return 0;
-        case G_ACMUX_LOD_FRACTION: case G_ACMUX_0: *k = 0; return 0;
+        case G_ACMUX_LOD_FRACTION: *k = gfx_blend_lod(); return 0;
+        case G_ACMUX_0: *k = 0; return 0;
         default: return -1;
     }
 }
@@ -1866,6 +1905,7 @@ static int gfx_blend_mode(uint8_t a, uint8_t b, uint8_t c, uint8_t d, uint8_t t0
     bool uses0 = a == t0 || b == t0 || c == t0 || d == t0 || (t0a != 0xff && c == t0a);
     bool uses1 = a == t1 || b == t1 || c == t1 || d == t1 || (t1a != 0xff && c == t1a);
     if (!uses1) return 0;
+    if ((t0a == 0xff ? c == G_ACMUX_0 : c >= 16) && a != t0a && gfx_pair_all()) return d == t1 ? 1 : 0; /* (x - y) * 0 + d */
     if (a == t1 && b == t0 && d == t0) return 2;
     if (a == t0 && b == t1 && d == t1) return 3;
     if (!uses0) return 1;
@@ -1911,7 +1951,9 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
      * scrolling tile 0, and the port showed the scrolling layer (the user, v33: "the texture
      * moves"). A mirrored tile 0 the same way: refused, the Like Like, the Keese's wings, Twinrova's
      * head and Barinade were their first texture alone. */
-    if (n0 == NULL || n1 == NULL || !gfx_tile1_importable() || ((n0->mirror | n1->mirror) != 0 && !sBlendMirror1)) {
+    const bool same = n0 != NULL && gfx_pair_all() && gfx_tile1_same_load();
+    if (same) n1 = n0;
+    if (n0 == NULL || n1 == NULL || (!same && !gfx_tile1_importable()) || ((n0->mirror | n1->mirror) != 0 && !sBlendMirror1)) {
         if (gfx_debug_frame) port_log("  blend skip n0 %p n1 %p tmem %u/%u\n", (void *) n0, (void *) n1, rdp.texture_tile.tmem, rdp.tiles[1].tmem);
         return 0;
     }
@@ -1969,7 +2011,7 @@ static uint32_t gfx_blend_tiles(uint32_t *bw, uint32_t *bh) {
     key[13] = qfrac;
 
     for (i = 0; i < GFX_BLEND_CACHE; i++) {
-        if (gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
+        if (gfx_blend_cache[i].key[0] == key[0] && gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
             gfx_blend_cache[i].last_used_frame = gfx_frame_counter;
             if (gfx_debug_frame) port_log("  blend hit %u %ux%u\n", gfx_blend_cache[i].texture_id, W, H);
             *bw = W;
@@ -2091,7 +2133,7 @@ static bool gfx_tile0_overrun(void) {
 }
 /* Cycle 1 is a detail-layer draw (above): set the rasterizer's detail layer. False = no
  * (the pre-blend as before); gfx_detail_why says why. */
-static bool gfx_detail_tiles(void) {
+static bool gfx_detail_tiles_any(bool any) {
     const uint8_t *m = rdp.cc1;
     struct TextureHashmapNode *n0 = rendering_state.textures[0], *n1;
     uint8_t krgb[3] = { 0, 0, 0 }, ka = 0, cms1, cmt1;
@@ -2110,7 +2152,7 @@ static bool gfx_detail_tiles(void) {
     es = gfx_shift_exp(rdp.tiles[1].shifts) - gfx_shift_exp(rdp.tiles[G_TX_RENDERTILE].shifts);
     et = gfx_shift_exp(rdp.tiles[1].shiftt) - gfx_shift_exp(rdp.tiles[G_TX_RENDERTILE].shiftt);
     shared = !gfx_tile1_importable() && gfx_lt_find(rdp.tiles[1].tmem, false) == gfx_lt_find(rdp.texture_tile.tmem, false);
-    if (!shared && es <= 0 && et <= 0 && !gfx_tile0_overrun()) return false; /* the pre-blend holds a tile 1 no finer than tile 0 */
+    if (!any && !shared && es <= 0 && et <= 0 && !gfx_tile0_overrun()) return false; /* the pre-blend holds a tile 1 no finer than tile 0 */
     gfx_detail_cand = true;
     gfx_detail_why = 2;
     if (!sDetailMode) return false;
@@ -2170,6 +2212,7 @@ static bool gfx_detail_tiles(void) {
     gfx_detail_why = 0;
     return true;
 }
+static bool gfx_detail_tiles(void) { return gfx_detail_tiles_any(false); }
 
 /* The per-triangle rebase (gfx_emit_tri drops the whole tile-0 periods its three vertices share)
  * must not move the detail layer: tile 1's coordinate is tile 0's * 2^e + offset, modulo tile 1's
@@ -2192,6 +2235,28 @@ static float gfx_detail_drop(float w0, int e, int p1) {
     return k <= 0 ? 1.0f : (float) (1u << (k > 20 ? 20 : k));
 }
 
+/* The other way round: tile 0 repeats, tile 1 is clamped (a mask, say), and the vertices just loaded use one round of the bake
+ * W x H. The bake repeats as tile 0 does, so its last row was filtered with its first: the row where Milk Road's path begins to
+ * break up into stones had the empty far side of the mask in it, a broken dark line. It is held at its edges then: bit 0 along S,
+ * bit 1 along T. OOT_BAKEEDGE=0: it repeats, as before. */
+static int gfx_bake_edge(uint32_t W, uint32_t H) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("OOT_BAKEEDGE"); on = !(e && e[0] == '0'); }
+    int r = ((rdp.texture_tile.cms & (G_TX_CLAMP | G_TX_MIRROR)) == 0 &&
+             (gfx_tile_cm(rdp.tiles[1].cms, rdp.tiles[1].masks, rdp.tiles[1].uls, rdp.tiles[1].lrs) & G_TX_CLAMP) ? 1 : 0) |
+            ((rdp.texture_tile.cmt & (G_TX_CLAMP | G_TX_MIRROR)) == 0 &&
+             (gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt) & G_TX_CLAMP) ? 2 : 0);
+    if (!on || r == 0) return 0;
+    gfx_overrun_ask = true;
+    const float ks = gfx_tile_shift_scale(rdp.tiles[G_TX_RENDERTILE].shifts) / 32.0f, kt = gfx_tile_shift_scale(rdp.tiles[G_TX_RENDERTILE].shiftt) / 32.0f;
+    const float s0 = rdp.texture_tile.uls * 0.25f, t0 = rdp.texture_tile.ult * 0.25f;
+    for (int i = gfx_vtx_first; r != 0 && i < gfx_vtx_first + gfx_vtx_count && i < MAX_VERTICES; i++) {
+        const float s = rsp.loaded_vertices[i].u * ks - s0, t = rsp.loaded_vertices[i].v * kt - t0;
+        if (s < -1.0f || s > (float) W + 1.0f) r &= ~1;
+        if (t < -1.0f || t > (float) H + 1.0f) r &= ~2;
+    }
+    return r;
+}
 /* The rasterizer samples its tile-0 binding when the queue is drawn: triangles queued under
  * one binding are drawn before it changes. (A pre-blend cache hit used to rebind with
  * triangles of the previous blend still queued, when the shader stayed the same.) */
@@ -2246,8 +2311,17 @@ static bool tpe_rgb_lossy(const uint8_t *m) {
     if (m[0] != m[1] && !(c <= G_CCMUX_ENVIRONMENT || c == G_CCMUX_TEXEL0_ALPHA || c == G_CCMUX_LOD_FRACTION)) return true;
     return m[0] == G_CCMUX_NOISE || m[1] == G_CCMUX_CENTER || m[1] == G_CCMUX_K4;
 }
+/* TEXEL0 x TEXEL0: the cc_id takes the texel as 1 wherever it stands, so a square came out as the texel once. The cobwebs of the
+ * Swamp Spider House have such an alpha and hung there far too thick. OOT_TEXSQUARE=0: as before. */
+static bool tpe_square(uint8_t a, uint8_t b, uint8_t c, uint8_t d, uint8_t t) {
+    static int sOn SAVESTATE_EXCLUDE = -1;
+    if (sOn < 0) { const char *e = getenv("OOT_TEXSQUARE"); sOn = !(e && e[0] == '0'); }
+    (void) d;
+    return sOn && c == t && a != b && (a == t || b == t);
+}
 static bool tpe_a_lossy(const uint8_t *m) {
     if (m[6] == G_ACMUX_0) return false;
+    if (tpe_square(m[4], m[5], m[6], m[7], G_ACMUX_TEXEL0)) return true;
     return m[4] != m[5] && (m[6] == G_ACMUX_PRIM_LOD_FRAC || m[5] == G_ACMUX_1);
 }
 static bool tpe_uses_t1(const uint8_t *m, int base) {
@@ -2273,10 +2347,28 @@ static bool gfx_tpe_klerp_cc2(const uint8_t *m) {
            (m[1] == G_CCMUX_PRIMITIVE || m[1] == G_CCMUX_ENVIRONMENT) && m[0] != m[1];
 }
 
+/* Cycle 2 = COMBINED * TEXEL0 or TEXEL1 (which are tile 1's and tile 0's texel there): Mountain Village's snow drifts take their alpha
+ * times tile 1's, a pond of the Southern Swamp its colour. The texel was taken as 1. Multiplied into the bake now: bits 0 and 1 the colour
+ * by tile 1, tile 0, bits 2 and 3 the alpha. OOT_CC2TEX=0: taken as 1, as before. */
+static int gfx_tpe_cc2_texel(bool use_alpha) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    const uint8_t *c = rdp.cc2;
+    if (on < 0) { const char *e = getenv("OOT_CC2TEX"); on = !(e && e[0] == '0'); }
+    if (!on || (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) != G_CYC_2CYCLE || rdp.cc2_pass) return 0;
+    int r = 0;
+    if (c[0] == G_CCMUX_COMBINED && c[1] >= 8 && c[3] == 7) r |= c[2] == G_CCMUX_TEXEL0 ? 1 : c[2] == G_CCMUX_TEXEL1 ? 2 : 0;
+    if (use_alpha && c[4] == G_ACMUX_COMBINED && c[5] == G_ACMUX_0 && c[7] == G_ACMUX_0) r |= c[6] == G_ACMUX_TEXEL0 ? 4 : c[6] == G_ACMUX_TEXEL1 ? 8 : 0;
+    return r;
+}
+static int gfx_tpe_cc2mul SAVESTATE_EXCLUDE;
+static bool gfx_tpe_alpha_only SAVESTATE_EXCLUDE; /* the plan is for tile 0's squared alpha alone (tpe_square) */
 static int gfx_tpe_plan(bool use_alpha) {
     const uint8_t *m = rdp.cc1;
     int rgb_mode, a_mode;
     bool blend_ok, need;
+
+    gfx_tpe_alpha_only = false;
+    gfx_tpe_cc2mul = 0;
 
     if (sTpeMode < 0) {
         const char *e = getenv("OOT_TPE");
@@ -2292,6 +2384,9 @@ static int gfx_tpe_plan(bool use_alpha) {
     }
     if (!gfx_cc1_uses_texel1()) blend_ok = true; /* nothing for gfx_blend_tiles to do */
     need = !blend_ok || (tpe_rgb_lossy(m) && !(rgb_mode >= 2)) || (use_alpha && tpe_a_lossy(m) && !(a_mode >= 2));
+    if (need && blend_ok && gfx_cc1_uses_texel1() && !tpe_uses_t1(m, 1) && tpe_square(m[4], m[5], m[6], m[7], G_ACMUX_TEXEL0)) gfx_tpe_alpha_only = true;
+    gfx_tpe_cc2mul = gfx_cc1_uses_texel1() ? gfx_tpe_cc2_texel(use_alpha) : 0;
+    if (gfx_tpe_cc2mul != 0) need = true;
     if (!need && gfx_tpe_klerp_cc2(m)) need = true;
     if (!need) return 0;
     {   /* Issues #30/#31: under a real cycle 2 whose alpha never reads COMBINED (the A, B and D inputs; COMBINED in C
@@ -2306,7 +2401,9 @@ static int gfx_tpe_plan(bool use_alpha) {
             return 1;
     }
     if (use_alpha && tpe_a_evaluable(m)) return 3;
+    gfx_tpe_cc2mul &= 3;
     if (!use_alpha || !tpe_uses_t1(m, 1)) return 1; /* keep tile 0's alpha for the cc_id */
+    gfx_tpe_cc2mul = 0;
     return 0;
 }
 
@@ -2401,10 +2498,10 @@ static uint32_t gfx_tpe_tiles(int plan, uint32_t *bw, uint32_t *bh) {
                 ((gfx_tile_cm(rdp.tiles[1].cms, rdp.tiles[1].masks, rdp.tiles[1].uls, rdp.tiles[1].lrs) & G_TX_CLAMP) ? 512 : 0) |
                 ((gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt) & G_TX_CLAMP) ? 1024 : 0);
     key[14] = (uint32_t) filt1 | (uint32_t) -os << 11 | (uint32_t) -ot << 21; /* (up to 1023: W * H is capped) */
-    key[15] = 0x54504531; /* 'TPE1' */
+    key[15] = 0x54504531 ^ ((uint32_t) gfx_tpe_cc2mul << 24); /* 'TPE1' */
 
     for (i = 0; i < GFX_BLEND_CACHE; i++) {
-        if (gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
+        if (gfx_blend_cache[i].key[0] == key[0] && gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
             gfx_blend_cache[i].last_used_frame = gfx_frame_counter;
             *bw = W;
             *bh = H;
@@ -2419,6 +2516,7 @@ static uint32_t gfx_tpe_tiles(int plan, uint32_t *bw, uint32_t *bh) {
     if (gfx_blend_cache[pick].texture_id == 0) {
         gfx_blend_cache[pick].texture_id = gfx_rapi->new_texture();
     }
+    { extern int gfx_soft_eval_mul; gfx_soft_eval_mul = gfx_tpe_cc2mul; }
     if (!gfx_soft_eval_texels(gfx_blend_cache[pick].texture_id, n0->texture_id, n1 != NULL ? n1->texture_id : 0,
                               (int) W, (int) H, rdp.texture_tile.uls >> 2, rdp.texture_tile.ult >> 2,
                               rdp.tiles[1].uls >> 2, rdp.tiles[1].ult >> 2, gfx_tile1_shift(false), gfx_tile1_shift(true), m,
@@ -2464,13 +2562,87 @@ static bool gfx_shade_lerp_on(void) {
     if (sOn < 0) { const char *e = getenv("OOT_SHADELERP"); sOn = !(e && e[0] == '0'); }
     return sOn;
 }
-static void gfx_update_tex_lerp(uint32_t cc_id, bool cc2) {
+/* OOT_CC2ADD: a cycle 2 with a second term, X * COMBINED + Y with Y not 0 and one of the two the shade: Snowhead Temple's ice
+ * arches are texel * PRIM + SHADE. Cycle 2 is folded into the vertex colour with the texel as 1, and the texel then multiplied
+ * all of it, the added light as well: dark where the N64 is pale. Such a result is a * S * T + b * T + c * S + d (S the shade, T
+ * cycle 1's texel) with constants per draw: found here by trying the two cycles at the corners, checked in between, drawn so by
+ * gfx_soft.c (cm_row_leanb; the vertex colour is the shade then, as with OOT_SHADELERP). False: not this form, or without a
+ * second term. OOT_CC2ADD=0: as before. */
+static float cc2t_in(uint8_t m, int slot, float comb, float s, int ch, bool *bad) {
+    const uint8_t *prim = (const uint8_t *) &rdp.prim_color, *env = (const uint8_t *) &rdp.env_color;
+    switch (m) {
+        case G_CCMUX_COMBINED: return comb;
+        case G_CCMUX_PRIMITIVE: return prim[ch];
+        case G_CCMUX_SHADE: return s;
+        case G_CCMUX_ENVIRONMENT: return env[ch];
+        case G_CCMUX_TEXEL0: case G_CCMUX_TEXEL1: *bad = true; return 0.0f;
+        default: break;
+    }
+    if (slot == 2) {
+        switch (m) {
+            case G_CCMUX_PRIMITIVE_ALPHA: return prim[3];
+            case G_CCMUX_ENV_ALPHA: return env[3];
+            case G_CCMUX_PRIM_LOD_FRAC: return rdp.prim_lod_frac;
+            default: if (m < 16) *bad = true; return 0.0f;
+        }
+    }
+    if (m == G_CCMUX_1 && slot != 1) return 255.0f;
+    if ((slot == 0 && m == G_CCMUX_NOISE) || (slot == 1 && (m == G_CCMUX_CENTER || m == G_CCMUX_K4))) *bad = true;
+    return 0.0f;
+}
+static bool gfx_cc_two_term(uint32_t cc_id, float k[4][3]) {
+    static int sOn SAVESTATE_EXCLUDE = -1;
+    const uint8_t *c2 = rdp.cc2;
+    if (sOn < 0) { const char *e = getenv("OOT_CC2ADD"); sOn = !(e && e[0] == '0'); }
+    if (!sOn || (!rdp.cc2_pass && c2[1] >= 8 && c2[3] == 7) || (!rdp.cc2_pass && c2[3] == G_CCMUX_COMBINED && (c2[0] == c2[1] || c2[2] >= 16))) return false; /* A * C, or COMBINED: no second term */
+    bool bad = false, term = false;
+    for (int ch = 0; ch < 3; ch++) {
+        float g[3][3];
+        for (int i = 0; i < 9; i++) {
+            const float t = (float) (i / 3) * 127.5f, s = (float) (i % 3) * 127.5f;
+            float v[4];
+            for (int j = 0; j < 4; j++) { /* cycle 1 by the cc_id, as gfx_eval_vertex_color with the texel t */
+                const uint8_t code = (cc_id >> (j * 3)) & 7;
+                const bool one = (j == 0 && (cc_id & CC_FLAG_RGB_A_ONE)) || (j == 3 && (cc_id & CC_FLAG_RGB_D_ONE));
+                if (code == CC_TEXEL0A || code == CC_LOD) return false;
+                v[j] = code == CC_0 ? (one ? 255.0f : 0.0f) : code == CC_TEXEL0 || code == CC_TEXEL1 ? t : code == CC_SHADE ? s
+                     : ((const uint8_t *) (code == CC_PRIM ? &rdp.prim_color : &rdp.env_color))[ch];
+            }
+            const float comb = (v[0] - v[1]) * v[2] / 255.0f + v[3];
+            g[i / 3][i % 3] = rdp.cc2_pass ? comb : (cc2t_in(c2[0], 0, comb, s, ch, &bad) - cc2t_in(c2[1], 1, comb, s, ch, &bad)) *
+                              cc2t_in(c2[2], 2, comb, s, ch, &bad) / 255.0f + cc2t_in(c2[3], 3, comb, s, ch, &bad);
+            if (bad) return false;
+        }
+        const float d = g[0][0], b = g[2][0] - d, c = g[0][2] - d, a = g[2][2] - g[2][0] - c;
+        for (int i = 0; i < 9; i++) {
+            const float t = (float) (i / 3) * 0.5f, s = (float) (i % 3) * 0.5f;
+            const float e = g[i / 3][i % 3] - ((a * s + b) * t + c * s + d);
+            if (e > 1.0f || e < -1.0f) return false;
+        }
+        if (a > 510.0f || a < -510.0f || b > 510.0f || b < -510.0f || c > 510.0f || c < -510.0f || d > 510.0f || d < -510.0f) return false;
+        if (c > 1.0f || c < -1.0f || d > 1.0f || d < -1.0f) term = true;
+        k[0][ch] = a; k[1][ch] = b; k[2][ch] = c; k[3][ch] = d;
+    }
+    return term;
+}
+static float gfx_bil_cur[4][3] SAVESTATE_EXCLUDE;
+static bool gfx_bil_on SAVESTATE_EXCLUDE;
+
+static void gfx_update_tex_lerp(uint32_t cc_id, bool cc2, bool rect) {
     extern void gfx_scegu_set_tex_lerp(bool on, uint8_t r, uint8_t g, uint8_t b);
     extern void gfx_scegu_set_tex_lerpv(bool on);
     uint32_t bits = cc_id & 0xfff;
     uint8_t a = bits & 7, b = (bits >> 3) & 7, c = (bits >> 6) & 7, d = (bits >> 9) & 7;
-    bool on = false, lv = false;
+    /* a lerp between the two texels by anything is the (pre-blended) texel passed through: by LOD_FRACTION it was not seen as such and the
+     * tint of cycle 2 lost its ENVIRONMENT part (the light around a warp). OOT_LODCC1=0 */
+    if (cc2 && c == CC_LOD && (a == CC_TEXEL0 || a == CC_TEXEL1) && (b == CC_TEXEL0 || b == CC_TEXEL1) && (d == CC_TEXEL0 || d == CC_TEXEL1) && gfx_lodcc1_on()) {
+        a = b = c = CC_0;
+        d = CC_TEXEL0;
+        cc_id = (cc_id & ~0xfffu) | ((uint32_t) CC_TEXEL0 << 9);
+    }
+    bool on = false, lv = false, bil = false;
     struct RGBA k = { 0, 0, 0, 0 };
+    float bk[4][3];
     if (!cc2 && c == CC_TEXEL0 && b == d && (b == CC_PRIM || b == CC_ENV) && (a != b || (cc_id & CC_FLAG_RGB_A_ONE)) &&
         !(cc_id & CC_FLAG_RGB_D_ONE)) {
         k = b == CC_PRIM ? rdp.prim_color : rdp.env_color;
@@ -2502,11 +2674,14 @@ static void gfx_update_tex_lerp(uint32_t cc_id, bool cc2) {
             on = lv = true;
         }
     }
-    if (on != rendering_state.tex_lerp || lv != rendering_state.lerp_v ||
+    if (cc2 && !on && !rect && tri_state.use_texture && gfx_cc_two_term(cc_id, bk)) on = lv = bil = true;
+    if (on != rendering_state.tex_lerp || lv != rendering_state.lerp_v || bil != gfx_bil_on || (bil && memcmp(bk, gfx_bil_cur, sizeof(bk)) != 0) ||
         (on && (k.r != rendering_state.lerp_k.r || k.g != rendering_state.lerp_k.g || k.b != rendering_state.lerp_k.b))) {
         gfx_flush();
         gfx_scegu_set_tex_lerpv(lv);
         gfx_scegu_set_tex_lerp(on, k.r, k.g, k.b);
+        if (bil) { extern void gfx_scegu_set_tex_bil(const float k[4][3]); gfx_scegu_set_tex_bil(bk); memcpy(gfx_bil_cur, bk, sizeof(bk)); }
+        gfx_bil_on = bil;
         rendering_state.tex_lerp = on;
         rendering_state.lerp_v = lv;
         rendering_state.lerp_k = k;
@@ -3764,7 +3939,6 @@ static void gfx_vc_eval_checked(uint32_t cc_id, const struct RGBA *shade, int lo
  * gSPTexture with no mip levels (level 0). The RDP's max level is then 0, every pixel is "distant" and LOD_FRACTION
  * is 0xFF (angrylion's lodfrac_lodtile_signals); the port's distance estimate gave 0 near the camera, so her body
  * faded in at alpha 0 while her head (alpha = ENVIRONMENT) showed. Cycle 1's estimate is kept. OOT_LODCC2=0: 0. */
-static uint8_t gfx_tex_max_level SAVESTATE_EXCLUDE;
 static int gfx_lod_cc2(void) {
     static int sOn SAVESTATE_EXCLUDE = -1;
     if (sOn < 0) { const char *e = getenv("OOT_LODCC2"); sOn = !(e && e[0] == '0'); }
@@ -4017,8 +4191,18 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     if (tpe_plan != 0) {
         gfx_run_s0 = gfx_run_s1 = gfx_run_t0 = gfx_run_t1 = 0;
         const bool run = gfx_cc1_uses_texel1() && gfx_tile0_overrun();
-        blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h);
-        if (blend_id == 0 && run) { /* too big: tile 0's size, as before */
+        if (gfx_tpe_alpha_only) { /* a finer tile 1 lerped in stays a detail layer, over tile 0 with its squared alpha */
+            detail = gfx_detail_tiles();
+            if (detail) {
+                static const uint8_t pass[4] = { 15, 15, 31, G_CCMUX_TEXEL0 };
+                uint8_t save[4];
+                memcpy(save, rdp.cc1, 4); memcpy(rdp.cc1, pass, 4);
+                blend_id = gfx_tpe_tiles(3, &blend_w, &blend_h);
+                memcpy(rdp.cc1, save, 4);
+            }
+        }
+        if (!detail) blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h);
+        if (blend_id == 0 && !detail && run) { /* too big: tile 0's size, as before */
             gfx_run_s0 = gfx_run_s1 = gfx_run_t0 = gfx_run_t1 = 0;
             blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h);
         }
@@ -4030,12 +4214,17 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     } else if (uses_t1) {
         detail = gfx_detail_tiles();
         if (!detail) blend_id = gfx_blend_tiles(&blend_w, &blend_h);
+        if (blend_id == 0 && !detail && gfx_pair_all()) detail = gfx_detail_tiles_any(true);
     }
     if (!detail) gfx_detail_set(0, 0, 0, 0, 0, NULL);
+    const int bake_edge = blend_id != 0 && uses_t1 ? gfx_bake_edge(blend_w, blend_h) : 0;
     if (blend_id != 0) {
+        static uint32_t edge_id SAVESTATE_EXCLUDE; static int edge_was SAVESTATE_EXCLUDE;
+        if (blend_id == edge_id && bake_edge != edge_was) gfx_flush(); /* queued triangles take the texture's wrap as it was */
+        edge_id = blend_id; edge_was = bake_edge;
         gfx_select_tex0(blend_id);
         gfx_rapi->set_sampler_parameters(0, (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT,
-                                         rdp.texture_tile.cms, rdp.texture_tile.cmt);
+                                         rdp.texture_tile.cms | (bake_edge & 1 ? G_TX_CLAMP : 0), rdp.texture_tile.cmt | (bake_edge & 2 ? G_TX_CLAMP : 0));
     } else if ((used_textures[0] || used_textures[1]) && rendering_state.textures[0] != NULL) {
         gfx_select_tex0(rendering_state.textures[0]->texture_id);
     }
@@ -4072,7 +4261,8 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         }
         if (tri_state.mirror & 1) tex_width *= 2.0f;
         if (tri_state.mirror & 2) tex_height *= 2.0f;
-        tri_state.drop_u = tri_state.drop_v = 1.0f;
+        tri_state.drop_u = bake_edge & 1 ? 1e9f : 1.0f;
+        tri_state.drop_v = bake_edge & 2 ? 1e9f : 1.0f;
         if (detail && gfx_detail_cur.id != 0) {
             int w1, h1;
             if (gfx_soft_tex_size(gfx_detail_cur.id, &w1, &h1)) {
@@ -4122,6 +4312,13 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         }
     }
     tri_state.cc2 = two_cycle && !rdp.cc2_pass;
+    /* cycle 1 may have the second term itself, under a cycle 2 that passes it on: (1 - SHADE) * TEXEL0 + SHADE (OOT_CC2ADD) */
+    if (two_cycle && rdp.cc2_pass && tri_state.use_texture && ((cc_id >> 6) & 7) != CC_0 &&
+        (((cc_id >> 9) & 7) == CC_SHADE || (((cc_id >> 9) & 7) == CC_TEXEL0 && (cc_id & 7) != CC_TEXEL0 && (cc_id & 7) != CC_TEXEL1 &&
+          ((cc_id >> 6) & 7) != CC_TEXEL0 && ((cc_id >> 6) & 7) != CC_TEXEL1))) {
+        float k[4][3];
+        if (gfx_cc_two_term(cc_id, k)) tri_state.cc2 = true;
+    }
     // Cycle 2 is folded into the vertex colour, so the rasterizer must modulate
     // by it even when cycle 1 alone has no vertex input (OoT's two-texture room
     // combiners: lerp(TEXEL0, TEXEL1) in cycle 1, * SHADE in cycle 2).
@@ -4131,7 +4328,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         gfx_scegu_set_force_in(tri_state.cc2);
         rendering_state.force_in = tri_state.cc2;
     }
-    gfx_update_tex_lerp(cc_id, tri_state.cc2);
+    gfx_update_tex_lerp(cc_id, tri_state.cc2, false);
     tri_state.color_mode = tri_state.cc2 ? 2 : comb->color_mode;
     tri_state.alpha_255 = comb->alpha_255;
     tri_state.needs_lod = comb->needs_lod;
@@ -5026,7 +5223,7 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
         cc_id = (cc_id & ~(0xfff000u | CC_FLAG_ALPHA_A_ONE | CC_FLAG_ALPHA_D_ONE)) | ((uint32_t) CC_TEXEL0 << 21);
     }
     if (gfx_trace_frames > 0) port_log("  2d: cc %08X\n", (unsigned) cc_id);
-    gfx_update_tex_lerp(cc_id, rect2t);
+    gfx_update_tex_lerp(cc_id, rect2t, true);
     struct ColorCombiner *comb = gfx_lookup_or_create_color_combiner(cc_id);
     struct ShaderProgram *prg = comb->prg;
     if (gfx_trace_frames > 0) port_log("  2d: prg %p\n", prg);
@@ -5353,7 +5550,7 @@ static void gfx_sp_texture(uint16_t sc, uint16_t tc, uint8_t level, uint8_t tile
     _UNUSED(tile);
     _UNUSED(on);
 
-    gfx_tex_max_level = level; /* gfx_lod_cc2 */
+    if (level != gfx_tex_max_level) { gfx_tex_max_level = level; tri_state.valid = false; } /* gfx_lod_cc2, gfx_blend_lod */
     rsp.texture_scaling_factor.s = sc;
     rsp.texture_scaling_factor.t = tc;
 }
@@ -7126,7 +7323,7 @@ void gfx_overlay_state_dirty(void) {
         extern void gfx_scegu_set_tex_lerpv(bool on);
         extern void gfx_soft_set_own_edges(bool on);
         gfx_scegu_set_force_in(false);
-        gfx_scegu_set_tex_lerpv(false);
+        gfx_scegu_set_tex_lerpv(false); gfx_bil_on = false;
         gfx_scegu_set_tex_lerp(false, 0, 0, 0);
         gfx_soft_set_own_edges(false);
     }
