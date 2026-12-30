@@ -30,6 +30,8 @@ void HhRomScreen_Progress(const char* sub, const char* l1, const char* l2, const
 void HhRomScreen_Fail(const char* l1, const char* l2, const char* l3);
 void HhRomScreen_Close(void);
 void HhRomScreen_Shutdown(void);
+int HhRomScreen_QuitAsked(void);
+void HhRomScreen_Quit(void);
 void port_log_always(const char* fmt, ...);
 const char* port_save_path(const char* name);
 const char* port_save_dir(void);
@@ -66,8 +68,16 @@ static double now_s(void) {
     return tv.tv_sec + tv.tv_usec / 1e6;
 }
 
+static char sWriting[620]; /* the pack's .tmp while it is written */
+/* The OS wants the game to end: at once, with nothing half built left on the card (the pack only gets its name when it is whole) */
+static void quit_check(void) {
+    if (!HhRomScreen_QuitAsked()) return;
+    if (sWriting[0]) unlink(sWriting);
+    HhRomScreen_Quit();
+}
 static void progress(const char* stage, int pct) {
     extern void HhMm_Beat(void);
+    quit_check();
     HhMm_Beat(); /* the watchdog: building is no stall */
     HhRomScreen_Progress(sRomName[0] ? sRomName : "Looking on the SD card", "First start: building the game",
                          "data from your ROM.", stage, pct, "This happens once.");
@@ -405,6 +415,7 @@ static const char* build_pack(Rom* rom) {
 
     snprintf(path, sizeof(path), "%s", port_save_path("mm_pack.bin"));
     snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    snprintf(sWriting, sizeof(sWriting), "%s", tmp);
     unlink(port_save_path("mm_pack.id")); /* written last: an interrupted build is redone */
     out = fopen(tmp, "wb");
     if (!out) return "Could not write to the SD card.";
@@ -457,6 +468,8 @@ static const char* build_pack(Rom* rom) {
     fclose(out);
     free(src); free(dst); free(z);
     if (err) { unlink(tmp); return err; }
+    quit_check(); /* (asked while the card was written) */
+    sWriting[0] = 0;
     if (rename(tmp, path) != 0) return "Could not write to the SD card.";
     {
         unsigned char id[8];
@@ -570,6 +583,7 @@ void HhMm_ConvertEnsure(void) {
     if (err) { HhRomScreen_Fail(err, NULL, NULL); return; }
     port_log_always("mm: game data built in %.1f s (first start %.1f s)\n", now_s() - t1, now_s() - t0);
     HhRomScreen_Close();
+    quit_check(); /* everything is built; the next start plays */
     if (getenv("MM_CONVERT_ONLY")) exit(0);
     HhMm_ConvertRestart(fd.path);
 }

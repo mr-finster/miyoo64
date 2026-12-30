@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <signal.h>
 
 void HhRomScreen_NoData(void);
 
@@ -29,8 +30,14 @@ static char sSub[64];
 extern int gfx_miyoo_rotate(void);
 extern SDL_Surface* gfx_miyoo_open_panel(void); /* gfx_sdl12.c: the mode the game then keeps */
 
+/* The power button, the OS's menu: SIGTERM. While the data is built nothing reads SDL's events, and SDL makes an event of the signal
+ * unless a handler is there before it: the quit was lost and the game went on for the minutes the build takes. Ours is there first; the
+ * build asks HhRomScreen_QuitAsked between its steps. The game has its own from gfx_sdl12.c's start on. */
+static volatile sig_atomic_t sQuitAsked;
+static void quit_handler(int sig) { (void) sig; sQuitAsked = 1; }
 static void ui_begin(void) {
     if (sScr) return;
+    signal(SIGTERM, quit_handler);
     if (!sVideoUp) {
         if (SDL_Init(SDL_INIT_VIDEO) < 0) { fprintf(stderr, "hh: SDL_Init: %s\n", SDL_GetError()); return; }
         sVideoUp = 1;
@@ -135,7 +142,7 @@ static void ui_wait_button(void) {
     if (!sScr || getenv("OOT_EXIT_AT") || getenv("OOT_SPLASH_DUMP")) return;
     while (SDL_PollEvent(&ev)) { } /* drop anything held from the launch */
     for (;;) {
-        if (!SDL_WaitEvent(&ev)) return;
+        while (!SDL_PollEvent(&ev)) { if (sQuitAsked) return; usleep(20 * 1000); }
         if (ev.type == SDL_KEYDOWN || ev.type == SDL_QUIT) return;
     }
 }
@@ -212,6 +219,22 @@ void HhRomScreen_Fail(const char* l1, const char* l2, const char* l3) {
     ui_end(1);
     fflush(NULL);
     exit(1);
+}
+
+/* True once the OS has asked for the end while the first start's screens are up; the caller takes away what it was writing and calls Quit */
+int HhRomScreen_QuitAsked(void) {
+#if defined(MIYOO)
+    return sQuitAsked;
+#else
+    return 0;
+#endif
+}
+void HhRomScreen_Quit(void) {
+    extern void port_log_always(const char* fmt, ...);
+    port_log_always("hh: first start: quit asked, stopped; the next start builds the data\n");
+    ui_end(1);
+    fflush(NULL);
+    exit(0);
 }
 
 /* Everything is built: "Done" at 100%, a beat to read it, one black frame; the fonts go but SDL stays
