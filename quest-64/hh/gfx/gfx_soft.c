@@ -7842,6 +7842,9 @@ static void def_resolve_rows(int y0, int y1) {
         }
     }
 }
+/* A draw that leaves some of what was under it in its pixels: blended, or a decal, which is not drawn where it lies in front of the
+ * surface it belongs to (DECALNEAR). Every other one covers them: a sky kept for later was then never drawn there. */
+#define DEF_READS (sUseAlpha || (sZDecal && sDepthTest))
 /* Before a batch that reads the colour under it: the rows its triangles can touch. */
 static void def_resolve_batch(const SoftVtx *v, size_t ntris) {
     for (size_t i = 0; i < ntris; i++) {
@@ -8103,7 +8106,7 @@ static void gfx_soft_draw_triangles_now(float buf_vbo[], size_t buf_vbo_len, siz
     if (gfx_soft_defer && sPhase3D && !sSkyPass && sPickX < 0) {
         if (!sUseAlpha && !sDepthTest && !sDepthMask && def_record(v, num_tris)) { PROF_END(PROF_R3D); return; }
         if (sDefN) {
-            if (sUseAlpha) def_resolve_batch(v, num_tris); /* reads the colour under it */
+            if (DEF_READS) def_resolve_batch(v, num_tris); /* reads the colour under it */
             else cover = sFB == sDefFB;                    /* opaque: writes every pixel of its rows */
         }
     } else {
@@ -10326,7 +10329,7 @@ static void pq_batch(int i, int k0, int ip, bool share) {
     if (gfx_soft_defer && k0 == 0) { /* as gfx_soft_draw_triangles_now */
         if (!sUseAlpha && !sDepthTest && !sDepthMask && def_record(v, (size_t)n)) { sTexOverride = NULL; return; }
         if (sDefN) {
-            if (sUseAlpha) { def_resolve_batch(v, (size_t)n); sTexOverride = c->has_tex ? &c->tex : NULL; }
+            if (DEF_READS) { def_resolve_batch(v, (size_t)n); sTexOverride = c->has_tex ? &c->tex : NULL; }
             else cover = sFB == sDefFB;
         }
     }
