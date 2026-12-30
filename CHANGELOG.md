@@ -38,8 +38,8 @@ the entry says so.
   nine mini-games of the Kids Club and the Gallery. yughias played the menus and battles on a Mini v4, and on our Mini a
   battle held about 30 pictures a second. The menus are drawn at 640x480, as on the N64. On top of the pull request: the
   Gallery's "Snap photo" no longer stops the game, the arena's ground has its sand, which also shows through the white
-  field painted on it, the white line around the arena is whole, and the menus have no borders. Known: no Transfer Pak, so no Pokemon of your own from a cartridge and no GB
-  Tower, and one player only.
+  field painted on it, the white line around the arena is whole, and the menus have no borders. Known: no Transfer Pak,
+  so no Pokemon of your own from a cartridge and no GB Tower, and one player only.
 - New: StarCraft 64 (USA ROM), 0.9.0, an early beta (`StarCraft64-miyoo.zip`, `App/StarCraft64`), made by tbui0801 ([PR
   #81](https://github.com/mr-finster/miyoo64/pull/81)). Static recompilation of the player's ROM with
   [N64Recomp](https://github.com/N64Recomp/N64Recomp), with names and addresses from
