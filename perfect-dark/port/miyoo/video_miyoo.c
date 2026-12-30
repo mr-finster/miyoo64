@@ -135,6 +135,10 @@ void videoEndFrame(void)
 		}
 		frameRenderUs += sysGetMicroseconds() - t0;
 	}
+	{
+		extern void pdToolsFrame(void); /* pd_tools.c: PD_PROF, PD_FRAMEHASH, PD_SHOTS */
+		pdToolsFrame();
+	}
 	perfRenderUs += frameRenderUs;
 	if (frameRenderUs > perfMaxRenderUs) perfMaxRenderUs = frameRenderUs;
 	{
@@ -187,12 +191,12 @@ void videoEndFrame(void)
 			 * batches, the game thread's time after its own rows, the second core's time without a batch */
 			static u32 last[3];
 			const u32 now3[3] = { gPortProfFrame[PROF_R3D], gPortProfFrame[PROF_R2D], gPortProfFrame[PROF_TEX] };
-			extern unsigned gfx_soft_pq_n, gfx_soft_pq_wait, gfx_soft_pq_starve, gfx_soft_pq_strip, gfx_soft_pq_row, gfx_soft_pq_cmds, gfx_soft_pq_gave;
-			sysLogPrintf(LOG_NOTE, "DRAW 3d %.2f 2d %.2f tex %.2f ms | queue %.2f batches %.0f wait %.2f starve %.2f ms",
+			extern unsigned gfx_soft_pq_idle, gfx_soft_pq_n, gfx_soft_pq_wait, gfx_soft_pq_starve, gfx_soft_pq_strip, gfx_soft_pq_row, gfx_soft_pq_cmds, gfx_soft_pq_gave;
+			sysLogPrintf(LOG_NOTE, "DRAW 3d %.2f 2d %.2f tex %.2f ms | queue %.2f batches %.0f wait %.2f (idle %.2f) starve %.2f ms gave %.1f",
 				(u32)(now3[0] - last[0]) / 60000.0, (u32)(now3[1] - last[1]) / 60000.0, (u32)(now3[2] - last[2]) / 60000.0,
-				gfx_soft_pq_n / 60.0, gfx_soft_pq_cmds / 60.0, gfx_soft_pq_wait / 60000.0, gfx_soft_pq_starve / 60000.0);
+				gfx_soft_pq_n / 60.0, gfx_soft_pq_cmds / 60.0, gfx_soft_pq_wait / 60000.0, gfx_soft_pq_idle / 60000.0, gfx_soft_pq_starve / 60000.0, gfx_soft_pq_gave / 60.0);
 			for (s32 i = 0; i < 3; ++i) last[i] = now3[i];
-			gfx_soft_pq_n = gfx_soft_pq_wait = gfx_soft_pq_starve = gfx_soft_pq_strip = gfx_soft_pq_gave = gfx_soft_pq_row = gfx_soft_pq_cmds = 0;
+			gfx_soft_pq_idle = gfx_soft_pq_n = gfx_soft_pq_wait = gfx_soft_pq_starve = gfx_soft_pq_strip = gfx_soft_pq_gave = gfx_soft_pq_row = gfx_soft_pq_cmds = 0;
 		}
 		perfN = 0;
 		perfRenderUs = perfMaxRenderUs = perfIntervalUs = perfMaxIntervalUs = 0;
@@ -361,8 +365,12 @@ void videoShutdown(void) {}
 
 /* The menu blur (menugfx.c): the last rendered frame averaged down to w x h RGBA5551, big-endian
  * as the N64's g_BlurBuffer. */
+static u32 sBlurGen; /* PD_MBLURCACHE (menu.c): a new capture, a new key for the kept menu background */
+u32 videoBlurGen(void) { return sBlurGen; }
+
 void videoCaptureBlur(u8 *dst, s32 w, s32 h)
 {
+	sBlurGen++;
 	extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
 	int fw = 0, fh = 0;
 	const uint32_t *fb = gfx_soft_get_framebuffer(&fw, &fh);
