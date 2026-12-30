@@ -5977,6 +5977,12 @@ static void gfx_run_dl(Gfx* cmd) {
                     gfx_scegu_set_sky_pass(cmd->words.w1 == HH_TAG_SKY_BEGIN);
                     break;
                 }
+                if ((cmd->words.w1 & 0xFFFF0000u) == 0x4D420000u) { /* 'MB': PD_MBLURCACHE (menu.c, gfx_soft.c) */
+                    extern void gfx_soft_mblur_tag(uint32_t v);
+                    gfx_flush();
+                    gfx_soft_mblur_tag(cmd->words.w1 & 0xFFFFu);
+                    break;
+                }
                 if (cmd->words.w1 == HH_TAG_FPMODEL_ON || cmd->words.w1 == HH_TAG_FPMODEL_OFF) {
                     extern void gfx_soft_set_fpmodel(bool on);
                     gfx_flush();

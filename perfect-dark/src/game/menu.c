@@ -5296,6 +5296,18 @@ Gfx *menugfxRenderBgFailureAlt(Gfx *gdl);
  * frac is used when transitioning between two backgrounds.
  * A value of 1 means draw this background with full alpha.
  */
+#ifdef PLATFORM_MIYOO
+/* PD_MBLURCACHE (port/miyoo/gfx/gfx_soft.c gfx_soft_mblur_tag): the blurred background's passes between two tags, so
+ * the renderer draws them once and keeps the picture while the key stays the same (only when the first pass is
+ * opaque: alpha 255). PD_MBLURCACHE=0: no tags. */
+static s32 menuBlurCacheOn(void)
+{
+	static s32 on = -1;
+	if (on < 0) { extern char *getenv(const char *); const char *e = getenv("PD_MBLURCACHE"); on = !(e && e[0] == '0'); }
+	return on;
+}
+#endif
+
 Gfx *menuRenderBackgroundLayer1(Gfx *gdl, u8 bg, f32 frac)
 {
 	static u32 bblur = 1;
@@ -5304,6 +5316,11 @@ Gfx *menuRenderBackgroundLayer1(Gfx *gdl, u8 bg, f32 frac)
 	case MENUBG_BLUR:
 		{
 			u32 alpha = 255 * frac;
+#ifdef PLATFORM_MIYOO
+			extern u32 videoBlurGen(void);
+			const s32 tag = alpha >= 255 && menuBlurCacheOn();
+			if (tag) gDPNoOpTag(gdl++, 0x4d420000u | (videoBlurGen() & 0x3fff));
+#endif
 
 			// Render the blurred background texture with full alpha
 			gdl = menugfxRenderBgBlur(gdl, 0xffffff00 | alpha, 0, 0);
@@ -5311,6 +5328,9 @@ Gfx *menuRenderBackgroundLayer1(Gfx *gdl, u8 bg, f32 frac)
 			// Render it twice more with half alpha and offset
 			gdl = menugfxRenderBgBlur(gdl, 0xffffff00 | alpha >> 1, -BLUR_OFS, -BLUR_OFS);
 			gdl = menugfxRenderBgBlur(gdl, 0xffffff00 | alpha >> 1, BLUR_OFS, BLUR_OFS);
+#ifdef PLATFORM_MIYOO
+			if (tag) gDPNoOpTag(gdl++, 0x4d42ffffu);
+#endif
 		}
 		break;
 	case MENUBG_BLACK:
@@ -5370,7 +5390,14 @@ Gfx *menuRenderBackgroundLayer1(Gfx *gdl, u8 bg, f32 frac)
 
 		if (bblur) {
 			// Render the blurred background
+#ifdef PLATFORM_MIYOO
+			extern u32 videoBlurGen(void);
+			if (menuBlurCacheOn()) gDPNoOpTag(gdl++, 0x4d424000u | (videoBlurGen() & 0x3fff));
+#endif
 			gdl = menugfxRenderBgBlur(gdl, 0xffffffff, 0, 0);
+#ifdef PLATFORM_MIYOO
+			if (menuBlurCacheOn()) gDPNoOpTag(gdl++, 0x4d42ffffu);
+#endif
 
 			// While fading, render red
 			if (frac < 1.0f) {
