@@ -1571,6 +1571,51 @@ static inline void cm_row_neon_skip(const CmTri *T, uint32_t *fb, uint16_t *zp, 
 #undef CM_WRAP_GU
 #undef CM_WRAP_GV
 #undef CM_ROW
+/* DKR_FILLROWS (2026-12-30, cacuracaptors, MIT; default 1): a row with no texture, no depth test and no blending: the
+ * shade alone, or fogged by its alpha (CM=2). The backdrops: Treasure Caves' fogged one, each view of the split screen.
+ * The scalar loops drew them a pixel at a time, and the queue had to be drawn first. Eight pixels at a time here, the
+ * scalar span loop's fixed point: each span's start converted anew, the steps added modulo 2^32, usat, div255. */
+static int sFillRows SAVESTATE_EXCLUDE = -1;
+static void __attribute__((noinline)) cm_row_fill(const CmTri *T, uint32_t *fb, int n, float32x4_t A) {
+    static const int32_t k03[4] = { 0, 1, 2, 3 };
+    const int32x4_t iota = vld1q_s32(k03), d = T->dacc;
+    const int32x2_t dl = vget_low_s32(d), dh = vget_high_s32(d);
+    const int32x4_t pb = vmulq_lane_s32(iota, dl, 0), pg = vmulq_lane_s32(iota, dl, 1), pr = vmulq_lane_s32(iota, dh, 0), pa = vmulq_lane_s32(iota, dh, 1);
+    const int32x4_t b4 = vshlq_n_s32(vdupq_lane_s32(dl, 0), 2), g4 = vshlq_n_s32(vdupq_lane_s32(dl, 1), 2);
+    const int32x4_t r4 = vshlq_n_s32(vdupq_lane_s32(dh, 0), 2), a4 = vshlq_n_s32(vdupq_lane_s32(dh, 1), 2);
+    const uint8x8_t fogc = vmovn_u16(vcombine_u16(T->fogc, T->fogc));
+    const uint8x8_t fgb = vdup_lane_u8(fogc, 0), fgg = vdup_lane_u8(fogc, 1), fgr = vdup_lane_u8(fogc, 2);
+    const bool fog = T->fog;
+    while (n > 0) {
+        const int span = n > PERSP_SPAN ? PERSP_SPAN : n;
+        const int32x4_t q = vcvtq_n_s32_f32(A, 16);
+        int32x4_t b = vaddq_s32(vdupq_lane_s32(vget_low_s32(q), 0), pb), g = vaddq_s32(vdupq_lane_s32(vget_low_s32(q), 1), pg);
+        int32x4_t r = vaddq_s32(vdupq_lane_s32(vget_high_s32(q), 0), pr), a = vaddq_s32(vdupq_lane_s32(vget_high_s32(q), 1), pa);
+#define FILL8(V, V4) ({ const int32x4_t v1 = vaddq_s32(V, V4);                                          \
+        const uint8x8_t o8 = vqmovn_u16(vcombine_u16(vqshrun_n_s32(V, 16), vqshrun_n_s32(v1, 16)));     \
+        V = vaddq_s32(v1, V4); o8; })
+#define FILLFOG(C, F) ({ const uint16x8_t x = vmlal_u8(vmull_u8(C, ia), F, a8);                         \
+        vshrn_n_u16(vaddq_u16(vaddq_u16(x, vdupq_n_u16(1)), vshrq_n_u16(x, 8)), 8); })
+        for (int i = 0; i < span; i += 8) {
+            uint8x8x4_t o;
+            o.val[0] = FILL8(b, b4); o.val[1] = FILL8(g, g4); o.val[2] = FILL8(r, r4); o.val[3] = vdup_n_u8(255);
+            if (fog) {
+                const uint8x8_t a8 = FILL8(a, a4), ia = vmvn_u8(a8);
+                o.val[0] = FILLFOG(o.val[0], fgb); o.val[1] = FILLFOG(o.val[1], fgg); o.val[2] = FILLFOG(o.val[2], fgr);
+            }
+            if (span - i >= 8) vst4_u8((uint8_t *)(fb + i), o);
+            else {
+                uint32_t t[8];
+                vst4_u8((uint8_t *)t, o);
+                for (int k = i; k < span; k++) fb[k] = t[k - i];
+            }
+        }
+#undef FILL8
+#undef FILLFOG
+        A = vaddq_f32(A, vmulq_n_f32(T->da, (float)span));
+        fb += span; n -= span;
+    }
+}
 /* DKR_FASTROWS (2026-10-07, the cross-port speed round; super-mario-64's SM64_FASTROWS): raster_tri's row loop, for
  * the triangles whose rows all go to a NEON row (cm_row_lean*, cm_row_neon*, the deferred sky's held rows), in a small
  * function of its own (tri_rows): raster_tri keeps ~45 values live across its row loop and GCC reloaded or spilled
@@ -1579,7 +1624,7 @@ static inline void cm_row_neon_skip(const CmTri *T, uint32_t *fb, uint16_t *zp, 
  * tests in NEON lanes; the row's start values (shade, depth, u/w, v/w, 1/w) as NEON lanes, multiply then add, each
  * rounded as the VFP rounds them (vmla is not fused on ARMv7 NEON; denormals as DKR_SPANVEC's note). They go to the
  * DKR_SPANVEC rows as they are. DKR_FASTROWS=0: raster_tri's own loop. Same pixels. */
-enum { TR_LEAN, TR_FOG, TR_SKIP, TR_NEON, TR_LEANNOZ, TR_SKY, TR_NOZSKIP, TR_NOZ };
+enum { TR_LEAN, TR_FOG, TR_SKIP, TR_NEON, TR_LEANNOZ, TR_SKY, TR_NOZSKIP, TR_NOZ, TR_FILL };
 typedef struct {
     float32x4_t va0, va1, va2, vb0, vb1, vb2; /* each vertex's { b, g, r, a } and { z, u/w, v/w, 1/w } */
     float32x4_t fa;                           /* flat: the shade { b0, g0, r0, a0 } in place of the sums */
@@ -1671,6 +1716,7 @@ static inline __attribute__((always_inline)) uint32_t tri_rows_t(const TriRows *
         const int idx = y * T->sw + xs;
         uint32_t *const fb = T->fbuf + idx;
         if (tgt == TR_LEAN && sSpanVec) { cm_row_lean_v(cmt, fb, T->zb + idx, n, A, B, rw); continue; }
+        if (tgt == TR_FILL) { cm_row_fill(cmt, fb, n, A); continue; }
         if (tgt == TR_LEANNOZ && sSpanVec) { cm_row_lean_noz_v(cmt, fb, n, A, B, rw, 0); continue; }
         const float zf = vgetq_lane_f32(B, 0), uw = vgetq_lane_f32(B, 1), vw = vgetq_lane_f32(B, 2);
         const float cb = vgetq_lane_f32(A, 0), cg = vgetq_lane_f32(A, 1), cr = vgetq_lane_f32(A, 2), ca = vgetq_lane_f32(A, 3);
@@ -2116,6 +2162,13 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
         cmt.lean = sLeanRows && use_bilin && !t16 &&
                    (cm_rows ? (!sUseAlpha || sLeanA) : cm_noz ? (sLeanS && (!sUseAlpha || (sLeanA && rrtex))) : true);
     }
+    if (__builtin_expect(sFillRows < 0, 0)) { const char *e = getenv("DKR_FILLROWS"); sFillRows = !(e && e[0] == '0'); }
+    const bool cm_fill = sFillRows && sCmNeon && sFastRows && !tex && !ztest && !sUseAlpha; /* DKR_FILLROWS (cm_row_fill) */
+    if (cm_fill) {
+        const int32_t d[4] = { bdq, gdq, rdq, adq };
+        cmt.dacc = vld1q_s32(d); cmt.da = (float32x4_t){ cbdx, cgdx, crdx, cadx }; cmt.fog = fogtri;
+        cmt.fogc = vcreate_u16((uint64_t)(uint16_t)sFogB | (uint64_t)(uint16_t)sFogG << 16 | (uint64_t)(uint16_t)sFogR << 32);
+    }
     /* the deferred sky (sky_flush): opaque, and nothing else drawn yet this frame */
     const bool sky_defer = cm_noz && !sUseAlpha && sSkyWin && fbuf == sNatFB && sSkyNT < SKY_TRIS && sSkyNR + (maxy - miny) <= SKY_ROWS && maxy <= SKY_LINES;
     if (sky_defer) {
@@ -2151,7 +2204,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
     }
 
 #if defined(HH_CM_NEON)
-    if (sFastRows && (cm_rows || cm_nozf || cm_noz)) { /* DKR_FASTROWS: every row in tri_rows */
+    if (sFastRows && (cm_rows || cm_nozf || cm_noz || cm_fill)) { /* DKR_FASTROWS: every row in tri_rows */
         TriRows trr;
         trr.va0 = (float32x4_t){ bl0, g0, r0, a0 }; trr.vb0 = (float32x4_t){ z0, uw0, vw0, iw0 };
         trr.va1 = (float32x4_t){ bl1, g1, r1, a1 }; trr.vb1 = (float32x4_t){ z1, uw1, vw1, iw1 };
@@ -2165,7 +2218,7 @@ static int raster_tri(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *v2, b
         trr.ek[1] = w1dx > 0.0f ? 0 : w1dx < 0.0f ? 1 : 2;
         trr.ek[2] = w2dx > 0.0f ? 0 : w2dx < 0.0f ? 1 : 2;
         trr.own = own ? &oe : NULL; trr.fbuf = fbuf; trr.zb = zb; trr.cmt = &cmt; trr.skytri = sSkyNT;
-        trr.tgt = cm_rows ? (cmt.lean ? TR_LEAN : cmt.fog ? TR_FOG : arows ? TR_SKIP : TR_NEON)
+        trr.tgt = cm_fill ? TR_FILL : cm_rows ? (cmt.lean ? TR_LEAN : cmt.fog ? TR_FOG : arows ? TR_SKIP : TR_NEON)
                 : cm_nozf ? TR_LEANNOZ
                 : sky_defer ? TR_SKY : cmt.lean ? TR_LEANNOZ : arows ? TR_NOZSKIP : TR_NOZ;
 #if defined(MIYOO)
