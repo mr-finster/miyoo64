@@ -29,7 +29,7 @@
 /* Local adapters are separate from the synced module. Each adapter enables
  * translation only in the region that links its language catalog. */
 #ifdef __has_include
-#if __has_include("miyoo_remap_locale.h")
+#if defined(MM_PAL_TEXT) /* (the European game's; the USA build has no miyoo_i18n.c) */
 #include "miyoo_remap_locale.h"
 #endif
 #endif
