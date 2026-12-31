@@ -121,7 +121,8 @@ sets it: MinUI's SDL turns the panel itself); `SM64_MIYOO_MODE=640x480` forces t
 how many pixels differ); `SM64_HWBLIT=0|1|2` (or `MIYOO_HWBLIT`, the same for every game that has it)
 overrides `hwblit=`; `SM64_PANEL_TIME=1` logs the present's average time every 300 frames (`CPU`, or
 `2D engine`: the time to hand the frame over, the engine finishing on its own before the flip); `SM64_SPLIT=<px>` is the smallest triangle (in pixels of area) shared with the
-second core (default 64, with at least 4 rows); `SM64_LOG=0` keeps the output on the terminal;
+second core (default 64, with at least 4 rows); `SM64_FILLROWS=0` draws the triangles
+without a texture (the fades to and from white or black, shadows) one pixel at a time, as before; `SM64_LOG=0` keeps the output on the terminal;
 `SM64_PANEL=0` paces the game by the CPU's clock and shows a picture as soon as it is drawn, for more or fewer
 refreshes of the panel by turns (on, the default, each of a frame's two pictures stays up for one refresh, or a single
 picture for two, an even 30; in the European game a frame lasts two or three refreshes by turns; and the buttons are

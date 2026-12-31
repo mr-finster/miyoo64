@@ -21,6 +21,7 @@
  * (BK_NOPACE=1): an event is delivered only when every thread is blocked, and time jumps
  * straight to it: runs are deterministic and as fast as the host.
  */
+#include <fenv.h>
 #include <ultra64.h>
 #include <PR/os.h>
 #include <stdarg.h>
@@ -825,6 +826,24 @@ static void hh_rsp_main(void)
     }
 }
 
+/* A picture is drawn with the processor rounding to the nearest. On the N64 each thread has a rounding mode of its own; here
+ * all of them share the host thread's, and the game leaves it at "toward zero" from its start on. So the game's core drew
+ * its rows with that, the second core with the nearest, and single pixels differed by 1 of 255 with the row where the two
+ * met, another one in every run. The game's own mode is put back when it goes on (also after a loaded state: it is kept
+ * on this stack). */
+static int hh_round_picture(void)
+{
+    const int game = fegetround();
+    if (game != FE_TONEAREST)
+        fesetround(FE_TONEAREST);
+    return game;
+}
+static void hh_round_game(int game)
+{
+    if (game != FE_TONEAREST)
+        fesetround(game);
+}
+
 /* Kernel: run (or resume) the task in flight until it is done or yields; done = its SP and DP events. */
 static void hh_rsp_run(void)
 {
@@ -834,7 +853,11 @@ static void hh_rsp_run(void)
         hh_rsp_away_us += (u32)((hh_host_ns() - g_rsp_left) / 1000u);
         g_rsp_left = 0;
     }
-    hh_ctx_switch(&g_kctx, &g_rsp_ctx);
+    {
+        const int game = hh_round_picture();
+        hh_ctx_switch(&g_kctx, &g_rsp_ctx);
+        hh_round_game(game);
+    }
     g_rsp_in = 0;
     if (g_rsp_done) {
         g_rsp_done = 0;
@@ -887,7 +910,13 @@ static void hh_kernel_service(void)
                     hh_rsp_run();
                 continue;
             }
-            hh_plat_rsp_task(task);
+            if (task->t.type == M_GFXTASK) {
+                const int game = hh_round_picture();
+                hh_plat_rsp_task(task);
+                hh_round_game(game);
+            } else {
+                hh_plat_rsp_task(task);
+            }
             hh_os_post_event(OS_EVENT_SP);
             if (task->t.type == M_GFXTASK)
                 hh_os_post_event(OS_EVENT_DP); /* XBUS: the RDP finished with it */

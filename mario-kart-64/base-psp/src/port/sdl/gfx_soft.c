@@ -756,6 +756,10 @@ static const uint32_t *quad_shrunk(const SoftTex *tex, const SoftVtx *v0, const 
  * shared triangle edges stay crack-free. */
 #define PERSP_SPAN 16
 #if defined(GFX_SOFT_NEON_SPAN)
+#include "hh_fillrow.h"
+static int sFillRows SAVESTATE_EXCLUDE = -1; /* MK64_FILLROWS=0: rows without a texture by the plain loop, as before */
+#endif
+#if defined(GFX_SOFT_NEON_SPAN)
 #include "gfx_soft_row_neon.h"
 #endif
 #if defined(GFX_SOFT_NEON_SPAN)
@@ -1226,6 +1230,16 @@ RASTER_TRI_DEF {
 #endif
     int ystart = miny RT_Y0;
 #if defined(GFX_SOFT_NEON_SPAN)
+    /* MK64_FILLROWS: no texture (the sky's colours in every race, shadows) */
+    if (__builtin_expect(sFillRows < 0, 0)) { const char *e = getenv("MK64_FILLROWS"); sFillRows = !(e && e[0] == '0'); }
+    const bool fill = !tex && sFillRows > 0 && sNeonMode == 1;
+    FillRow fr_t;
+    if (fill) {
+        const int32_t d[4] = { bdq, gdq, rdq, adq };
+        fr_t.dacc = vld1q_s32(d); fr_t.da = (float32x4_t){ cbdx, cgdx, crdx, cadx }; fr_t.zdx = zdx; fr_t.zdq = zdq;
+        fr_t.zbias = zbias; fr_t.amin = amin; fr_t.fga = fga; fr_t.flat = flat; fr_t.alpha = sUseAlpha; fr_t.ablend = ablend; fr_t.fog = fogtri; fr_t.dmask = dmask;
+        fr_t.fogb = (uint8_t)fgb; fr_t.fogg = (uint8_t)fgg; fr_t.fogr = (uint8_t)fgr;
+    }
     /* MK64_FASTROWS: the rows in tri_rows; a row it hands back (a span its row function refused) is finished below
      * from the state it reached, and tri_rows takes the next rows again */
     if (sSrMode[0] < 0) speed_round_read();
@@ -1362,6 +1376,7 @@ RASTER_TRI_DEF {
             cm_row_neon(&cmt, fbuf + idx, zb + idx, xe - xs, zf, cr, cg, cb, ca, uw, vw, sw, rw);
             continue;
         }
+        if (fill) { fill_row(&fr_t, fbuf + idx, ztest ? zb + idx : NULL, xe - xs, zf, (float32x4_t){ cb, cg, cr, ca }); continue; }
 #endif
         x = xs;
         }

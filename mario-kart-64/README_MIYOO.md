@@ -102,6 +102,8 @@ Environment variables for testing (set them in `launch.sh`):
 - `MK64_MIYOO_MODE=640x480` forces the panel mode.
 - `MK64_ROTATE=0` or `1` overrides `rotate180=` (the MinUI launcher sets 0: MinUI's SDL turns the
   panel itself).
+- `MK64_FILLROWS=0` draws the triangles without a texture (the sky's colours in a race, shadows) as before, not eight pixels
+  at a time.
 - `MK64_LOG=0` keeps the output on the terminal.
 - `MK64_THREADS=1` or `2` overrides `threads=`.
 - `MK64_CPUCLOCK=<MHz>` overrides `cpuclock=`.
