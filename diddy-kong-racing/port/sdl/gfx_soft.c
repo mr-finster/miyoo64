@@ -589,7 +589,7 @@ typedef struct {
     int32x4_t dacc;                                       /* B G R A 16.16 x-steps */
     int32_t zdq; int zbias, amode, amin;
     bool persp, dmask, alpha, bilin;
-    bool fog; int fga; uint16x4_t fogc;                   /* per-pixel fog (CM=2): B G R 0; fga >= 0 the constant alpha */
+    bool fog; int fga; uint16x4_t fogc, t2m;              /* t2m: TR_T2's tint, B G R 0; per-pixel fog (CM=2): B G R 0; fga >= 0 the constant alpha */
     const AlphaRows *arows;                               /* the sprite span skip (cm_row_neon_skip) */
     bool bf;                                              /* blended, no z write: CM_BLEND_BF */
     int ablend;                                           /* 0: texture edge without FORCE_BL, written unblended */
@@ -765,14 +765,16 @@ typedef struct {
 #define T2_TAP32(v, p, i, l) v = vld1_lane_u32((const uint32_t *)(p) + (i), v, l)
 #define T2_TAP16(v, p, i, l) v = vset_lane_u32(texel_at(p, true, i), v, l)
 /* The water: t2_span with its settings as constants (32-bit textures repeating on powers of two, bilinear, z-tested without a z write,
- * blended by texel alpha x shade alpha, no tint), in bytes where the products allow it. The same results. */
-static inline __attribute__((always_inline)) void t2_water(const uint32_t *p0, const uint32_t *p1, int lsh, int mu, int mv, int zbias, int amin, uint32_t *pf, uint16_t *pz, int n,
+ * blended by texel alpha x shade alpha, no tint), in bytes where the products allow it. The same results. SOLID: an opaque pair
+ * (the split screen's water), T2_LOOP's other branch: rounded towards the first, times the tint, the depth written if it asks (dmask). */
+static inline __attribute__((always_inline)) void t2_water(const bool SOLID, const uint8x8_t tint, const bool dmask, const uint32_t *p0, const uint32_t *p1, int lsh, int mu, int mv, int zbias, int amin, uint32_t *pf, uint16_t *pz, int n,
                                                int32_t uf, int32_t vf, int32_t duf, int32_t dvf, int32_t zq, int32_t zdq, int32x4_t acc, int32x4_t dacc) {
     const uint16x8_t one = vdupq_n_u16(1);
     const uint8x8_t kmin = vdup_n_u8((uint8_t)amin), solid = vreinterpret_u8_u32(vdup_n_u32(0xFF000000u));
     uf -= 0x8000; vf -= 0x8000;
     for (uint32_t *const end = pf + n; pf < end; pf++, pz++, uf += duf, vf += dvf, zq += zdq, acc = vaddq_s32(acc, dacc)) {
-        if (clamp16_sh8(zq) > *pz + zbias) continue;
+        const int uz = clamp16_sh8(zq);
+        if (uz > *pz + zbias) continue;
         const int iu = (uf >> 16) & mu, i0 = (((vf >> 16) & mv) << lsh) + iu, i1 = ((((vf >> 16) + 1) & mv) << lsh) + iu;
         uint32x2_t a0, a1, b0, b1; /* the texel pairs of the two rows, of the first texture (a) and of the second (b) */
         if (__builtin_expect(iu != mu, 1)) {
@@ -791,6 +793,16 @@ static inline __attribute__((always_inline)) void t2_water(const uint32_t *p0, c
 #undef T2_LERP
         const uint16x4_t s = vqshrun_n_s32(acc, 16);
         const uint8x8_t S = vqmovn_u16(vcombine_u16(s, s));
+        if (SOLID) {
+            const uint8x8_t T1 = vext_u8(T, T, 4), far = vabd_u8(T1, T);
+#define T2_MUL255(x, y) ({ const uint16x8_t p_ = vmull_u8(x, y); vaddhn_u16(vsraq_n_u16(p_, p_, 8), one); })
+            const uint8x8_t step = T2_MUL255(far, S);
+            const uint8x8_t M = vbsl_u8(vcge_u8(T1, T), vadd_u8(T, step), vsub_u8(T, step));
+            vst1_lane_u32(pf, vreinterpret_u32_u8(vorr_u8(T2_MUL255(M, tint), solid)), 0);
+#undef T2_MUL255
+            if (dmask) *pz = (uint16_t)uz;
+            continue;
+        }
         const uint16x8_t P = vmull_u8(T, vreinterpret_u8_u32(vtrn_u32(vreinterpret_u32_u8(vmvn_u8(S)), vreinterpret_u32_u8(S)).val[0]));
         const uint16x4_t c = vadd_u16(vget_low_u16(P), vget_high_u16(P));
         const uint16x4_t a = vget_low_u16(vmull_u8(T, S));
@@ -812,7 +824,7 @@ static void __attribute__((noinline)) t2_span(const T2Span *q, uint32_t *pf, uin
     const bool ztest = q->ztest, dmask = q->dmask, alpha = q->alpha, bf = q->bf;
     const uint16x4_t k255 = vdup_n_u16(255), a255 = vcreate_u16((uint64_t)255 << 48), kmin = vdup_n_u16((uint16_t)amin);
     if (!q->t16 && q->rr && q->bilin && ztest && bf && amode == 0 && vget_lane_u64(vreinterpret_u64_u16(q->m), 0) == 0xFF00FF00FFull) {
-        t2_water((const uint32_t *)q->p0, (const uint32_t *)q->p1, __builtin_ctz((unsigned)tw), mu, mv, zbias, amin, pf, pz, n, uf, vf, duf, dvf, zq, zdq, acc, dacc);
+        t2_water(false, vdup_n_u8(255), false, (const uint32_t *)q->p0, (const uint32_t *)q->p1, __builtin_ctz((unsigned)tw), mu, mv, zbias, amin, pf, pz, n, uf, vf, duf, dvf, zq, zdq, acc, dacc);
         return;
     }
     if (!q->t16 && q->rr && q->bilin) T2_LOOP(T2_TAP32, CM_WRAP_RRU, CM_WRAP_RRV, 1)
@@ -1715,7 +1727,7 @@ static inline void cm_row_neon_skip(const CmTri *T, uint32_t *fb, uint16_t *zp, 
 #undef CM_WRAP_GV
 #undef CM_ROW
 /* A row of the water: cm_row_neon's spans (the same operations for a span's start and step values) with t2_water's pixels. */
-static void __attribute__((noinline)) t2_row(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+static inline __attribute__((always_inline)) void t2_row_t(const bool SOLID, const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
                                              float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) {
     const uint32_t *const p0 = (const uint32_t *)T->px, *const p1 = (const uint32_t *)T->px1;
     const int lsh = __builtin_ctz((unsigned)T->w), mu = T->mu, mv = T->mv, zbias = T->zbias, amin = T->amin;
@@ -1744,7 +1756,7 @@ static void __attribute__((noinline)) t2_row(const CmTri *T, uint32_t *fb, uint1
         const int32x4_t tq = vcvtq_n_s32_f32(vminq_f32(vmaxq_f32(vmulq_f32(fq, tsz), vdupq_n_f32(-16000.0f)), vdupq_n_f32(16000.0f)), 16);
         const float32x2_t zc = vmin_f32(vmax_f32(vdup_n_f32(zf), vdup_n_f32(-1.0f)), vdup_n_f32(2.0f));
         CM_PS_SCALAR
-        t2_water(p0, p1, lsh, mu, mv, zbias, amin, fb, zp, span, vgetq_lane_s32(tq, 0), vgetq_lane_s32(tq, 2), vgetq_lane_s32(tq, 1), vgetq_lane_s32(tq, 3),
+        t2_water(SOLID, vmovn_u16(vcombine_u16(T->t2m, T->t2m)), T->dmask, p0, p1, lsh, mu, mv, zbias, amin, fb, zp, span, vgetq_lane_s32(tq, 0), vgetq_lane_s32(tq, 2), vgetq_lane_s32(tq, 1), vgetq_lane_s32(tq, 3),
                  vget_lane_s32(vcvt_s32_f32(vmul_n_f32(zc, 65535.0f * 256.0f)), 0), zdq, vcvtq_n_s32_f32(cq, 16), daccp);
         zf += zdx * fspan;
         cr += crdx * fspan; cg += cgdx * fspan; cb += cbdx * fspan; ca += cadx * fspan;
@@ -1754,6 +1766,10 @@ static void __attribute__((noinline)) t2_row(const CmTri *T, uint32_t *fb, uint1
         fb += span; zp += span; n -= span;
     }
 }
+static void __attribute__((noinline)) t2_row(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+    float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) { t2_row_t(false, T, fb, zp, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); }
+static void __attribute__((noinline)) t2_row_solid(const CmTri *T, uint32_t *fb, uint16_t *zp, int n,
+    float zf, float cr, float cg, float cb, float ca, float uw, float vw, float sw, float rw) { t2_row_t(true, T, fb, zp, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); }
 /* DKR_FILLROWS (cacuracaptors, pull request 91; default 1): a row with no texture, no depth test and no blending: the shade
  * alone, or fogged by its alpha (CM=2). The backdrops: Treasure Caves' fogged one, each view of the split screen. The plain
  * loop drew them a pixel at a time, and in the picture queue each band set the triangle up again (RQK_RAW). Eight pixels at
@@ -1807,6 +1823,77 @@ static void __attribute__((noinline)) cm_row_fill(const CmTri *T, uint32_t *fb, 
         fb += span; n -= span;
     }
 }
+/* The same for a row with no texture that is tested against the depth or blended (the shadows and glows: a triangle or ten a
+ * picture, some of them half the screen): the plain loop's test, reject and blend, eight at a time. zp: NULL without the
+ * depth test. DKR_FILLROWS=1: the rows above alone, and an opaque pair of textures (the split screen's water) as before too. */
+static void __attribute__((noinline)) cm_row_fillz(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, float zf, float32x4_t A) {
+    static const int32_t k03[4] = { 0, 1, 2, 3 };
+    const int32x4_t iota = vld1q_s32(k03), d = T->dacc;
+    const int32x2_t dl = vget_low_s32(d), dh = vget_high_s32(d);
+    const int32x4_t pb = vmulq_lane_s32(iota, dl, 0), pg = vmulq_lane_s32(iota, dl, 1), pr = vmulq_lane_s32(iota, dh, 0), pa = vmulq_lane_s32(iota, dh, 1);
+    const int32x4_t b4 = vshlq_n_s32(vdupq_lane_s32(dl, 0), 2), g4 = vshlq_n_s32(vdupq_lane_s32(dl, 1), 2);
+    const int32x4_t r4 = vshlq_n_s32(vdupq_lane_s32(dh, 0), 2), a4 = vshlq_n_s32(vdupq_lane_s32(dh, 1), 2);
+    const int32x4_t pz = vmulq_n_s32(iota, T->zdq), z4 = vdupq_n_s32((int32_t)((uint32_t)T->zdq << 2));
+    const uint16x8_t bias = vdupq_n_u16((uint16_t)T->zbias), one16 = vdupq_n_u16(1);
+    const uint8x8_t fogc = vmovn_u16(vcombine_u16(T->fogc, T->fogc)), k255 = vdup_n_u8(255), amin = vdup_n_u8((uint8_t)T->amin);
+    const uint8x8_t fgb = vdup_lane_u8(fogc, 0), fgg = vdup_lane_u8(fogc, 1), fgr = vdup_lane_u8(fogc, 2);
+    const bool fog = T->fog, fga = fog && T->fga >= 0, alpha = T->alpha, ablend = T->ablend != 0, zw = zp && T->dmask;
+    const uint8x8_t fga8 = vdup_n_u8((uint8_t)T->fga);
+    while (n > 0) {
+        const int span = n > PERSP_SPAN ? PERSP_SPAN : n;
+        const int32x4_t q = vcvtq_n_s32_f32(A, 16);
+        int32x4_t b = vaddq_s32(vdupq_lane_s32(vget_low_s32(q), 0), pb), g = vaddq_s32(vdupq_lane_s32(vget_low_s32(q), 1), pg);
+        int32x4_t r = vaddq_s32(vdupq_lane_s32(vget_high_s32(q), 0), pr), a = vaddq_s32(vdupq_lane_s32(vget_high_s32(q), 1), pa);
+        int32x4_t z = vaddq_s32(vdupq_n_s32((int32_t)((zf < -1.0f ? -1.0f : zf > 2.0f ? 2.0f : zf) * (65535.0f * 256.0f))), pz);
+        for (int i = 0; i < span; i += 8) {
+            const int m = span - i;
+            uint32_t tf[8]; uint16_t tz[8]; /* a short end goes by way of these */
+            uint32_t *f = fb + i; uint16_t *zq = zp ? zp + i : NULL;
+            uint8x8_t keep = k255;
+            uint16x8_t uz = one16, zo = one16;
+            if (m < 8) { for (int k = 0; k < 8; k++) tf[k] = k < m ? f[k] : 0; f = tf; }
+#define FILL8(V, V4) ({ const int32x4_t v1 = vaddq_s32(V, V4);                                          \
+        const uint8x8_t o8 = vqmovn_u16(vcombine_u16(vqshrun_n_s32(V, 16), vqshrun_n_s32(v1, 16)));     \
+        V = vaddq_s32(v1, V4); o8; })
+#define FILLMIX(C, X, F, Y) ({ const uint16x8_t x = vmlal_u8(vmull_u8(C, X), F, Y);                     \
+        vshrn_n_u16(vaddq_u16(vaddq_u16(x, one16), vshrq_n_u16(x, 8)), 8); }) /* div255(C*X + F*Y) */
+            if (zp) {
+                if (m < 8) { for (int k = 0; k < 8; k++) tz[k] = k < m ? zq[k] : 0; zq = tz; }
+                const int32x4_t z1 = vaddq_s32(z, z4);
+                uz = vcombine_u16(vqshrun_n_s32(z, 8), vqshrun_n_s32(z1, 8));
+                z = vaddq_s32(z1, z4);
+                zo = vld1q_u16(zq);
+                keep = vmovn_u16(vcleq_u16(uz, vqaddq_u16(zo, bias)));
+            }
+            uint8x8x4_t o;
+            o.val[0] = FILL8(b, b4); o.val[1] = FILL8(g, g4); o.val[2] = FILL8(r, r4); o.val[3] = k255;
+            const uint8x8_t a8 = FILL8(a, a4), fa = fga ? fga8 : a8;
+            if (alpha) keep = vand_u8(keep, vcge_u8(fa, amin));
+            if (vget_lane_u64(vreinterpret_u64_u8(keep), 0) == 0) continue;
+            if (fog) {
+                const uint8x8_t ia = vmvn_u8(a8);
+                o.val[0] = FILLMIX(o.val[0], ia, fgb, a8); o.val[1] = FILLMIX(o.val[1], ia, fgg, a8); o.val[2] = FILLMIX(o.val[2], ia, fgr, a8);
+            }
+            const uint8x8x4_t was = vld4_u8((const uint8_t *)f);
+            if (alpha && ablend) { /* (255: the colour itself, as div255(255 * x) is) */
+                const uint8x8_t ifa = vmvn_u8(fa);
+                o.val[0] = FILLMIX(o.val[0], fa, was.val[0], ifa); o.val[1] = FILLMIX(o.val[1], fa, was.val[1], ifa); o.val[2] = FILLMIX(o.val[2], fa, was.val[2], ifa);
+            }
+            for (int k = 0; k < 4; k++) o.val[k] = vbsl_u8(keep, o.val[k], was.val[k]);
+            vst4_u8((uint8_t *)f, o);
+            if (zw) vst1q_u16(zq, vbslq_u16(vreinterpretq_u16_s16(vmovl_s8(vreinterpret_s8_u8(keep))), uz, zo));
+            if (m < 8) {
+                for (int k = 0; k < m; k++) fb[i + k] = tf[k];
+                if (zw) for (int k = 0; k < m; k++) zp[i + k] = tz[k];
+            }
+        }
+#undef FILL8
+#undef FILLMIX
+        A = vaddq_f32(A, vmulq_n_f32(T->da, (float)span));
+        zf += T->zdx * (float)span;
+        fb += span; if (zp) zp += span; n -= span;
+    }
+}
 /* DKR_FASTROWS (2026-10-07, the cross-port speed round; super-mario-64's SM64_FASTROWS): raster_tri's row loop, for
  * the triangles whose rows all go to a NEON row (cm_row_lean*, cm_row_neon*, the deferred sky's held rows), in a small
  * function of its own (tri_rows): raster_tri keeps ~45 values live across its row loop and GCC reloaded or spilled
@@ -1815,7 +1902,7 @@ static void __attribute__((noinline)) cm_row_fill(const CmTri *T, uint32_t *fb, 
  * tests in NEON lanes; the row's start values (shade, depth, u/w, v/w, 1/w) as NEON lanes, multiply then add, each
  * rounded as the VFP rounds them (vmla is not fused on ARMv7 NEON; denormals as DKR_SPANVEC's note). They go to the
  * DKR_SPANVEC rows as they are. DKR_FASTROWS=0: raster_tri's own loop. Same pixels. */
-enum { TR_LEAN, TR_FOG, TR_SKIP, TR_NEON, TR_LEANNOZ, TR_SKY, TR_NOZSKIP, TR_NOZ, TR_T2, TR_FILL };
+enum { TR_LEAN, TR_FOG, TR_SKIP, TR_NEON, TR_LEANNOZ, TR_SKY, TR_NOZSKIP, TR_NOZ, TR_T2, TR_FILL, TR_FILLZ };
 typedef struct {
     float32x4_t va0, va1, va2, vb0, vb1, vb2; /* each vertex's { b, g, r, a } and { z, u/w, v/w, 1/w } */
     float32x4_t fa;                           /* flat: the shade { b0, g0, r0, a0 } in place of the sums */
@@ -1910,6 +1997,7 @@ static inline __attribute__((always_inline)) uint32_t tri_rows_t(const TriRows *
         uint32_t *const fb = T->fbuf + idx;
         if (tgt == TR_LEAN && sSpanVec) { cm_row_lean_v(cmt, fb, T->zb + idx, n, A, B, rw); continue; }
         if (tgt == TR_FILL) { cm_row_fill(cmt, fb, n, A); continue; }
+        if (tgt == TR_FILLZ) { cm_row_fillz(cmt, fb, T->zb ? T->zb + idx : NULL, n, vgetq_lane_f32(B, 0), A); continue; }
         if (tgt == TR_LEANNOZ && sSpanVec) { cm_row_lean_noz_v(cmt, fb, n, A, B, rw, 0); continue; }
         const float zf = vgetq_lane_f32(B, 0), uw = vgetq_lane_f32(B, 1), vw = vgetq_lane_f32(B, 2);
         const float cb = vgetq_lane_f32(A, 0), cg = vgetq_lane_f32(A, 1), cr = vgetq_lane_f32(A, 2), ca = vgetq_lane_f32(A, 3);
@@ -1918,7 +2006,7 @@ static inline __attribute__((always_inline)) uint32_t tri_rows_t(const TriRows *
         case TR_FOG: cm_row_neon_fog(cmt, fb, T->zb + idx, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); break;
         case TR_SKIP: cm_row_neon_skip(cmt, fb, T->zb + idx, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); break;
         case TR_NEON: cm_row_neon(cmt, fb, T->zb + idx, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); break;
-        case TR_T2: t2_row(cmt, fb, T->zb + idx, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); break;
+        case TR_T2: (cmt->alpha ? t2_row : t2_row_solid)(cmt, fb, T->zb + idx, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); break;
         case TR_LEANNOZ: cm_row_lean_noz(cmt, fb, n, cr, cg, cb, ca, uw, vw, sw, rw, 0); break;
         case TR_SKY: {
             SkyRow *const r = &sSkyRow[sSkyNR];
@@ -2169,6 +2257,17 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
             for (int i = 0; i < 3; i++) { t2v[i].r = (uint8_t)sTex2R; t2v[i].g = (uint8_t)sTex2G; t2v[i].b = (uint8_t)sTex2B; }
             v0 = &t2v[0]; v1 = &t2v[1]; v2 = &t2v[2];
         }
+    } else if (__builtin_expect(sTex2, 0) && sFillRows > 1 && RS->texp && RS->texp2 && RS->texp->valid && RS->texp2->valid && RS->texp->w == RS->texp2->w &&
+               RS->texp->h == RS->texp2->h && sCurShader && sCurShader->rgb_tex && sCurShader->rgb_in && !sCurShader->rgb_texa &&
+               !sCurShader->rgb_decal && !sTexAdd && !sTexLerp && !sFogPx) {
+        /* an opaque pair the same way (the split screen's water): its alpha is not used, 255 makes the triangle flat */
+        if ((v0->r | v0->g | v0->b | v1->r | v1->g | v1->b | v2->r | v2->g | v2->b) == 0) t2_plain = 1;
+        else if ((v0->r & v0->g & v0->b & v1->r & v1->g & v1->b & v2->r & v2->g & v2->b) == 255 && v0->a == v1->a && v1->a == v2->a) t2_plain = 2;
+        if (t2_plain) {
+            t2v[0] = *v0; t2v[1] = *v1; t2v[2] = *v2;
+            for (int i = 0; i < 3; i++) { t2v[i].r = (uint8_t)sTex2R; t2v[i].g = (uint8_t)sTex2G; t2v[i].b = (uint8_t)sTex2B; t2v[i].a = 255; }
+            v0 = &t2v[0]; v1 = &t2v[1]; v2 = &t2v[2];
+        }
     }
     const SoftTex *tex = t2_plain == 2 ? RS->texp2 : RS->texp;
     if (tex && !tex->valid) { if (!bd) untextured_draw(); tex = NULL; }
@@ -2310,15 +2409,18 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
     const bool cm_t2 = tex1 && sCmNeon && sFastRows && ztest && !dmask && sUseAlpha && ablend && a_tex && a_in && use_bilin && !fogtri && !t16 && !tex1->is16 &&
                        ws == WRAP_REPEAT && wt == WRAP_REPEAT && tex1->wrap_s == WRAP_REPEAT && tex1->wrap_t == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0 &&
                        (sTex2R & sTex2G & sTex2B) == 255;
-    const bool cm_rows = (sCmNeon && tex && ztest && (cm_mod || cm_fog)) || cm_t2;
+    const bool cm_t2o = tex1 && sFillRows > 1 && sCmNeon && sFastRows && ztest && !sUseAlpha && use_bilin && !t16 && !tex1->is16 && /* an opaque pair, any tint */
+                        ws == WRAP_REPEAT && wt == WRAP_REPEAT && tex1->wrap_s == WRAP_REPEAT && tex1->wrap_t == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0;
+    const bool cm_rows = (sCmNeon && tex && ztest && (cm_mod || cm_fog)) || cm_t2 || cm_t2o;
     if (__builtin_expect(sNozNeon < 0, 0)) { const char *e = getenv("DKR_NOZNEON"); sNozNeon = !(e && e[0] == '0'); }
     const bool cm_noz = sCmNeon && sNozNeon && tex && !ztest && cm_mod; /* the sky (cm_row_neon_noz), no-z sprites (_skip) */
     /* the fogged no-z rows (the scalar CM=2 loops before; the lean rows only, DKR_LEANF): a blended one only on a
      * texture repeating on a power of two */
     const bool rrtex = tex && ws == WRAP_REPEAT && wt == WRAP_REPEAT && tmask_u >= 0 && tmask_v >= 0;
     const bool cm_nozf = sCmNeon && sLeanRows && sLeanF && tex && !ztest && cm_fog && use_bilin && !t16 && (!sUseAlpha || rrtex);
-    if (__builtin_expect(sFillRows < 0, 0)) { const char *e = getenv("DKR_FILLROWS"); sFillRows = !(e && e[0] == '0'); }
-    const bool cm_fill = sFillRows && sCmNeon && sFastRows && !tex && !ztest && !sUseAlpha; /* DKR_FILLROWS (cm_row_fill) */
+    if (__builtin_expect(sFillRows < 0, 0)) { const char *e = getenv("DKR_FILLROWS"); sFillRows = e && e[0] >= '0' && e[0] <= '1' ? e[0] - '0' : 2; }
+    const bool cm_fillz = ztest || sUseAlpha; /* DKR_FILLROWS: cm_row_fillz, or cm_row_fill */
+    const bool cm_fill = sFillRows > (cm_fillz ? 1 : 0) && sCmNeon && sFastRows && !tex;
     if (sUseAlpha && !bd && sSkyNR) sky_flush_lines(miny, maxy); /* a blend reads what is under it */
     TriJob here, *tj = &here;
 #if defined(MIYOO)
@@ -2330,7 +2432,8 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
     OwnTri *const oe = &tj->oe; /* DKR_FILLRULE: the owned-edge test (see own_edge) */
     if (cm_rows || cm_noz || cm_nozf) {
         const int32_t d[4] = { bdq, gdq, rdq, adq };
-        cmt->px = texpx; cmt->w = tw; cmt->h = th; cmt->ws = ws; cmt->wt = wt; cmt->mu = tmask_u; cmt->mv = tmask_v; cmt->t16 = t16; cmt->px1 = cm_t2 ? tex1->px : NULL;
+        cmt->px = texpx; cmt->w = tw; cmt->h = th; cmt->ws = ws; cmt->wt = wt; cmt->mu = tmask_u; cmt->mv = tmask_v; cmt->t16 = t16; cmt->px1 = cm_t2 || cm_t2o ? tex1->px : NULL;
+        if (cm_t2o) cmt->t2m = vcreate_u16((uint64_t)(uint16_t)sTex2B | (uint64_t)(uint16_t)sTex2G << 16 | (uint64_t)(uint16_t)sTex2R << 32);
         cmt->swdx = swdx; cmt->uwdx = uwdx; cmt->vwdx = vwdx; cmt->zdx = zdx;
         cmt->crdx = crdx; cmt->cgdx = cgdx; cmt->cbdx = cbdx; cmt->cadx = cadx;
         cmt->ftw = (float)tw; cmt->fth = (float)th;
@@ -2348,12 +2451,13 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
         cmt->ps = ps;
         tZsk = sZSkip ? 4 : 0;
         /* the lean rows (cm_row_lean): bilinear; z-tested opaque (fog or not) or alpha without fog; no-z opaque */
-        cmt->lean = sLeanRows && use_bilin && !t16 && !cm_t2 &&
+        cmt->lean = sLeanRows && use_bilin && !t16 && !cm_t2 && !cm_t2o &&
                    (cm_rows ? (!sUseAlpha || sLeanA) : cm_noz ? (sLeanS && (!sUseAlpha || (sLeanA && rrtex))) : true);
     }
     if (cm_fill) {
         const int32_t d[4] = { bdq, gdq, rdq, adq };
-        cmt->dacc = vld1q_s32(d); cmt->da = (float32x4_t){ cbdx, cgdx, crdx, cadx }; cmt->fog = fogtri;
+        cmt->dacc = vld1q_s32(d); cmt->da = (float32x4_t){ cbdx, cgdx, crdx, cadx }; cmt->fog = fogtri; cmt->fga = sFogA;
+        cmt->alpha = sUseAlpha; cmt->ablend = ablend; cmt->amin = amin; cmt->zdq = zdq; cmt->zdx = zdx; cmt->zbias = zbias; cmt->dmask = dmask;
         cmt->fogc = vcreate_u16((uint64_t)(uint16_t)sFogB | (uint64_t)(uint16_t)sFogG << 16 | (uint64_t)(uint16_t)sFogR << 32);
     }
     /* the deferred sky (sky_flush): opaque, and nothing else drawn yet this frame */
@@ -2407,7 +2511,8 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
         trr->ek[1] = w1dx > 0.0f ? 0 : w1dx < 0.0f ? 1 : 2;
         trr->ek[2] = w2dx > 0.0f ? 0 : w2dx < 0.0f ? 1 : 2;
         trr->own = own ? oe : NULL; trr->fbuf = fbuf; trr->zb = zb; trr->cmt = cmt; trr->skytri = sSkyNT;
-        trr->tgt = cm_fill ? TR_FILL : cm_t2 ? TR_T2 : cm_rows ? (cmt->lean ? TR_LEAN : cmt->fog ? TR_FOG : arows ? TR_SKIP : TR_NEON)
+        if (cm_fill && !ztest) trr->zb = NULL;
+        trr->tgt = cm_fill ? (cm_fillz ? TR_FILLZ : TR_FILL) : cm_t2 || cm_t2o ? TR_T2 : cm_rows ? (cmt->lean ? TR_LEAN : cmt->fog ? TR_FOG : arows ? TR_SKIP : TR_NEON)
                 : cm_nozf ? TR_LEANNOZ
                 : sky_defer ? TR_SKY : cmt->lean ? TR_LEANNOZ : arows ? TR_NOZSKIP : TR_NOZ;
 #if defined(MIYOO)

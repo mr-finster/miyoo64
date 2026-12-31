@@ -135,6 +135,8 @@ Environment variables for testing (set them in `launch.sh`):
   22 kHz mix is resampled once, in the game; `32000` hands the OS 32 kHz as before).
 - `DKR_FASTROWS=0`: off; on the Mini it stays on, because the second core's share of a
   triangle is drawn in those rows (off: one core for the 3D).
+- `DKR_FILLROWS=0`: triangles without a texture (the backdrops of Treasure Caves and of the split screen, shadows) and the
+  split screen's water one pixel at a time, as before; `1`: only the backdrops eight at a time (cacuracaptors, pull request 91).
 - `DKR_SPLIT=<px>` is the smallest triangle (in pixels of area) shared with the second core
   (default 64; with at least 4 rows).
 - `DKR_D32_CHECK=1` checks the first 30 presented frames against a scalar reference (the log says

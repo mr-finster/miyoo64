@@ -218,17 +218,20 @@ static void batch_sprite(void) {
 }
 static void batch_other(void) {
     reset_state();
-    const int k = (int)(rnd() % 6);
+    const int k = (int)(rnd() % 7);
     if (k == 0) { set_shader(true, true, true, true, true, false); { const uint8_t r = (uint8_t)rnd(), g = (uint8_t)rnd(), b = (uint8_t)rnd(); gfx_scegu_set_tex_lerp(true, r, g, b); } }
     else if (k == 1) { set_shader(true, true, true, true, true, false); sTexAdd = true; }
     else if (k == 2) { set_shader(false, false, true, false, true, false); } /* shade only */
     else if (k == 3) { set_shader(true, true, false, true, false, false); }  /* texture only */
     else if (k == 4) { set_shader(true, true, true, true, true, false); sForceIn = true; }
     else { set_shader(false, false, true, false, true, false); sDepthTest = false; sDepthMask = false; }
-    sUseAlpha = chance(40); sDepthMask = sDepthMask && chance(70);
+    if (k == 6) { const uint8_t r = (uint8_t)rnd(), g = (uint8_t)rnd(), b = (uint8_t)rnd(); gfx_soft_set_fog(true, r, g, b, chance(20) ? (int)(rnd() & 255) : -1); } /* fogged: Treasure Caves' backdrop (DKR_FILLROWS) */
+    sUseAlpha = chance(40); sDepthMask = sDepthMask && chance(70); sZDecal = chance(10);
+    if (!sCurShader->cc.used_textures[0] && chance(30)) { gProg.cc.opt_texture_edge = true; sEdgeOpaque = chance(50); } /* cm_row_fillz: the other alpha reject, unblended */
     bind(pick_tex(-1));
     make_tris(1 + (int)(rnd() % 4), 10.0f, 80.0f, 0, 255);
     draw();
+    redraw_decal();
 }
 
 static void frame(int kind) {
