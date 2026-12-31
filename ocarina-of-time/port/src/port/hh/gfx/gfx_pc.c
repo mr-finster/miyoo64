@@ -2257,6 +2257,61 @@ static int gfx_bake_edge(uint32_t W, uint32_t H) {
     }
     return r;
 }
+/* And where they do not stay in one round, or not inside tile 1: the bake repeated tile 1 with tile 0. The smoke of an explosion
+ * (En_Clear_Tag: a flicker of 32x64 that repeats, times a puff of 32x32 that is clamped, clear at its edges) is one large triangle round
+ * the puff, so the puff stood in it again and again and the triangle's hard edges showed. The bake covers the texels the vertices need
+ * then, tile 0 repeated and tile 1's edge going on: from gfx_run_s0 / t0 (<= 0) to W + s1 / H + t1. Bit 0 S, bit 1 T. Where the alpha
+ * is made in the bake, tile 1's own size is tried first (gfx_run_clear): if the bake is clear all round there, it is held at its edges.
+ * Not with a tile 1 finer than tile 0. OOT_CLAMPONE=0: as before. */
+static int gfx_run_one SAVESTATE_EXCLUDE; /* gfx_tile1_overrun's answer for the bake in hand */
+static int gfx_run_full[4] SAVESTATE_EXCLUDE; /* s0, s1, t0, t1 for the vertices */
+static bool gfx_run_clear SAVESTATE_EXCLUDE;
+extern bool gfx_soft_edge_clear(uint32_t id);
+/* one axis: the texels lo .. hi of tile 0 are drawn, tile 1 starts at a (of tile 0's texels) and is n long; true: the bake has to go past one round */
+static bool gfx_run_axis(float lo, float hi, int period, float a, float n, int *run, int *full) {
+    if (lo >= -1.0f && hi <= (float) period + 1.0f && lo >= a - 1.0f && hi <= a + n + 1.0f) return false; /* gfx_bake_edge's */
+    int s = (int) floorf(lo) - 2, e = (int) ceilf(hi) + 2;
+    full[0] = s > 0 ? 0 : s;
+    full[1] = (e < full[0] + 8 ? full[0] + 8 : e) - period;
+    if ((float) s < a - 2.0f) s = (int) floorf(a) - 2;
+    if ((float) e > a + n + 2.0f) e = (int) ceilf(a + n) + 2;
+    run[0] = s > 0 ? 0 : s;
+    run[1] = (e < run[0] + 8 ? run[0] + 8 : e) - period;
+    return true;
+}
+static int gfx_tile1_overrun(int plan) {
+    static int on SAVESTATE_EXCLUDE = -1;
+    if (on < 0) { const char *e = getenv("OOT_CLAMPONE"); on = !(e && e[0] == '0'); }
+    const int r = ((rdp.texture_tile.cms & (G_TX_CLAMP | G_TX_MIRROR)) == 0 &&
+                   (gfx_tile_cm(rdp.tiles[1].cms, rdp.tiles[1].masks, rdp.tiles[1].uls, rdp.tiles[1].lrs) & G_TX_CLAMP) ? 1 : 0) |
+                  ((rdp.texture_tile.cmt & (G_TX_CLAMP | G_TX_MIRROR)) == 0 &&
+                   (gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt) & G_TX_CLAMP) ? 2 : 0);
+    const int es = gfx_tile1_shift(false), et = gfx_tile1_shift(true);
+    if (!on || r == 0 || es > 8 || et > 8 || ((rdp.tiles[1].cms | rdp.tiles[1].cmt) & G_TX_MIRROR)) return 0;
+    uint32_t w0, h0;
+    gfx_overrun_ask = true;
+    gfx_tile_size(0, &w0, &h0);
+    const float ks = gfx_tile_shift_scale(rdp.tiles[G_TX_RENDERTILE].shifts) / 32.0f, kt = gfx_tile_shift_scale(rdp.tiles[G_TX_RENDERTILE].shiftt) / 32.0f;
+    const float s0 = rdp.texture_tile.uls * 0.25f, t0 = rdp.texture_tile.ult * 0.25f, fs = (float) (1 << es) * 0.25f, ft = (float) (1 << et) * 0.25f;
+    float smin = 1e9f, smax = -1e9f, tmin = 1e9f, tmax = -1e9f;
+    for (int i = gfx_vtx_first; i < gfx_vtx_first + gfx_vtx_count && i < MAX_VERTICES; i++) {
+        const float s = rsp.loaded_vertices[i].u * ks - s0, t = rsp.loaded_vertices[i].v * kt - t0;
+        if (s < smin) smin = s;
+        if (s > smax) smax = s;
+        if (t < tmin) tmin = t;
+        if (t > tmax) tmax = t;
+    }
+    if (!(smin <= smax && tmin <= tmax && smin > -1000.0f && tmin > -1000.0f && smax < 1000.0f && tmax < 1000.0f)) return 0; /* (the key's bits; a scrolled tile's corner is 0 to 1023) */
+    int run[4] = { 0, 0, 0, 0 }, q = r;
+    memset(gfx_run_full, 0, sizeof(gfx_run_full));
+    if ((q & 1) && !gfx_run_axis(smin, smax, (int) w0, rdp.tiles[1].uls * fs - s0, ((int) rdp.tiles[1].lrs - (int) rdp.tiles[1].uls + 4) * fs, &run[0], &gfx_run_full[0])) q &= ~1;
+    if ((q & 2) && !gfx_run_axis(tmin, tmax, (int) h0, rdp.tiles[1].ult * ft - t0, ((int) rdp.tiles[1].lrt - (int) rdp.tiles[1].ult + 4) * ft, &run[2], &gfx_run_full[2])) q &= ~2;
+    if (q == 0) return 0;
+    gfx_run_clear = plan == 3 && (rdp.cc2_pass || (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) != G_CYC_2CYCLE || (rdp.cc2[4] == G_ACMUX_COMBINED && rdp.cc2[5] == G_ACMUX_0 && rdp.cc2[7] == G_ACMUX_0));
+    if (!gfx_run_clear) memcpy(run, gfx_run_full, sizeof(run));
+    gfx_run_s0 = run[0]; gfx_run_s1 = run[1]; gfx_run_t0 = run[2]; gfx_run_t1 = run[3];
+    return q;
+}
 /* The rasterizer samples its tile-0 binding when the queue is drawn: triangles queued under
  * one binding are drawn before it changes. (A pre-blend cache hit used to rebind with
  * triangles of the previous blend still queued, when the shader stayed the same.) */
@@ -2465,6 +2520,8 @@ static uint32_t gfx_tpe_tiles(int plan, uint32_t *bw, uint32_t *bh) {
         }
     }
     const int os = gfx_run_s0, ot = gfx_run_t0; /* gfx_tile0_overrun: past a clamped tile 0 */
+    if (gfx_run_one & 1) W = w0; /* (not both tiles' periods: the texels asked for) */
+    if (gfx_run_one & 2) H = h0;
     W += (uint32_t) (gfx_run_s1 - os);
     H += (uint32_t) (gfx_run_t1 - ot);
     if (W * H > 256 * 256) return 0;
@@ -2498,7 +2555,7 @@ static uint32_t gfx_tpe_tiles(int plan, uint32_t *bw, uint32_t *bh) {
                 ((gfx_tile_cm(rdp.tiles[1].cms, rdp.tiles[1].masks, rdp.tiles[1].uls, rdp.tiles[1].lrs) & G_TX_CLAMP) ? 512 : 0) |
                 ((gfx_tile_cm(rdp.tiles[1].cmt, rdp.tiles[1].maskt, rdp.tiles[1].ult, rdp.tiles[1].lrt) & G_TX_CLAMP) ? 1024 : 0);
     key[14] = (uint32_t) filt1 | (uint32_t) -os << 11 | (uint32_t) -ot << 21; /* (up to 1023: W * H is capped) */
-    key[15] = 0x54504531 ^ ((uint32_t) gfx_tpe_cc2mul << 24); /* 'TPE1' */
+    key[15] = 0x54504531 ^ ((uint32_t) gfx_tpe_cc2mul << 24) ^ ((uint32_t) gfx_run_one << 28); /* 'TPE1' */
 
     for (i = 0; i < GFX_BLEND_CACHE; i++) {
         if (gfx_blend_cache[i].key[0] == key[0] && gfx_blend_cache[i].valid && memcmp(gfx_blend_cache[i].key, key, sizeof(key)) == 0) {
@@ -2520,7 +2577,7 @@ static uint32_t gfx_tpe_tiles(int plan, uint32_t *bw, uint32_t *bh) {
     if (!gfx_soft_eval_texels(gfx_blend_cache[pick].texture_id, n0->texture_id, n1 != NULL ? n1->texture_id : 0,
                               (int) W, (int) H, rdp.texture_tile.uls >> 2, rdp.texture_tile.ult >> 2,
                               rdp.tiles[1].uls >> 2, rdp.tiles[1].ult >> 2, gfx_tile1_shift(false), gfx_tile1_shift(true), m,
-                              k, !(plan & 2), filt1, os, ot, (gfx_run_s0 | gfx_run_s1 ? 1 : 0) | (gfx_run_t0 | gfx_run_t1 ? 2 : 0))) {
+                              k, !(plan & 2), filt1, os, ot, gfx_run_one ? gfx_run_one << 2 : (gfx_run_s0 | gfx_run_s1 ? 1 : 0) | (gfx_run_t0 | gfx_run_t1 ? 2 : 0))) {
         gfx_blend_cache[pick].valid = false;
         return 0;
     }
@@ -4187,6 +4244,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
     int run_s = 0, run_t = 0; /* the bake starts this many texels before tile 0 (gfx_tile0_overrun) */
     bool detail = false;
     gfx_overrun_ask = false;
+    gfx_run_one = 0;
     gfx_detail_cand = false;
     if (tpe_plan != 0) {
         gfx_run_s0 = gfx_run_s1 = gfx_run_t0 = gfx_run_t1 = 0;
@@ -4201,7 +4259,18 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
                 memcpy(rdp.cc1, save, 4);
             }
         }
-        if (!detail) blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h);
+        if (!detail) {
+            gfx_run_one = !run && gfx_cc1_uses_texel1() ? gfx_tile1_overrun(tpe_plan) : 0;
+            blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h);
+            if (gfx_run_one != 0 && gfx_run_clear && blend_id != 0 && !gfx_soft_edge_clear(blend_id)) {
+                gfx_run_s0 = gfx_run_full[0]; gfx_run_s1 = gfx_run_full[1]; gfx_run_t0 = gfx_run_full[2]; gfx_run_t1 = gfx_run_full[3];
+                blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h);
+            }
+            if (blend_id == 0 && gfx_run_one != 0) { /* (too big) */
+                gfx_run_one = gfx_run_s0 = gfx_run_s1 = gfx_run_t0 = gfx_run_t1 = 0;
+                blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h);
+            }
+        }
         if (blend_id == 0 && !detail && run) { /* too big: tile 0's size, as before */
             gfx_run_s0 = gfx_run_s1 = gfx_run_t0 = gfx_run_t1 = 0;
             blend_id = gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h);
@@ -4217,7 +4286,7 @@ static void gfx_tri_rebuild_state(struct LoadedVertex *v1) {
         if (blend_id == 0 && !detail && gfx_pair_all()) detail = gfx_detail_tiles_any(true);
     }
     if (!detail) gfx_detail_set(0, 0, 0, 0, 0, NULL);
-    const int bake_edge = blend_id != 0 && uses_t1 ? gfx_bake_edge(blend_w, blend_h) : 0;
+    const int bake_edge = blend_id != 0 && uses_t1 ? (gfx_run_one | gfx_bake_edge(blend_w, blend_h)) : 0;
     if (blend_id != 0) {
         static uint32_t edge_id SAVESTATE_EXCLUDE; static int edge_was SAVESTATE_EXCLUDE;
         if (blend_id == edge_id && bake_edge != edge_was) gfx_flush(); /* queued triangles take the texture's wrap as it was */
@@ -5275,7 +5344,7 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
     // mip level, or a texture just uploaded) must give way to tile 0's texture.
     uint32_t blend_w = 0, blend_h = 0, blend_id = 0;
     if (rect2t && (used_textures[0] || used_textures[1])) { /* OOT_RECT2T: the pre-blend a triangle would bind */
-        gfx_run_s0 = gfx_run_s1 = gfx_run_t0 = gfx_run_t1 = 0;
+        gfx_run_s0 = gfx_run_s1 = gfx_run_t0 = gfx_run_t1 = gfx_run_one = 0;
         blend_id = tpe_plan != 0 ? gfx_tpe_tiles(tpe_plan, &blend_w, &blend_h) : gfx_blend_tiles(&blend_w, &blend_h);
     }
     if (blend_id != 0) {

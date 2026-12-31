@@ -5812,6 +5812,28 @@ static void tpe_eval_fast(uint32_t *out, const SoftTex *t0, const SoftTex *t1, i
         }
     }
 }
+/* gfx_tile1_overrun: a tap of tile 1 (hh_tile_taps) that is held at the tile's edges or goes round; a row of texels by columns */
+static void one_tap(int c, int f0, int shift, int corner, int f1, int size, bool filt, bool clamp, int *a, int *b, int *w) {
+    int i, j;
+    if (filt && shift >= 1 && shift <= 8) {
+        const int pos = ((((c * 4) + f0) * 64) >> shift) - ((corner * 256) + (f1 * 64));
+        *w = pos & 255; i = pos >> 8; j = i + 1;
+    } else { *w = 0; i = j = hh_tile_coord(c, shift) - corner; }
+    if (clamp) { *a = i < 0 ? 0 : i >= size ? size - 1 : i; *b = j < 0 ? 0 : j >= size ? size - 1 : j; }
+    else { *a = hh_wrap(i, size); *b = hh_wrap(j, size); }
+}
+static void one_row(uint32_t *d, const SoftTex *t, int y, const int *c, int W) {
+    if (t->is16) for (int x = 0; x < W; x++) d[x] = texel_at(t->px, true, y * t->w + c[x]);
+    else { const uint32_t *const s = (const uint32_t *)t->px + y * t->w; for (int x = 0; x < W; x++) d[x] = s[c[x]]; }
+}
+/* a texture's outermost texels are all clear */
+bool gfx_soft_edge_clear(uint32_t id) {
+    if (id == 0 || id >= MAX_TEXTURES || !sTex[id].valid || sTex[id].is16) return false;
+    const uint32_t *const p = (const uint32_t *)sTex[id].px; const int w = sTex[id].w, h = sTex[id].h; uint32_t any = 0;
+    for (int x = 0; x < w; x++) any |= p[x] | p[(h - 1) * w + x];
+    for (int y = 0; y < h; y++) any |= p[y * w] | p[y * w + w - 1];
+    return (any >> 24) == 0;
+}
 int gfx_soft_eval_mul; /* the bake times a texel once more: bits 0, 1 the colour by tile 1, tile 0, bits 2, 3 the alpha */
 bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H, int base_s, int base_t, int uls1,
                           int ult1, int shs1, int sht1, const uint8_t m[8], const uint8_t k[9], bool keep_alpha,
@@ -5835,8 +5857,39 @@ bool gfx_soft_eval_texels(uint32_t dst, uint32_t id0, uint32_t id1, int W, int H
         tex_leave(&sTex[dst]);
         sTex[dst].px = out; sTex[dst].is16 = false; sTex[dst].w = W; sTex[dst].h = H; sTex[dst].valid = true;
     }
-    SoftTex t0r;
-    if (run != 0) {
+    SoftTex t0r, t1r;
+    if (run >> 2) {
+        /* bits 2, 3: tile 0 repeats and tile 1 is clamped in S / T (gfx_tile1_overrun): both laid out at the bake's size, on one scale */
+        static uint32_t *sRunOne SAVESTATE_EXCLUDE;
+        if (t1 == NULL || (sRunOne == NULL && (sRunOne = malloc(2 * 256 * 256 * sizeof(*sRunOne))) == NULL)) { sTex[dst].valid = false; return false; }
+        uint32_t *const r0 = sRunOne, *const r1 = sRunOne + 256 * 256;
+        const int sx = run & 4 ? os : 0, sy = run & 8 ? ot : 0;
+        static int sC0[BLEND_MAXW] SAVESTATE_EXCLUDE, sCA[BLEND_MAXW] SAVESTATE_EXCLUDE, sCB[BLEND_MAXW] SAVESTATE_EXCLUDE, sCW[BLEND_MAXW] SAVESTATE_EXCLUDE;
+        int across = 0;
+        for (int x = 0; x < W; x++) {
+            sC0[x] = hh_wrap(sx + x, t0->w);
+            one_tap(base_s + sx + x, (filt1 >> 1) & 3, shs1, uls1, (filt1 >> 5) & 3, t1->w, filt1 & 1, (run & 4) != 0, &sCA[x], &sCB[x], &sCW[x]);
+            across |= sCW[x];
+        }
+        for (int y = 0; y < H; y++) {
+            uint32_t *const d0 = r0 + y * W, *const d1 = r1 + y * W;
+            int ya, yb, yw;
+            one_row(d0, t0, hh_wrap(sy + y, t0->h), sC0, W);
+            one_tap(base_t + sy + y, (filt1 >> 3) & 3, sht1, ult1, (filt1 >> 7) & 3, t1->h, filt1 & 1, (run & 8) != 0, &ya, &yb, &yw);
+            one_row(d1, t1, ya, sCA, W);
+            if (yw != 0 || across != 0) {
+                static uint32_t sR[3][BLEND_MAXW] SAVESTATE_EXCLUDE;
+                one_row(sR[0], t1, ya, sCB, W); one_row(sR[1], t1, yb, sCA, W); one_row(sR[2], t1, yb, sCB, W);
+                for (int x = 0; x < W; x++) { /* down, then across, as tpe_row_filt */
+                    const uint32_t l = hh_lerp_argb(d1[x], sR[1][x], yw);
+                    d1[x] = sCW[x] == 0 ? l : hh_lerp_argb(l, hh_lerp_argb(sR[0][x], sR[2][x], yw), sCW[x]);
+                }
+            }
+        }
+        t0r = *t0; t0r.px = r0; t0r.is16 = false; t0r.w = W; t0r.h = H; t0 = &t0r;
+        t1r = *t1; t1r.px = r1; t1r.is16 = false; t1r.w = W; t1r.h = H; t1 = &t1r;
+        uls1 = base_s; ult1 = base_t; shs1 = sht1 = 0; filt1 = 0;
+    } else if (run != 0) {
         static uint32_t *sRun SAVESTATE_EXCLUDE;
         if (sRun == NULL && (sRun = malloc(256 * 256 * sizeof(*sRun))) == NULL) return false;
         for (int y = 0; y < H; y++) {
