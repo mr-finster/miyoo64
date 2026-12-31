@@ -144,25 +144,7 @@ static int script_sdl_key(int c, int down)
 static int script_sdl_key(int c, int down) { (void)c; (void)down; return 0; }
 #endif
 
-/* The player has pressed a key of their own (or the race is on, RACER_PADSCRIPT_END=race): the script is over for good. What it holds is let
- * go, but for the key the player holds now. (Before, it let go of keys the player held, and pressed START in the race.) */
-static const char script_letters[K_COUNT + 1] = "udlrabxymnskow"; /* as K_UP ... */
-static void script_end(int key)
-{
-    const char *p, *held = sScriptHeld;
-    static int sdl SAVESTATE_EXCLUDE = -1;
-    if (sdl < 0) { const char *e = getenv("RACER_PADSCRIPT_SDL"); sdl = e && e[0] == '1'; }
-    if (sScriptN <= 0 || sScriptAt >= sScriptN || sdl) return; /* (sdl: the script's keys come in as the player's) */
-    for (p = held; *p; p++) {
-        const char *k = strchr(script_letters, *p);
-        if (k != NULL && (int)(k - script_letters) != key) hh_input_key((int)(k - script_letters), false);
-    }
-    sScriptHeld[0] = 0;
-    sScriptAt = sScriptN;
-    fprintf(stderr, "padscript: over at retrace %u, %s\n", hh_vicount, key < 0 ? "the race is on" : "the player pressed a key");
-}
-
-static void hh_input_script(void)
+static void script_read(void)
 {
     if (sScriptN < 0) {
         const char *e = getenv("RACER_PADSCRIPT");
@@ -181,6 +163,33 @@ static void hh_input_script(void)
                 e++;
         }
     }
+}
+
+/* The player has pressed a key of their own (or the race is on, RACER_PADSCRIPT_END=race): the script is over for good. What it holds is let
+ * go, but for the key the player holds now. (Before, it let go of keys the player held, and pressed START in the race.) */
+static const char script_letters[K_COUNT + 1] = "udlrabxymnskow"; /* as K_UP ... */
+static void script_end(int key)
+{
+    const char *p, *held = sScriptHeld;
+    static int sdl SAVESTATE_EXCLUDE = -1;
+    if (sdl < 0) { const char *e = getenv("RACER_PADSCRIPT_SDL"); sdl = e && e[0] == '1'; }
+    script_read(); /* (a key before the game first read its pad) */
+    if (sScriptN <= 0 || sScriptAt >= sScriptN || sdl) return; /* (sdl: the script's keys come in as the player's) */
+    for (p = held; *p; p++) {
+        const char *k = strchr(script_letters, *p);
+        if (k != NULL && (int)(k - script_letters) != key) hh_input_key((int)(k - script_letters), false);
+    }
+    sScriptHeld[0] = 0;
+    sScriptAt = sScriptN;
+    fprintf(stderr, "padscript: over at retrace %u, %s\n", hh_vicount, key == -2 ? "the player opened the menu" : key < 0 ? "the race is on" : "the player pressed a key");
+}
+
+/* MENU (gfx_sdl12.c): the keys pressed in our own menu do not come here, and a script that went on under it would play the game for them */
+void hh_input_menu(void) { script_end(-2); }
+
+static void hh_input_script(void)
+{
+    script_read();
     if (sScriptAt < sScriptN) {
         static int race SAVESTATE_EXCLUDE = -1;
         extern int32_t hh_bk_map(void);

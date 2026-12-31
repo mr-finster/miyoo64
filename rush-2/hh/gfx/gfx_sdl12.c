@@ -315,6 +315,7 @@ static void gfx_sdl12_handle_events(void) {
                 if (event.key.keysym.sym == SDLK_ESCAPE) { /* MENU button */
                     if (!miyoo_menu_key(0)) break;
                     if (savestate_boot_load_pending()) break; /* nor as the menu's backdrop: the resume is a few frames away */
+                    { extern void hh_input_menu(void); hh_input_menu(); } /* a test's script ends (hh_input.c) */
                     { const u32 t0 = port_time_us();
                       present_acquire();
                       handheld_menu_run(sScreen);
