@@ -1289,7 +1289,15 @@ int hh_between_frame(const void *dl, int s2d)
         Mat m;
         if (!b->node[e->proj].act) continue;
         memcpy(m, t->act ? sOut[t->m] : b->mat[t->m], sizeof m);
-        for (k = 0; k < 3; k++) m[3][k] -= sEye[y->vtx].at[k];
+        {   /* Something near the eye that was not in the frame before, a pod that comes up from behind: it goes about as fast as the camera, and stays
+             * where it is seen from it. Placed in the world it was half a step ahead, in the middle of the picture before it came in. (Not the scenery
+             * itself, whose place is 0.) */
+            const float *const at1 = e->at;
+            float d = 0.0f;
+            for (k = 0; k < 3; k++) d += (m[3][k] - at1[k]) * (m[3][k] - at1[k]);
+            const int with = t->pair < 0 && !t->act && d < 2.25f * hh_between_game.near * hh_between_game.near && (m[3][0] != 0.0f || m[3][1] != 0.0f || m[3][2] != 0.0f);
+            for (k = 0; k < 3; k++) m[3][k] -= with ? at1[k] : sEye[y->vtx].at[k];
+        }
         mat_mul(sOut[y->m], m, sEye[y->vtx].p);
         y->act = 1;
     }
