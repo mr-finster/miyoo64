@@ -579,9 +579,6 @@ static void flash_note(unsigned was, int two)
     if (say && n != sVeils) port_log_always("flash: retrace %u: %u rectangles over the picture, %u before; pictures %d\n", (unsigned)hh_vicount, n, sVeils, two + 1);
     sVeils = n;
 }
-    sFlash = on && veil && !sVeil && !two;
-    sVeil = veil;
-}
 static int hh_between_first(Gfx *dl)
 {
     extern int hh_between_due(long *since_us, long *period_us);
