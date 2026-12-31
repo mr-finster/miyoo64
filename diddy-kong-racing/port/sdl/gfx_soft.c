@@ -1996,13 +1996,13 @@ static inline __attribute__((always_inline)) uint32_t tri_rows_t(const TriRows *
         const int idx = y * T->sw + xs;
         uint32_t *const fb = T->fbuf + idx;
         if (tgt == TR_LEAN && sSpanVec) { cm_row_lean_v(cmt, fb, T->zb + idx, n, A, B, rw); continue; }
-        if (tgt == TR_FILL) { cm_row_fill(cmt, fb, n, A); continue; }
-        if (tgt == TR_FILLZ) { cm_row_fillz(cmt, fb, T->zb ? T->zb + idx : NULL, n, vgetq_lane_f32(B, 0), A); continue; }
         if (tgt == TR_LEANNOZ && sSpanVec) { cm_row_lean_noz_v(cmt, fb, n, A, B, rw, 0); continue; }
         const float zf = vgetq_lane_f32(B, 0), uw = vgetq_lane_f32(B, 1), vw = vgetq_lane_f32(B, 2);
         const float cb = vgetq_lane_f32(A, 0), cg = vgetq_lane_f32(A, 1), cr = vgetq_lane_f32(A, 2), ca = vgetq_lane_f32(A, 3);
         switch (tgt) {
         case TR_LEAN: cm_row_lean(cmt, fb, T->zb + idx, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); break;
+        case TR_FILL: cm_row_fill(cmt, fb, n, A); break;
+        case TR_FILLZ: cm_row_fillz(cmt, fb, T->zb ? T->zb + idx : NULL, n, zf, A); break;
         case TR_FOG: cm_row_neon_fog(cmt, fb, T->zb + idx, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); break;
         case TR_SKIP: cm_row_neon_skip(cmt, fb, T->zb + idx, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); break;
         case TR_NEON: cm_row_neon(cmt, fb, T->zb + idx, n, zf, cr, cg, cb, ca, uw, vw, sw, rw); break;
