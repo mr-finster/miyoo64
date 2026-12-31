@@ -6485,6 +6485,7 @@ static void ensure_targets(void) {
 }
 
 static void gfx_soft_init(void) { PEND_FLUSH();
+    mip_lod_init(); /* before the second core reads it: two numbers, and the first says they are there */
     unpack_lut_init();
 #if defined(HH_CM_NEON)
     { const char *e = getenv("CUSA_CMNEON"); if (e && e[0] == '0') sCmNeon = 0; }
