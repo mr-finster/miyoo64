@@ -100,6 +100,9 @@ static s32 port_debug_battle(const char *e) {
     gGameStatusPtr->debugEnemyContact = DEBUG_CONTACT_NONE;
     gGameStatusPtr->healthBarsEnabled = TRUE;
     evt_set_variable(NULL, GB_StoryProgress, STORY_CH0_ARRIVED_AT_TOAD_TOWN);
+    /* as load_demo_battle: else Goombario explains the order of the turns at the player's first turn, over the fighters' own
+     * words where a battle opens with a talk (0x1100, the Shy Squad): two talks at once, and a bubble stayed over the fight */
+    evt_set_variable(NULL, GF_Tutorial_SwapTurnOrder, 1);
     gCurrentEncounter.firstStrikeType = FIRST_STRIKE_NONE;
     gCurrentEncounter.hitType = ENCOUNTER_TRIGGER_NONE;
     gCurrentEncounter.hitTier = 0;
