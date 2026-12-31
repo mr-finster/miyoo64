@@ -62,6 +62,7 @@ void hh_between_drawn(uint32_t us, int first);      /* what a picture took to dr
 void hh_between_perf(void);                         /* the TWO line of the log */
 void hh_between_none(void);                         /* one picture: a cut, the first frame */
 void hh_between_late(void);                         /* the picture halfway came too late for its refresh and was left out */
+void hh_between_look(const uint32_t *fb, int w, int h); /* a frame's own picture, drawn: a flash has to stay up for two refreshes */
 
 /* while the picture halfway is drawn (gfx_pc.c) */
 extern int hh_between_drawing;                      /* 1: this picture is the one halfway */

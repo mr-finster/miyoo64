@@ -924,6 +924,7 @@ static void present(void) {
     uint32_t *fb = gfx_soft_get_framebuffer(&rw, &rh);
     if (!fb || rw <= 0 || rh <= 0) return;
 #if defined(HH_BETWEEN)
+    hh_between_look(fb, rw, rh); /* (a frame's own: a flash stays up for two refreshes) */
     /* the picture halfway, too late for its own refresh: left out, or the frame's own would be late too */
     if (hh_between_drawing) { extern uint64_t hh_rate_slot(void); if (!panel_in_time(hh_rate_slot(), 4000000)) { hh_between_late(); return; } }
 #endif

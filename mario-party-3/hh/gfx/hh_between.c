@@ -1062,9 +1062,11 @@ void hh_between_reset(void) { sHave = 0; }
  * all the notes left */
 static uint32_t sMaybe[32] SAVESTATE_EXCLUDE;
 #define MAYBE(c) (((uint32_t)(uintptr_t)(c) >> 3) & 1023)
+static int sHadHalf SAVESTATE_EXCLUDE; /* this frame had a picture halfway (hh_between_look) */
 void hh_between_begin(void)
 {
     const struct frame *f = sF[1];
+    sHadHalf = 1;
     hh_between_drawing = 1; sCursor = 0;
     memset(sMaybe, 0, sizeof sMaybe);
     for (int i = 0; i < f->n; i++) if (f->node[i].kind == K_VTX || f->node[i].kind == K_RECT) sMaybe[MAYBE(f->node[i].cmd) >> 5] |= 1u << (MAYBE(f->node[i].cmd) & 31);
@@ -1117,6 +1119,38 @@ int hh_between_call(const void *cmd)
     return n ? n->end : -1;
 }
 void hh_between_back(int call) { if (call >= 0) sCursor = call; }
+
+/* ---------------------------------------------------------------- an effect that lasts one frame */
+/* A flash, a darkening (the camera's shutter in Pokemon Snap) lasts one frame of the game, two refreshes on the N64. With two pictures
+ * a frame both show it; but a frame that had no time for its picture halfway (or got it too late for its refresh) puts its own up for
+ * a single refresh, for the next frame's picture halfway comes right after it: half the flash. The next frame has one picture too then.
+ * Seen in the pictures themselves, 320 pixels of each: the whole picture or a quarter of it much brighter or darker than in the frame
+ * before (in play that is one frame in a hundred or fewer). Not where a frame's own picture keeps both refreshes: hh_between_game.after.
+ * <GAME>_FLASHHOLD=0: as before, 2: in the log. */
+static int sFlash SAVESTATE_EXCLUDE;             /* the last frame was one, and had one picture */
+static int sFlashOn SAVESTATE_EXCLUDE = -1;
+static unsigned sFlashes SAVESTATE_EXCLUDE;      /* the log: frames given one picture for it */
+void hh_between_look(const uint32_t *fb, int w, int h)
+{
+    static int was[4] SAVESTATE_EXCLUDE;
+    int now[4] = { 0 }, x, y, k, all, before, part = 0, flash;
+    if (hh_between_drawing || hh_between_game.after) return;
+    if (sFlashOn < 0) { const char *e = getenv(HH_ENV("FLASHHOLD")); sFlashOn = e && e[0] ? e[0] - '0' : 1; }
+    if (!sFlashOn || !hh_between_wanted() || fb == NULL || w < 40 || h < 32) { sFlash = 0; return; }
+    for (y = 0; y < 16; y++) {
+        const uint32_t *const row = fb + (size_t)((2 * y + 1) * h / 32) * w;
+        for (x = 0; x < 20; x++) {
+            const uint32_t p = row[(2 * x + 1) * w / 40];
+            now[y / 8 * 2 + x / 10] += (int)((p & 255) + ((p >> 8) & 255) + ((p >> 16) & 255));
+        }
+    }
+    all = now[0] + now[1] + now[2] + now[3]; before = was[0] + was[1] + was[2] + was[3];
+    for (k = 0; k < 4; k++) { const int d = abs(now[k] - was[k]); if (d > part) part = d; was[k] = now[k]; }
+    flash = abs(all - before) >= 12 * 960 || part >= 32 * 240 || (before - all >= 3 * 960 && all < before - before / 4); /* 960, 240: one of 255 */
+    if (flash && sFlashOn == 2) port_log_always("flash: retrace %u: %d of 255 after %d, a quarter by %d, pictures %d\n", hh_vicount, all / 960, before / 960, part / 240, sHadHalf + 1);
+    sFlash = flash && !sHadHalf;
+    sHadHalf = 0;
+}
 
 /* ---------------------------------------------------------------- when */
 #if !defined(HH_BETWEEN_FITS)
@@ -1183,6 +1217,12 @@ int hh_between_held(void) { return !sTwoOn && sRoom + 16 < sNeed; }
 int hh_between_go(long since, long period)
 {
     int two;
+    if (sFlash) { sFlash = 0; sFlashes++; hh_between_none(); return 0; }
+    { /* <GAME>_ALONE=<vi> (tests): no picture halfway in the two retraces from that one on */
+        static long alone SAVESTATE_EXCLUDE = -1;
+        if (alone < 0) { const char *e = getenv(HH_ENV("ALONE")); alone = e ? atol(e) : 0; }
+        if (alone && (long)hh_vicount >= alone && (long)hh_vicount < alone + 2) { hh_between_none(); return 0; }
+    }
     if (since < 0) { sTwo[0]++; return 1; } /* (tests) no clock */
     if (sSince < 1000) sSince++;
     sNone = 0;
@@ -1229,6 +1269,12 @@ int hh_between_go(long since, long period)
     const int on = sTwoOn;
     long late = since;
     int two;
+    if (sFlash) { sFlash = 0; sFlashes++; hh_between_none(); return 0; }
+    { /* <GAME>_ALONE=<vi> (tests): no picture halfway in the two retraces from that one on */
+        static long alone SAVESTATE_EXCLUDE = -1;
+        if (alone < 0) { const char *e = getenv(HH_ENV("ALONE")); alone = e ? atol(e) : 0; }
+        if (alone && (long)hh_vicount >= alone && (long)hh_vicount < alone + 2) { hh_between_none(); return 0; }
+    }
     if (since < 0) { sTwo[0]++; return 1; } /* (tests) no clock */
     if (!sDrawUs) { sTwo[1]++; return 0; }
     if (hh_between_game.after) late = since - draw + AFTER_US; /* (its own picture is drawn and in "since") */
@@ -1249,7 +1295,7 @@ void hh_between_drawn(uint32_t us, int first)
 }
 #endif
 void hh_between_read(uint32_t us) { sRead[0] += us; sRead[1]++; }
-void hh_between_late(void) { sTwo[4]++; }
+void hh_between_late(void) { sTwo[4]++; sHadHalf = 0; }
 #if defined(HH_BETWEEN_FITS)
 void hh_between_none(void) { sTwo[1]++; }
 #else
@@ -1261,6 +1307,8 @@ void hh_between_perf(void)
         port_log_always("TWO pictures: %u frames, one: %u (cut or start) %u (nothing moves) %u (no room) %u (held at 30), %u too late | %.1f ms each, %.2f ms to pair | matrices halfway %u, new %u, too far %u, cuts %u, unsuited %u, lost %u, particles %u\n",
                         sTwo[0], sTwo[1] - sCount[6], sCount[6], sTwo[2], sTwo[3], sTwo[4], sSum[1] ? sSum[0] / sSum[1] / 1000.0f : 0.0f, sRead[1] ? sRead[0] / sRead[1] / 1000.0f : 0.0f, sCount[0], sCount[1], sCount[2], sCount[3], sCount[4], sCount[5], sCount[7]);
     if (sWhy[0]) port_log_always("TWO no room: %u frames, begun %.1f ms after their time, %.1f ms a picture; back to 30 %u times\n", sWhy[0], sWhy[1] / sWhy[0] / 1000.0f, sWhy[2] / sWhy[0] / 1000.0f, gTwoWhy[3]);
+    if (sFlashes) port_log_always("TWO flash: %u frames had one picture after a flash that had one\n", sFlashes);
+    sFlashes = 0;
     memset(sWhy, 0, sizeof sWhy); memset(gTwoWhy, 0, sizeof gTwoWhy);
     memset(sTwo, 0, sizeof sTwo); memset(sSum, 0, sizeof sSum); memset(sRead, 0, sizeof sRead); memset(sCount, 0, sizeof sCount);
 }
