@@ -15,7 +15,9 @@ What this project adds around it:
 ## How it's checked against the original game
 
 - **The game's own code is the reference.** Game logic is the decomp's, or the ROM's own code recompiled, so gameplay matches the original. Port changes stay in the port layer, the renderer, or clearly marked handheld fixes.
-- **Frame comparisons.** Each game has deterministic test modes (scripted input, fixed timing). Under qemu-arm, a new build's frames are compared byte for byte against the previous build's. A renderer change that's meant to alter the picture is checked against reference frames, for the newer games against the pictures of an exact N64 renderer (angrylion). Fixes listed on the site are checked against the original game's look.
+- **Frame comparisons.** Each game has deterministic test modes (scripted input, fixed timing). Under qemu-arm, a new build's frames are compared byte for byte against the previous build's. A renderer change that's meant to alter the picture is checked against reference frames: the pictures of an exact N64 renderer (angrylion), from the same moment of the game. Fixes listed on the site are checked against the original game's look.
+- **A fault found in one game is looked for in all of them.** The games share a renderer and a kit, so a fix goes into every game that has the same code, and each is tested again.
+- **Two cores against one.** Every game is run with one core and with two, and the pictures have to be the same, pixel for pixel.
 - **Release gates.** Before a zip is made, scripts check:
   - provenance: every source file is tracked;
   - no ROM-derived data in the binary or zip (a leak scan matches every file against the ROM);
@@ -32,6 +34,10 @@ The ports were written with Claude Code, Anthropic's coding agent.
 - **Long memory lives in the repo.** Commit messages and code comments are detailed on purpose. They record what was measured, what was tried and why a change is shaped the way it is, so a new session doesn't have to rediscover it.
 - **A person does QA and makes the decisions:** what to work on, what's good enough, what ships.
 
+## Working with other people
+
+Seven people have code in Miyoo64. New games and fixes come in as pull requests, and each is built, read and compared with the N64 like our own work. A pull request goes in as it was sent, with its author in the history, and our changes go on top. An idea that helps one game is tried in the others, with the name of the person it came from. Who did what: [Credits](../README.md#credits).
+
 ## Problems worth knowing about
 
 | Symptom | Cause | Fix |
@@ -41,6 +47,8 @@ The ports were written with Claude Code, Anthropic's coding agent.
 | Black screen in the launcher after quitting | SDL 1.2 left the framebuffer console in graphics mode | Every game shuts SDL down on exit, with a watchdog |
 | Picture boxed in with a border | The game's own viewport was smaller than the frame | The renderer scales the game's viewport to fill the panel |
 | Text drawn as solid blocks | IA16 palette entries read in the wrong byte order | Palette reads match the game's layout |
+| Rooms lit from the wrong side in Majora's Mask | A lamp's place was read as a direction | The light is worked out from where the lamp is, as the N64's microcode does it |
+| A cloud of smoke in a triangle with hard edges | Two textures made into one had the size of the first, so the second repeated | The one made of both goes as far as the triangle does |
 | Gun drawn through walls | A mid-frame depth clear was a no-op in the renderer | Depth is cleared when the game asks for it |
 | Game won't start with a ROM whose SHA-1 is right | The copy on the SD card was damaged in transfer | The log shows the data check failing; recopy the file |
 | Slow game and choppy sound after the Mini sleeps and wakes | Onion's sleep left the CPU at 400 MHz on wake | A watch thread puts the clock back within a second of waking: [Sleep and wake](SLEEP-AND-WAKE.md) |

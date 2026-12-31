@@ -9,7 +9,7 @@ ARM CPU. It runs on this repository's handheld layer.
 [StarCraft64-recomp](https://github.com/n0madic/StarCraft64-recomp) (MIT), a PC and Android port.
 
 **Version 0.9.0, an early beta:** the menus, the Encyclopedia, briefings, missions, scenario maps, victory statistics,
-the game's own saves and save states. Played on a Mini Plus with Onion. Please report what you find.
+the game's own saves and save states. Played on a Mini Plus and, for a few minutes, on a Mini, both with Onion. Please report what you find.
 
 **No game data is included**, and no code generated from the ROM is in this repository. You need your own ROM.
 
@@ -47,7 +47,7 @@ the game's own saves and save states. Played on a Mini Plus with Onion. Please r
 
 - Not played to the end: the later missions, the Protoss and Zerg campaigns and Brood War have not been checked.
 - Two-player split screen needs a second controller, which the Mini does not have.
-- Tested on a Mini Plus only, not on the Mini, Mini v4 or Mini Flip.
+- Tested on a Mini Plus, and for a few minutes on a Mini. Not on a Mini v4 or a Mini Flip.
 - Only the USA ROM: the replaced libultra calls are a list of its addresses.
 
 ## More

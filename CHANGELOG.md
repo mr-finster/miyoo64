@@ -1,19 +1,22 @@
 # Changelog
 
- Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own fixes are also
-on https://miyoo-n64.pages.dev (Changelog under each game).  ## Next release (not out yet)  New games: Cruis'n USA (by
-yughias), Star Wars Episode I: Racer, Rush 2: Extreme Racing USA, Pokemon Stadium (by yughias) and StarCraft 64 (by
-tbui0801), which makes 29 games. 10 games are shown at up to 60 pictures a second, Pilotwings 64 holds an even 30,
-Majora's Mask runs at 30 without a setting, many games look closer to the N64, the MENU button leaves MENU+POWER to the
-system's screenshot, and 12 pull requests from 5 people are in. Every game is rebuilt. Save states from the versions
-before may not load. The games' own saves do. These changes were checked in an emulator on a PC; where a Mini was used,
-the entry says so.
+Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own fixes are
+also on https://miyoo-n64.pages.dev (Changelog under each game).
+
+## 1.8.0 (2027-01-01: five new games, up to 60 pictures a second in ten games, and pictures closer to the N64)
+
+New games: Cruis'n USA (by yughias), Star Wars Episode I: Racer, Rush 2: Extreme Racing USA, Pokemon Stadium (by
+yughias) and StarCraft 64 (by tbui0801), which makes 29 games. 10 games are shown at up to 60 pictures a second,
+Pilotwings 64 holds an even 30, Majora's Mask runs at 30 without a setting, many games look closer to the N64, the
+MENU button leaves MENU+POWER to the system's screenshot, and 12 pull requests from 5 people are in. Every game is
+rebuilt. Save states from the versions before may not load. The games' own saves do. These changes were checked in an
+emulator on a PC; where a Mini was used, the entry says so.
 
 - New: Cruis'n USA (USA ROM, V1.2, also called Rev 2), 1.0.0, a beta (`CruisnUSA-miyoo.zip`, `App/CruisnUSA`), made by
   yughias ([PR #75](https://github.com/mr-finster/miyoo64/pull/75)). Static recompilation of the player's ROM with
   [N64Recomp](https://github.com/N64Recomp/N64Recomp). The whole Cruise the USA, 14 races and the
   ending, at the game's own 30 pictures a second. The intro and all 14 tracks were compared against an exact N64
-  renderer, and yughias played the version before these last changes on a Mini v4. On top of the pull request: the
+  renderer, and yughias played the version before these last changes on a Mini v4. We played it on a Mini, at an even 30. On top of the pull request: the
   game no longer stops for good when two sounds wait for one slow picture, each picture stays up for the same number
   of the screen's refreshes, the lines on the road stay clear in the distance as on the N64, START goes on from the
   pause with the gas held, the dashboard reaches the edges of the screen, and EXIT GAME and RESUME GAME work as in the
@@ -21,9 +24,9 @@ the entry says so.
   the Hot Times go back to the game's own at the next start.
 - New: Star Wars Episode I: Racer (USA ROM), 0.1.0, a beta (`Racer-miyoo.zip`, `App/Racer`). Static recompilation of the
   player's ROM with [N64Recomp](https://github.com/N64Recomp/N64Recomp). All 25 tracks with 12 pods, the tournament,
-  Free Play, Time Attack, Watto's shop, the junkyard and the pit droids. On our Miyoo Mini the test version before this
-  one held an even 30 pictures a second in its races. This one draws the suns and the shadows under the pods as smoothly
-  as the N64, and the speed bar moves at every step. The pictures were compared with an exact N64 renderer on nine
+  Free Play, Time Attack, Watto's shop, the junkyard and the pit droids. On our Miyoo Mini a race held an even 30
+  pictures a second. The suns and the shadows under the pods are as smooth as on the N64, and the speed bar moves at every
+  step. The pictures were compared with an exact N64 renderer on nine
   tracks, and all 25 tracks were driven on a PC. Known: one player only, and the long races and the busiest tracks were
   not played on a Mini yet.
 - New: Rush 2: Extreme Racing USA (USA ROM), 0.1.0, a beta (`Rush2-miyoo.zip`, `App/Rush2`). Static recompilation of the
@@ -46,7 +49,7 @@ the entry says so.
   [StarCraft64-recomp](https://github.com/n0madic/StarCraft64-recomp). Missions, briefings, scenario maps, the
   Encyclopedia, victory statistics and the game's own saves. The hints on the screen show the Miyoo's own buttons, A
   twice on a unit picks all of its kind, and holding R2 turns the face buttons into the C buttons. tbui0801 reports
-  about 30 pictures a second on a Mini Plus. On top of the pull request: saving in a mission is quick (it wrote the
+  about 30 pictures a second on a Mini Plus, and we played it for a few minutes on a Mini. On top of the pull request: saving in a mission is quick (it wrote the
   whole file 393 times), and the films have their right height. Known: the later missions, the Protoss and Zerg
   campaigns and Brood War were not played yet.
 - New: a European (PAL) version of Majora's Mask, 1.0.0, from SunnyBoon ([PR
@@ -74,8 +77,10 @@ the entry says so.
     60 is back as soon as there is room again.
     Pokemon Snap has a stricter rule of its own: two pictures only where both surely fit, because the game itself falls
     behind when a frame is late.
-  - How often: on our Miyoo Mini, Star Fox 64 showed 60 for 99% of the time in a level with bombs and explosions, and Mario
-    Kart 64 for 99% of the time in a race. In the other games it depends on the place, and we give no number for them yet.
+  - How often: on our Miyoo Mini, in one short run each (a minute or two, one place a game), it was 60 for 99% of the time in
+    Star Fox 64 (a level with bombs and explosions), Mario Kart 64 (Kalimari Desert) and Super Mario 64 (Bob-omb
+    Battlefield), 99% in Whale Bay and 98% in Pirate Lagoon in Diddy Kong Racing, 98% in Kirby 64's first stage, and 99% on
+    the Beach and 83% in the Cave in Pokemon Snap. In other places, and in the other games, it can be less.
   - Off: `fps=30` in the game's settings file (each README says where).
 - Diddy Kong Racing 1.1.11, Super Mario 64 1.1.11, Mario Kart 64 1.1.12 and Star Fox 64 1.1.10, with their European
   versions: the Mini's two cores draw at the same time for a whole picture. Before, they shared one triangle after
@@ -93,7 +98,7 @@ the entry says so.
   `MK64_FILLROWS=0` in `launch.sh` turns it off.
 - Diddy Kong Racing 1.1.11, and its European (PAL) version: the tracks, the sky and the water are drawn eight pixels at a time
   and no longer one, as in Star Fox 64 below. In a model of the Mini on a PC a picture in Whale Bay takes about a quarter less
-  time, so that track should be at 60 much more often. The pictures are the same. `DKR_ROW8=0` in `launch.sh` turns it off.
+  time. On our Mini that track was at 60 for 9% of the time before and for 99% now. The pictures are the same. `DKR_ROW8=0` in `launch.sh` turns it off.
 - Star Fox 64 1.1.10 and Lylat Wars: explosions, smoke and smart bombs take much less time to draw. They lay sheet over
   sheet of see-through texture over the picture, up to three times the whole screen while a bomb goes off. These are now
   drawn eight pixels at a time. The pictures are the same.
@@ -189,8 +194,8 @@ the entry says so.
   cacuracaptors (Kooky, [PR #67](https://github.com/mr-finster/miyoo64/pull/67)).
 - Perfect Dark 1.0.12, and its European (PAL) version, from cacuracaptors (Kooky) ([PR
   #68](https://github.com/mr-finster/miyoo64/pull/68)): while the game runs, the system's sound server and the game's own
-  sound thread go before the drawing, so the sound should no longer break up when the frame rate drops. The server gets
-  its own priority back at every way out of the game. `PD_AUDSRV=0` and `PD_AUDPRIO=0` in `launch.sh` turn the two off.
+  sound thread go before the drawing, so the sound should no longer break up when the frame rate drops. On our Mini it had no
+  gaps. The server gets its own priority back at every way out of the game. `PD_AUDSRV=0` and `PD_AUDPRIO=0` in `launch.sh` turn the two off.
 - GoldenEye 007 1.1.12, Perfect Dark 1.0.12 (both versions), Banjo-Kazooie 1.0.8, Doom 64 1.0.1, Kirby 64 1.0.1, Mario
   Party 3 1.0.1, Mega Man 64 1.0.1, Pilotwings 64 1.0.5, Pokemon Snap 1.0.2, Quest 64 1.0.1, Star Wars
   Episode I: Racer, Rush 2 and Pokemon Stadium: at the end of a picture one core waits less for the other. The core
