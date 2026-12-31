@@ -470,6 +470,7 @@ static int sLerpR, sLerpG, sLerpB;
 static bool sForceIn;      /* 2-cycle: the vertex colour carries cycle 2, always modulate */
 /* Two textures lerped by the vertex colour, times a constant (gfx_pc gfx_update_tex2, round 18):
  * out = lerp(TEXEL0, texture sTex2Id, vertex rgb) * sTex2M, the alpha as a plain textured draw's. */
+static int sFillRows SAVESTATE_EXCLUDE = -1; /* DKR_FILLROWS (cm_row_fill); stays -1 without the NEON rows */
 static bool sTex2;
 static uint32_t sTex2Id;
 static int sTex2R, sTex2G, sTex2B;
@@ -1775,7 +1776,6 @@ static void __attribute__((noinline)) t2_row_solid(const CmTri *T, uint32_t *fb,
  * loop drew them a pixel at a time, and in the picture queue each band set the triangle up again (RQK_RAW). Eight pixels at
  * a time here, with that loop's fixed point: each span's start converted anew, the steps added modulo 2^32, usat, div255.
  * A span whose steps are all 0 is one colour, stored as it is. 0: the plain loop. */
-static int sFillRows SAVESTATE_EXCLUDE = -1;
 static void __attribute__((noinline)) cm_row_fill(const CmTri *T, uint32_t *fb, int n, float32x4_t A) {
     static const int32_t k03[4] = { 0, 1, 2, 3 };
     const int32x4_t iota = vld1q_s32(k03), d = T->dacc;
