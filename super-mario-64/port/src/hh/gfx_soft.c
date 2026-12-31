@@ -563,6 +563,10 @@ static inline float edge(const SoftVtx *a, const SoftVtx *b, float px, float py)
  * vertex data each row, so precision stays within one mul-add of exact and
  * shared triangle edges stay crack-free. */
 #define PERSP_SPAN 16
+#if defined(GFX_SOFT_NEON_SPAN)
+#include "hh_fillrow.h"
+static int sFillRows SAVESTATE_EXCLUDE = -1; /* SM64_FILLROWS=0: rows without a texture by the plain loop, as before */
+#endif
 #if defined(GFX_SOFT_NEON_SPAN) && PERSP_SPAN != SPAN_ROW_PERSP
 #error "span_row (gfx_soft_span_neon.h) steps SPAN_ROW_PERSP pixels a span: keep it equal to PERSP_SPAN"
 #endif
@@ -1172,6 +1176,18 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
         }
     }
 
+#if defined(GFX_SOFT_NEON_SPAN)
+    /* SM64_FILLROWS: no texture (the fades at a level's start, shadows) */
+    if (__builtin_expect(sFillRows < 0, 0)) { const char *e = getenv("SM64_FILLROWS"); sFillRows = !(e && e[0] == '0'); }
+    const bool fill = !tex && sFillRows > 0 && sNeonMode == 1 && !neon_any && !sSkyFlushing && !eexact && !(ztest && (zlo < 0x10000 || (dmask && tidb)));
+    FillRow fr_t;
+    if (fill) {
+        const int32_t d[4] = { bdq, gdq, rdq, adq };
+        fr_t.dacc = vld1q_s32(d); fr_t.da = (float32x4_t){ cbdx, cgdx, crdx, cadx }; fr_t.zdx = zdx; fr_t.zdq = zdq;
+        fr_t.zbias = zbias; fr_t.amin = amin; fr_t.fga = foga; fr_t.flat = flat; fr_t.alpha = sUseAlpha; fr_t.ablend = ablend; fr_t.fog = fog; fr_t.dmask = dmask;
+        fr_t.fogb = (uint8_t)fogb; fr_t.fogg = (uint8_t)fogg; fr_t.fogr = (uint8_t)fogr;
+    }
+#endif
     if (gfx_soft_pf < 0) { const char *e = getenv("SM64_PF"); gfx_soft_pf = !(e && e[0] == '0'); }
     const int pf = gfx_soft_pf;
     int ystart = miny;
@@ -1339,6 +1355,7 @@ rows_again: /* (a split's worker share handed back a row: this core draws it and
 #endif
         x = xs;
 #if defined(GFX_SOFT_NEON_SPAN)
+        if (fill) { fill_row(&fr_t, fbuf + idx, ztest ? zb + idx : NULL, xe - xs, zf, (float32x4_t){ cb, cg, cr, ca }); continue; }
         if (row_fn) { /* the whole row; a span it refuses and the rest go on below, from its state there */
             SpanRowF rf = { zf, cr, cg, cb, ca, uw, vw, sw, rw };
             const int d = row_fn(&nk, &rt, &rf, idx, xe - xs);
