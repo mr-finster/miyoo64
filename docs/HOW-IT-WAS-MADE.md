@@ -17,7 +17,7 @@ What this project adds around it:
 - **The game's own code is the reference.** Game logic is the decomp's, or the ROM's own code recompiled, so gameplay matches the original. Port changes stay in the port layer, the renderer, or clearly marked handheld fixes.
 - **Frame comparisons.** Each game has deterministic test modes (scripted input, fixed timing). Under qemu-arm, a new build's frames are compared byte for byte against the previous build's. A renderer change that's meant to alter the picture is checked against reference frames: the pictures of an exact N64 renderer (angrylion), from the same moment of the game. Fixes listed on the site are checked against the original game's look.
 - **A fault found in one game is looked for in all of them.** The games share a renderer and a kit, so a fix goes into every game that has the same code, and each is tested again.
-- **Two cores against one.** Every game is run with one core and with two, and the pictures have to be the same, pixel for pixel.
+- **Two cores against one.** A game is run with one core and with two, and the pictures have to be the same, pixel for pixel.
 - **Release gates.** Before a zip is made, scripts check:
   - provenance: every source file is tracked;
   - no ROM-derived data in the binary or zip (a leak scan matches every file against the ROM);
