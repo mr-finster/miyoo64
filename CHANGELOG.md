@@ -5,7 +5,7 @@ on https://miyoo-n64.pages.dev (Changelog under each game).  ## Next release (no
 yughias), Star Wars Episode I: Racer, Rush 2: Extreme Racing USA, Pokemon Stadium (by yughias) and StarCraft 64 (by
 tbui0801), which makes 29 games. 10 games are shown at up to 60 pictures a second, Pilotwings 64 holds an even 30,
 Majora's Mask runs at 30 without a setting, many games look closer to the N64, the MENU button leaves MENU+POWER to the
-system's screenshot, and 11 pull requests from 5 people are in. Every game is rebuilt. Save states from the versions
+system's screenshot, and 12 pull requests from 5 people are in. Every game is rebuilt. Save states from the versions
 before may not load. The games' own saves do. These changes were checked in an emulator on a PC; where a Mini was used,
 the entry says so.
 
@@ -80,6 +80,12 @@ the entry says so.
 - Diddy Kong Racing 1.1.11, Super Mario 64 1.1.11, Mario Kart 64 1.1.12 and Star Fox 64 1.1.10, with their European
   versions: the Mini's two cores draw at the same time for a whole picture. Before, they shared one triangle after
   another, and the second core waited while the first worked out the next one. The pictures are the same.
+- Diddy Kong Racing 1.1.11, and its European (PAL) version: backdrops that are only a colour, as in Treasure Caves, Crescent
+  Island and the split screen, are drawn eight pixels at a time and no longer one, and so are shadows. The idea and the code
+  for the backdrops are from cacuracaptors (Kooky, [PR #91](https://github.com/mr-finster/miyoo64/pull/91)). The water of the
+  split screen takes less time too: in Whale Bay with two players a picture is done about a tenth sooner in a model of the
+  two cores on a PC. With one player the difference is too small to notice. The pictures are the same.
+  `DKR_FILLROWS=0` in `launch.sh` turns it off.
 - Star Fox 64 1.1.10 and Lylat Wars: explosions, smoke and smart bombs take much less time to draw. They lay sheet over
   sheet of see-through texture over the picture, up to three times the whole screen while a bomb goes off. These are now
   drawn eight pixels at a time. The pictures are the same.
