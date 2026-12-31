@@ -296,6 +296,12 @@ uint64_t hh_vi_host_ns(unsigned v)
 }
 
 u64 hh_os_now(void) { return g_vnow; }
+/* the game's clock since retrace v, one that has passed */
+u64 hh_os_since_vi(u32 v)
+{
+    const u64 at = g_next_vi - (u64)(g_vi_count + 1 - v) * HH_VI_COUNTS;
+    return g_vnow > at ? g_vnow - at : 0;
+}
 
 /* ------------------------------------------------------------------------------------ */
 /* diagnostics                                                                          */

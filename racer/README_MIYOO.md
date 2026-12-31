@@ -58,6 +58,7 @@ In `App/Racer/data/debug.cfg`, one `RACER_NAME=value` per line (or in `launch.sh
 |---|---|---|
 | `RACER_BILINEAR` | 1 | smooth (bilinear) textures, as on the N64; `0`: sharp ones |
 | `RACER_MIPS` | 1 | smaller textures in the distance, on what the N64 draws so; `0`: only the full ones, which flicker there |
+| `fps=60` | 30 | a second picture for each of the game's, halfway from the one before, wherever there is time for it: 60 a second on the quieter parts of a track, 30 where many pods are near (to try). The game, its clock and its sound are the same |
 | `RACER_STEP` | 2 | refreshes of the screen for a picture, at least; `1`: up to 60 pictures a second where there is time, uneven where there is not (to try) |
 | `RACER_FLIPFILL` | 1 | Mini v4 / Flip: `0` gives the 640x480 picture with a border |
 | `RACER_OUTFREQ` | 48000 | the sound's output rate in Hz |

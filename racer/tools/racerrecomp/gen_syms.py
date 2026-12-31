@@ -34,6 +34,9 @@ WAITS = []
 ZREADS = [("main", a, 0x94400000 | t << 16, 2) for a, t in ((0x8000F6F4, 14), (0x8000F750, 25), (0x8000F7B0, 24),
           (0x8000F810, 15), (0x8000F8C0, 14), (0x8000F8F8, 24), (0x8000F974, 24), (0x8000F9EC, 24))] \
     + [("main", 0x800112F0, 0x94A40000, 5)]
+# where the game has read the time for its next step (0x80081360, in seconds, the register it is in): the picture halfway takes time of the frame's,
+# which the step must not see (hh_racer.c)
+CLOCKS = [("main", 0x80081448, 0x3C058012, 0)]
 PATCHES = [
     ("main", 0x80000480, 0xADC00024, 0),  # the start turns the picture off in the video registers themselves
     # The game mixes a piece of sound every 48.8 ms, 1088 samples at the least (49.3 ms at 22050 a second), so the queue fills
@@ -93,6 +96,11 @@ for k, s in enumerate(sections):
                 if s.word(at) != word:
                     sys.exit("unexpected instruction at %08X" % at)
                 hooks.append('[[patches.hook]]\nfunc = "%s"\nbefore_vram = 0x%08X\ntext = "hh_zread((uint32_t)ctx->r%d);"\n' % (n, at, reg))
+        for sec, at, word, reg in CLOCKS:
+            if s.name == sec and a <= at < end:
+                if s.word(at) != word:
+                    sys.exit("unexpected instruction at %08X" % at)
+                hooks.append('[[patches.hook]]\nfunc = "%s"\nbefore_vram = 0x%08X\ntext = "hh_step_clock(&ctx->f%d.d);"\n' % (n, at, reg))
         for sec, at, word, new in PATCHES:
             if s.name == sec and a <= at < end:
                 if s.word(at) != word:
@@ -123,7 +131,7 @@ w("racer_functable.c", '/* made by gen_syms.py (addresses only) */\n#include "re
   + "".join("void %s(uint8_t *rdram, recomp_context *ctx) { hh_recomp_stub(0x%08Xu, ctx); }\n" % (n, a) for n, a in provided.items() if n.startswith("stub_"))
   + "\n".join(table) + "\nconst struct hh_section hh_sections[] = {\n" + "\n".join(tops) + "\n};\nconst unsigned hh_section_count = RACER_SECTIONS;\n")
 w("racer_hle.h", "/* made by gen_syms.py: what the runtime provides */\n#pragma once\n#include <stdint.h>\n"
-  "void hh_recomp_stub(uint32_t vram, recomp_context *ctx);\nvoid hhSpinWait(void);\nvoid hh_zread(uint32_t addr);\n"
+  "void hh_recomp_stub(uint32_t vram, recomp_context *ctx);\nvoid hhSpinWait(void);\nvoid hh_zread(uint32_t addr);\nvoid hh_step_clock(double *seconds);\n"
   "struct hh_func_ent { uint32_t vram; recomp_func_t *fn; };\n"
   "struct hh_section { uint32_t rom, vram, size; const struct hh_func_ent *funcs; unsigned count; };\n"
   + "".join("void %s(uint8_t *rdram, recomp_context *ctx);\n" % n for n in provided))

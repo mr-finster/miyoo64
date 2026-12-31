@@ -57,7 +57,8 @@ are separate.
 ## Known issues
 
 - The long races and the busiest tracks were not tried on a Mini yet. 30 pictures a second is the most: a picture and the
-  game's own work take 17 to 21 ms of the 33 there, too long for an even 60.
+  game's own work take 17 to 21 ms of the 33 there, too long for an even 60. `fps=60` in `debug.cfg` adds second pictures where there is time
+  ([Settings](README_MIYOO.md#settings)); it has not run on a Mini.
 - One controller, so no race for two players: the game does not offer one. No Rumble Pak.
 - The game runs as on an N64 without the Expansion Pak: the other pods have fewer parts, and OPTIONS > RESOLUTION stays at LO-RES.
 - Edges are harder than on the N64, whose picture output softens them; only the cables of a pod are drawn soft.

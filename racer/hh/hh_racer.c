@@ -11,6 +11,9 @@
 #include "hh_xram.h"
 #include "savestate.h"
 #include "handheld_menu.h" /* handheld_menu_notify */
+#if defined(HH_BETWEEN)
+#include "gfx/hh_between.h"
+#endif
 
 const char *hh_plat_save_dir(void);
 
@@ -156,4 +159,76 @@ void hh_zread(uint32_t addr)
     const uint32_t zb = hh_rd32(0x80114528u), n = (addr - zb) / 2;
     if (addr >= zb && n < 320 * 240)
         hh_wr16(addr, gfx_soft_n64_depth((int)(n % 320), (int)(n / 320)));
+}
+
+#if defined(HH_BETWEEN)
+/* ---- the picture halfway between two frames (gfx/hh_between.h) ------------------------------------------------- */
+extern unsigned int hh_vicount;
+/* hh_gfx.c: one before this frame's own? Where the game made the frame two retraces after the last. since: how long ago the
+ * retrace it was begun at is, < 0: unpaced (tests) */
+int hh_between_due(long *since_us, long *period_us)
+{
+    extern int hh_vi_black_game;
+    extern uint64_t hh_vi_host_ns(unsigned v);
+    extern unsigned long long hh_host_ns(void);
+    static unsigned last SAVESTATE_EXCLUDE;
+    const unsigned step = hh_vicount - last;
+    uint64_t at, now;
+    last = hh_vicount;
+    if (step != 2) return 0;
+    *period_us = 33333; *since_us = -1;
+    if ((at = hh_vi_host_ns(hh_vicount)) == 0) return 1;
+    now = hh_host_ns();
+    if (now < at || now - at > 30000000u) return 0;
+    *since_us = (long)((now - at) / 1000u);
+    return 1;
+}
+/* What the game writes anew each frame lies in its own data (the display lists, the matrices); the lists there that never change only
+ * set the drawing up for the next thing. The models and their lists are on the heap or in the tables at 0x800D0000. */
+static int between_fresh(uint32_t a) { return a - 0x80098000u < 0x18000u || a - 0x80110000u < 0x3D800u; }
+/* The position over each opponent (the small letters, 0x8009E8E8; the map's dots, two pixels wide, are of them too), and the suns and lens rings */
+static int between_label(const uint32_t *c, uint32_t tex)
+{
+    const int w = (int)((c[0] >> 12) & 0xFFF) - (int)((c[1] >> 12) & 0xFFF);
+    const int ds = (int16_t)(c[5] >> 16), dt = (int16_t)c[5];
+    if (tex == 0x8009E8E8u) return w >= 20;
+    return (ds != 1024 && ds != -1024) || (dt != 1024 && dt != -1024) ? 2 : 0; /* drawn larger or smaller: a part of the display that is stands still */
+}
+/* Every object loads its place in the world, and then its product with the camera itself (forced). */
+struct hh_between_game hh_between_game = { .fresh = between_fresh, .forced = 1, .label = between_label, .far = 200.0f, .near = 40.0f, .cut_far = 30.0f, .cut_turn = 0.85f, .twins = 0x4000 };
+#endif
+
+#if defined(HH_BETWEEN)
+/* The game's own work, some 5 ms, comes after the drawing: how long, for the rule that says whether two pictures fit. drawn 1: a frame's
+ * pictures are done, 0: the game waits for the next frame's time */
+void hh_step_busy(int drawn)
+{
+    static uint64_t at SAVESTATE_EXCLUDE;
+    static int us SAVESTATE_EXCLUDE;
+    extern unsigned long long hh_host_ns(void);
+    if (!hh_between_wanted()) return;
+    if (drawn) { at = hh_host_ns(); return; }
+    if (at) {
+        const int t = (int)((hh_host_ns() - at) / 1000u);
+        if (t < 30000) us = us ? us + (t - us) / (t > us ? 4 : 16) : t; /* (sooner up than down) */
+        hh_between_game.spare = us;
+        at = 0;
+    }
+}
+#else
+void hh_step_busy(int drawn) { (void)drawn; }
+#endif
+/* The game moves by the time from one picture's start to the next (0x80081360), and reads it after the picture before is drawn, as whole
+ * retraces: with two pictures one more of them has gone by. So a frame with two after one with one moved three retraces, the
+ * next way round one, and the pictures did not move evenly. With pictures halfway wanted the time is that of the retrace the last picture was
+ * begun at. seconds: 46.875 MHz counts */
+void hh_step_clock(double *seconds)
+{
+#if defined(HH_BETWEEN)
+    extern int hh_begun_ago(unsigned long long *counts);
+    unsigned long long ago;
+    if (hh_between_wanted() && hh_begun_ago(&ago)) *seconds -= (double)ago / 46875000.0;
+#else
+    (void)seconds;
+#endif
 }

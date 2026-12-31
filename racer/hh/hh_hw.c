@@ -695,13 +695,23 @@ void osViSwapBuffer(void *frameBufPtr) { g_vi_next_fb = frameBufPtr; }
  * that buffer), and then starts the next picture's display list.
  * A picture handed over counts as up at once (the panel has a copy of it), but not before RACER_STEP retraces after the one
  * before it: 30 a second at the most, and no wait beyond that for a slower picture. The wait sleeps instead of turning. */
+static u32 shown_vi;
+/* counts since the retrace the last picture was begun at; 0: unpaced, or it is long ago (a load) */
+int hh_begun_ago(unsigned long long *counts)
+{
+    extern uint64_t hh_vi_host_ns(unsigned v);
+    extern u64 hh_os_since_vi(u32 v);
+    if (!hh_vi_host_ns(hh_vicount) || hh_vicount - shown_vi > 3) return 0;
+    *counts = hh_os_since_vi(shown_vi);
+    return 1;
+}
 void *osViGetCurrentFramebuffer(void)
 {
     extern void hhSpinWait(void);
-    static u32 shown_vi;
     static int step SAVESTATE_EXCLUDE;
     if (step == 0) { const char *e = getenv("RACER_STEP"); step = e && atoi(e) > 0 ? atoi(e) : 2; }
     if (hh_vicount < shown_vi) shown_vi = hh_vicount;
+    { extern void hh_step_busy(int drawn); hh_step_busy(0); }
     while (hh_vicount - shown_vi < (u32)step)
         hhSpinWait();
     shown_vi = hh_vicount;

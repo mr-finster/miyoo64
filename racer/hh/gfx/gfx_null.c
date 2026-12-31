@@ -23,6 +23,32 @@ extern unsigned int hh_vicount;
 static void n_swap_begin(void)
 {
     { extern void hh_gfx_vi_black_apply(void); hh_gfx_vi_black_apply(); }
+#if defined(HH_BETWEEN)
+    { /* RACER_POPDUMP=<dir> (tests): every picture from RACER_POPFROM on, frame_<n>.ppm, and those halfway, between_<n>.ppm; RACER_POPEVERY=<n>: of
+       * every n-th frame */
+        extern int hh_between_drawing; extern void gfx_soft_dump_ppm(const char *path);
+        static const char *pd SAVESTATE_EXCLUDE = (const char *)1; static long pn SAVESTATE_EXCLUDE, pf SAVESTATE_EXCLUDE, pe SAVESTATE_EXCLUDE;
+        if (pd == (const char *)1) { const char *e = getenv(HH_ENV("POPEVERY")); pd = getenv(HH_ENV("POPDUMP")); pf = getenv(HH_ENV("POPFROM")) ? atol(getenv(HH_ENV("POPFROM"))) : 0; pe = e ? atol(e) : 1; }
+        { /* RACER_PICSUM=<file>: as gfx_sdl12.c's */
+            static FILE *sf SAVESTATE_EXCLUDE; static int init SAVESTATE_EXCLUDE; static unsigned n SAVESTATE_EXCLUDE;
+            if (!init) { const char *e = getenv(HH_ENV("PICSUM")); init = 1; if (e && e[0]) sf = fopen(e, "w"); }
+            if (sf) {
+                int w = 0, h = 0, i; const uint32_t *p = gfx_soft_get_framebuffer(&w, &h); uint64_t s = 14695981039346656037ull, r = 0;
+                for (i = 0; p && i < w * h; i++) s = (s ^ (p[i] & 0xFFFFFFu)) * 1099511628211ull;
+                if (!hh_between_drawing && (n & 63) == 0) { const uint32_t *const m = (const uint32_t *)(uintptr_t)0x80000000u; r = 1; for (i = 0; i < 0x100000; i++) r = (r ^ m[i]) * 1099511628211ull; }
+                if (!hh_between_drawing) n++;
+                fprintf(sf, "%u %s %016llx %llx\n", hh_vicount, hh_between_drawing ? "half" : "own", (unsigned long long)s, (unsigned long long)r);
+                fflush(sf);
+            }
+        }
+        if (pd && pn >= pf && (pn - pf) % pe <= 1) { /* the frame before, too */
+            char p[512]; snprintf(p, sizeof p, "%s/%s_%06ld.ppm", pd, hh_between_drawing ? "between" : "frame", pn);
+            if (!hh_between_drawing || (pn - pf) % pe == 1 || pe == 1) gfx_soft_dump_ppm(p);
+        }
+        if (hh_between_drawing) return;
+        pn++;
+    }
+#endif
     static long n; static long every SAVESTATE_EXCLUDE = -1, from SAVESTATE_EXCLUDE;
     static const char *dir SAVESTATE_EXCLUDE, *at SAVESTATE_EXCLUDE;
     char path[512];
@@ -99,6 +125,8 @@ static void n_swap_begin(void)
     }
 }
 static void n_swap_end(void) {}
+void hh_even_begin(void) {} /* (gfx_sdl12.c's, the panel's refreshes) */
+void hh_even_two(void) {}
 static double n_get_time(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec + ts.tv_nsec * 1e-9; }
 
 struct GfxWindowManagerAPI gfx_sdl = { n_init, n_set_keyboard_callbacks, n_set_fullscreen_changed_callback, n_set_fullscreen,

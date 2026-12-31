@@ -43,7 +43,7 @@ endif
 
 REC_C     := $(sort $(wildcard $(GEN)/funcs/*.c)) $(GEN)/racer_functable.c
 HH_C      := $(sort $(wildcard $(HH)/*.c))
-GFX_C     := $(HH)/gfx/gfx_pc.c $(HH)/gfx/gfx_cc.c $(HH)/gfx/gfx_soft.c \
+GFX_C     := $(HH)/gfx/gfx_pc.c $(HH)/gfx/gfx_cc.c $(HH)/gfx/gfx_soft.c $(HH)/gfx/hh_between.c \
              $(if $(filter miyoo,$(PLAT)),$(HH)/gfx/gfx_sdl12.c,$(HH)/gfx/gfx_null.c)
 AUDIO_C   := $(HH)/audio/hh_aspclassic.c $(if $(filter miyoo,$(PLAT)),$(HH)/audio/hh_audio_sdl.c,$(HH)/audio/hh_audio_null.c)
 KIT_C     := $(if $(filter miyoo,$(PLAT)),$(HH)/kit/platform/miyoo_menu.c $(HH)/kit/platform/miyoo_worker.c \
