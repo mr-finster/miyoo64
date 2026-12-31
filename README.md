@@ -326,8 +326,9 @@ are kept next to it.
   modern controls and the two-core water composite, from their own port
   [oot-miyoomini](https://github.com/cacuracaptors/oot-miyoomini) (MIT, notice kept in each file); the idea of the two
   cores taking a frame's rows from both ends, in Ocarina of Time and Majora's Mask, and in GoldenEye 007 and Perfect
-  Dark until 1.7.0; in Perfect Dark the idea for its lighter menus, and the sound's turn before the drawing
-  ([PRs #18, #20, #22, #67, #68](https://github.com/mr-finster/miyoo64/pulls?q=is%3Apr+author%3Acacuracaptors))
+  Dark until 1.7.0; in Perfect Dark the idea for its lighter menus, the sound's turn before the drawing, the shorter
+  wait of one core for the other at a picture's end (now in 13 games) and the tools to test it with
+  ([PRs #18, #20, #22, #67, #68, #84, #85, #86](https://github.com/mr-finster/miyoo64/pulls?q=is%3Apr+author%3Acacuracaptors))
 - **SunnyBoon** ([SunnyBoon](https://github.com/SunnyBoon)): the European (PAL) versions of Paper Mario, Super
   Mario 64, Ocarina of Time, Diddy Kong Racing, Perfect Dark, Star Fox 64 (Lylat Wars) and Majora's Mask, and many fixes, Lava Piranha's fight and the
   save-slot fix among them, the black screen some Minis showed after the first start of Majora's Mask, and the offline guides in the European versions of the two Zeldas

@@ -5,7 +5,7 @@ on https://miyoo-n64.pages.dev (Changelog under each game).  ## Next release (no
 yughias), Star Wars Episode I: Racer, Rush 2: Extreme Racing USA, Pokemon Stadium (by yughias) and StarCraft 64 (by
 tbui0801), which makes 29 games. 10 games are shown at up to 60 pictures a second, Pilotwings 64 holds an even 30,
 Majora's Mask runs at 30 without a setting, many games look closer to the N64, the MENU button leaves MENU+POWER to the
-system's screenshot, and 9 pull requests from 5 people are in. Every game is rebuilt. Save states from the versions
+system's screenshot, and 11 pull requests from 5 people are in. Every game is rebuilt. Save states from the versions
 before may not load. The games' own saves do. These changes were checked in an emulator on a PC; where a Mini was used,
 the entry says so.
 
@@ -170,6 +170,23 @@ the entry says so.
   #68](https://github.com/mr-finster/miyoo64/pull/68)): while the game runs, the system's sound server and the game's own
   sound thread go before the drawing, so the sound should no longer break up when the frame rate drops. The server gets
   its own priority back at every way out of the game. `PD_AUDSRV=0` and `PD_AUDPRIO=0` in `launch.sh` turn the two off.
+- GoldenEye 007 1.1.12, Perfect Dark 1.0.12 (both versions), Banjo-Kazooie 1.0.8, Doom 64 1.0.1, Kirby 64 1.0.1, Mario
+  Party 3 1.0.1, Mega Man 64 1.0.1, Pilotwings 64 1.0.5, Pokemon Snap 1.0.2, Quest 64 1.0.1, Star Wars
+  Episode I: Racer, Rush 2 and Pokemon Stadium: at the end of a picture one core waits less for the other. The core
+  that is done first takes over half of what the other still has to draw. It had to wait until the other was through with
+  the group of triangles it was drawing, and now it gets its half after the next triangle. The pictures are the same. From
+  cacuracaptors (Kooky, [PR #86](https://github.com/mr-finster/miyoo64/pull/86)), who wrote it for Perfect Dark and
+  measured 49.7 to 51.6 pictures a second in its first mission on a Mini Plus. In a
+  model of the two cores on a PC a picture is done up to a tenth sooner (Racer, Banjo-Kazooie, Pokemon Stadium, Kirby 64),
+  and just as fast as before where there is little to draw.
+  `GE_PQASK=0` turns it off in GoldenEye and Perfect Dark, the others have their own name in place of `GE`.
+- For people who build it: Perfect Dark has test tools from cacuracaptors ([PR
+  #85](https://github.com/mr-finster/miyoo64/pull/85)): the buttons recorded and played back frame by frame, a sum of every
+  picture to compare two builds, a profiler, and pictures as files. Nothing of it runs unless its variable is set. They are
+  described in `perfect-dark/README.md`.
+- Kirby 64 1.0.1, Mario Party 3 1.0.1, Mega Man 64 1.0.1, Quest 64 1.0.1, Yoshi's Story 1.0.1 and Pokemon Stadium: a piece of
+  the sky could be missing where a flat picture, such as a shadow, reaches past the edge of the ground it lies on. This was
+  found with made-up test pictures, not in a scene of these games.
 - Paper Mario PAL 1.0.1, from SunnyBoon ([PR #71](https://github.com/mr-finster/miyoo64/pull/71)): two small tables of
   the game (the sound's filter and the pieces of a breaking light bulb) are built from your ROM at the first start
   instead of coming with the program, and debug texts the game never shows are gone. A new release check compares
