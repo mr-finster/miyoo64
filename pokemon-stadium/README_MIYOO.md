@@ -55,6 +55,7 @@ In `App/PokemonStadium/data/debug.cfg`, one `PKS_NAME=value` per line (or in `la
 
 | Setting | Default | What |
 |---|---|---|
+| `fps=60` | 30 | battles and mini-games: a second picture for each of the game's, halfway from the one before, wherever there is time for it (to try). The menus stay as they are, and the game, its clock and its sound are the same |
 | `PKS_FLIPFILL` | 1 | Mini v4 / Flip: `0` gives the 640x480 picture with a border |
 | `PKS_HIRES` | 2 | `1` draws the 640x480 menus at half size: quicker, the small text harder to read |
 | `PKS_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for as many as the game gives it (two is an even 30, one is 60); it goes up at most one refresh (17 ms) later |

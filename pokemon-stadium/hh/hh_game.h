@@ -11,6 +11,8 @@
 #define HH_SS_SPARSE 1                /* states skip all-zero 4 KB pages */
 #define HH_DEFAULT_3D_PCT 100
 #define HH_EVEN 1                    /* a picture goes up a fixed number of refreshes after its retrace (gfx/hh_even.h; PKS_PANEL=0: off) */
+#define HH_BETWEEN 1                 /* two pictures a frame, the first halfway from the one before (gfx/hh_between.h), with fps=60 in debug.cfg */
+#define HH_BETWEEN_FPS 30            /* and without that line: one */
 #define HH_TITLE_CAPS "POKEMON STADIUM"   /* the menu's and the ROM screen's title */
 
 /* per-game defaults of shared renderer rules (each still has its <PFX>_ env switch) */

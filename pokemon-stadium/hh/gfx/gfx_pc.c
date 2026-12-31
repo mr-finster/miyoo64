@@ -45,6 +45,9 @@
 #include "port.h"
 #ifdef TARGET_HANDHELD
 #include "savestate.h" /* SAVESTATE_EXCLUDE for the tuning knobs below */
+#if defined(HH_BETWEEN)
+#include "hh_between.h" /* a picture halfway between two frames */
+#endif
 #else
 #define SAVESTATE_EXCLUDE
 #endif
@@ -2819,6 +2822,9 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
     // For a modified GBI where fixed point values are replaced with floats
     memcpy(matrix, addr, sizeof(matrix));
 #endif
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) hh_between_matrix(matrix);
+#endif
 
     if (parameters & G_MTX_PROJECTION) {
         if (parameters & G_MTX_LOAD) {
@@ -2924,6 +2930,9 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
         }
         vertices = xv;
     }
+#endif
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) vertices = hh_between_vertices(vertices, (int) n_vertices);
 #endif
     gfx_sp_vertex_raw(n_vertices, dest_index, vertices);
 }
@@ -6712,6 +6721,16 @@ static uint32_t gfx_cpu_draw_sum SAVESTATE_EXCLUDE;
 static uint32_t gfx_cimg_sum(uint32_t addr) {
     const uint32_t *p = (const uint32_t *)hh_xa(addr);
     uint32_t a = 0, b = 0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    { /* (as Kirby 64's; the scalar loop took half a millisecond, three times a frame) */
+        uint32x4_t q = vdupq_n_u32(0), t = q;
+        uint32_t v[8];
+        for (int i = 0; i < 320 * 240 / 2; i += 4) { q = vaddq_u32(q, vld1q_u32(p + i)); t = vaddq_u32(t, q); }
+        vst1q_u32(v, q); vst1q_u32(v + 4, t);
+        for (int i = 0; i < 8; i++) { a += v[i]; b = (b << 5 | b >> 27) ^ (v[i] * 2654435761u); }
+        return a ^ b;
+    }
+#endif
     for (int i = 0; i < 320 * 240 / 2; i += 2) { a += p[i] ^ (uint32_t)i; b = (b << 1 | b >> 31) ^ p[i + 1]; }
     return a ^ (b * 2654435761u);
 }
@@ -6749,6 +6768,9 @@ extern void gfx_soft_set_native(int w, int h);
 static void cimg_put(void) { /* the target into the colour image it stands for */
     const int rows = hh_cimg_w == 640 && cimg_hires(640) ? 480 : (int) ((gfx_cimg_bottom + 3) >> 2);
     if (hh_cimg_addr == 0) return;
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) return; /* that one is never written to the game's memory */
+#endif
     if (cimg_halved(hh_cimg_w)) gfx_soft_cimg_store_half(hh_cimg_addr, hh_cimg_w, rows);
     else gfx_soft_cimg_store(hh_cimg_addr, hh_cimg_w, rows);
 }
@@ -7037,6 +7059,9 @@ static void gfx_run_dl(Gfx* cmd) {
             // RSP commands:
             case G_MTX:
                 gfx_flush();
+#if defined(HH_BETWEEN)
+                hh_between_at = cmd;
+#endif
 #ifdef F3DEX_GBI_2
                 gfx_sp_matrix(C0(0, 8) ^ G_MTX_PUSH, (const int32_t *) seg_addr(cmd->words.w1));
 #else
@@ -7077,6 +7102,9 @@ static void gfx_run_dl(Gfx* cmd) {
 #endif
                 break;
             case G_VTX:
+#if defined(HH_BETWEEN)
+                hh_between_at = cmd;
+#endif
 #ifdef F3DEX_GBI_2
                 gfx_sp_vertex(C0(12, 8), C0(1, 7) - C0(12, 8), seg_addr(cmd->words.w1));
 #elif defined(F3DEX_GBI) || defined(F3DLP_GBI)
@@ -7146,7 +7174,13 @@ static void gfx_run_dl(Gfx* cmd) {
                     // Push return address
                     if (gfx_dl_call_ok(cmd->words.w1)) {
                         gfx_dl_depth++;
+#if defined(HH_BETWEEN)
+                        const int call = hh_between_drawing ? hh_between_call(cmd) : -1;
+#endif
                         gfx_run_dl((Gfx *)seg_addr(cmd->words.w1));
+#if defined(HH_BETWEEN)
+                        if (hh_between_drawing) hh_between_back(call);
+#endif
                         gfx_dl_depth--;
                     }
                 } else {
@@ -7354,6 +7388,9 @@ static void gfx_run_dl(Gfx* cmd) {
                 dsdx = C1(16, 16);
                 dtdy = C1(0, 16);
 #endif
+#if defined(HH_BETWEEN)
+                if (hh_between_drawing) { hh_between_at = cmd - 2; hh_between_rect(&ulx, &uly, &lrx, &lry); }
+#endif
                 gfx_dp_texture_rectangle(ulx, uly, lrx, lry, tile, uls, ult, dsdx, dtdy, opcode == G_TEXRECTFLIP);
                 break;
             }
@@ -7540,7 +7577,39 @@ void gfx_overlay_state_dirty(void) {
  * clear the backend arena; textures re-import from the restored course data on
  * the next frame (same coordinated flush the arena-full path uses each frame).
  * Then forget cached GE state so the whole pipeline is re-sent. */
+#if defined(HH_BETWEEN)
+/* hh_between.c reads a display list with the interpreter's own segment table */
+uintptr_t *gfx_between_segments(void) { return rsp_segments; }
+void *gfx_between_addr(uintptr_t a) { return seg_addr(a); }
+/* The RCP as it stood before the picture halfway, and back: the frame's own picture starts from what the frame before left.
+ * (The backend keeps the state it was last given, and rendering_state with it.) */
+void gfx_between_keep(int restore) {
+    static struct RSP rsp0 SAVESTATE_EXCLUDE;
+    static struct RDP rdp0 SAVESTATE_EXCLUDE;
+    static uint8_t rtile0 SAVESTATE_EXCLUDE, level0 SAVESTATE_EXCLUDE;
+    static float clip0 SAVESTATE_EXCLUDE;
+    static uint32_t hi0 SAVESTATE_EXCLUDE, sc0[4] SAVESTATE_EXCLUDE, bottom0 SAVESTATE_EXCLUDE, cimg0 SAVESTATE_EXCLUDE;
+    static int w0 SAVESTATE_EXCLUDE;
+    static Vp_t vp0 SAVESTATE_EXCLUDE;
+    if (!restore) {
+        rsp0 = rsp; rdp0 = rdp; vp0 = gfx_raw_vp;
+        rtile0 = gfx_rtile; level0 = gfx_tex_level; clip0 = gfx_clip_ratio; hi0 = gfx_rdp_raw_hi;
+        memcpy(sc0, gfx_raw_sc, sizeof sc0); bottom0 = gfx_cimg_bottom; cimg0 = hh_cimg_addr; w0 = hh_cimg_w;
+        return;
+    }
+    rsp = rsp0; rdp = rdp0; gfx_raw_vp = vp0;
+    gfx_rtile = rtile0; gfx_tex_level = level0; gfx_clip_ratio = clip0; gfx_rdp_raw_hi = hi0;
+    memcpy(gfx_raw_sc, sc0, sizeof sc0); gfx_cimg_bottom = bottom0; hh_cimg_addr = cimg0; hh_cimg_w = w0;
+    rdp.textures_changed[0] = rdp.textures_changed[1] = true;
+    rdp.viewport_or_scissor_changed = true;
+    tri_state.valid = false;
+}
+#endif
+
 void gfx_savestate_fixup(void) {
+#if defined(HH_BETWEEN)
+    hh_between_reset();
+#endif
     extern void hh_os_state_loaded(void) __attribute__((weak));
     extern void gfx_soft_state_loaded(void) __attribute__((weak));
     if (gfx_soft_state_loaded != NULL) gfx_soft_state_loaded(); /* the renderer's state, from its copy in the save state */
@@ -7575,6 +7644,9 @@ void gfx_start_frame(void) {
     gfx_midframe_resets = 0;
     //sceIoWrite(1, "----START FRAME!\n", 18);
     total_t0 = sceKernelLibcClock();
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) return; /* (the buttons with the frame's own picture) */
+#endif
     gfx_wapi->handle_events();
 }
 
@@ -7631,6 +7703,9 @@ void gfx_run(Gfx *commands) {
     }
     gfx_rapi->end_frame();
     gfx_in_frame = false;
+#if defined(HH_BETWEEN)
+    if (hh_between_drawing) { extern void gfx_soft_tv_edge(void); gfx_soft_tv_edge(); gfx_wapi->swap_buffers_begin(); return; } /* to the panel only: the game never sees it */
+#endif
 #if defined(HH_XRAM)
     /* the picture into the colour image it stands for; only a frame that ends on a 320-wide buffer (a frame buffer)
      * is shown -- a task that drew an off-screen image (the game's background snapshot) is not */

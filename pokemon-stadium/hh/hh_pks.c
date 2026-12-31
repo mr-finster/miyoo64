@@ -21,6 +21,9 @@
 #include "hh_xram.h"
 #include "savestate.h"
 #include "handheld_menu.h" /* handheld_menu_notify */
+#if defined(HH_BETWEEN)
+#include "gfx/hh_between.h"
+#endif
 
 const char *hh_plat_save_dir(void);
 
@@ -662,3 +665,30 @@ void hh_pks_quiet_wait(uint8_t *rdram, recomp_context *ctx)
     if (n < 1000000)
         ctx->r16 = n + 50000 < 1000000 ? n + 50000 : 1000000;
 }
+
+#if defined(HH_BETWEEN)
+/* ---- the picture halfway between two frames (gfx/hh_between.h) ------------------------------------------------- */
+/* hh_gfx.c: one before this frame's own? Where the game made the frame two retraces after the last. since: how long ago the
+ * retrace it was begun at is, < 0: unpaced (tests) */
+int hh_between_due(long *since_us, long *period_us)
+{
+    extern unsigned int hh_vicount;
+    extern int hh_vi_black_game;
+    extern uint64_t hh_vi_host_ns(unsigned v);
+    extern unsigned long long hh_host_ns(void);
+    static unsigned last SAVESTATE_EXCLUDE;
+    const unsigned step = hh_vicount - last;
+    uint64_t at, now;
+    last = hh_vicount;
+    if (step != 2 || hh_vi_black_game) return 0;
+    *period_us = 33333; *since_us = -1;
+    if ((at = hh_vi_host_ns(hh_vicount)) == 0) return 1;
+    now = hh_host_ns();
+    if (now < at || now - at > 30000000u) return 0;
+    *since_us = (long)((now - at) / 1000u);
+    return 1;
+}
+/* A frame's list, its matrices and what else is made for it lie in one of two blocks of 128 KB by turns, the list at its start */
+static int between_fresh(uint32_t a) { return a - (uint32_t)(uintptr_t)hh_between_list < 0x20000u; }
+struct hh_between_game hh_between_game = { .fresh = between_fresh, .far = 200.0f, .near = 40.0f, .cut_far = 200.0f, .cut_turn = 0.85f, .leap = 15.0f };
+#endif

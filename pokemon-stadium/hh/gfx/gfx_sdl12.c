@@ -32,6 +32,9 @@
 #include "gfx_window_manager_api.h"
 #include "handheld_menu.h"
 #include "savestate.h"
+#if defined(HH_BETWEEN)
+#include "hh_between.h"
+#endif
 #include "port.h"
 
 /* Mirror of gfx_pc.h's GfxDimensions (that header drags in Gfx/ultra types).
@@ -1015,6 +1018,11 @@ static void present(void) {
     }
     uint32_t *fb = gfx_soft_get_framebuffer(&rw, &rh);
     if (!fb || rw <= 0 || rh <= 0) return;
+#if defined(HH_BETWEEN)
+    hh_between_look(fb, rw, rh); /* (a frame's own: a flash stays up for two refreshes) */
+    /* the picture halfway, too late for its own refresh: left out, or the frame's own would be late too */
+    if (hh_between_drawing && !panel_in_time(even_halfway(), 4000000)) { hh_between_late(); return; }
+#endif
     { /* the game thread only copies the frame out (~0.3 ms); the scale and the flip run on the
        * present thread, on the Mini's second core */
         const uint32_t t0 = port_time_us();
@@ -1043,6 +1051,10 @@ static void present(void) {
         sPresBox[0] = 0; /* the whole frame */
         sPresentDirect = 0;
 #if defined(HH_EVEN)
+#if defined(HH_BETWEEN)
+        if (hh_between_drawing) sPresSlot = even_halfway(); /* (the game's clock follows the panel by the frames' own pictures) */
+        else
+#endif
         even_due();
 #endif
         sPresentPending = 1;
@@ -1090,6 +1102,24 @@ int gfx_wm_shutdown(void) {
     return sDone = 1;
 }
 
+static const uint32_t *sPicsumOf SAVESTATE_EXCLUDE; /* (another picture than the renderer's) */
+static void picsum(int half) {
+    static FILE *f SAVESTATE_EXCLUDE; static int init SAVESTATE_EXCLUDE; static unsigned n SAVESTATE_EXCLUDE;
+    extern unsigned int hh_vicount;
+    int w = 0, h = 0;
+    if (!init) { const char *e = getenv(HH_ENV("PICSUM")); init = 1; if (e && e[0]) f = fopen(e, "w"); }
+    if (!f) return;
+    const uint32_t *p = gfx_soft_get_framebuffer(&w, &h);
+    if (sPicsumOf) p = sPicsumOf;
+    uint64_t s = 14695981039346656037ull, r = 0;
+    for (int i = 0; p && i < w * h; i++) s = (s ^ (p[i] & 0xFFFFFFu)) * 1099511628211ull;
+#if defined(HH_XRAM)
+    if (!half && (n & 63) == 0) { const uint32_t *const m = (const uint32_t *)(uintptr_t)0x80000000u; r = 1; for (int i = 0; i < 0x100000; i++) r = (r ^ m[i]) * 1099511628211ull; }
+#endif
+    if (!half) n++;
+    fprintf(f, "%u %s %016llx %llx\n", hh_vicount, half ? "half" : "own", (unsigned long long)s, (unsigned long long)r);
+    fflush(f);
+}
 static void gfx_sdl12_swap_buffers_begin(void) {
 #if defined(MIYOO)
     { /* BK_NOTICE_AT=<frame> (tests): a SAVED SLOT 1 notice from that presented frame on (the panel dumps' overlay) */
@@ -1100,6 +1130,12 @@ static void gfx_sdl12_swap_buffers_begin(void) {
 #endif
     { extern void hh_gfx_vi_black_apply(void); hh_gfx_vi_black_apply(); }
     present();
+#if defined(HH_BETWEEN)
+    picsum(hh_between_drawing != 0);
+    if (hh_between_drawing) return; /* (the pictures halfway: the PC build's POPDUMP, gfx_null.c) */
+#else
+    picsum(0);
+#endif
 
     { /* MK64_DUMP=<dir> [MK64_DUMP_EVERY=n]: PPM dumps of the render buffer
        * (same contract as the desktop backend; drives the qemu smoke test).
