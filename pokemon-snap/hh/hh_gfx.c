@@ -564,6 +564,24 @@ static void draw_picture(Gfx *dl, uint32_t t0)
  * frame is due and how long it has (hh_between_due: 0, no such picture: a scene at 60 a second, a black screen). */
 extern void gfx_soft_between(int step);
 static uint32_t sFirstFence SAVESTATE_EXCLUDE; /* waits for the panel during that picture */
+/* The camera's shutter darkens one frame of the game, two refreshes on the N64. With two pictures a frame both of them are dark; but
+ * where that frame had no time for the picture halfway, its own one was up for a single refresh, for the next frame's picture halfway
+ * came right after it: half the shutter. The next frame has one picture too then. SNAP_FLASHHOLD=0: as before. */
+unsigned hh_veils SAVESTATE_EXCLUDE;           /* gfx_pc.c: rectangles over the whole picture */
+static unsigned sVeils SAVESTATE_EXCLUDE;      /* the last frame's */
+static int sFlash SAVESTATE_EXCLUDE;           /* the last frame had one more than the frame before it, and one picture */
+static void flash_note(unsigned was, int two)
+{
+    static int on SAVESTATE_EXCLUDE = -1, say SAVESTATE_EXCLUDE;
+    const unsigned n = hh_veils - was;
+    if (on < 0) { const char *e = getenv("SNAP_FLASHHOLD"); on = !(e && e[0] == '0'); say = e && e[0] == '2'; }
+    sFlash = on && n > sVeils && !two;
+    if (say && n != sVeils) port_log_always("flash: retrace %u: %u rectangles over the picture, %u before; pictures %d\n", (unsigned)hh_vicount, n, sVeils, two + 1);
+    sVeils = n;
+}
+    sFlash = on && veil && !sVeil && !two;
+    sVeil = veil;
+}
 static int hh_between_first(Gfx *dl)
 {
     extern int hh_between_due(long *since_us, long *period_us);
@@ -577,6 +595,12 @@ static int hh_between_first(Gfx *dl)
     t0 = port_time_us();
     if (!hh_between_frame(dl, s2d)) { hh_between_none(); return 0; }
     t0 = port_time_us() - t0; hh_between_read(t0);
+    if (sFlash) { hh_between_none(); return 0; }
+    { /* SNAP_ALONE=<vi> (tests): no picture halfway in the two frames from that retrace on */
+        static long alone SAVESTATE_EXCLUDE = -1;
+        if (alone < 0) { const char *e = getenv("SNAP_ALONE"); alone = e ? atol(e) : 0; }
+        if (alone && (long)hh_vicount >= alone && (long)hh_vicount < alone + 2) return 0;
+    }
     if (!hh_between_go(since < 0 ? since : since + (long)t0, period)) return 0;
     t0 = port_time_us(); fence = hh_fence_us;
     gfx_between_keep(0);
@@ -614,8 +638,12 @@ void hh_gfx_run_task(OSTask *task)
     const uint32_t away0 = 0;
 #endif
     t0 = port_time_us();
+#if defined(HH_BETWEEN)
+    const unsigned veils = hh_veils; /* (the picture halfway's are not counted) */
+#endif
     if (!skip) draw_picture(dl, t0);
 #if defined(HH_BETWEEN)
+    if (!skip) flash_note(veils, two);
     if (two) gfx_soft_between(0);
 #endif
     {   /* SNAP_GFXDELAY=<ms> (tests only, off): every frame's draw takes at least this long, as on the Mini's
