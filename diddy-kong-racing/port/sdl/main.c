@@ -345,6 +345,10 @@ static void prof_iteration_end(u32 iter_us) {
           if (gTwoWhy[0]) port_log_always("TWO no room: %u frames, %.1f ms that weren't drawing, %.1f ms a picture; back to 30 %u times\n",
                                           gTwoWhy[0], gTwoWhy[1] / gTwoWhy[0] / 1000.0f, gTwoWhy[2] / gTwoWhy[0] / 1000.0f, gTwoWhy[3]);
           memset(gTwoWhy, 0, sizeof(gTwoWhy)); }
+        { extern unsigned gPortHeld[4]; const float n = gPortHeld[0] * 1000.0f;
+          if (gPortHeld[0]) port_log_always("TWO held: %u frames at 30: begun %.1f ms late, %.1f ms that weren't drawing, %.1f ms a picture: two would take %.1f of 33.4 ms\n",
+                                            gPortHeld[0], gPortHeld[1] / n, gPortHeld[2] / n, gPortHeld[3] / n, (gPortHeld[1] + gPortHeld[2] + 2.0f * gPortHeld[3]) / n);
+          memset(gPortHeld, 0, sizeof(gPortHeld)); }
         memset(gPortTwo, 0, sizeof(gPortTwo)); memset(gBetweenCount, 0, sizeof(gBetweenCount));
     }
     gfx_soft_phase_switches = 0;

@@ -135,6 +135,9 @@ Environment variables for testing (set them in `launch.sh`):
   22 kHz mix is resampled once, in the game; `32000` hands the OS 32 kHz as before).
 - `DKR_FASTROWS=0`: off; on the Mini it stays on, because the second core's share of a
   triangle is drawn in those rows (off: one core for the 3D).
+- `DKR_ROW8=0`: textured rows one pixel at a time, as before. On (the default) a row of 6 pixels or more is drawn eight pixels at a
+  time (`port/sdl/gfx_soft_row8.inc.c`: the world, the sky, sprites with a depth test or blending, the water's two textures), and the
+  rows' ends of a triangle are worked out sixteen at a time. The same pictures. `DKR_ROW8MIN=<pixels>`: another shortest row.
 - `DKR_FILLROWS=0`: triangles without a texture (the backdrops of Treasure Caves and of the split screen, shadows) and the
   split screen's water one pixel at a time, as before; `1`: only the backdrops eight at a time (cacuracaptors, pull request 91).
 - `DKR_SPLIT=<px>` is the smallest triangle (in pixels of area) shared with the second core

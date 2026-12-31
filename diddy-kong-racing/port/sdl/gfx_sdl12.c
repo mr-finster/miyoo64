@@ -578,6 +578,7 @@ static int sTwo SAVESTATE_EXCLUDE = -1;
 static u32 sDrawT0 SAVESTATE_EXCLUDE;
 #include "hh_two.h"
 static int sIsFirst SAVESTATE_EXCLUDE;
+unsigned gPortHeld[4] SAVESTATE_EXCLUDE; /* the log: frames held at 30, and what the rule saw in them: how late they began, what else they took, a picture on average: us */
 unsigned gPortTwo[4] SAVESTATE_EXCLUDE; /* the log: frames of two fields with two pictures, with one: a cut or a start, no room, held at 30 */
 #if defined(MIYOO)
 static u32 frame_us(void) { return sLeadT2 ? (u32)((hh_host_ns() - sLeadT2) / 1000u) : 0; } /* since the frame's time */
@@ -612,7 +613,9 @@ int port_gfx_two_pictures(void) {
         /* the drawing comes first in the loop: what the rest took in the last frame is still to come */
         const u32 busy = gPortProfLast[PROF_SLEEP] + gPortProfLast[PROF_GFX],
                   other = gPortProfLast[PROF_ITER] > busy ? gPortProfLast[PROF_ITER] - busy : 0;
-        two = two_rule(frame_us(), other, (u32)(2.0 * sLeadP / 1000.0));
+        const u32 late = frame_us();
+        two = two_rule(late, other, (u32)(2.0 * sLeadP / 1000.0));
+        if (!sTwoOn) { gPortHeld[0]++; gPortHeld[1] += late; gPortHeld[2] += other; gPortHeld[3] += sDrawAvg; }
     }
 #endif
     gPortTwo[two ? 0 : sTwoOn ? 2 : 3]++;

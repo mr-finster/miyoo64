@@ -915,6 +915,10 @@ static int sCmNeon SAVESTATE_EXCLUDE = 1; /* DKR_CMNEON=0: the scalar loops, for
  * than a screen a frame, all through the scalar SPAN_LOOP(1, 0, *, *). CM_PIXELS and CM_ROW with
  * the z test and write taken out: SPAN_LOOP's ZTEST=0 draws exactly this (the modulate and the
  * alpha as CM=1's, which cm_mod guarantees). Own macros, so the z-tested rows compile as before. */
+typedef void (*Row8Fn)(const CmTri *, uint32_t *, uint16_t *, int, int, float32x4_t, float32x4_t, float); /* gfx_soft_row8.inc.c */
+static void row8_sky(const CmTri *T, uint32_t *fb, uint16_t *zp, int n, int room, float32x4_t A, float32x4_t B, float rw);
+static bool row8_on(void);
+static int sRow8Min;
 /* the deferred sky (sky_flush): a span all drawn over since */
 static inline bool span_drawn(const uint32_t *fb, int n) {
     if (n == PERSP_SPAN) {
@@ -1510,6 +1514,7 @@ static int sSkyNT SAVESTATE_EXCLUDE, sSkyNR SAVESTATE_EXCLUDE;
 static bool sSkyWin SAVESTATE_EXCLUDE;      /* nothing but held sky drawn yet this frame */
 static int sSkyDefer SAVESTATE_EXCLUDE = -1; /* DKR_SKYDEFER=0: the sky drawn as it comes (A/B) */
 static uint32_t *sSkyFB SAVESTATE_EXCLUDE;  /* the target the rows index */
+static int sSkyW SAVESTATE_EXCLUDE = 320;   /* its width */
 /* Held rows by screen line, newest first (a pixel is on one line, so a line's rows can be drawn
  * apart from the rest): a blended draw draws only the lines it covers first. */
 #define SKY_LINES 512
@@ -1530,7 +1535,8 @@ static uint32_t sky_lines_step(int y0, int y1, int ystep) { /* sky_flush_lines' 
         for (int i = sSkyHead[y]; i >= 0; i = sSkyRow[i].next) {
             const SkyRow *r = &sSkyRow[i];
             const CmTri *const T = &sSkyTri[r->tri];
-            if (T->lean) cm_lean_row_noz(T, sSkyFB + r->off, r->n, r->cr, r->cg, r->cb, r->ca, r->uw, r->vw, r->sw, r->rw, 1);
+            if (T->lean && r->n >= sRow8Min && row8_on()) row8_sky(T, sSkyFB + r->off, NULL, r->n, sSkyW - (int)(r->off % (unsigned)sSkyW), (float32x4_t){ r->cb, r->cg, r->cr, r->ca }, (float32x4_t){ 0.0f, r->uw, r->vw, r->sw }, r->rw);
+            else if (T->lean) cm_lean_row_noz(T, sSkyFB + r->off, r->n, r->cr, r->cg, r->cb, r->ca, r->uw, r->vw, r->sw, r->rw, 1);
             else cm_row_neon_noz_mask(T, sSkyFB + r->off, r->n, r->cr, r->cg, r->cb, r->ca, r->uw, r->vw, r->sw, r->rw);
             px += (uint32_t)r->n;
         }
@@ -1581,7 +1587,8 @@ static void sky_flush_lines(int y0, int y1) {
         for (int i = sSkyHead[y]; i >= 0; i = sSkyRow[i].next) {
             const SkyRow *r = &sSkyRow[i];
             const CmTri *const T = &sSkyTri[r->tri];
-            if (T->lean) cm_lean_row_noz(T, sSkyFB + r->off, r->n, r->cr, r->cg, r->cb, r->ca, r->uw, r->vw, r->sw, r->rw, 1);
+            if (T->lean && r->n >= sRow8Min && row8_on()) row8_sky(T, sSkyFB + r->off, NULL, r->n, sSkyW - (int)(r->off % (unsigned)sSkyW), (float32x4_t){ r->cb, r->cg, r->cr, r->ca }, (float32x4_t){ 0.0f, r->uw, r->vw, r->sw }, r->rw);
+            else if (T->lean) cm_lean_row_noz(T, sSkyFB + r->off, r->n, r->cr, r->cg, r->cb, r->ca, r->uw, r->vw, r->sw, r->rw, 1);
             else cm_row_neon_noz_mask(T, sSkyFB + r->off, r->n, r->cr, r->cg, r->cb, r->ca, r->uw, r->vw, r->sw, r->rw);
         }
         sSkyHead[y] = -1;
@@ -1903,6 +1910,7 @@ static void __attribute__((noinline)) cm_row_fillz(const CmTri *T, uint32_t *fb,
  * rounded as the VFP rounds them (vmla is not fused on ARMv7 NEON; denormals as DKR_SPANVEC's note). They go to the
  * DKR_SPANVEC rows as they are. DKR_FASTROWS=0: raster_tri's own loop. Same pixels. */
 enum { TR_LEAN, TR_FOG, TR_SKIP, TR_NEON, TR_LEANNOZ, TR_SKY, TR_NOZSKIP, TR_NOZ, TR_T2, TR_FILL, TR_FILLZ };
+#include "gfx_soft_row8.inc.c"
 typedef struct {
     float32x4_t va0, va1, va2, vb0, vb1, vb2; /* each vertex's { b, g, r, a } and { z, u/w, v/w, 1/w } */
     float32x4_t fa;                           /* flat: the shade { b0, g0, r0, a0 } in place of the sums */
@@ -1912,6 +1920,8 @@ typedef struct {
     const OwnTri *own;                        /* DKR_FILLRULE's edges, or NULL */
     uint32_t *fbuf; uint16_t *zb;
     const CmTri *cmt;
+    Row8Fn r8;                                /* eight pixels at a time (gfx_soft_row8.inc.c), or NULL */
+    Row8Tri re; bool ends;                    /* its rows' ends sixteen at a time, if ends */
 } TriRows;
 typedef struct { TriRows trr; CmTri cmt; OwnTri oe; } TriJob; /* a triangle with its set-up done */
 #if defined(MIYOO)
@@ -1919,10 +1929,12 @@ typedef struct { TriRows trr; CmTri cmt; OwnTri oe; } TriJob; /* a triangle with
 #define TR_STEP_PARAM , const int ystep
 #define TR_STEP_ARG(n) , n
 #define TR_YNEXT y += ystep
+#define TR_ENDS_IF && ystep == 1
 #else
 #define TR_STEP_PARAM
 #define TR_STEP_ARG(n)
 #define TR_YNEXT y++
+#define TR_ENDS_IF
 #endif
 /* Rows y..maxy-1 of the triangle, each exactly as raster_tri's loop draws it; returns the span pixels */
 static inline __attribute__((always_inline)) uint32_t tri_rows_t(const TriRows *__restrict T, int y, const int maxy, const int FLAT TR_STEP_PARAM) {
@@ -1934,13 +1946,28 @@ static inline __attribute__((always_inline)) uint32_t tri_rows_t(const TriRows *
     const CmTri *const cmt = T->cmt;
     const int tgt = T->tgt;
     uint32_t px = 0;
+    Row8End re[ROW8_ENDS];
+    int re0 = y, re1 = y;
+    const bool ends = T->ends && !T->own TR_ENDS_IF && maxy - y >= 2;
     tZsk = sZSkip ? 4 : 0;
     for (; y < maxy; TR_YNEXT) {
         const float py = y + 0.5f;
+        int xs, xe;
+        float32x4_t W;
+        if (ends) {
+            if (y == re1) { re0 = y; re1 = y + ROW8_ENDS < maxy ? y + ROW8_ENDS : maxy; row8_ends(&T->re, re0, re1 - re0, re); }
+            const Row8End *const e = &re[y - re0];
+            if (__builtin_expect(!e->near, 1)) {
+                xs = minx + e->xs; xe = minx - e->xe;
+                if (xs >= xe) continue;
+                if (__builtin_expect(!e->neg, 1)) { W = vld1q_f32(e->w); goto row; }
+            }
+        }
+        {
         const float b0 = (e0c - (py - e0y) * e0x) * inv_area;
         const float b1 = (e1c - (py - e1y) * e1x) * inv_area;
         const float b2 = (e2c - (py - e2y) * e2x) * inv_area;
-        int xs = minx, xe = maxx;
+        xs = minx; xe = maxx;
         /* raster_tri's solve, its ds tests made once a triangle (a row outside an edge with ds == 0: nothing) */
 #define TRI_EDGE(EK, BS, DS)                                                                            \
         if (EK == 0) {                                                                                  \
@@ -1960,7 +1987,6 @@ static inline __attribute__((always_inline)) uint32_t tri_rows_t(const TriRows *
 #undef TRI_EDGE
         if (xs >= xe) continue;
         const float32x4_t B3 = { b0, b1, b2, 0.0f };
-        float32x4_t W;
         if (T->own) { /* DKR_FILLRULE: the row's ends by the owned-edge test, one pixel either side */
             xs = xs > minx ? xs - 1 : minx; xe = xe < maxx ? xe + 1 : maxx;
             while (xs < xe && !own_px(T->own, xs, py)) xs++;
@@ -1978,6 +2004,8 @@ static inline __attribute__((always_inline)) uint32_t tri_rows_t(const TriRows *
             }
             if (xs >= xe) continue;
         }
+        }
+    row:;
         const int n = xe - xs;
         px += (uint32_t)n;
         /* w0*z0 + w1*z1 + w2*z2 for all eight (the shade: the vertex colour when flat) */
@@ -1995,6 +2023,7 @@ static inline __attribute__((always_inline)) uint32_t tri_rows_t(const TriRows *
         if (T->persp) rw = (sw > 1e-12f) ? 1.0f / sw : 0.0f;
         const int idx = y * T->sw + xs;
         uint32_t *const fb = T->fbuf + idx;
+        if (T->r8 && n >= sRow8Min) { T->r8(cmt, fb, T->zb + idx, n, T->sw - xs, A, B, rw); continue; }
         if (tgt == TR_LEAN && sSpanVec) { cm_row_lean_v(cmt, fb, T->zb + idx, n, A, B, rw); continue; }
         if (tgt == TR_LEANNOZ && sSpanVec) { cm_row_lean_noz_v(cmt, fb, n, A, B, rw, 0); continue; }
         const float zf = vgetq_lane_f32(B, 0), uw = vgetq_lane_f32(B, 1), vw = vgetq_lane_f32(B, 2);
@@ -2463,7 +2492,7 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
     /* the deferred sky (sky_flush): opaque, and nothing else drawn yet this frame */
     const bool sky_defer = !bd && cm_noz && !sUseAlpha && sSkyWin && fbuf == sNatFB && sSkyNT < SKY_TRIS && sSkyNR + (maxy - miny) <= SKY_ROWS && maxy <= SKY_LINES;
     if (sky_defer) {
-        sSkyTri[sSkyNT] = *cmt; sSkyFB = fbuf;
+        sSkyTri[sSkyNT] = *cmt; sSkyFB = fbuf; sSkyW = sW;
         if (miny < sSkyY0) sSkyY0 = miny;
         if (maxy > sSkyY1) sSkyY1 = maxy;
     } else if (!bd) sSkyWin = false;
@@ -2515,6 +2544,12 @@ static int raster_tri(const RasterState *RS, const SoftVtx *v0, const SoftVtx *v
         trr->tgt = cm_fill ? (cm_fillz ? TR_FILLZ : TR_FILL) : cm_t2 || cm_t2o ? TR_T2 : cm_rows ? (cmt->lean ? TR_LEAN : cmt->fog ? TR_FOG : arows ? TR_SKIP : TR_NEON)
                 : cm_nozf ? TR_LEANNOZ
                 : sky_defer ? TR_SKY : cmt->lean ? TR_LEANNOZ : arows ? TR_NOZSKIP : TR_NOZ;
+        trr->r8 = row8_pick(cmt, trr->tgt, flat);
+        trr->ends = false;
+        if (row8_on() && !own && maxy - miny >= 2) {
+            const float ec[3] = { e0c, e1c, e2c }, ex[3] = { e0x, e1x, e2x }, ey[3] = { e0y, e1y, e2y }, d[3] = { w0dx, w1dx, w2dx };
+            trr->ends = row8_tri(&trr->re, ec, ex, ey, d, inv_area, maxx - minx);
+        }
 #if defined(MIYOO)
         if (rqj && trr->tgt != TR_SKY) {
             rqj->kind = RQK_TRI; rqj->flat = flat;
