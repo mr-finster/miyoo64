@@ -376,8 +376,9 @@ Most fixes start with a report. These people sent them, with logs and save state
   [The_Shoe1990](https://www.reddit.com/user/The_Shoe1990) (the black border on the Mini v4),
   [jyamoty](https://www.reddit.com/user/jyamoty) (the squashed first start on the Mini Flip),
   [Mk4nb](https://www.reddit.com/user/Mk4nb) (bringing a save into Super Smash Bros.),
-  [Mac9k5](https://www.reddit.com/user/Mac9k5) (Super Smash Bros.' credits) and
-  [swak77100](https://www.reddit.com/user/swak77100) (asked for the European versions)
+  [Mac9k5](https://www.reddit.com/user/Mac9k5) (Super Smash Bros.' credits),
+  [swak77100](https://www.reddit.com/user/swak77100) (asked for the European versions) and
+  [kicksoda](https://www.reddit.com/user/kicksoda) (screenshots without the menu in them)
 
 And everyone else who wrote in on GitHub and Reddit. If your name is missing here, tell us in an issue.
 
