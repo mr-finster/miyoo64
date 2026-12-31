@@ -6342,12 +6342,6 @@ static void gfx_dp_fill_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t
         return;
     }
     uint32_t mode = (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE));
-#if defined(HH_BETWEEN) && defined(SNAP)
-    { /* the whole picture in one colour, or darkened: the camera's shutter (mainCameraRender's blink), a fade (hh_gfx.c, sFlash) */
-        extern unsigned hh_veils;
-        if (ulx <= 4 << 2 && uly <= 4 << 2 && lrx >= (SCREEN_WIDTH - 5) << 2 && lry >= (SCREEN_HEIGHT - 5) << 2) hh_veils++;
-    }
-#endif
     
     if (mode == G_CYC_COPY || mode == G_CYC_FILL) {
         // Per documentation one extra pixel is added in this modes to each edge

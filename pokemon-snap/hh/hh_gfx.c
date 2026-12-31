@@ -496,6 +496,20 @@ void hh_gfx_vi_black_apply(void)
     for (i = 0; i < w * h; i++)
         fb[i] = 0xFF000000u;
 }
+static uint32_t sPicLight SAVESTATE_EXCLUDE; /* how bright the picture is that was drawn last: the sum of 300 of its pixels (flash_note) */
+static void pic_light(void)
+{
+    extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
+    int w = 0, h = 0, x, y;
+    const uint32_t *const fb = gfx_soft_get_framebuffer(&w, &h);
+    uint32_t n = 0;
+    if (fb == NULL || w < 40 || h < 30) return;
+    for (y = 0; y < 15; y++) for (x = 0; x < 20; x++) {
+        const uint32_t p = fb[(2 * y + 1) * h / 30 * w + (2 * x + 1) * w / 40];
+        n += (p & 255) + ((p >> 8) & 255) + ((p >> 16) & 255);
+    }
+    sPicLight = n;
+}
 /* The picture back into the N64 frame buffer the frame drew to (the 320-wide colour image, gfx_pc.c
  * gfx_main_color_image), as RGBA16 in the N64's byte order: what the game reads back from its frame buffer finds the
  * picture (Pokemon Snap's photo code reads the frame it took). SNAP_FBWRITE=0: not written. */
@@ -508,6 +522,7 @@ void hh_gfx_before_swap(void)
     int w, h, x, y;
     uint32_t *fb;
     uint8_t *dst = (uint8_t *)gfx_main_color_image;
+    pic_light();
     if (sBlackDone) { sBlackDone = 0; return; } /* written before the blackout (hh_gfx_vi_black_apply) */
     if (on < 0) { const char *e = getenv("SNAP_FBWRITE"); on = !(e && e[0] == '0'); }
     fb = gfx_soft_get_framebuffer(&w, &h);
@@ -567,17 +582,17 @@ static uint32_t sFirstFence SAVESTATE_EXCLUDE; /* waits for the panel during tha
 /* The camera's shutter darkens one frame of the game, two refreshes on the N64. With two pictures a frame both of them are dark; but
  * where that frame had no time for the picture halfway, its own one was up for a single refresh, for the next frame's picture halfway
  * came right after it: half the shutter. The next frame has one picture too then. SNAP_FLASHHOLD=0: as before. */
-unsigned hh_veils SAVESTATE_EXCLUDE;           /* gfx_pc.c: rectangles over the whole picture */
-static unsigned sVeils SAVESTATE_EXCLUDE;      /* the last frame's */
-static int sFlash SAVESTATE_EXCLUDE;           /* the last frame had one more than the frame before it, and one picture */
-static void flash_note(unsigned was, int two)
+static uint32_t sLight SAVESTATE_EXCLUDE;      /* how bright the last frame's own picture was */
+static int sFlash SAVESTATE_EXCLUDE;           /* it was much darker than the one before it, and the only one of its frame */
+static void flash_note(int two)
 {
     static int on SAVESTATE_EXCLUDE = -1, say SAVESTATE_EXCLUDE;
-    const unsigned n = hh_veils - was;
+    const uint32_t n = sPicLight;
     if (on < 0) { const char *e = getenv("SNAP_FLASHHOLD"); on = !(e && e[0] == '0'); say = e && e[0] == '2'; }
-    sFlash = on && n > sVeils && !two;
-    if (say && n != sVeils) port_log_always("flash: retrace %u: %u rectangles over the picture, %u before; pictures %d\n", (unsigned)hh_vicount, n, sVeils, two + 1);
-    sVeils = n;
+    if (!on) return;
+    sFlash = !two && n < sLight - sLight / 4;
+    if (say && n < sLight - sLight / 4) port_log_always("flash: retrace %u: %u after %u, pictures %d\n", (unsigned)hh_vicount, n, sLight, two + 1);
+    sLight = n;
 }
 static int hh_between_first(Gfx *dl)
 {
@@ -635,12 +650,9 @@ void hh_gfx_run_task(OSTask *task)
     const uint32_t away0 = 0;
 #endif
     t0 = port_time_us();
-#if defined(HH_BETWEEN)
-    const unsigned veils = hh_veils; /* (the picture halfway's are not counted) */
-#endif
     if (!skip) draw_picture(dl, t0);
 #if defined(HH_BETWEEN)
-    if (!skip) flash_note(veils, two);
+    if (!skip) flash_note(two);
     if (two) gfx_soft_between(0);
 #endif
     {   /* SNAP_GFXDELAY=<ms> (tests only, off): every frame's draw takes at least this long, as on the Mini's
