@@ -86,6 +86,9 @@ the entry says so.
   split screen takes less time too: in Whale Bay with two players a picture is done about a tenth sooner in a model of the
   two cores on a PC. With one player the difference is too small to notice. The pictures are the same.
   `DKR_FILLROWS=0` in `launch.sh` turns it off.
+- Diddy Kong Racing 1.1.11, and its European (PAL) version: the tracks, the sky and the water are drawn eight pixels at a time
+  and no longer one, as in Star Fox 64 below. In a model of the Mini on a PC a picture in Whale Bay takes about a quarter less
+  time, so that track should be at 60 much more often. The pictures are the same. `DKR_ROW8=0` in `launch.sh` turns it off.
 - Star Fox 64 1.1.10 and Lylat Wars: explosions, smoke and smart bombs take much less time to draw. They lay sheet over
   sheet of see-through texture over the picture, up to three times the whole screen while a bomb goes off. These are now
   drawn eight pixels at a time. The pictures are the same.
@@ -157,6 +160,10 @@ the entry says so.
 - Pokemon Snap 1.0.2: the opening of every course fills the screen. The N64 draws it inside a black border that a TV hid.
 - Pokemon Snap 1.0.2: things that fly right past the camera are drawn, as on the N64. They were left out for the one
   picture in which they are closest. In Rainbow Cloud a pale puff lights up the whole screen for a moment.
+- Majora's Mask 1.0.21, and its European (PAL) version: the smoke of an explosion and the breath that blows at Snowhead are
+  soft clouds, as on the N64. Each cloud stood in a large triangle with hard edges. Ocarina of Time 1.1.16 has the same fix.
+- Pokemon Snap 1.0.2: the camera's shutter darkens the picture for the same time with every photo. With 60 pictures a second it
+  could be half as long now and then.
 - Pokemon Snap 1.0.2: shiny things shine as on the N64: the crystals and the eggs in the Cave, and with the same code
   Staryu, Starmie and Magneton. Their shine moves with the camera now. Before, the colours lay on the wrong sides.
 - Paper Mario 1.1.12, and its European (PAL) version: small pictures in the menus that the game draws larger or smaller
