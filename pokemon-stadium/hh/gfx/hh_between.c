@@ -645,6 +645,63 @@ static int like_proj(const Mat m0, const Mat m1)
     }
     return 1;
 }
+/* Things that share a source and have no place to go by (a cloud of a few hundred sparks): those of the frame before that have no partner yet and
+ * this frame's, each sorted along x, so that the nearest is found without going through all of them for each */
+static struct {
+    const struct node *of;   /* one of them; NULL: none are held */
+    uint32_t src; int load, cam;
+    int na, nb;              /* without a partner */
+    int first, n[2], sorted; /* the first of a's without one, in the list's order (an index of at[0]) */
+    int16_t at[2][MAX_NODES], by[2][MAX_NODES]; /* the notes in the list's order, and by x */
+    float pos[2][MAX_NODES][3];                 /* (by the note) where they are, the frame before's moved with the camera */
+} G SAVESTATE_EXCLUDE;
+static int by_x(const void *p, const void *q, int k)
+{
+    const float x = G.pos[k][*(const int16_t *)p][0], y = G.pos[k][*(const int16_t *)q][0];
+    return x < y ? -1 : x > y ? 1 : *(const int16_t *)p - *(const int16_t *)q;
+}
+static int by_x0(const void *p, const void *q) { return by_x(p, q, 0); }
+static int by_x1(const void *p, const void *q) { return by_x(p, q, 1); }
+static void group(const struct frame *a, int ha, const struct frame *b, int hb, const struct node *y, const Mat *move)
+{
+    int j, k;
+    if (G.of && G.src == y->src && G.load == y->load && G.cam == y->cam) return;
+    G.of = y; G.src = y->src; G.load = y->load; G.cam = y->cam;
+    G.n[0] = G.n[1] = G.first = G.sorted = 0;
+    if (y->cam >= 0) move = (const Mat *)&sCamMove[y->cam];
+    for (j = ha; j >= 0; j = a->node[j].next) {
+        const struct node *x = &a->node[j];
+        const float *p = a->world[x->m][3];
+        if (x->used || x->src != y->src || x->load != y->load || !same_cam(x, b, y)) continue;
+        for (k = 0; k < 3; k++) G.pos[0][j][k] = move ? p[0] * (*move)[0][k] + p[1] * (*move)[1][k] + p[2] * (*move)[2][k] + (*move)[3][k] : p[k];
+        G.at[0][G.n[0]++] = (int16_t)j;
+    }
+    for (j = hb; j >= 0; j = b->node[j].next) {
+        const struct node *z = &b->node[j];
+        if (z->pair >= 0 || z->used == 2 || z->src != y->src || z->load != y->load || z->cam != y->cam) continue;
+        memcpy(G.pos[1][j], b->world[z->m][3], sizeof G.pos[1][j]);
+        G.at[1][G.n[1]++] = (int16_t)j;
+    }
+    G.na = G.n[0]; G.nb = G.n[1];
+}
+/* the nearest to p of the k's that has no partner yet (the first in the list's order of two as near), not the note but, nearer than bd: its note, or -1 */
+static int nearest(const struct frame *f, int k, const float p[3], int but, float *bd)
+{
+    const int16_t *const by = G.by[k];
+    int lo = 0, hi = G.n[k], best = -1, l, r;
+    while (lo < hi) { const int m = (lo + hi) / 2; if (G.pos[k][by[m]][0] < p[0]) lo = m + 1; else hi = m; }
+    for (l = lo - 1, r = lo; l >= 0 || r < G.n[k]; ) {
+        const float dl = l >= 0 ? p[0] - G.pos[k][by[l]][0] : 1e30f, dr = r < G.n[k] ? G.pos[k][by[r]][0] - p[0] : 1e30f;
+        const int left = dl <= dr, j = left ? by[l--] : by[r++];
+        const float dx = left ? dl : dr, *const q = G.pos[k][j];
+        float d;
+        if (*bd >= 0.0f && dx * dx > *bd) break;
+        if (j == but || (k == 0 ? f->node[j].used != 0 : f->node[j].pair >= 0 || f->node[j].used == 2)) continue;
+        d = (q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]) + (q[2] - p[2]) * (q[2] - p[2]);
+        if (*bd < 0.0f || d < *bd || (best >= 0 && d == *bd && j < best)) { *bd = d; best = j; }
+    }
+    return best;
+}
 /* (hh_between_game.trail) each puff with the one that lay nearest to the same place before the camera, and was as large */
 static float size2(const Mat m) { int k; float s = 0.0f; for (k = 0; k < 9; k++) s += m[k / 3][k % 3] * m[k / 3][k % 3]; return s; }
 static void pair_trail(struct frame *a, int ha, struct frame *b, int hb)
@@ -673,7 +730,9 @@ static void pair_trail(struct frame *a, int ha, struct frame *b, int hb)
 /* the matrices under one parent (heads of the two lists) */
 static void pair_list(struct frame *a, int ha, struct frame *b, int hb, const Mat *move)
 {
-    int i, j, at = ha, again;
+    static int16_t sum1[1024] SAVESTATE_EXCLUDE, sumn[MAX_NODES] SAVESTATE_EXCLUDE;
+    int i, j, at = ha, again, summed = 0;
+#define MAT_SUM(m, src) ({ uint32_t w_[16], h_ = (src); int k_; memcpy(w_, (m), 64); for (k_ = 0; k_ < 16; k_++) h_ = (h_ << 5 | h_ >> 27) ^ w_[k_]; (h_ * 2654435761u) >> 22; })
     for (i = hb; i >= 0; i = b->node[i].next) { /* the same place and source */
         struct node *y = &b->node[i];
         int k;
@@ -693,40 +752,69 @@ static void pair_list(struct frame *a, int ha, struct frame *b, int hb, const Ma
                                                  * picture would make each the next one's partner) */
         struct node *y = &b->node[i];
         if (y->pair >= 0 || y->place || (!y->src && y->kind != K_PROJ)) continue;
-        for (j = ha; j >= 0; j = a->node[j].next) {
+        if (!summed) { /* (those of the frame before, in the list's order under each sum) */
+            static int16_t last[1024] SAVESTATE_EXCLUDE;
+            memset(sum1, 0xFF, sizeof sum1);
+            for (j = ha; j >= 0; j = a->node[j].next) {
+                const uint32_t h = MAT_SUM(a->mat[a->node[j].m], a->node[j].src);
+                sumn[j] = -1;
+                if (sum1[h] < 0) sum1[h] = (int16_t)j; else sumn[last[h]] = (int16_t)j;
+                last[h] = (int16_t)j;
+            }
+            summed = 1;
+        }
+        for (j = sum1[MAT_SUM(b->mat[y->m], y->src)]; j >= 0; j = sumn[j]) {
             struct node *x = &a->node[j];
             if (x->used || x->src != y->src || x->load != y->load || !same_cam(x, b, y) || memcmp(a->mat[x->m], b->mat[y->m], sizeof(Mat)) != 0) continue;
             y->pair = (int16_t)j; x->used = 1;
             break;
         }
     }
+    G.of = NULL;
     do for (again = 0, i = hb; i >= 0; i = b->node[i].next) { /* the same source */
         struct node *y = &b->node[i];
         int na = 0, nb = 0, best = -1;
         float bd = 0.0f;
         if (y->pair >= 0 || !y->src || (!y->place && y->used == 2)) continue;
+        if (!y->place) {
+            group(a, ha, b, hb, y, move);
+            na = G.na; nb = G.nb;
+            if (!na) continue;
+            if (na == nb) { /* as many as before: in order */
+                while (a->node[G.at[0][G.first]].used) G.first++;
+                best = G.at[0][G.first];
+                { const float *p = G.pos[0][best], *q = G.pos[1][i]; bd = (p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]); }
+            } else {
+                float od;
+                if (!G.sorted) {
+                    memcpy(G.by, G.at, sizeof(int16_t) * (size_t)G.n[0]); memcpy(G.by[1], G.at[1], sizeof(int16_t) * (size_t)G.n[1]);
+                    qsort(G.by[0], (size_t)G.n[0], sizeof(int16_t), by_x0); qsort(G.by[1], (size_t)G.n[1], sizeof(int16_t), by_x1);
+                    G.sorted = 1;
+                }
+                bd = -1.0f; best = nearest(a, 0, G.pos[1][i], -1, &bd);
+                od = bd;
+                if (best >= 0 && nearest(b, 1, G.pos[0][best], i, &od) >= 0) { again = 1; continue; } /* one that is nearer still to another of this frame's is that one's */
+            }
+            /* no place to go by: one that hardly moved doesn't leap off now: it is gone, and this is a new one like it */
+            if (y->persp && a->node[best].went >= 0.0f) { const float l = reach(hh_between_game.near, b, y) + 4.0f * a->node[best].went; if (bd > l * l) { y->used = 2; G.nb--; continue; } }
+            if (!within(reach(hh_between_game.far, b, y), bd, y)) { y->used = 2; G.nb--; continue; }
+            y->pair = (int16_t)best; a->node[best].used = 1; G.na--; G.nb--;
+            continue;
+        }
         for (j = ha; j >= 0; j = a->node[j].next) if (!a->node[j].used && a->node[j].src == y->src && a->node[j].load == y->load && same_cam(&a->node[j], b, y)) na++;
         if (!na) continue;
-        for (j = y->place ? i : hb; j >= 0; j = b->node[j].next) if (b->node[j].pair < 0 && b->node[j].src == y->src && b->node[j].load == y->load && b->node[j].cam == y->cam && (y->place || b->node[j].used != 2)) nb++;
+        for (j = i; j >= 0; j = b->node[j].next) if (b->node[j].pair < 0 && b->node[j].src == y->src && b->node[j].load == y->load && b->node[j].cam == y->cam) nb++;
         for (j = ha; j >= 0; j = a->node[j].next) {
             struct node *x = &a->node[j];
             float d;
             if (x->used || x->src != y->src || x->load != y->load || !same_cam(x, b, y)) continue;
             d = apart(a, x, b, y, move);
             if (best < 0 || d < bd) { best = j; bd = d; }
-            if (na == nb) break; /* as many as before: in order */
+            if (na == nb) break;
         }
-        if (na != nb && !y->place && best >= 0) { /* one that is nearer still to another of this frame's is that one's */
-            for (j = hb; j >= 0; j = b->node[j].next) {
-                const struct node *z = &b->node[j];
-                if (j != i && z->pair < 0 && z->used != 2 && z->src == y->src && z->load == y->load && z->cam == y->cam && apart(a, &a->node[best], b, z, move) < bd) break;
-            }
-            if (j >= 0) { again = 1; continue; }
-        }
-        /* no place to go by: one that hardly moved doesn't leap off now: it is gone, and this is a new one like it */
-        if (!y->place && y->persp && a->node[best].went >= 0.0f) { const float l = reach(hh_between_game.near, b, y) + 4.0f * a->node[best].went; if (bd > l * l) { y->used = 2; continue; } }
-        if (!within(reach(y->place ? hh_between_game.near : hh_between_game.far, b, y), bd, y)) { y->used = 2; continue; } /* another place: made anew, a like thing or the same */
+        if (!within(reach(hh_between_game.near, b, y), bd, y)) { y->used = 2; continue; } /* another place: made anew, a like thing or the same */
         y->pair = (int16_t)best; a->node[best].used = 1;
+        G.of = NULL;
     } while (again);
     for (i = hh_between_game.twins ? hb : -1; i >= 0; i = b->node[i].next) { /* another list of the same model */
         struct node *y = &b->node[i];
