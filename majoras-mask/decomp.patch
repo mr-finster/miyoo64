@@ -856,7 +856,7 @@ diff --git a/src/code/graph.c b/src/code/graph.c
 index 2c9efee..4a2017f 100644
 --- a/src/code/graph.c
 +++ b/src/code/graph.c
-@@ -358,6 +358,103 @@ void Graph_Update(GraphicsContext* gfxCtx, GameState* gameState) {
+@@ -358,6 +358,107 @@ void Graph_Update(GraphicsContext* gfxCtx, GameState* gameState) {
      Graph_ExecuteAndDraw(gfxCtx, gameState);
  }
  
@@ -904,6 +904,10 @@ index 2c9efee..4a2017f 100644
 +    if (e != NULL) {
 +        gSaveContext.save.day = (s32)strtol(e, NULL, 0);
 +    }
++    /* the debug save is Fierce Deity, too tall for most rooms (the camera stood above the walls of the Stock Pot Inn): Link, or
++     * MM_FORM: 0 Fierce Deity, 1 Goron, 2 Zora, 3 Deku */
++    e = getenv("MM_FORM");
++    gSaveContext.save.playerForm = (e != NULL) ? (u8)strtol(e, NULL, 0) : PLAYER_FORM_HUMAN;
 +    gSaveContext.respawn[RESPAWN_MODE_DOWN].entrance = 0xFFFF;
 +    gSaveContext.seqId = (u8)NA_BGM_DISABLED;
 +    gSaveContext.ambienceId = AMBIENCE_ID_DISABLED;
@@ -960,7 +964,7 @@ index 2c9efee..4a2017f 100644
  void Graph_ThreadEntry(void* arg) {
      GraphicsContext gfxCtx;
      GameStateOverlay* nextOvl = &gGameStateOverlayTable[0];
-@@ -416,3 +513,4 @@ void Graph_ThreadEntry(void* arg) {
+@@ -416,3 +517,4 @@ void Graph_ThreadEntry(void* arg) {
  
      PRINTF(T("グラフィックスレッド実行終了\n", "End of graphic thread execution\n"));
  }
