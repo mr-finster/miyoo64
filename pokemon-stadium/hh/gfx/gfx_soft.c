@@ -8634,15 +8634,17 @@ void gfx_soft_depth_again(int ulx, int uly, int lrx, int lry, int w, int h) {
 /* The picture halfway (hh_between.h) has a buffer of its own: the frame's own picture is drawn while the present thread still
  * reads that one. */
 static uint32_t *sTwoFB SAVESTATE_EXCLUDE; /* the one not drawn into now */
-static int sTwoUse SAVESTATE_EXCLUDE;
+static int sTwoUse SAVESTATE_EXCLUDE, sTwoIn SAVESTATE_EXCLUDE; /* In: the picture halfway is in a buffer of its own */
 void gfx_soft_between(int step) { /* 1: the picture halfway, 2: then the frame's own, 0: both are done */
     uint32_t *t;
     PEND_FLUSH();
     sTwoUse = step != 0;
     if (step == 0) return;
     if (step == 1) {
+        sTwoIn = 0;
         if (sNatFB == NULL || sNatW != 320 || sNatH != 240 || (!sTwoFB && (sTwoFB = (uint32_t *)malloc(320 * 240 * 4)) == NULL)) { sTwoUse = 0; return; }
-    } else if (sTwoFB == NULL) return;
+        sTwoIn = 1;
+    } else if (!sTwoIn || sNatW != 320 || sNatH != 240) return; /* (a target of 640x480 would have gone into the small one) */
     t = sNatFB; if (sFB == t) sFB = sTwoFB;
     sNatFB = sTwoFB; sTwoFB = t;
 }

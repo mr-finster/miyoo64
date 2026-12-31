@@ -578,7 +578,7 @@ static void read_list(const uint32_t *c, int depth, int s2d)
                 const uint32_t a = (uint32_t)(uintptr_t)gfx_between_addr(w1);
                 if (a == R.z) break;
                 if (hh_between_game.aside && (R.aside = hh_between_game.aside(a)) != 0) break;
-                if ((w0 & 0xFFF) + 1 < 256 || (R.f->img && R.f->img != a)) { R.bad = 2; return; } /* a picture made for later */
+                if ((w0 & 0xFFF) + 1 < 256 || (w0 & 0xFFF) + 1 > 320 || (R.f->img && R.f->img != a)) { R.bad = 2; return; } /* a picture made for later */
                 R.f->img = a;
                 break;
             }
