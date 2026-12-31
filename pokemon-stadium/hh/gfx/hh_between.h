@@ -61,6 +61,10 @@ struct hh_between_game {
      * in every picture halfway and in none of the frames' own, a flicker. Each goes with the one that lay there, seen from the camera,
      * in the frame before. NULL: none */
     int (*trail)(uint32_t src);
+    /* (forced) 1: this source is a spark: where a pod touches a wall the game puts one, turned another way each time, and it is half in the wall. One
+     * that was not in the frame before is not in the picture halfway: a little beside its place it came out of the wall, a beam that was in
+     * neither of the two frames. NULL: none */
+    int (*spark)(uint32_t src);
     float leap;      /* a camera that went this much further in one frame than three times its way in the frame before was cut. 0: by cut_far alone */
     int spare;       /* what the frame still has to do after its drawing, us, where that is much (the game's own work); 0: little */
 };

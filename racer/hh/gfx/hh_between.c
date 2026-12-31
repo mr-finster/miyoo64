@@ -166,6 +166,7 @@ static struct {
     int aside, screen; /* an image on the side is drawn now; the texture is the frame buffer */
     int depth;        /* G_SETPRIMDEPTH since the last rectangle, -1: none */
     int model;        /* (forced) the matrix loaded last was a thing's */
+    int product;      /* (forced) the note of the product loaded after it, -1: none */
     int prim;         /* the depth is that one: G_ZS_PRIM was set, and no render mode since (the HUD's own drawing begins with one) */
     float vs[3], vt[3]; /* the viewport */
 } R SAVESTATE_EXCLUDE;
@@ -243,7 +244,7 @@ static void read_matrix(const void *cmd, uint32_t bits, int push, const int32_t 
     }
     if (!proj && n->parent >= 0) n->cam = f->node[n->parent].cam;
     if (proj) R.proj = i; else R.top[R.sp] = i;
-    R.model = !proj;
+    R.model = !proj; R.product = -1;
 }
 /* (hh_between_game.forced) the product of the thing's matrix and its camera */
 static void read_forced(const void *cmd, const int32_t *addr)
@@ -267,7 +268,7 @@ static void read_forced(const void *cmd, const int32_t *addr)
         f->eye[k].proj = R.proj; f->eye[k].near_ = -1; f->eye[k].went = -1.0f;
     }
     e = &f->eye[k];
-    n->parent = (int16_t)R.top[R.sp]; n->vtx = (int16_t)k;
+    n->parent = (int16_t)R.top[R.sp]; n->vtx = (int16_t)k; R.product = f->n - 1;
     d = fabsf(m[3][0] - p[3][0]) + fabsf(m[3][1] - p[3][1]) + fabsf(m[3][3] - p[3][3]);
     if (e->near_ < 0 || d < e->best) { e->near_ = f->n - 1; e->best = d; }
 }
@@ -408,6 +409,65 @@ static void read_vertices(const void *cmd, uint32_t v, int n)
     for (k = p->vtx; f->node[k].next >= 0; k = f->node[k].next) {}
     f->node[k].next = (int16_t)(f->n - 1);
 }
+/* four vertices, before a camera: do they cover the whole picture? A shade or a flash the game lays before the eye (Surf's blue in Pokemon
+ * Stadium): its corners are worked out for this frame's camera, and the one halfway would see past an edge. Noted, for cover() */
+static int fresh(uint32_t a);
+static int inside(const float p[4][2], float x, float y)
+{
+    int i, k;
+    for (i = 0; i < 4; i++) { /* in one of the four triangles they make */
+        int neg = 0, pos = 0;
+        for (k = 0; k < 3; k++) {
+            const float *a = p[(i + 1 + k) & 3], *b = p[(i + 1 + (k + 1) % 3) & 3];
+            const float d = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+            if (d < 0.0f) neg = 1; else pos = 1;
+        }
+        if (!(neg && pos)) return 1;
+    }
+    return 0;
+}
+static void vertex(float d[3], uint32_t v)
+{
+    int k;
+    for (k = 0; k < 3; k++) {
+#if defined(HH_XRAM)
+        d[k] = *(const int16_t *)(((uintptr_t)v + (uintptr_t)(k * 2)) ^ 2); /* (32-bit words in the host's order) */
+#else
+        d[k] = ((const int16_t *)(uintptr_t)v)[k];
+#endif
+    }
+}
+static int covers(const Mat w, const float v[4][3], float size)
+{
+    float p[4][2];
+    int i, k;
+    for (i = 0; i < 4; i++) {
+        float q[4];
+        for (k = 0; k < 4; k++) q[k] = v[i][0] * w[0][k] + v[i][1] * w[1][k] + v[i][2] * w[2][k] + w[3][k];
+        if (q[3] < 1e-3f) return 0;
+        p[i][0] = q[0] / q[3]; p[i][1] = q[1] / q[3];
+    }
+    return inside(p, size, size) && inside(p, size, -size) && inside(p, -size, size) && inside(p, -size, -size);
+}
+static void read_cover(const void *cmd, uint32_t v)
+{
+    struct frame *f = R.f;
+    struct node *y;
+    const float *p;
+    float c[4][3];
+    Mat w;
+    int i, k;
+    if (R.top[R.sp] < 0 || R.proj < 0 || v < PORT_REAL_PTR_MIN || f->nv + 4 > MAX_VERTS) return;
+    p = f->world[f->node[R.proj].m][0];
+    if (fabsf(p[3]) + fabsf(p[7]) + fabsf(p[11]) <= 0.01f) return; /* a flat one: it stands anyway */
+    if (R.product >= 0) memcpy(w, f->mat[f->node[R.product].m], sizeof w);
+    else mat_mul(w, f->world[f->node[R.top[R.sp]].m], f->world[f->node[R.proj].m]);
+    for (i = 0; i < 4; i++) vertex(c[i], v + (uint32_t)i * 16);
+    if (!covers(w, (const float (*)[3])c, 0.9f) || (y = add(K_VTX, cmd)) == NULL) return;
+    y->m = (int16_t)f->nv; y->end = 4; y->own = 1; y->load = (uint8_t)fresh(v);
+    y->parent = (int16_t)R.top[R.sp]; y->first = (int16_t)R.proj; y->last = (int16_t)R.product;
+    for (i = 0; i < 4; i++, f->nv++) for (k = 0; k < 3; k++) f->vert[f->nv][k] = (int16_t)c[i][k];
+}
 /* those of y, x's in the frame before: 1: halfway, 0: they are not the same ones, or went too far. *moved: they moved. rest: a
  * vertex is a whole number, and half a unit is enough to lose a shadow in the ground: what they miss, for their matrix */
 static int halfway_vertices(const struct frame *a, const struct node *x, struct frame *b, const struct node *y, int *moved, float rest[3])
@@ -528,6 +588,7 @@ static void read_list(const uint32_t *c, int depth, int s2d)
                     read_source(R.tex ? R.tex ^ 0x40000000u : 1);
                     break;
                 }
+                if (!s2d && OP_VTX_N(w0) == 4) { read_cover(c, v); if (R.bad) return; }
                 read_source(!fresh(v) ? v : R.tex ? R.tex ^ 0x40000000u : 0);
                 break;
             }
@@ -1110,6 +1171,43 @@ static void pair_labels(const struct frame *a, struct frame *b)
     }
 }
 
+/* (read_cover) Where they have to be for the picture halfway: on the screen as in the frame, and a little larger, for they are whole numbers */
+static void cover(struct frame *f, struct node *y)
+{
+    const struct node *n;
+    float c[4][3], mid[3] = { 0.0f, 0.0f, 0.0f };
+    Mat w, h, inv;
+    int i, k;
+    if (y->last >= 0) {
+        n = &f->node[y->last];
+        memcpy(w, f->mat[n->m], sizeof w); memcpy(h, n->act ? sOut[n->m] : f->mat[n->m], sizeof h);
+    } else {
+        n = &f->node[y->parent];
+        mat_mul(w, f->world[n->m], f->world[f->node[y->first].m]);
+        memcpy(h, n->act ? sOut[n->m] : f->mat[n->m], sizeof h);
+        while (n->parent >= 0) { n = &f->node[n->parent]; mat_mul(h, h, n->act ? sOut[n->m] : f->mat[n->m]); }
+        for (n = &f->node[y->first]; ; n = &f->node[n->parent]) { mat_mul(h, h, n->act ? sOut[n->m] : f->mat[n->m]); if (n->parent < 0) break; }
+    }
+    for (i = 0; i < 4; i++) for (k = 0; k < 3; k++) c[i][k] = f->vert[y->m + i][k];
+    if (covers((const float (*)[4])h, (const float (*)[3])c, 1.0f)) return; /* it does so as it is */
+    if (sLog & 1) port_log_always("between: vi %u a shade over the picture does not cover the one halfway, source %08X%s\n", hh_vicount, f->node[y->parent].src, y->load ? "" : ", a model's: left");
+    if (!y->load || !mat_inv(inv, h)) return; /* (a model's own vertices: a side of the sky, which turns) */
+    mat_mul(w, w, inv);
+    for (i = 0; i < 4; i++) {
+        float p[3], q[4];
+        for (k = 0; k < 3; k++) p[k] = f->vert[y->m + i][k];
+        at(q, p, w);
+        if (fabsf(q[3]) < 1e-6f) return;
+        for (k = 0; k < 3; k++) mid[k] += 0.25f * (c[i][k] = q[k] / q[3]);
+    }
+    for (i = 0; i < 4; i++) for (k = 0; k < 3; k++) {
+        const float v = mid[k] + 1.06f * (c[i][k] - mid[k]);
+        if (fabsf(v) > 32000.0f) return;
+        sVert[y->m + i][k] = (int16_t)lrintf(v);
+    }
+    y->act = 1;
+}
+
 static void cut(void) { sCount[3]++; hh_between_start(0); }
 int hh_between_frame(const void *dl, int s2d)
 {
@@ -1129,7 +1227,7 @@ int hh_between_frame(const void *dl, int s2d)
     b->n = b->nm = b->nr = b->nv = b->nc = b->ne = 0; b->head[0] = b->head[1] = b->tail[0] = b->tail[1] = -1; b->img = 0;
     b->scene = hh_between_game.scene ? hh_between_game.scene() : 0;
     memset(&R, 0, sizeof R);
-    R.f = b; R.left = 60000; R.proj = -1; R.depth = -1; R.prim = 0;
+    R.f = b; R.left = 60000; R.proj = -1; R.product = -1; R.depth = -1; R.prim = 0;
     for (i = 0; i < STACK; i++) R.top[i] = -1;
     memcpy(seg, s, sizeof seg); memset(s, 0, sizeof seg);
     read_list((const uint32_t *)dl, 0, s2d);
@@ -1289,6 +1387,7 @@ int hh_between_frame(const void *dl, int s2d)
         Mat m;
         if (!b->node[e->proj].act) continue;
         memcpy(m, t->act ? sOut[t->m] : b->mat[t->m], sizeof m);
+        if (hh_between_game.spark && t->pair < 0 && hh_between_game.spark(t->src)) { memset(sOut[y->m], 0, sizeof(Mat)); sOut[y->m][3][3] = 1.0f; y->act = 1; continue; } /* (all of it one point: nothing) */
         {   /* Something near the eye that was not in the frame before, a pod that comes up from behind: it goes about as fast as the camera, and stays
              * where it is seen from it. Placed in the world it was half a step ahead, in the middle of the picture before it came in. (Not the scenery
              * itself, whose place is 0.) */
@@ -1305,6 +1404,7 @@ int hh_between_frame(const void *dl, int s2d)
         struct node *y = &b->node[i];
         if (y->pair < 0 && y->drawn && y->persp && y->body >= 0) halfway_new_part(b, y);
     }
+    if (moved) for (i = 0; i < b->n; i++) if (b->node[i].kind == K_VTX && b->node[i].own) cover(b, &b->node[i]);
     if (moved && hh_between_game.label && !(sSame & 7)) pair_labels(a, b);
     if (moved) pair_rects(a, b, b->nc ? (const Mat *)&sCamMove[0] : mv_view ? (const Mat *)&move : NULL, b->nc ? (const Mat *)&sCamBack[0] : mv_view ? (const Mat *)&back : NULL);
     if (sLog & 16) { /* (tests) each model's place in the picture halfway lies halfway between the two frames', or it is said */
