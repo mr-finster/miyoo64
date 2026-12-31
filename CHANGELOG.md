@@ -86,6 +86,11 @@ the entry says so.
   split screen takes less time too: in Whale Bay with two players a picture is done about a tenth sooner in a model of the
   two cores on a PC. With one player the difference is too small to notice. The pictures are the same.
   `DKR_FILLROWS=0` in `launch.sh` turns it off.
+- Super Mario 64 1.1.11, Mario Kart 64 1.1.12 and Super Mario 64's European (PAL) version: the same for triangles without a
+  texture, from the same code by cacuracaptors (Kooky). In Super Mario 64 these are the fades of the whole screen and
+  some shadows, in Mario Kart 64 the colours of the sky in every race. In a model of the two cores on a PC a picture of a fade
+  is done about a fifth sooner and one of a race about a twenty-fifth. The pictures are the same. `SM64_FILLROWS=0` or
+  `MK64_FILLROWS=0` in `launch.sh` turns it off.
 - Star Fox 64 1.1.10 and Lylat Wars: explosions, smoke and smart bombs take much less time to draw. They lay sheet over
   sheet of see-through texture over the picture, up to three times the whole screen while a bomb goes off. These are now
   drawn eight pixels at a time. The pictures are the same.

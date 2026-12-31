@@ -328,7 +328,7 @@ are kept next to it.
   cores taking a frame's rows from both ends, in Ocarina of Time and Majora's Mask, and in GoldenEye 007 and Perfect
   Dark until 1.7.0; in Perfect Dark the idea for its lighter menus, the sound's turn before the drawing, the shorter
   wait of one core for the other at a picture's end (now in 13 games) and the tools to test it with; in Diddy Kong Racing
-  the backdrops drawn eight pixels at a time
+  the backdrops drawn eight pixels at a time (now in Super Mario 64 and Mario Kart 64 too)
   ([PRs #18, #20, #22, #67, #68, #84, #85, #86, #91](https://github.com/mr-finster/miyoo64/pulls?q=is%3Apr+author%3Acacuracaptors))
 - **SunnyBoon** ([SunnyBoon](https://github.com/SunnyBoon)): the European (PAL) versions of Paper Mario, Super
   Mario 64, Ocarina of Time, Diddy Kong Racing, Perfect Dark, Star Fox 64 (Lylat Wars) and Majora's Mask, and many fixes, Lava Piranha's fight and the
