@@ -6749,10 +6749,8 @@ void *gfx_main_color_image SAVESTATE_EXCLUDE; /* the last 320-wide colour image 
  * buffer back into the target and presents it again, as the N64's VI scans RAM. RACER_CPUDRAW=0: off. */
 static uint32_t gfx_cpu_draw_sum SAVESTATE_EXCLUDE;
 static uint32_t gfx_cimg_sum(uint32_t addr) {
-    const uint32_t *p = (const uint32_t *)hh_xa(addr);
-    uint32_t a = 0, b = 0;
-    for (int i = 0; i < 320 * 240 / 2; i += 2) { a += p[i] ^ (uint32_t)i; b = (b << 1 | b >> 31) ^ p[i + 1]; }
-    return a ^ (b * 2654435761u);
+    extern uint32_t gfx_soft_cimg_sum(uint32_t addr);
+    return gfx_soft_cimg_sum(addr);
 }
 void gfx_vi_cpu_draw(uint32_t fb) {
     static int on = -1;
@@ -7646,7 +7644,10 @@ void gfx_run(Gfx *commands) {
     /* the picture into the colour image it stands for; only a frame that ends on a 320-wide buffer (a frame buffer)
      * is shown -- a task that drew an off-screen image (the game's background snapshot) is not */
     if (hh_cimg_addr != 0) gfx_soft_cimg_store(hh_cimg_addr, hh_cimg_w);
-    if (hh_cimg_w == 320) gfx_cpu_draw_sum = gfx_cimg_sum(hh_cimg_addr);
+    if (hh_cimg_w == 320) {
+        extern uint32_t gfx_soft_cimg_sum_of; extern int gfx_soft_cimg_summed;
+        gfx_cpu_draw_sum = gfx_soft_cimg_summed ? gfx_soft_cimg_sum_of : gfx_cimg_sum(hh_cimg_addr);
+    }
     if (hh_cimg_w == 320)
 #endif
     gfx_wapi->swap_buffers_begin();

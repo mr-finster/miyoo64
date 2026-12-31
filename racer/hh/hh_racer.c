@@ -194,8 +194,14 @@ static int between_label(const uint32_t *c, uint32_t tex)
     if (tex == 0x8009E8E8u) return w >= 20;
     return (ds != 1024 && ds != -1024) || (dt != 1024 && dt != -1024) ? 2 : 0; /* drawn larger or smaller: a part of the display that is stands still */
 }
+/* The puffs behind the engines, spray on water, dust, exhaust: sixteen models of one sort, 20 vertices behind their list and a test whether
+ * they are in the picture */
+static int between_trail(uint32_t a)
+{
+    return a - 0x80150000u < 0x250000u && (a & 7) == 0 && hh_rd32(a) == 0x01014028u && hh_rd32(a + 4) == a + 0x48 && hh_rd32(a + 8) == 0x03000000u && hh_rd32(a + 12) == 0x26u;
+}
 /* Every object loads its place in the world, and then its product with the camera itself (forced). */
-struct hh_between_game hh_between_game = { .fresh = between_fresh, .forced = 1, .label = between_label, .far = 200.0f, .near = 40.0f, .cut_far = 30.0f, .cut_turn = 0.85f, .twins = 0x4000 };
+struct hh_between_game hh_between_game = { .fresh = between_fresh, .forced = 1, .label = between_label, .trail = between_trail, .far = 200.0f, .near = 40.0f, .cut_far = 30.0f, .cut_turn = 0.85f, .twins = 0x4000 };
 #endif
 
 #if defined(HH_BETWEEN)

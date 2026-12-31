@@ -77,6 +77,8 @@ struct frame {
 };
 
 int hh_between_drawing SAVESTATE_EXCLUDE;
+const void *hh_between_list SAVESTATE_EXCLUDE;
+static float sLeapt[2] SAVESTATE_EXCLUDE; /* (leap) how far the cameras went, at the most: in the frame before, in this one; < 0: not known */
 const void *hh_between_at SAVESTATE_EXCLUDE;
 static struct frame *sF[2] SAVESTATE_EXCLUDE; /* [0] the frame before, [1] this one */
 static Mat *sOut SAVESTATE_EXCLUDE;
@@ -87,6 +89,7 @@ static int sHave SAVESTATE_EXCLUDE;           /* sF[1] is the last frame drawn *
 static int sCursor SAVESTATE_EXCLUDE;
 static uint32_t sImg[4] SAVESTATE_EXCLUDE; static int sImgAge[4] SAVESTATE_EXCLUDE; /* the last frames' colour images, and how many frames ago */
 static int sLog SAVESTATE_EXCLUDE;
+static int sSame SAVESTATE_EXCLUDE = -1; /* tests, below */
 /* the log: matrices halfway, without a partner, too far; frames cut, frames whose list can't be drawn twice, matrices not found again, frames in which
  * nothing moved, particles halfway */
 static unsigned sCount[8] SAVESTATE_EXCLUDE;
@@ -642,6 +645,31 @@ static int like_proj(const Mat m0, const Mat m1)
     }
     return 1;
 }
+/* (hh_between_game.trail) each puff with the one that lay nearest to the same place before the camera, and was as large */
+static float size2(const Mat m) { int k; float s = 0.0f; for (k = 0; k < 9; k++) s += m[k / 3][k % 3] * m[k / 3][k % 3]; return s; }
+static void pair_trail(struct frame *a, int ha, struct frame *b, int hb)
+{
+    int i, j;
+    for (i = hb; i >= 0; i = b->node[i].next) {
+        struct node *y = &b->node[i];
+        const float *q = b->mat[y->m][3], sy = size2(b->mat[y->m]);
+        int best = -1;
+        float bd = 36.0f; /* 6 units */
+        if (y->pair >= 0 || !y->persp || !y->src || !hh_between_game.trail(y->src)) continue;
+        for (j = ha; j >= 0; j = a->node[j].next) {
+            const struct node *x = &a->node[j];
+            const float *p = a->mat[x->m][3];
+            float d = 0.0f, sx;
+            int k;
+            if (x->used || !x->src || x->load != y->load || !hh_between_game.trail(x->src)) continue;
+            sx = size2(a->mat[x->m]);
+            if (sx > 1.7f * sy || sy > 1.7f * sx) continue;
+            for (k = 0; k < 3; k++) { const float v = (p[k] - a->eye[0].at[k]) - (q[k] - b->eye[0].at[k]); d += v * v; }
+            if (d < bd) { bd = d; best = j; }
+        }
+        if (best >= 0) { y->pair = (int16_t)best; a->node[best].used = 1; }
+    }
+}
 /* the matrices under one parent (heads of the two lists) */
 static void pair_list(struct frame *a, int ha, struct frame *b, int hb, const Mat *move)
 {
@@ -856,6 +884,11 @@ static int is_cut(const Mat a, const Mat b)
         dot += a[j][2] * b[j][2]; la += a[j][2] * a[j][2]; lb += b[j][2] * b[j][2];
     }
     if (sLog & 2) port_log_always("between: camera moved %.1f, cosine %.4f\n", sqrtf(d), dot / sqrtf(la * lb));
+    if (hh_between_game.leap > 0.0f) {
+        const float w = sqrtf(d);
+        if (w > sLeapt[1]) sLeapt[1] = w;
+        if (w > hh_between_game.leap * (sLeapt[0] < 0.0f ? 4.0f : 1.0f) + 3.0f * (sLeapt[0] < 0.0f ? 0.0f : sLeapt[0])) return 1;
+    }
     return d > hh_between_game.cut_far * hh_between_game.cut_far || dot < hh_between_game.cut_turn * sqrtf(la * lb);
 }
 /* (behind) Which camera of the frame before is which now? Many have the same projection, and one more or less among them moves the
@@ -1003,6 +1036,8 @@ int hh_between_frame(const void *dl, int s2d)
         if (!sF[0] || !sF[1] || !sOut) return 0;
     }
     b = sF[0]; sF[0] = sF[1]; sF[1] = b; a = sF[0];
+    hh_between_list = dl;
+    sLeapt[0] = sHave && a->ok ? sLeapt[1] : -1.0f; sLeapt[1] = 0.0f;
     b->n = b->nm = b->nr = b->nv = b->nc = b->ne = 0; b->head[0] = b->head[1] = b->tail[0] = b->tail[1] = -1; b->img = 0;
     b->scene = hh_between_game.scene ? hh_between_game.scene() : 0;
     memset(&R, 0, sizeof R);
@@ -1087,6 +1122,7 @@ int hh_between_frame(const void *dl, int s2d)
     }
 
     /* the things: those without a parent, then under each pair of parents */
+    if (hh_between_game.trail && a->ne && b->ne) pair_trail(a, a->head[0], b, b->head[0]);
     pair_list(a, a->head[0], b, b->head[0], NULL);
     if (!in_proj && !b->nc && b->head[0] >= 0) { /* the camera is in them */
         Mat one, h;
@@ -1151,6 +1187,13 @@ int hh_between_frame(const void *dl, int s2d)
         y->act = 1; moved = 1;
         sCount[0]++;
     }
+    { /* <GAME>_BETWEENSAME=1 (tests): the picture halfway shows the newer frame, by its own way: the frame's own picture must come out */
+        if (sSame < 0) { const char *e = getenv(HH_ENV("BETWEENSAME")); sSame = e ? atoi(e) : 0; if (sSame == 1) sSame = 7; } /* (or only 1: the things, 2: the camera's turn, 4: its place) */
+        if (sSame) {
+            for (i = 0; i < b->n; i++) if ((b->node[i].kind == K_MODEL && (sSame & 1)) || (b->node[i].kind == K_PROJ && (sSame & 2))) memcpy(sOut[b->node[i].m], b->mat[b->node[i].m], sizeof(Mat));
+            for (i = 0; i < b->ne; i++) { if (sSame & 4) memcpy(sEye[i].at, b->eye[i].at, sizeof sEye[i].at); if (sSame & 2) memcpy(sEye[i].p, b->mat[b->node[b->eye[i].proj].m], sizeof(Mat)); }
+        }
+    }
     if (hh_between_game.forced && moved) for (i = 0; i < b->n; i++) if (b->node[i].kind == K_FORCE && b->node[i].parent >= 0) {
         struct node *y = &b->node[i];
         const struct node *t = &b->node[y->parent];
@@ -1166,7 +1209,7 @@ int hh_between_frame(const void *dl, int s2d)
         struct node *y = &b->node[i];
         if (y->pair < 0 && y->drawn && y->persp && y->body >= 0) halfway_new_part(b, y);
     }
-    if (moved && hh_between_game.label) pair_labels(a, b);
+    if (moved && hh_between_game.label && !(sSame & 7)) pair_labels(a, b);
     if (moved) pair_rects(a, b, b->nc ? (const Mat *)&sCamMove[0] : mv_view ? (const Mat *)&move : NULL, b->nc ? (const Mat *)&sCamBack[0] : mv_view ? (const Mat *)&back : NULL);
     if (sLog & 16) { /* (tests) each model's place in the picture halfway lies halfway between the two frames', or it is said */
         static Mat w[MAX_MATS] SAVESTATE_EXCLUDE;

@@ -25,10 +25,10 @@ static void n_swap_begin(void)
     { extern void hh_gfx_vi_black_apply(void); hh_gfx_vi_black_apply(); }
 #if defined(HH_BETWEEN)
     { /* RACER_POPDUMP=<dir> (tests): every picture from RACER_POPFROM on, frame_<n>.ppm, and those halfway, between_<n>.ppm; RACER_POPEVERY=<n>: of
-       * every n-th frame */
+       * every n-th frame, RACER_POPBURST=<n>: and the next ones */
         extern int hh_between_drawing; extern void gfx_soft_dump_ppm(const char *path);
-        static const char *pd SAVESTATE_EXCLUDE = (const char *)1; static long pn SAVESTATE_EXCLUDE, pf SAVESTATE_EXCLUDE, pe SAVESTATE_EXCLUDE;
-        if (pd == (const char *)1) { const char *e = getenv(HH_ENV("POPEVERY")); pd = getenv(HH_ENV("POPDUMP")); pf = getenv(HH_ENV("POPFROM")) ? atol(getenv(HH_ENV("POPFROM"))) : 0; pe = e ? atol(e) : 1; }
+        static const char *pd SAVESTATE_EXCLUDE = (const char *)1; static long pn SAVESTATE_EXCLUDE, pf SAVESTATE_EXCLUDE, pe SAVESTATE_EXCLUDE, pb SAVESTATE_EXCLUDE;
+        if (pd == (const char *)1) { const char *e = getenv(HH_ENV("POPEVERY")); pd = getenv(HH_ENV("POPDUMP")); pf = getenv(HH_ENV("POPFROM")) ? atol(getenv(HH_ENV("POPFROM"))) : 0; pe = e ? atol(e) : 1; e = getenv(HH_ENV("POPBURST")); pb = e ? atol(e) : 1; }
         { /* RACER_PICSUM=<file>: as gfx_sdl12.c's */
             static FILE *sf SAVESTATE_EXCLUDE; static int init SAVESTATE_EXCLUDE; static unsigned n SAVESTATE_EXCLUDE;
             if (!init) { const char *e = getenv(HH_ENV("PICSUM")); init = 1; if (e && e[0]) sf = fopen(e, "w"); }
@@ -41,9 +41,9 @@ static void n_swap_begin(void)
                 fflush(sf);
             }
         }
-        if (pd && pn >= pf && (pn - pf) % pe <= 1) { /* the frame before, too */
+        if (pd && pn >= pf && (pn - pf) % pe <= pb) { /* the frame before, too */
             char p[512]; snprintf(p, sizeof p, "%s/%s_%06ld.ppm", pd, hh_between_drawing ? "between" : "frame", pn);
-            if (!hh_between_drawing || (pn - pf) % pe == 1 || pe == 1) gfx_soft_dump_ppm(p);
+            if (!hh_between_drawing || (pn - pf) % pe >= 1 || pe == 1) gfx_soft_dump_ppm(p);
         }
         if (hh_between_drawing) return;
         pn++;

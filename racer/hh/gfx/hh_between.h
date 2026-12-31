@@ -56,8 +56,15 @@ struct hh_between_game {
     /* a texture rectangle (its command, and the texture) that follows a thing on the screen by the game's own reckoning, a name over a player or a
      * lens flare: 1: by whole pixels, 2: by quarters. It goes halfway from the same one in the frame before. NULL: none */
     int (*label)(const uint32_t *cmd, uint32_t tex);
+    /* (forced) 1: this source is a puff of a trail: one is left behind at each frame, stands where it is and grows. So the camera that follows meets the
+     * trail at the same places in every frame, and halfway between two frames it would meet it at others: a puff just before the eye
+     * in every picture halfway and in none of the frames' own, a flicker. Each goes with the one that lay there, seen from the camera,
+     * in the frame before. NULL: none */
+    int (*trail)(uint32_t src);
+    float leap;      /* a camera that went this much further in one frame than three times its way in the frame before was cut. 0: by cut_far alone */
     int spare;       /* what the frame still has to do after its drawing, us, where that is much (the game's own work); 0: little */
 };
+extern const void *hh_between_list;                 /* the frame's display list, for fresh() */
 extern struct hh_between_game hh_between_game; /* (hh_between_due may set its limits for the scene) */
 
 int hh_between_wanted(void);                        /* the switch */
