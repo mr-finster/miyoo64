@@ -200,8 +200,14 @@ static int between_trail(uint32_t a)
 {
     return a - 0x80150000u < 0x250000u && (a & 7) == 0 && hh_rd32(a) == 0x01014028u && hh_rd32(a + 4) == a + 0x48 && hh_rd32(a + 8) == 0x03000000u && hh_rd32(a + 12) == 0x26u;
 }
+/* The race's camera (hh_bk_map's), its view (+0x7C: 1, 4, 5, 2 by the camera's button) and its pod: another one is a cut */
+static uint32_t between_scene(void)
+{
+    const uint32_t cam = hh_rd32(0x800A2130u);
+    return cam - 0x80100000u < 0x300000u && (cam & 3) == 0 ? hh_rd32(cam + 0xF4) + (hh_rd32(cam + 0x7C) << 24) : 0;
+}
 /* Every object loads its place in the world, and then its product with the camera itself (forced). */
-struct hh_between_game hh_between_game = { .fresh = between_fresh, .forced = 1, .label = between_label, .trail = between_trail, .far = 200.0f, .near = 40.0f, .cut_far = 30.0f, .cut_turn = 0.85f, .twins = 0x4000 };
+struct hh_between_game hh_between_game = { .fresh = between_fresh, .scene = between_scene, .forced = 1, .label = between_label, .trail = between_trail, .far = 200.0f, .near = 40.0f, .cut_far = 30.0f, .cut_turn = 0.85f, .twins = 0x4000 };
 #endif
 
 #if defined(HH_BETWEEN)
