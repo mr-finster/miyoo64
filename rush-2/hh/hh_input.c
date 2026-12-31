@@ -47,6 +47,9 @@ static void hh_input_key(int key, bool down)
         sTap[key] = true;
 }
 
+static int sScriptKey SAVESTATE_EXCLUDE; /* the key comes from the script */
+static void script_end(int sym);
+
 /* RUSH2_PADSCRIPT's letters: d-pad u/d/l/r, A/B/X/Y = a/b/x/y, L1 = m, R1 = n, START = s, L2 = k, R2 = o, SELECT = w. */
 void controller_handheld_key(int sym, int down)
 {
@@ -87,6 +90,7 @@ void controller_handheld_key(int sym, int down)
     case 305: key = K_SELECT; break; /* SDLK_RCTRL: SELECT */
 #endif
     }
+    if (down && !sScriptKey && key >= 0) script_end(key);
     hh_input_key(key, down != 0);
 }
 
@@ -147,6 +151,24 @@ static int script_sdl_key(int c, int down)
 static int script_sdl_key(int c, int down) { (void)c; (void)down; return 0; }
 #endif
 
+/* The player has pressed a key of their own: the script is over for good. What it holds is let
+ * go, but for the key the player holds now. (Before, it let go of keys the player held.) */
+static const char script_letters[K_COUNT + 1] = "udlrabxymnskow"; /* as K_UP ... */
+static void script_end(int key)
+{
+    const char *p, *held = sScriptHeld;
+    static int sdl SAVESTATE_EXCLUDE = -1;
+    if (sdl < 0) { const char *e = getenv("RUSH2_PADSCRIPT_SDL"); sdl = e && e[0] == '1'; }
+    if (sScriptN <= 0 || sScriptAt >= sScriptN || sdl) return; /* (sdl: the script's keys come in as the player's) */
+    for (p = held; *p; p++) {
+        const char *k = strchr(script_letters, *p);
+        if (k != NULL && (int)(k - script_letters) != key) hh_input_key((int)(k - script_letters), false);
+    }
+    sScriptHeld[0] = 0;
+    sScriptAt = sScriptN;
+    fprintf(stderr, "padscript: over at retrace %u, the player pressed a key\n", hh_vicount);
+}
+
 static void hh_input_script(void)
 {
     if (sScriptN < 0) {
@@ -168,12 +190,14 @@ static void hh_input_script(void)
     }
     while (sScriptAt < sScriptN && hh_vicount >= sScript[sScriptAt].vi) {
         const char *keys = sScript[sScriptAt++].keys, *p;
+        sScriptKey = 1;
         for (p = sScriptHeld; *p; p++)
             if (strchr(keys, *p) == NULL && !script_sdl_key(*p, 0))
                 controller_handheld_key(*p, 0);
         for (p = keys; *p; p++)
             if (strchr(sScriptHeld, *p) == NULL && !script_sdl_key(*p, 1))
                 controller_handheld_key(*p, 1);
+        sScriptKey = 0;
         strcpy(sScriptHeld, keys);
     }
 }
