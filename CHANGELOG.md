@@ -169,6 +169,9 @@ the entry says so.
   soft clouds, as on the N64. Each cloud stood in a large triangle with hard edges. Ocarina of Time 1.1.16 has the same fix.
 - Pokemon Snap 1.0.2: the camera's shutter darkens the picture for the same time with every photo. With 60 pictures a second it
   could be half as long now and then.
+- Kirby 64 1.0.1, Mega Man 64 1.0.1, Quest 64 1.0.1, Pilotwings 64 1.0.5 (with 60 pictures a second set by hand) and
+  Pokemon Snap 1.0.2: a flash that lasts one picture of the game, bright or dark, stays on the screen as long as on the
+  N64. With 60 pictures a second it could be half as long where that picture took long to draw.
 - Pokemon Snap 1.0.2: shiny things shine as on the N64: the crystals and the eggs in the Cave, and with the same code
   Staryu, Starmie and Magneton. Their shine moves with the camera now. Before, the colours lay on the wrong sides.
 - Paper Mario 1.1.12, and its European (PAL) version: small pictures in the menus that the game draws larger or smaller
