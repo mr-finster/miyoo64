@@ -1,0 +1,765 @@
+--- a/Makefile.common
++++ b/Makefile.common
+@@ -56 +56 @@
+-GFX_C     := $(HH)/gfx/gfx_pc.c $(HH)/gfx/hh_between.c $(HH)/gfx/gfx_cc.c $(HH)/gfx/gfx_soft.c \
++GFX_C     := $(HH)/gfx/gfx_pc.c  $(HH)/gfx/gfx_cc.c $(HH)/gfx/gfx_soft.c \
+@@ -88 +88 @@
+-	  "$$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n' | sed 's/^./8/')" "$(HH_VERSION)" "$(HH_RELEASE)" > $@
++	  "$$(cat $(REC_O) $(PORT_O) | sha256sum | cut -c1-8)" "$(HH_VERSION)" "$(HH_RELEASE)" > $@
+--- a/gfx/gfx_pc.c
++++ b/gfx/gfx_pc.c
+@@ -1,3 +1,4 @@
++#include "hh_xram.h"
+ #if defined(TARGET_PSP) || defined(TARGET_HANDHELD)
+ #if defined(__ARM_NEON) || defined(__ARM_NEON__)
+ #include <arm_neon.h>
+@@ -1905,6 +1906,20 @@
+             stride = tex_bytes_per_row(width, siz);
+         }
+     }
++    /* The recompiler stores whole words in host order. Unpack texel and
++     * palette bytes before Snap's existing odd-row TMEM conversion. */
++    static uint8_t bytes[65536 + 16] __attribute__((aligned(8))), lut[512];
++    const uint8_t *palette = rdp.palette;
++    if (!height || !width) return;
++    uint64_t span = (uint64_t)(height - 1) * stride + ((tex_bytes_per_row(width, siz) + 15u) & ~15u);
++    if (span > sizeof bytes || (uintptr_t)src < 0x80000000u ||
++        (uintptr_t)src + span > 0x80800000ull) return;
++    hh_xram_get(bytes, (uintptr_t)src, span);
++    src = bytes;
++    if (palette && (uintptr_t)palette >= 0x80000000u && (uintptr_t)palette <= 0x807ffe00u) {
++        hh_xram_get(lut, (uintptr_t)palette, sizeof lut);
++        palette = lut;
++    }
+ #if defined(PW64) || defined(SNAP)
+     /* A LoadBlock with dxt 0 leaves every row in TMEM as it is in DRAM, and the RDP samples the odd rows with their
+      * 32-bit words swapped (the TMEM interleave): the data is stored pre-swapped for that (Pilotwings 64's HUD labels,
+@@ -1953,7 +1968,7 @@
+             for (y = 0; y < height; y++) {
+                 const uint8_t* row = TEXEL_ROW(y);
+                 for (x = 0; x < width; x++) {
+-                    const uint8_t *e = rdp.palette + row[x * 2] * 2;
++                    const uint8_t *e = palette + row[x * 2] * 2;
+                     out32[y * width + x] = (uint32_t) e[0] | ((uint32_t) e[0] << 8) | ((uint32_t) e[0] << 16) | ((uint32_t) e[1] << 24);
+                 }
+             }
+@@ -1964,7 +1979,7 @@
+         for (y = 0; y < height; y++) {
+             const uint8_t* row = TEXEL_ROW(y);
+             for (x = 0; x < width; x++) {
+-                out16[y * width + x] = n64_rgba16_to_psp5551(be16(rdp.palette + row[x * 2] * 2));
++                out16[y * width + x] = n64_rgba16_to_psp5551(be16(palette + row[x * 2] * 2));
+             }
+         }
+         gfx_upload_maybe_mirrored(out16, width, height, 2, GU_PSM_5551, mirror);
+@@ -1990,14 +2005,14 @@
+         return;
+     }
+     if (fmt == G_IM_FMT_CI) {
+-        if (gfx_debug_frame) port_log("  ci import palette %p tex %p idx0 %02X %02X %02X %02X\n", rdp.palette, src, src[0], src[1], src[2], src[3]);
++        if (gfx_debug_frame) port_log("  ci import palette %p tex %p idx0 %02X %02X %02X %02X\n", palette, src, src[0], src[1], src[2], src[3]);
+         if ((rdp.other_mode_h & (3U << G_MDSFT_TEXTLUT)) == G_TT_IA16) {
+             /* IA16 palette (GoldenEye's guns): big-endian intensity then 8-bit alpha. */
+             for (y = 0; y < height; y++) {
+                 const uint8_t* row = TEXEL_ROW(y);
+                 for (x = 0; x < width; x++) {
+                     uint8_t idx = (siz == G_IM_SIZ_4b) ? nib(row, x) : row[x];
+-                    const uint8_t *e = rdp.palette + idx * 2;
++                    const uint8_t *e = palette + idx * 2;
+                     out32[y * width + x] = (uint32_t) e[0] | ((uint32_t) e[0] << 8) | ((uint32_t) e[0] << 16) | ((uint32_t) e[1] << 24);
+                 }
+             }
+@@ -2009,7 +2024,7 @@
+             const uint8_t* row = TEXEL_ROW(y);
+             for (x = 0; x < width; x++) {
+                 uint8_t idx = (siz == G_IM_SIZ_4b) ? nib(row, x) : row[x];
+-                out16[y * width + x] = n64_rgba16_to_psp5551(be16(rdp.palette + idx * 2));
++                out16[y * width + x] = n64_rgba16_to_psp5551(be16(palette + idx * 2));
+             }
+         }
+         gfx_upload_maybe_mirrored(out16, width, height, 2, GU_PSM_5551, mirror);
+@@ -2614,6 +2629,13 @@
+ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *vertices) {
+     if (dest_index >= MAX_VERTICES) return;
+     if (n_vertices > MAX_VERTICES - dest_index) n_vertices = MAX_VERTICES - dest_index;
++    Vtx unpacked[MAX_VERTICES];
++    hh_xram_get(unpacked, (uintptr_t)vertices, n_vertices * sizeof(Vtx));
++    for (size_t i = 0; i < n_vertices; i++) {
++        uint16_t *h = (uint16_t *)&unpacked[i];
++        for (int j = 0; j < 6; j++) h[j] = __builtin_bswap16(h[j]);
++    }
++    vertices = unpacked;
+ #if defined(HH_BETWEEN)
+     if (hh_between_drawing) vertices = hh_between_vertices(vertices, (int) n_vertices);
+ #endif
+@@ -5347,6 +5369,11 @@
+ }
+
+ static void gfx_sp_movemem(uint8_t index, uint8_t offset, const void* data) {
++    uint16_t unpacked[16] __attribute__((aligned(8)));
++    hh_xram_get(unpacked, (uintptr_t)data, sizeof unpacked);
++    if (index == G_MV_VIEWPORT)
++        for (int i = 0; i < 8; i++) unpacked[i] = __builtin_bswap16(unpacked[i]);
++    data = unpacked;
+     switch (index) {
+         case G_MV_VIEWPORT:
+             gfx_calc_and_set_viewport((const Vp_t *) data);
+@@ -6436,8 +6463,8 @@
+     const uintptr_t a = (uintptr_t) p;
+     return a >= 0x80000000u && a + n <= 0x80800000u && a + n >= a;
+ }
+-static inline uint16_t gfx_rd16be(const uint8_t *p) { return (uint16_t) (p[0] << 8 | p[1]); }
+-static inline void gfx_wr16be(uint8_t *p, uint16_t v) { p[0] = (uint8_t) (v >> 8); p[1] = (uint8_t) v; }
++static inline uint16_t gfx_rd16be(const uint8_t *p) { return hh_rd16((uintptr_t)p); }
++static inline void gfx_wr16be(uint8_t *p, uint16_t v) { hh_wr16((uintptr_t)p, v); }
+ static inline uint16_t gfx_argb_5551(uint32_t c) {
+     return (uint16_t) (((c >> 19) & 0x1F) << 11 | ((c >> 11) & 0x1F) << 6 | ((c >> 3) & 0x1F) << 1 | 1);
+ }
+@@ -6651,8 +6678,7 @@
+             const int32_t sx = (s0 + (x - bx) * ds) >> 10;
+             const uint8_t *p = src + (size_t) t * stride + (size_t) sx * 2;
+             if (t < 0 || sx < 0 || (uint32_t) t >= rows || (uint32_t) sx * 2 >= rowb || !gfx_off_rdram(p, 2)) continue;
+-            d[0] = p[0];
+-            d[1] = p[1];
++            gfx_wr16be(d, gfx_rd16be(p));
+         }
+     }
+     gfx_off_stat[1]++;
+--- a/hh_boot.c
++++ b/hh_boot.c
+@@ -43,7 +43,7 @@
+ #elif defined(DRM)
+ #include "drm_layout.h"
+ #else /* Q64 */
+-#include "q64_layout.h"
++#define Q64_ENTRY 0x80000400u
+ #endif
+ #define HH_DRAM_BASE HH_RDRAM
+ #define HH_DRAM_SIZE HH_RDRAM_SIZE
+@@ -87,7 +87,7 @@
+ }
+
+ /* What IPL3 leaves: the first MB of the cartridge after the header copied to the entry point, and the boot variables
+- * at 0x80000300 (TV type NTSC, ROM base, cold reset, 4 MB). */
++ * at 0x80000300 (TV type PAL, ROM base, cold reset, 4 MB). */
+ static void hh_ipl3(void)
+ {
+     u32 n = hh_rom_size - 0x1000u < 0x100000u ? hh_rom_size - 0x1000u : 0x100000u;
+@@ -100,13 +100,18 @@
+ #else /* Q64 */
+     hh_xram_put(Q64_ENTRY, hh_rom + 0x1000, n);
+ #endif
+-    hh_wr32(0x80000300u, 1);           /* osTvType: NTSC */
++    hh_wr32(0x80000300u, 0);           /* osTvType: PAL */
+     hh_wr32(0x80000304u, 0);           /* osRomType */
+     hh_wr32(0x80000308u, 0xB0000000u); /* osRomBase */
+     hh_wr32(0x8000030Cu, 0);           /* osResetType: cold */
+-    hh_wr32(0x80000310u, 6102);        /* osCicId */
++    hh_wr32(0x80000310u, 6103);        /* osCicId */
+     hh_wr32(0x80000314u, 0);           /* osVersion */
+-    hh_wr32(0x80000318u, 0x400000u);   /* osMemSize */
++    hh_wr32(0x80000318u, 0x400000u);
++    void *sp = mmap((void *)0xA4000000u, 8192, PROT_READ|PROT_WRITE,
++                    MAP_FIXED|MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
++    if (sp == MAP_FAILED) exit(1);
++    hh_wr32(0xA4000000u, 0xFFFFFFFFu);
++    hh_wr32(0xA4001000u, 6103);   /* osMemSize */
+ }
+
+ /* The cartridge in big-endian (z64) order. A z64 dump is mapped as is; v64 (byte-swapped)
+@@ -161,8 +166,8 @@
+     if (memcmp(hh_rom + 0x20, "DR.MARIO 64", 11) != 0 || hh_rom[0x3E] != 'E') {
+         fprintf(stderr, "FATAL: %s is not Dr. Mario 64 (USA)\n", path);
+ #else /* Q64 */
+-    if (memcmp(hh_rom + 0x20, "Quest 64 ", 9) != 0 || hh_rom[0x3E] != 'E') {
+-        fprintf(stderr, "FATAL: %s is not Quest 64 (USA)\n", path);
++    if (n != 0x1000000u || memcmp(hh_rom + 59, "NPF", 3) || hh_rom[62] != SNAP_REGION || hh_rom[63]) {
++        fprintf(stderr, "FATAL: %s is not the selected Snap PAL revision\n", path);
+ #endif
+         exit(1);
+     }
+@@ -472,7 +477,7 @@
+        * stole a frame every 2 s); after the card setup so the log has the line and
+        * debug.cfg's BK_PRIO counts. BK_PRIO=0: off. */
+ #else /* Q64 */
+-        printf("SESSION q64 %s version %s build %08X\n", port_build_release, port_build_version, (unsigned)port_build_stamp);
++        printf("SESSION snappal %s version %s build %08X\n", port_build_release, port_build_version, (unsigned)port_build_stamp);
+         fflush(stdout);
+     }
+     { /* kit k1.6: nice -10 before any thread or child exists, so all inherit it (an OS helper script
+--- a/hh_gfx.c
++++ b/hh_gfx.c
+@@ -1,3 +1,4 @@
++#include "hh_xram.h"
+ #if defined(__ARM_NEON)
+ #include <arm_neon.h>
+ #endif
+@@ -525,14 +526,16 @@
+                 o.val[0] = vorrq_u8(vandq_u8(q.val[2], vdupq_n_u8(0xF8)), vshrq_n_u8(q.val[1], 5));
+                 o.val[1] = vorrq_u8(vorrq_u8(vandq_u8(vshlq_n_u8(q.val[1], 3), vdupq_n_u8(0xC0)),
+                                              vandq_u8(vshrq_n_u8(q.val[0], 2), vdupq_n_u8(0x3E))), vdupq_n_u8(1));
++                uint8x16_t high = o.val[0];
++                o.val[0] = vrev16q_u8(o.val[1]);
++                o.val[1] = vrev16q_u8(high);
+                 vst2q_u8(dst, o);
+             }
+ #endif
+         for (; x < fw; x++) {
+             uint32_t c = row[x * w / fw];
+             uint16_t p = (uint16_t)(((c >> 19) & 0x1F) << 11 | ((c >> 11) & 0x1F) << 6 | ((c >> 3) & 0x1F) << 1 | 1);
+-            dst[0] = (uint8_t)(p >> 8);
+-            dst[1] = (uint8_t)p;
++            hh_wr16((uintptr_t)dst, p);
+             dst += 2;
+         }
+     }
+--- a/hh_hw.c
++++ b/hh_hw.c
+@@ -617,7 +617,7 @@
+ /* ------------------------------------------------------------------------------------ */
+ /* audio interface: a 2-deep DMA FIFO playing at the DAC rate, in game time               */
+
+-#define HH_VI_NTSC_CLOCK 48681812u
++#define HH_VI_PAL_CLOCK 49656530u
+ static u32 g_ai_dacrate = 2208;
+ /* The N64's FIFO is 2 deep; here up to HH_AI_FIFO (round 19). Game time moves in event steps,
+  * so after a 35-45 ms frame the audio thread mixes its 2-3 waiting frames at one instant and the
+@@ -644,7 +644,7 @@
+ static u64 hh_ai_duration(u32 len)
+ {
+     /* len/4 stereo samples, each dacrate VI-clock ticks, in 46.875 MHz counts */
+-    return (u64)(len / 4) * g_ai_dacrate * HH_COUNT_HZ / HH_VI_NTSC_CLOCK;
++    return (u64)(len / 4) * g_ai_dacrate * HH_COUNT_HZ / HH_VI_PAL_CLOCK;
+ }
+
+ static void hh_ai_update(u64 now)
+@@ -662,12 +662,12 @@
+
+ s32 osAiSetFrequency(u32 frequency)
+ {
+-    f32 f = HH_VI_NTSC_CLOCK / (f32)frequency + .5f;
++    f32 f = HH_VI_PAL_CLOCK / (f32)frequency + .5f;
+     u32 dacRate = (u32)f;
+     if (dacRate < AI_MIN_DAC_RATE)
+         return -1;
+     g_ai_dacrate = dacRate;
+-    return HH_VI_NTSC_CLOCK / (s32)dacRate;
++    return HH_VI_PAL_CLOCK / (s32)dacRate;
+ }
+
+ u32 osAiGetLength(void)
+@@ -676,7 +676,7 @@
+     hh_ai_update(now);
+     if (g_ai_n == 0 || now < g_ai[0].start)
+         return g_ai_n ? g_ai[0].len : 0;
+-    played = (now - g_ai[0].start) * HH_VI_NTSC_CLOCK / ((u64)g_ai_dacrate * HH_COUNT_HZ) * 4;
++    played = (now - g_ai[0].start) * HH_VI_PAL_CLOCK / ((u64)g_ai_dacrate * HH_COUNT_HZ) * 4;
+     played &= ~7ull; /* the AI DMA moves 8-byte units */
+     return played >= g_ai[0].len ? 0 : g_ai[0].len - (u32)played;
+ }
+@@ -711,7 +711,7 @@
+         u32 i, n = len / 4 > 0x2000 ? 0x2000 : len / 4;
+         for (i = 0; i < n; i++)
+             out[i] = in[i] << 16 | in[i] >> 16;
+-        hh_plat_audio_out(out, n * 4, HH_VI_NTSC_CLOCK / g_ai_dacrate);
++        hh_plat_audio_out(out, n * 4, HH_VI_PAL_CLOCK / g_ai_dacrate);
+     }
+     return 0;
+ }
+@@ -819,11 +819,11 @@
+       extern void gfx_vi_cpu_draw(uint32_t fb);
+       if (gfx_present_vi) gfx_present_fb((uint32_t)(uintptr_t)g_vi_cur_fb, new_frame);
+       else if (g_vi_cur_fb) gfx_vi_cpu_draw((uint32_t)(uintptr_t)g_vi_cur_fb); }
+-#else /* Q64 MM64 DRM */
++#elif !defined(SNAP_PAL) /* Q64 MM64 DRM */
+     { extern void gfx_vi_cpu_draw(uint32_t fb); if (g_vi_cur_fb) gfx_vi_cpu_draw((uint32_t)(uintptr_t)g_vi_cur_fb); }
+ #endif
+     hh_plat_vi(vicount, new_frame);
+-#if defined(Q64) || defined(MP3) || defined(MM64)
++#if defined(SNAP_PAL) || defined(MP3) || defined(MM64)
+     { extern void hh_game_vi(unsigned vicount); hh_game_vi(vicount); } /* the game's own per-retrace work (hh_q64.c) */
+ #endif
+ }
+--- a/hh_input.c
++++ b/hh_input.c
+@@ -1,3 +1,4 @@
++#include "menu.h"
+ /* hh_input.c: the handheld keys (the Miyoo Mini's, and SNAP_PADSCRIPT's letters) -> controller 1.
+  *
+  * Layout (Pokemon Snap's controls, app_level/player.c):
+@@ -84,17 +85,17 @@
+  * Button allows you to play the POKE FLUTE"; C-up / C-left / C-right turn the view ahead, left and right,
+  * app_level/player.c). */
+ const struct miyoo_remap_row miyoo_remap_rows[] = {
+-    { MR_A, MB_A, 0, 0, "SHOOT / POKEMON FOOD" },
+-    { MR_B, MB_B, 0, 0, "PESTER BALL / BACK" },
+-    { MR_Z, MB_X, 0, 0, "AIM (CAMERA)" },
+-    { MR_R, MB_R1, 0, 0, "DASH ENGINE" },
+-    { MR_CUP, MB_L1, 0, 0, "LOOK AHEAD" },
+-    { MR_CDOWN, MB_Y, 0, 0, "POKE FLUTE" },
+-    { MR_CLEFT, MB_L2, 0, 0, "LOOK LEFT" },
+-    { MR_CRIGHT, MB_R2, 0, 0, "LOOK RIGHT" },
+-    { MR_START, MB_START, 0, 0, "PAUSE" },
+-    { MR_TEXT, MB_SELECT, 0, 0, "SLOW AIM (HOLD)" },
+-    { MR_STICK, MB_DPAD, 0, 0, "LOOK AROUND / AIM" },
++    { MR_A, MB_A, 0, 0, SNAP_SHOOT },
++    { MR_B, MB_B, 0, 0, SNAP_THROW },
++    { MR_Z, MB_X, 0, 0, SNAP_AIM },
++    { MR_R, MB_R1, 0, 0, SNAP_DASH },
++    { MR_CUP, MB_L1, 0, 0, SNAP_AHEAD },
++    { MR_CDOWN, MB_Y, 0, 0, SNAP_FLUTE },
++    { MR_CLEFT, MB_L2, 0, 0, SNAP_LEFT },
++    { MR_CRIGHT, MB_R2, 0, 0, SNAP_RIGHT },
++    { MR_START, MB_START, 0, 0, SNAP_PAUSE },
++    { MR_TEXT, MB_SELECT, 0, 0, SNAP_SLOW },
++    { MR_STICK, MB_DPAD, 0, 0, SNAP_LOOK },
+ };
+ const int miyoo_remap_nrows = (int)(sizeof(miyoo_remap_rows) / sizeof(miyoo_remap_rows[0]));
+ #endif
+--- a/hh_os.c
++++ b/hh_os.c
+@@ -43,7 +43,7 @@
+ void hh_ctx_trampoline(void);
+ void hh_thread_main(void);
+
+-#define HH_MAX_THREADS 16
++#define HH_MAX_THREADS 256
+ #define HH_MAX_TIMERS  16
+ #define HH_MAX_EVENTS  32
+ #define HH_CANARY_WORDS 64
+@@ -107,7 +107,7 @@
+
+ /* Game-thread stacks live in our .bss, inside the 0x80000000-0x80FFFFFF window, so any
+  * stack address the game converts to a physical one stays valid. */
+-#define HH_STACK_POOL (4u << 20)
++#define HH_STACK_POOL (40u << 20)
+ static u8 g_stack_pool[HH_STACK_POOL] __attribute__((aligned(4096)));
+ static u32 g_stack_used;
+
+@@ -417,7 +417,7 @@
+     int i;
+     for (i = 0; i < HH_MAX_THREADS; i++) {
+         HhThread *f = &g_thr[i];
+-#if defined(MP3)
++#if defined(SNAP_PAL)
+         if (f->state == HH_T_FREE || f->dead)
+             continue; /* an exited thread's OSThread is free memory again (Mario Party 3 reuses it) */
+ #else /* Q64 MM64 DRM */
+@@ -539,7 +539,7 @@
+     if (g_dp_grace == (u64)-1) {
+         const char *e = getenv(HH_ENV("DPGRACE"));
+         const long ms = e && e[0] ? atol(e) : HH_DPGRACE_DEFAULT;
+-        g_dp_grace = (u64)(ms > 0 ? ms : 0) * (HH_VI_COUNTS * 60u / 1000u);
++        g_dp_grace = (u64)(ms > 0 ? ms : 0) * (HH_VI_COUNTS * 50u / 1000u);
+     }
+     return (g_rsp_cur != NULL || g_vi_after_task) && g_paced ? g_dp_grace : 0;
+ }
+@@ -1184,12 +1184,12 @@
+     /* the host side of the thread (the recompiled code's C frames) gets a stack from the pool; its MIPS sp is the
+      * game's */
+     if (f == NULL) {
+-#if defined(MP3)
+-        const u32 need = (id == 3) ? (512u << 10) : (192u << 10); /* the game thread (id 3) calls deepest */
++#if defined(SNAP_PAL)
++        const u32 need = pri == 51 ? (64u << 10) : id == 5 ? (1u << 20) : (256u << 10);
+ #endif
+         for (i = 0; i < HH_MAX_THREADS && g_thr[i].state != HH_T_FREE; i++)
+             ;
+-#if defined(MP3)
++#if defined(SNAP_PAL)
+         if (i == HH_MAX_THREADS) {
+             /* an exited thread's slot and host stack, once it is not the one running (Mario Party 3 starts short-lived
+              * threads at new addresses) */
+--- a/hh_os.h
++++ b/hh_os.h
+@@ -7,7 +7,7 @@
+ #include <ultra64.h>
+
+ #define HH_COUNT_HZ  46875000u   /* osGetCount() rate: half the 93.75 MHz CPU clock */
+-#define HH_VI_COUNTS 781250u     /* one 60 Hz retrace in osGetCount() units */
++#define HH_VI_COUNTS 937500u     /* one 50 Hz retrace in osGetCount() units */
+
+ /* hh_os.c */
+ void hh_os_init(int paced);
+--- a/hh_plat.c
++++ b/hh_plat.c
+@@ -190,7 +190,7 @@
+         hh_boot_mark("retrace %u, no frame yet (gfx tasks %u, audio tasks %u)", vicount, g_gfx_tasks, g_audio_tasks);
+ #endif
+     hh_vicount = vicount;
+-#if defined(Q64) || defined(MP3) || defined(DRM)
++#if defined(SNAP_PAL) || defined(MP3) || defined(DRM)
+     static unsigned int sStallDumped SAVESTATE_EXCLUDE;
+ #endif
+     if (vicount < sLastFrameVi) sLastFrameVi = vicount; /* a state load took the VI count back */
+--- a/hh_recomp.c
++++ b/hh_recomp.c
+@@ -17,7 +17,7 @@
+ #elif defined(DRM)
+ #include "drm_hle.h"
+ #else /* Q64 */
+-#include "q64_hle.h"
++#include "snap_hle.h"
+ #endif
+ #include "hh_xram.h"
+ #if defined(Q64) || defined(MP3) || defined(MM64)
+@@ -184,12 +184,12 @@
+ void hle_osSetEventMesg(uint8_t *rdram, recomp_context *ctx) { osSetEventMesg(A0, PTR(A1), PTR(A2)); }
+ void hle_osCreateThread(uint8_t *rdram, recomp_context *ctx)
+ {
+-    hh_os_create_thread(PTR(A0), (int32_t)A1, A2, A3, STK(16), (int32_t)STK(20));
++    hh_os_create_thread(PTR(A0), (int32_t)A1, A2, A3, STK(16) - 16, (int32_t)STK(20));
+ }
+ void hle_osStartThread(uint8_t *rdram, recomp_context *ctx) { osStartThread(PTR(A0)); }
+ void hle_osStopThread(uint8_t *rdram, recomp_context *ctx) { osStopThread(PTR(A0)); }
+ void hle_osDestroyThread(uint8_t *rdram, recomp_context *ctx) { osDestroyThread(PTR(A0)); }
+-void hle_osSetThreadPri(uint8_t *rdram, recomp_context *ctx) { osSetThreadPri(PTR(A0), (int32_t)A1); }
++void hle_osSetThreadPri(uint8_t *rdram, recomp_context *ctx) { if (!A0 && !A1) osStopThread(NULL); else osSetThreadPri(PTR(A0), (int32_t)A1); }
+ void hle_osGetThreadPri(uint8_t *rdram, recomp_context *ctx) { RET(osGetThreadPri(PTR(A0))); }
+ void hle_osYieldThread(uint8_t *rdram, recomp_context *ctx) { osYieldThread(); }
+ void hle_osGetTime(uint8_t *rdram, recomp_context *ctx)
+@@ -242,7 +242,7 @@
+ {
+     RET(hh_pi_dma(PTR(A0), (int32_t)A2, A3, STK(16), STK(20), PTR(STK(24))));
+ }
+-#if defined(MM64) || defined(DRM)
++#if defined(SNAP_PAL) || defined(MM64) || defined(DRM)
+ void hle_osEPiStartDma(uint8_t *rdram, recomp_context *ctx)
+ {
+     const uint32_t mb = A1;
+@@ -400,7 +400,7 @@
+         fprintf(stderr, "< %s %08X\n", name, (unsigned)ctx->r2);
+ }
+
+-#if defined(MM64)
++#if defined(MM64) || defined(SNAP_PAL)
+ /* ---- no TLB, no reset handling ------------------------------------------------------------------------------- */
+ void hle_osUnmapTLBAll(uint8_t *rdram, recomp_context *ctx) {}
+ void hle_osAfterPreNMI(uint8_t *rdram, recomp_context *ctx) { RET(0); }
+--- a/kit/platform/miyoo_menu.c
++++ b/kit/platform/miyoo_menu.c
+@@ -1,3 +1,4 @@
++#include "menu.h"
+ /**
+  * Miyoo Mini in-game menu (MENU button) -- the handheld_menu.h API on a 640x480 screen.
+  *
+@@ -44,7 +45,7 @@
+ extern void controller_handheld_key(int sym, int down) __attribute__((weak));
+
+ enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_EXIT, I_COUNT };
+-static const char *ITEM[I_COUNT] = { "RESUME", "SAVE STATE", "LOAD STATE", "CONTROLS", "EXIT GAME" };
++static const char *ITEM[I_COUNT] = { TR(RESUME), TR(SAVE), TR(LOAD), TR(CONTROLS), TR(EXIT) };
+ #define SLOT_MIN 1
+ #define SLOT_MAX 9
+
+@@ -71,10 +72,9 @@
+ static void text_at(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t c) {
+     const uint32_t px = SDL_MapRGB(s->format, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
+     const int bpp = s->format->BytesPerPixel;
+-    for (; *t; t++, x += 8 * k) {
+-        const unsigned ch = (unsigned char)*t;
+-        if (ch < 0x20 || ch > 0x7E) continue;
+-        const uint8_t *g = kMiyooFont[ch - 0x20];
++    for (; *t; x += 8 * k) {
++        uint8_t g[8];
++        miyoo_glyph(miyoo_utf8_next(&t), g);
+         for (int gy = 0; gy < 8; gy++)
+             for (int gx = 0; gx < 8; gx++) {
+                 if (!(g[gy] & (1u << gx))) continue;
+@@ -92,7 +92,7 @@
+             }
+     }
+ }
+-static int text_w(const char *t, int k) { return (int)strlen(t) * 8 * k; }
++static int text_w(const char *t, int k) { return miyoo_utf8_width(t, k); }
+ static void text_centered(SDL_Surface *s, int cy, int k, const char *t, uint32_t c) {
+     text_at(s, (s->w - text_w(t, k)) / 2, cy - 4 * k, k, t, c);
+ }
+@@ -149,13 +149,13 @@
+ }
+
+ static void slot_label(char *buf, size_t n, int item) {
+-    if (item == I_LOAD && sAutoSel && AUTO_AVAILABLE()) snprintf(buf, n, "<  AUTO SAVE  >");
+-    else snprintf(buf, n, "<   SLOT %d   >", sSlot);
++    if (item == I_LOAD && sAutoSel && AUTO_AVAILABLE()) snprintf(buf, n, SNAP_AUTO);
++    else snprintf(buf, n, SNAP_SLOT, sSlot);
+ }
+
+ static void compose_menu(int cur, int confirm) {
+     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
+-    const int pw = 420, ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2; /* centred (640x480 or the panel) */
++    const int pw = 580, ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2; /* centred (640x480 or the panel) */
+     panel(sDraw, px, py, pw, ph);
+     text_centered(sDraw, py + 34, 3, HH_TITLE_CAPS, C_TEXT);
+     fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
+@@ -170,12 +170,12 @@
+         const int au = cur == I_LOAD && sAutoSel && AUTO_AVAILABLE();
+         slot_label(buf, sizeof(buf), cur);
+         text_centered(sDraw, info_y - 12, 2, buf, C_TEXT);
+-        text_centered(sDraw, info_y + 14, 2, confirm ? "ARE YOU SURE? (A)" : (au || savestate_slot_valid(sSlot)) ? "USED" : "FREE",
++        text_centered(sDraw, info_y + 14, 2, confirm ? TR(SURE) : (au || savestate_slot_valid(sSlot)) ? TR(USED) : TR(FREE),
+                       confirm ? C_SEL : C_DIM);
+     } else if (cur == I_EXIT && confirm) {
+-        text_centered(sDraw, info_y, 2, "ARE YOU SURE? (A)", C_SEL);
++        text_centered(sDraw, info_y, 2, TR(SURE), C_SEL);
+     } else {
+-        text_centered(sDraw, info_y, 2, "A: SELECT   B/MENU: BACK", C_DIM);
++        text_centered(sDraw, info_y, 2, TR(ACCEPT) "  " TR(BACK), C_DIM);
+     }
+ }
+
+@@ -232,15 +232,15 @@
+     SDL_Delay(1500);
+ }
+
+-/* EXIT GAME and a power-off (savestate.c): "SAVING..." over the dimmed game, on the screen before the write begins. A
++/* EXIT GAME and a power-off (savestate.c): TR(SAVING) over the dimmed game, on the screen before the write begins. A
+  * card can take many seconds (Quest 64, 2026-12-22: 24 s for 3 MB, once), and the notice bar never showed there: it is
+  * drawn on the next frame, and none comes before the write. The picture stays up until the game has quit. */
+ static void compose_saving(void) {
+     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
+-    const int pw = 360, ph = 130, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
++    const int pw = 440, ph = 130, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
+     panel(sDraw, px, py, pw, ph);
+-    text_centered(sDraw, py + 48, 4, "SAVING...", C_TEXT);
+-    text_centered(sDraw, py + 98, 2, "PLEASE WAIT", C_DIM);
++    text_centered(sDraw, py + 48, 4, TR(SAVING), C_TEXT);
++    text_centered(sDraw, py + 98, 2, SNAP_WAIT, C_DIM);
+ }
+ static void dump_ppm(SDL_Surface *s, const char *path);
+ void handheld_menu_saving(void) {
+@@ -295,10 +295,9 @@
+         for (int x = 2 * m1; x < 2 * (m1 + bw1); x++) TURN_PUT(x, y, black);
+     int x0 = 2 * (m1 + 4);
+     const int y0 = 2 * (m1 + 3);
+-    for (const char *t = msg; *t; t++, x0 += 16) {
+-        const unsigned ch = (unsigned char)*t;
+-        if (ch < 0x20 || ch > 0x7E) continue;
+-        const uint8_t *g = kMiyooFont[ch - 0x20];
++    for (const char *t = msg; *t; x0 += 16) {
++        uint8_t g[8];
++        miyoo_glyph(miyoo_utf8_next(&t), g);
+         for (int gy = 0; gy < 8; gy++)
+             for (int gx = 0; gx < 8; gx++) {
+                 if (!(g[gy] & (1u << gx))) continue;
+@@ -417,7 +416,7 @@
+ int handheld_menu_resume_prompt(void) {
+     SDL_Surface *screen = sScreenPtr;
+     if (!sInited || !screen) return 1;
+-    static const char *OPT[2] = { "RESUME GAME", "NEW GAME" };
++    static const char *OPT[2] = { TR(RESUME_GAME), TR(NEW_GAME) };
+     int opt = 0, confirm = 0, dirty = 1, result = -2;
+     SDL_Event ev;
+     while (SDL_PollEvent(&ev)) { } /* anything held from the launch */
+@@ -425,9 +424,9 @@
+         if (dirty) {
+             const int oy = (sDraw->h - SCREEN_H) / 2; /* 0; the panel's size after a menu on a Mini v4 / Flip */
+             SDL_FillRect(sDraw, NULL, SDL_MapRGB(sDraw->format, 0, 0, 0));
+-            text_centered(sDraw, oy + 120, 4, HH_TITLE_CAPS, C_TEXT);
++            text_centered(sDraw, oy + 120, 3, HH_TITLE_CAPS, C_TEXT);
+             for (int i = 0; i < 2; i++) text_centered(sDraw, oy + 240 + i * 60, 3, OPT[i], i == opt ? C_SEL : C_DIM);
+-            if (confirm) text_centered(sDraw, oy + 400, 2, "ARE YOU SURE? (A)", C_SEL);
++            if (confirm) text_centered(sDraw, oy + 400, 2, TR(SURE), C_SEL);
+             show(screen);
+             dirty = 0;
+         }
+@@ -491,7 +490,7 @@
+     compose_saving();
+     snprintf(path, sizeof(path), "%s/saving.ppm", dir);
+     dump_ppm(sDraw, path);
+-    handheld_menu_notify("SAVED SLOT 1");
++    handheld_menu_notify(TR(SAVE_FAILED));
+     miyoo_menu_overlay(sDraw);
+     snprintf(path, sizeof(path), "%s/notice.ppm", dir);
+     dump_ppm(sDraw, path);
+--- a/kit/platform/miyoo_remap.c
++++ b/kit/platform/miyoo_remap.c
+@@ -1,3 +1,4 @@
++#include "menu.h"
+ #if defined(DRM)
+ /* miyoo_remap.c: MENU > CONTROLS, the button remap shared by every Miyoo port (miyoo_remap.h).
+  *
+@@ -181,16 +182,15 @@
+ }
+
+ static void text(int x, int y, int k, const char *t, uint32_t c) {
+-    for (; *t; t++, x += 8 * k) {
+-        const unsigned ch = (unsigned char)*t;
+-        if (ch < 0x20 || ch > 0x7E) continue;
+-        const uint8_t *g = kMiyooFont[ch - 0x20];
++    for (; *t; x += 8 * k) {
++        uint8_t g[8];
++        miyoo_glyph(miyoo_utf8_next(&t), g);
+         for (int gy = 0; gy < 8; gy++)
+             for (int gx = 0; gx < 8; gx++)
+                 if (g[gy] & (1u << gx)) rect(x + gx * k, y + gy * k, k, k, c);
+     }
+ }
+-static int text_w(const char *t, int k) { return (int)strlen(t) * 8 * k; }
++static int text_w(const char *t, int k) { return miyoo_utf8_width(t, k); }
+ static void text_c(int cx, int cy, int k, const char *t, uint32_t c) { text(cx - text_w(t, k) / 2, cy - 4 * k, k, t, c); }
+
+ static const uint32_t C_TEXT = 0xECECEC, C_DIM = 0x808080, C_SEL = 0xFFC040, C_PANEL = 0x101418, C_EDGE = 0x505860,
+@@ -293,7 +293,7 @@
+     const int pw = 600, ph = 448, px = (draw->w - pw) / 2, py = (draw->h - ph) / 2;
+     rect(px - 2, py - 2, pw + 4, ph + 4, C_EDGE);
+     rect(px, py, pw, ph, C_PANEL);
+-    text_c(px + pw / 2, py + 26, 3, "CONTROLS", C_TEXT);
++    text_c(px + pw / 2, py + 26, 3, TR(CONTROLS), C_TEXT);
+     rect(px + 30, py + 48, pw - 60, 2, C_EDGE);
+     text(px + 30, py + 54, 1, "N64", C_DIM);
+     text(px + pw - 30 - text_w("MIYOO", 1), py + 54, 1, "MIYOO", C_DIM);
+@@ -302,7 +302,7 @@
+         const int sel = i == cur;
+         if (sel) rect(px + 14, cy - 14, pw - 28, 28, C_BAR);
+         if (i == miyoo_remap_nrows) {
+-            text_c(px + pw / 2, cy + 1, 2, "RESET TO DEFAULT", sel ? C_SEL : C_TEXT);
++            text_c(px + pw / 2, cy + 1, 2, TR(RESET_DEFAULT), sel ? C_SEL : C_TEXT);
+             continue;
+         }
+         const struct miyoo_remap_row *r = &miyoo_remap_rows[i];
+@@ -310,9 +310,9 @@
+         if (r->n64 < MR_TEXT) icon_n64(px + 44, cy, r->n64);
+         text(px + 72, cy - 7, 2, row_name(r), sel ? C_SEL : fixed ? C_DIM : C_TEXT);
+         if (r->what && r->n64 < MR_TEXT) text(px + 72 + 8 * 2 * 8, cy - 3, 1, r->what, C_DIM);
+-        int x = px + 396;
++        int x = px + 410;
+         if (sel && mode == M_LISTEN) {
+-            if (blink) text(x, cy - 7, 2, "PRESS...", C_SEL);
++            if (blink) text(x, cy - 7, 2, TR(PRESS), C_SEL);
+             continue;
+         }
+         if (r->mod) {
+@@ -331,18 +331,18 @@
+     char buf[64];
+     const int fy = py + ph - 24;
+     if (mode == M_LISTEN) {
+-        text_c(px + pw / 2, fy, 2, "PRESS THE NEW BUTTON  MENU: CANCEL", C_SEL);
++        text_c(px + pw / 2, fy, 2, TR(PRESS_NEW), C_SEL);
+     } else if (mode == M_SWAP) {
+         snprintf(buf, sizeof(buf), "SWAP WITH %.10s? A: YES  B: NO", row_name(&miyoo_remap_rows[pend >> 8]));
+         text_c(px + pw / 2, fy, 2, buf, C_SEL);
+     } else if (mode == M_RESET) {
+-        text_c(px + pw / 2, fy, 2, "RESET ALL? A: YES  B: NO", C_SEL);
++        text_c(px + pw / 2, fy, 2, TR(RESET_ALL), C_SEL);
+     } else if (cur == miyoo_remap_nrows) {
+-        text_c(px + pw / 2, fy, 2, "A: RESET   B: BACK", C_DIM);
++        text_c(px + pw / 2, fy, 2, TR(RESET_HINT), C_DIM);
+     } else if (row_fixed(&miyoo_remap_rows[cur])) {
+-        text_c(px + pw / 2, fy, 2, "FIXED   B: BACK", C_DIM);
++        text_c(px + pw / 2, fy, 2, TR(FIXED), C_DIM);
+     } else {
+-        text_c(px + pw / 2, fy, 2, "A: CHANGE   B: BACK", C_DIM);
++        text_c(px + pw / 2, fy, 2, TR(CHANGE), C_DIM);
+     }
+     if (SDL_MUSTLOCK(draw)) SDL_UnlockSurface(draw);
+ }
+@@ -687,16 +687,15 @@
+ }
+
+ static void text(int x, int y, int k, const char *t, uint32_t c) {
+-    for (; *t; t++, x += 8 * k) {
+-        const unsigned ch = (unsigned char)*t;
+-        if (ch < 0x20 || ch > 0x7E) continue;
+-        const uint8_t *g = kMiyooFont[ch - 0x20];
++    for (; *t; x += 8 * k) {
++        uint8_t g[8];
++        miyoo_glyph(miyoo_utf8_next(&t), g);
+         for (int gy = 0; gy < 8; gy++)
+             for (int gx = 0; gx < 8; gx++)
+                 if (g[gy] & (1u << gx)) rect(x + gx * k, y + gy * k, k, k, c);
+     }
+ }
+-static int text_w(const char *t, int k) { return (int)strlen(t) * 8 * k; }
++static int text_w(const char *t, int k) { return miyoo_utf8_width(t, k); }
+ static void text_c(int cx, int cy, int k, const char *t, uint32_t c) { text(cx - text_w(t, k) / 2, cy - 4 * k, k, t, c); }
+
+ static const uint32_t C_TEXT = 0xECECEC, C_DIM = 0x808080, C_SEL = 0xFFC040, C_PANEL = 0x101418, C_EDGE = 0x505860,
+@@ -804,7 +803,7 @@
+     const int pw = 600, ph = 448, px = (draw->w - pw) / 2, py = (draw->h - ph) / 2;
+     rect(px - 2, py - 2, pw + 4, ph + 4, C_EDGE);
+     rect(px, py, pw, ph, C_PANEL);
+-    text_c(px + pw / 2, py + 26, 3, "CONTROLS", C_TEXT);
++    text_c(px + pw / 2, py + 26, 3, TR(CONTROLS), C_TEXT);
+     rect(px + 30, py + 48, pw - 60, 2, C_EDGE);
+     text(px + 30, py + 54, 1, "N64", C_DIM);
+     text(px + pw - 30 - text_w("MIYOO", 1), py + 54, 1, "MIYOO", C_DIM);
+@@ -813,7 +812,7 @@
+         const int sel = i == cur;
+         if (sel) rect(px + 14, cy - 14, pw - 28, 28, C_BAR);
+         if (i == miyoo_remap_nrows) {
+-            text_c(px + pw / 2, cy + 1, 2, "RESET TO DEFAULT", sel ? C_SEL : C_TEXT);
++            text_c(px + pw / 2, cy + 1, 2, TR(RESET_DEFAULT), sel ? C_SEL : C_TEXT);
+             continue;
+         }
+         const struct miyoo_remap_row *r = &miyoo_remap_rows[i];
+@@ -821,9 +820,9 @@
+         if (r->n64 < MR_TEXT) icon_n64(px + 44, cy, r->n64);
+         text(px + 72, cy - 7, 2, row_name(r), sel ? C_SEL : fixed ? C_DIM : C_TEXT);
+         if (r->what && r->n64 < MR_TEXT) text(px + 72 + 8 * 2 * 8, cy - 3, 1, r->what, C_DIM);
+-        int x = px + 396;
++        int x = px + 410;
+         if (sel && mode == M_LISTEN) {
+-            if (blink) text(x, cy - 7, 2, "PRESS...", C_SEL);
++            if (blink) text(x, cy - 7, 2, TR(PRESS), C_SEL);
+             continue;
+         }
+         if (r->mod) {
+@@ -842,20 +841,20 @@
+     char buf[64];
+     const int fy = py + ph - 24;
+     if (mode == M_LISTEN) {
+-        text_c(px + pw / 2, fy, 2, "PRESS THE NEW BUTTON  MENU: CANCEL", C_SEL);
++        text_c(px + pw / 2, fy, 2, TR(PRESS_NEW), C_SEL);
+     } else if (mode == M_SWAP) {
+         /* the row has no button to give back: the other row is left without one */
+-        snprintf(buf, sizeof(buf), "%s %.10s? A: YES  B: NO", map_inv(row_out(&miyoo_remap_rows[cur])) ? "SWAP WITH" : "TAKE FROM",
++        snprintf(buf, sizeof(buf), SNAP_SWAP, map_inv(row_out(&miyoo_remap_rows[cur])) ? TR(SWAP) : TR(TAKE),
+                  row_name(&miyoo_remap_rows[pend >> 8]));
+         text_c(px + pw / 2, fy, 2, buf, C_SEL);
+     } else if (mode == M_RESET) {
+-        text_c(px + pw / 2, fy, 2, "RESET ALL? A: YES  B: NO", C_SEL);
++        text_c(px + pw / 2, fy, 2, TR(RESET_ALL), C_SEL);
+     } else if (cur == miyoo_remap_nrows) {
+-        text_c(px + pw / 2, fy, 2, "A: RESET   B: BACK", C_DIM);
++        text_c(px + pw / 2, fy, 2, TR(RESET_HINT), C_DIM);
+     } else if (row_fixed(&miyoo_remap_rows[cur])) {
+-        text_c(px + pw / 2, fy, 2, "FIXED   B: BACK", C_DIM);
++        text_c(px + pw / 2, fy, 2, TR(FIXED), C_DIM);
+     } else {
+-        text_c(px + pw / 2, fy, 2, "A: CHANGE   B: BACK", C_DIM);
++        text_c(px + pw / 2, fy, 2, TR(CHANGE), C_DIM);
+     }
+     if (SDL_MUSTLOCK(draw)) SDL_UnlockSurface(draw);
+ }
+--- a/kit/platform/savestate.c
++++ b/kit/platform/savestate.c
+@@ -1,3 +1,4 @@
++#include "menu.h"
+ /**
+  * Save states -- see savestate.h. Snapshots the game's writable memory in one of
+  * two layouts, chosen in the port's hh_game.h:
+@@ -860,10 +861,10 @@
+  * had run, and even when it failed). */
+ static void notify_result(int save, int slot, int ok) {
+     char msg[32];
+-    if (!ok)                         snprintf(msg, sizeof(msg), "%s", save ? "SAVE FAILED" : "LOAD FAILED");
+-    else if (save)                   snprintf(msg, sizeof(msg), "SAVED SLOT %d", slot);
+-    else if (slot == QUICKSAVE_SLOT) snprintf(msg, sizeof(msg), "LOADED AUTO SAVE");
+-    else                             snprintf(msg, sizeof(msg), "LOADED SLOT %d", slot);
++    if (!ok)                         snprintf(msg, sizeof(msg), "%s", save ? TR(SAVE_FAILED) : TR(LOAD_FAILED));
++    else if (save)                   snprintf(msg, sizeof(msg), TR(SAVED), slot);
++    else if (slot == QUICKSAVE_SLOT) snprintf(msg, sizeof(msg), TR(LOADED_AUTO));
++    else                             snprintf(msg, sizeof(msg), TR(LOADED), slot);
+     handheld_menu_notify(msg);
+     (void) msg; /* handheld_menu_notify is a no-op macro off handheld */
+ }
+@@ -907,7 +908,7 @@
+         sExitSave = 0;
+         if (!sBootPath[0]) {
+             handheld_menu_saving();
+-            if (!do_save(QUICKSAVE_SLOT)) handheld_menu_notify_wait("SAVE FAILED");
++            if (!do_save(QUICKSAVE_SLOT)) handheld_menu_notify_wait(TR(SAVE_FAILED));
+         }
+         port_request_exit();
+     }

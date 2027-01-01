@@ -4,6 +4,8 @@
 *
 !.gitignore
 !README.md
+!pal/
+!pal/**
 !README_MIYOO.md
 !decomp.patch
 !hh/
