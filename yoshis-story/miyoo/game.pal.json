@@ -1,7 +1,7 @@
 {
   "id": "yspal",
   "title": "Yoshi's Story (Europe)",
-  "folder": "YoshisStoryEurope",
+  "folder": "YoshisStoryPAL",
   "exe": "yoshistory-pal",
   "files": ["yoshistory-pal"],
   "icon": "icon.png",

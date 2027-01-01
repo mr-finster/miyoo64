@@ -47,6 +47,8 @@ const char *hh_miyoo_home(void)
             snprintf(home, sizeof(home), "/mnt/SDCARD/App/MegaMan64/data");
 #elif defined(DRM)
             snprintf(home, sizeof(home), "/mnt/SDCARD/App/DrMario64/data");
+#elif defined(YS_PAL)
+            snprintf(home, sizeof(home), "/mnt/SDCARD/App/YoshisStoryPAL/data");
 #else /* Q64 */
             snprintf(home, sizeof(home), "/mnt/SDCARD/App/YoshisStory/data");
 #endif

@@ -12,8 +12,16 @@ Only NYSP revision 0 is accepted. The normalized big-endian image has the title
 file CRC32 `F9FFC760` and SHA-1 `5b56ec1da78456f968129baddc1f233e1fb4f4f3`.
 Both setup and the runtime normalize the standard three byte orders.
 
-Use a fresh `App/YoshisStoryEurope/` folder for this target. It keeps
-the USA installation and earlier PAL test folders separate.
+Use a fresh `App/YoshisStoryPAL/` folder. Its own `data/` holds EEPROM,
+states, the resume file and menu settings. Leave `App/YoshisStory/` (USA)
+and any earlier PAL installation intact. If the target already exists,
+back it up and keep it separate before installing. Nothing migrates automatically.
+
+To carry over regular game progress from `App/YoshisStoryEurope/`, exit
+the game, back up both folders and copy only the PAL `data/eeprom.bin`
+(2 KiB) into the new, empty `data/` before first launch. Never overwrite
+an existing save. Leave manual states and quick saves with their original
+executable. A new build stamp invalidates even earlier YSP1 states.
 
 Choose **Options → Language** in the game and confirm with A. English, Deutsch
 and Français use the cartridge's menus and text. The game stores this choice
@@ -48,7 +56,12 @@ block is raw. The last page may be short. The XXH32
 footer covers all maps, lengths and block payloads. The reader validates
 the header, build and ranges, bounds the input size and checks the footer,
 spare bits, lengths and decompressed sizes before applying any bytes.
-Absent pages restore as zero. The normal temporary file, CRC-32 seal,
+Absent pages restore as zero. The reader skips the process's live
+stdin, stdout and stderr pointers even while clearing pages or decompressing
+blocks. The [host regression test](tools/test/ys_state_streams.c) exercises
+these paths while another thread logs. The YSP1 format is unchanged.
+
+The normal temporary file, CRC-32 seal,
 fsync, rename and directory sync remain in use. A sleep save hands the
 completed temporary file to the kit worker for sealing and sync.
 
@@ -80,7 +93,7 @@ TC=${MIYOO_TOOLCHAIN:-/opt/miyoomini-toolchain}
 "$TC/usr/bin/arm-linux-gnueabihf-strip" -o "$TREE/yoshistory-pal" \
     "$TREE/build/pal/yoshistory-pal"
 python3 tools/stage_pal.py "$TREE/yoshistory-pal" "$TREE/local" > "$TREE/local.sha256"
-APP="$TREE/local/App/YoshisStoryEurope"
+APP="$TREE/local/App/YoshisStoryPAL"
 (cd "$APP" && sha256sum -c "$TREE/local.sha256")
 python3 tools/leak_scan.py "$TREE/rom.z64" 0 "$APP/yoshistory-pal" \
     "$APP/launch.sh" "$APP/icon.png" "$APP/full_resolution" "$APP/config.json"
@@ -93,7 +106,7 @@ It cannot detect translated code. The executable contains translated game code.
 Keep it out of release packages. The USA zip tool is for USA trees only.
 
 For a first local install, copy the five staged files into a fresh
-`App/YoshisStoryEurope/` and place your dump there separately as `rom.z64`.
+`App/YoshisStoryPAL/` and place your dump there separately as `rom.z64`.
 Start **Yoshi's Story (Europe)** from Onion Apps. Saves and logs go in that app's
 `data/`. Each link creates a new build stamp. Keep the matching executable
 for any saved states you intend to use. The PAL state magic is `59535031`.
