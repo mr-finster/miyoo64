@@ -1300,6 +1300,13 @@ static int gfx_mircm SAVESTATE_EXCLUDE = -1;
 static inline uint8_t gfx_tile_cm(uint8_t cm, uint8_t mask, uint16_t lo, uint16_t hi) {
     const int extent = ((int) hi - (int) lo + 4) / 4;
     if (gfx_mircm < 0) { const char *e = getenv("SSB64_MIRCM"); gfx_mircm = !(e && e[0] == '0'); }
+    /* Mirrored and clamped, and the tile is no wider than one mask: the RDP clamps to the tile first, so the mirrored copy
+     * is never reached. Baked in (gfx_mirror_flags) it was drawn beyond the edge: the stitches round the heart behind
+     * Yoshi's Story a second time across it, a second L on Luigi's cap. SSB64_MIRCLAMP1=0: as before. */
+    static int clamp1 SAVESTATE_EXCLUDE = -1;
+    if (clamp1 < 0) { const char *e = getenv("SSB64_MIRCLAMP1"); clamp1 = !(e && e[0] == '0'); }
+    if (clamp1 && (cm & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP) && mask != 0 && mask < 16 && extent > 0 && extent <= (1 << mask))
+        return (uint8_t) (cm & ~G_TX_MIRROR);
     const int period = (1 << mask) << ((gfx_mircm && (cm & G_TX_MIRROR)) ? 1 : 0);
     if (mask != 0 && mask < 16 && (cm & G_TX_CLAMP) && extent > period && gfx_tilemask_on()) cm &= (uint8_t) ~G_TX_CLAMP;
     return cm;
