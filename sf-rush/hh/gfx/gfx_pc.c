@@ -276,6 +276,7 @@ static struct RDP {
         const uint8_t *addr;
         uint32_t size_bytes;
         uint32_t stride_bytes; // DRAM row pitch (0 = contiguous texels)
+        uint32_t row_bytes;    // a LoadTile's: the bytes of a row that were loaded
         bool oddswap; // a LoadBlock with dxt 0: the RDP reads odd rows with their 32-bit words swapped
         uint16_t tmem;
         bool valid;
@@ -1546,6 +1547,22 @@ static inline void gfx_tile_size(int tile, uint32_t *width, uint32_t *height) {
             if (i < 32) gfx_tilecensus_seen[i][5]++;
         }
         if (sTileScroll) { *width = w; *height = h; gfx_tile_rows_overlap = overlap; }
+    }
+    /* The same for a LoadTile that holds the whole period. San Francisco Rush moves the clouds in the cars' windows so: it
+     * loads 17x17 texels round the place and puts the quarter texels into the tile's upper-left corner alone. The corners
+     * are then 15.5 texels apart: the 16x16 picture was taken as 15 wide or high, and the clouds jumped to and fro.
+     * SFRUSH_TILELOADWRAP=0: off. */
+    if (rdp.loaded_texture[gfx_tex_slot(tile)].stride_bytes != 0 && gfx_tilemask_on()) {
+        static int on SAVESTATE_EXCLUDE = -1;
+        const uint8_t ms = rdp.texture_tile.masks, mt = rdp.texture_tile.maskt;
+        const uint32_t row = rdp.loaded_texture[gfx_tex_slot(tile)].row_bytes;
+        if (on < 0) { const char *e = getenv("SFRUSH_TILELOADWRAP"); on = !(e && e[0] == '0'); }
+        if (on && row != 0) {
+            if (mt != 0 && mt < 16 && !(rdp.texture_tile.cmt_raw & G_TX_CLAMP) && *height < (1u << mt) &&
+                (1u << mt) * row <= rdp.loaded_texture[gfx_tex_slot(tile)].size_bytes) *height = 1u << mt;
+            if (ms != 0 && ms < 16 && !(rdp.texture_tile.cms_raw & G_TX_CLAMP) && *width < (1u << ms) &&
+                tex_bytes_per_row(1u << ms, rdp.texture_tile.siz) <= row) *width = 1u << ms;
+        }
     }
 }
 
@@ -6118,6 +6135,7 @@ static void gfx_dp_load_tile(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t 
     rdp.loaded_texture[rdp.texture_to_load.tile_number].addr =
         gfx_image_at(gfx_texture_image_offset(uls >> G_TEXTURE_IMAGE_FRAC, ult >> G_TEXTURE_IMAGE_FRAC));
     rdp.loaded_texture[rdp.texture_to_load.tile_number].stride_bytes = gfx_texture_image_offset(0, 1);
+    rdp.loaded_texture[rdp.texture_to_load.tile_number].row_bytes = gfx_texture_image_offset(((lrs - uls) >> G_TEXTURE_IMAGE_FRAC) + 1, 0);
     rdp.loaded_texture[rdp.texture_to_load.tile_number].oddswap = false;
     /* only a load into the render tile's TMEM sizes the render tile: BK's dialog letters load a 1-row
      * gradient for tile 1 after the glyph, and that row made every glyph 1 texel tall ("barcodes") */
