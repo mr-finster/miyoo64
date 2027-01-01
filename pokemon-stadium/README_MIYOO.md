@@ -53,7 +53,7 @@ START selects; B or MENU backs out.
 
 ## Settings
 
-In `App/PokemonStadium/data/debug.cfg`, one `PKS_NAME=value` per line (or in `launch.sh`):
+In `App/PokemonStadium/data/debug.cfg`, one `PKS_NAME=value` per line (or in `launch.sh`). A short name without `PKS_`, as in `fps=30`, does the same:
 
 | Setting | Default | What |
 |---|---|---|

@@ -55,7 +55,7 @@ START selects; B or MENU backs out.
 
 ## Settings
 
-In `App/Racer/data/debug.cfg`, one `RACER_NAME=value` per line (or in `launch.sh`):
+In `App/Racer/data/debug.cfg`, one `RACER_NAME=value` per line (or in `launch.sh`). A short name without `RACER_`, as in `fps=30`, does the same:
 
 | Setting | Default | What |
 |---|---|---|
