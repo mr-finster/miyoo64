@@ -283,6 +283,14 @@ int32_t hh_pak_write(uint32_t channel, uint32_t page, uint32_t buf)
 void hh_game_vi(unsigned vicount)
 {
     static int nw SAVESTATE_EXCLUDE = -1;
+    { /* a race being loaded (the mode becomes 7), or the next track of the attract mode */
+        extern void gfx_textures_old(void);
+        static uint32_t mode SAVESTATE_EXCLUDE, track SAVESTATE_EXCLUDE;
+        const uint32_t m = hh_rd32(0x800EA428u), t = hh_rd8(0x80100050u);
+        if ((m != mode && m == 7) || (m == 0 && t != track)) gfx_textures_old();
+        mode = m;
+        track = t;
+    }
     static uint32_t wa[8] SAVESTATE_EXCLUDE;
     static const char *poke SAVESTATE_EXCLUDE = (const char *)-1;
     if (poke == (const char *)-1)

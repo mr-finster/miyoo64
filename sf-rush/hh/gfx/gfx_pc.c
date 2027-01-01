@@ -7361,6 +7361,10 @@ void gfx_savestate_fixup(void) {
     if (hh_os_state_loaded != NULL) hh_os_state_loaded(); /* GoldenEye: the game clock against the host's */
 }
 
+/* San Francisco Rush (hh_sfrush.c): another track is being loaded: its textures begin in an emptied memory, behind the black picture,
+ * and not in the middle of a race when it is full (a hitch). Kept if little of it is in use. */
+void gfx_textures_old(void) { if (texman_usage_percent() > 25) tex_cache_flush_pending = 1; }
+
 void gfx_start_frame(void) {
 #ifdef PORT_GE_RAWCC
     gfx_rdp_raw_n = 0; /* a command cut off by the last frame's end */
