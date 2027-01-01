@@ -6312,10 +6312,61 @@ bool gfx_soft_rect_flip SAVESTATE_EXCLUDE; /* gfx_pc: the next rectangle is a G_
 bool gfx_soft_2d_bilin SAVESTATE_EXCLUDE;
 static int sBilin2DOn SAVESTATE_EXCLUDE = -1;
 static int s2dSkip SAVESTATE_EXCLUDE = -1; /* BK_2DSKIP (see the sprite loop) */
+/* A rectangle with a depth of its own (G_SETPRIMDEPTH, G_ZS_PRIM: dust and smoke), as in Kirby 64: what lies behind the
+ * picture there is put back. gfx_pc sets the depth, as sZB's, for the next rectangle; -1: not depth tested */
+int gfx_soft_2d_z SAVESTATE_EXCLUDE = -1;
+static void sprites_flat(const Vtx2D *q, size_t num_sprites);
+/* how many of n depths are at most z (0..65535) */
+static int z_le_row(const uint16_t *p, int n, int z) {
+    int k = 0, x = 0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    uint16x8_t c = vdupq_n_u16(0); /* (a row is far shorter than 8 x 65535) */
+    const uint16x8_t v = vdupq_n_u16((uint16_t)z);
+    for (; x + 8 <= n; x += 8) c = vsubq_u16(c, vcleq_u16(vld1q_u16(p + x), v));
+    const uint64x2_t t = vpaddlq_u32(vpaddlq_u16(c));
+    k = (int)(vgetq_lane_u64(t, 0) + vgetq_lane_u64(t, 1));
+#endif
+    for (; x < n; x++) k += p[x] <= z;
+    return k;
+}
+/* a sprite with a depth of its own (gfx_soft_2d_z): what lies behind the picture there is put back */
 void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num_sprites) { PEND_FLUSH();
-    def_resolve_all(); /* deferred backgrounds: before anything drawn outside raster_tri */
+    const Vtx2D *const buf = (const Vtx2D *)buf_vbo; const int z = gfx_soft_2d_z;
     (void)buf_vbo_len;
-    const Vtx2D *q = (const Vtx2D *)buf_vbo;
+    def_resolve_all(); /* deferred backgrounds: before anything drawn outside raster_tri */
+    static uint32_t *keep SAVESTATE_EXCLUDE; static size_t cap SAVESTATE_EXCLUDE; /* (the game's thread alone draws rectangles) */
+    if (z < 0) { sprites_flat(buf, num_sprites); return; }
+    for (size_t s = 0; s < num_sprites; s++) {
+        const Vtx2D *q = buf + s * 2;
+        const int x0 = imax(imax(imin(q[0].x, q[1].x), sScX0), 0), x1 = imin(imin(imax(q[0].x, q[1].x), sScX1), sW);
+        const int y0 = imax(imax(imin(q[0].y, q[1].y), sScY0), 0), y1 = imin(imin(imax(q[0].y, q[1].y), sScY1), sH);
+        const int w = x1 - x0;
+        int hidden = 0, y, x;
+        if (w <= 0 || y1 <= y0) continue;
+        for (y = y0; y < y1; y++) hidden += z_le_row(&sZB[y * sW + x0], w, z);
+        if (hidden == w * (y1 - y0)) continue; /* wholly behind */
+        if (hidden) {
+            if (cap < (size_t)w * (y1 - y0)) { cap = (size_t)w * (y1 - y0); keep = realloc(keep, cap * 4); }
+            for (y = y0; y < y1; y++) memcpy(keep + (size_t)(y - y0) * w, &sFB[y * sW + x0], (size_t)w * 4);
+        }
+        sprites_flat(q, 1);
+        if (hidden)
+            for (y = y0; y < y1; y++) {
+                const uint16_t *zr = &sZB[y * sW + x0]; const uint32_t *k = keep + (size_t)(y - y0) * w; uint32_t *d = &sFB[y * sW + x0];
+                x = 0;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+                for (; x + 8 <= w; x += 8) {
+                    const uint16x8_t m = vcleq_u16(vld1q_u16(zr + x), vdupq_n_u16((uint16_t)z));
+                    const int16x8_t h = vreinterpretq_s16_u16(m);
+                    vst1q_u32(d + x, vbslq_u32(vreinterpretq_u32_s32(vmovl_s16(vget_low_s16(h))), vld1q_u32(k + x), vld1q_u32(d + x)));
+                    vst1q_u32(d + x + 4, vbslq_u32(vreinterpretq_u32_s32(vmovl_s16(vget_high_s16(h))), vld1q_u32(k + x + 4), vld1q_u32(d + x + 4)));
+                }
+#endif
+                for (; x < w; x++) if (zr[x] <= z) d[x] = k[x];
+            }
+    }
+}
+static void sprites_flat(const Vtx2D *q, size_t num_sprites) {
     const SoftTex *tex = (sCurShader && (sCurShader->cc.used_textures[0] || sCurShader->cc.used_textures[1])) ? &sTex[sBoundTex[0]] : NULL;
     if (tex && !tex->valid) tex = NULL;
     const bool modulate = !sCurShader || sCurShader->cc.num_inputs > 0;

@@ -5424,6 +5424,19 @@ static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
             }
             break;
 #if defined(SNAP)
+        case G_MW_LIGHTCOL: {
+            /* gSPLightColor: the colour word of a light (+0; +4 is its copy) written in place. Snap's materials carry light colours of
+             * their own (sys/render.c, flags 0x1000 and 0x2000); they were ignored and such a part took the scene's light.
+             * F3DEX2's lights are 24 bytes apart, the ambient one is the last. SNAP_LIGHTCOL=0: ignored, as before. */
+            static int on SAVESTATE_EXCLUDE = -1;
+            const int n = offset / 24, k = offset % 24;
+            if (on < 0) { const char *e = getenv("SNAP_LIGHTCOL"); on = !(e && e[0] == '0'); }
+            if (!on || n > MAX_LIGHTS) break;
+            rsp.lights_changed = 1;
+            uint8_t *const c = k == 0 ? rsp.current_lights[n].col : k == 4 ? rsp.current_lights[n].colc : NULL;
+            if (c != NULL) { c[0] = (uint8_t) (data >> 24); c[1] = (uint8_t) (data >> 16); c[2] = (uint8_t) (data >> 8); }
+            break;
+        }
         case G_MW_MATRIX: {
             /* A word of the RSP's MVP matrix (fixed point: 8 words of integer halves, then 8 of fractions, two entries
              * a word, row by row), after G_SPECIAL_1 has recalculated it: Pokemon Snap's camera-facing sprites
@@ -5950,6 +5963,7 @@ static void gfx_dp_set_fill_color(uint32_t packed_color) {
  * BK_HUD1TO1=0: every HUD element squeezed, as before. */
 static int gfx_ge_hud SAVESTATE_EXCLUDE, gfx_ge_hud_placed SAVESTATE_EXCLUDE;
 static float gfx_ge_hud_left SAVESTATE_EXCLUDE, gfx_ge_hud_x0 SAVESTATE_EXCLUDE, gfx_ge_hud_scale SAVESTATE_EXCLUDE;
+static int gfx_prim_depth SAVESTATE_EXCLUDE; /* G_SETPRIMDEPTH: 0..0x7FFF */
 static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry) {
 #if defined(PW64)
 #endif
@@ -6111,7 +6125,14 @@ static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lr
     tri_state.valid = false;
     rsp.geometry_mode = 0;
     
+    /* a rectangle with a depth of its own (G_ZS_PRIM; the dust and smoke): hidden behind what is nearer. SNAP_PRIMZ=0: over all, as before */
+    static int prim_on SAVESTATE_EXCLUDE = -1;
+    if (prim_on < 0) { const char *e = getenv("SNAP_PRIMZ"); prim_on = !(e && e[0] == '0'); }
+    const uint32_t rect_cycle = rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE);
+    const bool prim_z = prim_on && (rdp.other_mode_l & (Z_CMP | G_ZS_PRIM)) == (Z_CMP | G_ZS_PRIM) && rect_cycle != G_CYC_COPY && rect_cycle != G_CYC_FILL;
+    if (prim_z) { extern int gfx_soft_2d_z; gfx_flush(); { const int z = (int) ((int64_t) gfx_prim_depth * 65535 / 32704); gfx_soft_2d_z = z > 65534 ? 65534 : z; } /* the N64's far end is 511 x 64 */ }
     gfx_sp_tri1_2d(0, 1, 2);
+    if (prim_z) { extern int gfx_soft_2d_z; gfx_flush(); gfx_soft_2d_z = -1; }
     
     rsp.geometry_mode = geometry_mode_saved;
     rdp.viewport = viewport_saved;
@@ -7147,6 +7168,7 @@ static void gfx_run_dl(Gfx* cmd) {
             case G_SETFOGCOLOR:
                 gfx_dp_set_fog_color(C1(24, 8), C1(16, 8), C1(8, 8), C1(0, 8));
                 break;
+            case G_SETPRIMDEPTH: gfx_prim_depth = C1(16, 15); break;
             case G_SETFILLCOLOR:
                 gfx_dp_set_fill_color(cmd->words.w1);
                 break;

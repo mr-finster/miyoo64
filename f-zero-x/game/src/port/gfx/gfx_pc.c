@@ -5200,6 +5200,7 @@ static void gfx_dp_set_fill_color(uint32_t packed_color) {
     rdp.fill_color.a = a * 255;
 }
 
+static int gfx_prim_depth SAVESTATE_EXCLUDE; /* G_SETPRIMDEPTH: 0..0x7FFF */
 static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry) {
     gfx_set_phase(false);
     uint32_t saved_other_mode_h = rdp.other_mode_h;
@@ -5340,7 +5341,14 @@ static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lr
     tri_state.valid = false;
     rsp.geometry_mode = 0;
     
+    /* a rectangle with a depth of its own (G_ZS_PRIM; the marker over a rival): hidden behind what is nearer, a hill or the
+     * track itself. It was drawn over all. FZX_PRIMZ=0: as before */
+    static int prim_on SAVESTATE_EXCLUDE = -1;
+    if (prim_on < 0) { const char *e = getenv("FZX_PRIMZ"); prim_on = !(e && e[0] == '0'); }
+    const bool prim_z = prim_on && (rdp.other_mode_l & (Z_CMP | G_ZS_PRIM)) == (Z_CMP | G_ZS_PRIM) && cycle_type != G_CYC_COPY && cycle_type != G_CYC_FILL;
+    if (prim_z) { extern int gfx_soft_2d_z; gfx_flush(); { const int z = (int) ((int64_t) gfx_prim_depth * 65535 / 32704); gfx_soft_2d_z = z > 65534 ? 65534 : z; } /* the N64's far end is 511 x 64 */ }
     gfx_sp_tri1_2d(0, 1, 2);
+    if (prim_z) { extern int gfx_soft_2d_z; gfx_flush(); gfx_soft_2d_z = -1; }
     
     rsp.geometry_mode = geometry_mode_saved;
     rdp.viewport = viewport_saved;
@@ -5855,6 +5863,7 @@ static void gfx_run_dl(Gfx* cmd) {
                 gfx_blend_color.r = C1(24, 8); gfx_blend_color.g = C1(16, 8);
                 gfx_blend_color.b = C1(8, 8); gfx_blend_color.a = C1(0, 8);
                 break;
+            case G_SETPRIMDEPTH: gfx_prim_depth = C1(16, 15); break;
             case G_SETFILLCOLOR:
                 gfx_dp_set_fill_color(cmd->words.w1);
                 break;
