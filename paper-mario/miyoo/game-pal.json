@@ -5,7 +5,18 @@
   "exe": "pm64",
   "files": [
     "pm64",
-    "recipes.bin"
+    "recipes.bin",
+    "guide/content/groups.tsv",
+    "guide/content/guide.tsv",
+    "guide/content/guide_pal_badge_recipe.json",
+    "guide/content/hints.tsv",
+    "guide/content/manifest.ini",
+    "guide/content/translations-en.tsv",
+    "guide/content/translations-es.tsv",
+    "guide/content/translations-fr.tsv",
+    "guide/images/map.tsv",
+    "guide/tools/paper-mario-pal-image-converter",
+    "guide/LICENSE"
   ],
   "icon": "icon.png",
   "env": "PM64",
@@ -16,5 +27,8 @@
     "size": 67108864
   },
   "system": "PAPERMARIOPAL",
-  "minui_tag": "PM64PAL"
+  "minui_tag": "PM64PAL",
+  "executable_files": [
+    "guide/tools/paper-mario-pal-image-converter"
+  ]
 }
