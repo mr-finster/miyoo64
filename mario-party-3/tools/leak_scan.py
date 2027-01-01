@@ -29,10 +29,17 @@ def inflated_assets(rom):
     while i < len(rom):
         try:
             z = zlib.decompressobj(-15)
-            d = z.decompress(rom[i:i + 0x200000])
+            # On an invalid stream Python may copy the whole unconsumed tail.
+            # Start small and keep feeding the same inflater up to the original limit.
+            end = min(i + 0x200000, len(rom))
+            pos = min(i + 128, end)
+            d = z.decompress(rom[i:pos])
+            if not z.eof and pos < end:
+                d += z.decompress(rom[pos:end])
+                pos = end
             if z.eof and len(d) >= 512:
                 out.append(d)
-                i += (min(len(rom) - i, 0x200000) - len(z.unused_data) + 15) & ~15
+                i += (pos - i - len(z.unused_data) + 15) & ~15
                 continue
         except zlib.error:
             pass
