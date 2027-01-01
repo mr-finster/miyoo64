@@ -5641,6 +5641,14 @@ static void gfx_sp_movemem(uint8_t index, uint8_t offset, const void* data) {
             if (lightidx >= 0 && lightidx <= MAX_LIGHTS) { // skip lookat
                 // NOTE: reads out of bounds if it is an ambient light
                 memcpy(rsp.current_lights + lightidx, data, sizeof(Light_t));
+            } else if (lightidx == -2 || lightidx == -1) {
+                /* gSPLookAtX (offset 0) / gSPLookAtY (24): the axes of shiny surfaces; current_lookat[0] holds Y, [1] X. They were
+                 * dropped, so a Pokemon's shine was laid by the task's fixed axes, not by the camera's. As in Pokemon Snap the
+                 * microcode takes them into model space at the next vertex load after a matrix or a number of lights.
+                 * PKS_LOOKATMEM=0: dropped, as before. */
+                static int on SAVESTATE_EXCLUDE = -1;
+                if (on < 0) { const char *e = getenv(HH_ENV("LOOKATMEM")); on = !(e && e[0] == '0'); }
+                if (on) memcpy(rsp.current_lookat + (lightidx == -2 ? 1 : 0), data, sizeof(Light_t));
             }
             break;
         }
