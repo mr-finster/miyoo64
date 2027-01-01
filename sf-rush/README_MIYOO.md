@@ -10,9 +10,9 @@ game data in it.** It reads the game's data from your own USA ROM.
 
 - **Screen:** the game draws its picture, 296x220, inside a black frame that a TV hid. The Mini shows the picture without the
   frame, over the whole panel, in its own shape: 640x480, or 752x560 on the Mini v4 and the Mini Flip.
-- **Speed:** up to 30 pictures a second, the N64's rate. Where the drawing takes longer (the start with all cars and their
-  smoke, a burning car) the game goes down to an even 20 and keeps its speed: the clock and the cars run on time. The PERF
-  lines of `console.log` have the rate.
+- **Speed:** up to 30 pictures a second, the N64's rate. Where the drawing takes longer the game goes down to an even 20 and keeps its
+  speed: the clock and the cars run on time. By a model of the Mini's two cores all seven tracks stay within 30. The PERF lines of
+  `console.log` have the rate and the track.
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
   quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or a while with no button, writes the auto save first

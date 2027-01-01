@@ -86,7 +86,8 @@ for k, f in enumerate(sys.argv[3:]):
             continue
         w = np.frombuffer(d[o:o + m * 8], '<u8')
         q = np.stack([w[i:len(w) - 3 + i] for i in range(4)], 1)
-        hits += int(np.isin(h4(q), H).sum())
+        v = h4(q)
+        hits += int((H[np.minimum(np.searchsorted(H, v), len(H) - 1)] == v).sum()) # (H is sorted)
     b = budget if k == 0 else 0
     print('  %s: %d ROM blocks (budget %d)' % (f.rsplit('/', 1)[-1], hits, b))
     bad |= hits > b

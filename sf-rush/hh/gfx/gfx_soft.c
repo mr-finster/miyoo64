@@ -251,7 +251,7 @@ static int sPShade SAVESTATE_EXCLUDE = -1;
 /* Quest 64, Mario Party 3 and Mega Man 64 keep the RDP's rule: with the fog in the shade's alpha, a large ground
  * triangle's fog is the game's look (Quest 64's sea is fogged to one blue on the N64; perspective-correct it stayed
  * dark to the horizon). */
-#if defined(Q64) || defined(MP3) || defined(MM64) || defined(SFRUSH) /* the RDP's own rule: San Francisco Rush's lit roads as the N64 shows them */
+#if defined(Q64) || defined(MP3) || defined(MM64) || defined(SFRUSH) /* the RDP's own rule: the Rush games' lit roads as the N64 shows them */
 #define PSHADE_DEFAULT 0
 #else
 #define PSHADE_DEFAULT 1
@@ -979,7 +979,7 @@ static void gfx_soft_shader_get_info(struct ShaderProgram *p, uint8_t *num_input
 static RTL bool sDepthTest = false, sDepthMask = false, sZDecal, sUseAlpha;
 #if defined(SFRUSH)
 /* sZAlways: Z_UPD without Z_CMP on a draw with depth: the RDP writes the depth of every pixel it draws and compares none. The
- * loops here write depth only where they test it, so this is a state of its own (gfx_pc.c sets it). San Francisco Rush draws its
+ * loops here write depth only where they test it, so this is a state of its own (gfx_pc.c sets it). The Rush games draw its
  * whole scenery so, back to front, and then the cars against it: without the writes the cars show through the hills.
  * sWasAlpha: an opaque batch the game drew as see-through (batch_opaque): keeps that draw's level pick */
 static RTL bool sZAlways RTX, sWasAlpha RTX;
@@ -4890,7 +4890,7 @@ NR_FN(nr_vka_b, 3, 0, false, true, true, false)
 NR_FN(nr_vka_b0, 3, 0, false, false, false, false)
 NR_FN2(nr_vk_n, 1, 0, false, true, true, false, true) /* ROWNP2 (Mega Man 64) */
 #if defined(SFRUSH)
-NR_FN(nr_cmg_l, 0, 2, false, true, true, false)      /* San Francisco Rush's roads and houses: a shade stepped on the screen, the N64's levels */
+NR_FN(nr_cmg_l, 0, 2, false, true, true, false)      /* The Rush games' roads and houses: a shade stepped on the screen, the N64's levels */
 NR_FN(nr_cutg_l, 2, 2, false, true, true, false)
 #endif
 #undef NR_FN
@@ -6565,7 +6565,7 @@ static int raster_tri_body(const SoftVtx *v0, const SoftVtx *v1, const SoftVtx *
     if (sCmbNeon < 0) { const char *e = getenv(HH_ENV("CMBNEON")); sCmbNeon = !(e && e[0] == '0'); }
     const bool hotblend = sLeanBlend && sLeanRow && sHotRow && tex && ztest && cm_mod && !vk && sUseAlpha && (!cvg_nb || edge_cut) && !adith &&
                           !sUiMode && sCmNeon && sMipNeon && sCmbNeon && !gtex;
-    /* the shade's own colour under the texel's alpha times the shade's (San Francisco Rush's smoke and fire): QROW's K + (S - K) T with
+    /* the shade's own colour under the texel's alpha times the shade's (the Rush games' smoke and fire): QROW's K + (S - K) T with
      * K = 0, the same alpha */
     const bool shade_a = !vk && tex && !rgb_tex && rgb_in && sUseAlpha && a_tex && a_in, vkq = vk || shade_a;
     QRow qr;
@@ -10693,7 +10693,7 @@ void gfx_soft_dump_ppm(const char *path) { PEND_FLUSH();
  * pixels. Only 3D, depth-tested or blended draws outside the deferred-background and sky paths (those keep their
  * per-draw handling). BK_SPLIT=old: every draw at once, as before. */
 #if defined(SFRUSH)
-/* San Francisco Rush draws all its scenery as see-through or alpha-tested, most of it with every alpha at 255: roads, buildings
+/* The Rush games draw all its scenery as see-through or alpha-tested, most of it with every alpha at 255: roads, buildings
  * and the sky took the blended loops, the owned-edge row solve and the crack filler's marks for nothing. A 3D batch whose
  * vertices are all opaque, and whose texture is too where it supplies the alpha, is drawn as an opaque one: the depth
  * first (zfill_row), the lean opaque rows, and a sky under it left out (def_record). SFRUSH_OPAQUE=0: as the game says. */

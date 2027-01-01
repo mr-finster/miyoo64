@@ -691,7 +691,7 @@ void osViSetXScale(f32 value) { hh_vi_xscale = value; }
 void osViSetYScale(f32 value) { hh_vi_yscale = value; }
 void osViRepeatLine(u8 active) { (void)active; }
 void osViSwapBuffer(void *frameBufPtr) { g_vi_next_fb = frameBufPtr; }
-/* San Francisco Rush begins a frame once the last one's buffer is the one on the screen, and its scheduler hands the VI a buffer in the
+/* The Rush games begin a frame once the last one's buffer is the one on the screen, and its scheduler hands the VI a buffer in the
  * retrace after the picture is drawn, no sooner than two retraces after the last: the buffer is up one retrace later
  * still. So only a picture drawn within one retrace (16.7 ms) kept 30 a second, one a little longer made it 20. A buffer
  * handed over now counts as up at once (it is no longer drawn into, and the picture on the panel is a copy): 30 a second

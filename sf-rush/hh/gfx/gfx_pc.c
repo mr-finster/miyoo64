@@ -199,7 +199,7 @@ struct TextureHashmapNode {
 } __attribute__((packed, aligned(4)));
 static struct {
     struct TextureHashmapNode *hashmap[1024];
-    struct TextureHashmapNode pool[2048]; /* 512 filled up on Las Vegas (its signs, see TEXVARS) */
+    struct TextureHashmapNode pool[2048]; /* 512 filled up on Rush 2's Las Vegas (its signs, see TEXVARS) */
     uint32_t pool_pos;
 } gfx_texture_cache;
 
@@ -1722,7 +1722,7 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
         }
         node = &(*node)->next;
     }
-    /* Las Vegas' signs run through 8 to 28 palettes each, over and over: replaced in place, every step was read again and took
+    /* Rush 2: Las Vegas' signs run through 8 to 28 palettes each, over and over: replaced in place, every step was read again and took
      * new room in the arena (an upload always does), which was full, and emptied, every 100 pictures. So up to TEXVARS pictures
      * of a buffer stay; then the one not used for longest gives way. SFRUSH_TEXVARS=1: as before. */
     if (stale != NULL) {
@@ -2189,7 +2189,7 @@ static int hh_tile1_alpha_mask(uint32_t w, uint32_t h) {
 #if defined(SFRUSH)
 /* The smaller textures a G_TL_LOD draw reads in the distance are the game's own: tiles 1 to G_TEXTURE's level, loaded with
  * the full one in one block (gfx_texture_content_hash covers it all). They are not averages of it: the lattice tower at
- * Alcatraz's start is pale in the full texture and nearly black in its 8x8 one, the water tower's legs have green edges
+ * Rush 2: Alcatraz's start is pale in the full texture and nearly black in its 8x8 one, the water tower's legs have green edges
  * there. So they replace the renderer's averages (gfx_soft_set_level). A tile larger than its level's size (most of the
  * game's tile 1 are the full texture again) is averaged down, its clear texels' colour included, as the RDP's filter
  * takes it. SFRUSH_OWNLEV=0: our own averages, as before. */
@@ -4464,7 +4464,7 @@ static void gfx_emit_triangle(const struct LoadedVertex *a, const struct LoadedV
     gfx_emit_vertex(c, cc_id, lod);
 #if defined(HH_XRAM)
     /* The RDP takes S/T at a pixel's corner, the rasterizer at its middle. tri_state's half texel (filt) stands for that
-     * where a texel covers many pixels; a flat triangle at the texture's own size (San Francisco Rush draws its text so) then
+     * where a texel covers many pixels; a flat triangle at the texture's own size (the Rush games draw its text so) then
      * read exactly between two texels: the letters' first row was lost and rounding shook the others. On a triangle
      * without perspective the step per pixel is one number, so take the exact half pixel off. SFRUSH_FLATUV=0: as before. */
     if (tri_state.use_texture && a->_w == b->_w && a->_w == c->_w && ((rdp.other_mode_h >> G_MDSFT_TEXTFILT) & 3) != 0) {
@@ -4873,7 +4873,7 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
     if ((rsp.geometry_mode & G_CULL_BOTH) == G_CULL_BOTH) return; // GE culls front/back; both = nothing
 #endif
 #if defined(SFRUSH)
-    /* The end of a circuit: the race film is drawn first, then its rectangle gets the farthest depth and the oval inside it the
+    /* Rush 2, the end of a circuit: the race film is drawn first, then its rectangle gets the farthest depth and the oval inside it the
      * nearest, by triangles that write G_SETPRIMDEPTH's depth and no colour (the blender gives the memory's back), and the
      * wall, drawn last with the depth test, covers the corners alone. Drawn as colour they hid the film. SFRUSH_PRIMZ=0: so */
     if ((rdp.other_mode_l & (G_ZS_PRIM | Z_UPD | Z_CMP)) == (G_ZS_PRIM | Z_UPD) && ((rdp.other_mode_l >> 28) & 3) == 1 &&
@@ -5728,7 +5728,7 @@ static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
             }
             break;
         }
-        case 0x0C: { /* G_MW_POINTS, Fast3D's gSPModifyVertex: 40 bytes a vertex. San Francisco Rush's logos and signs are strips of
+        case 0x0C: { /* G_MW_POINTS, Fast3D's gSPModifyVertex: 40 bytes a vertex. The Rush games' logos and signs are strips of
                       * tiles that share their vertices, S and T set anew between two tiles. */
             struct LoadedVertex *mv = &rsp.loaded_vertices[offset / 40 < MAX_VERTICES ? offset / 40 : 0];
             if (offset / 40 >= MAX_VERTICES) break;
@@ -6406,7 +6406,7 @@ static void gfx_cimg_switch(uint32_t a, int width) {
 #endif
 static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, uint8_t tile, int16_t uls, int16_t ult, int16_t dsdx, int16_t dtdy, bool flip) {
 #if defined(HH_XRAM)
-    /* A picture drawn over the depth buffer: San Francisco Rush keeps the frozen race there, behind its pause menu (a fill of
+    /* A picture drawn over the depth buffer: the Rush games keep the frozen race there, behind its pause menu (a fill of
      * the depth buffer is its clear and stays out of this). */
     if (rdp.color_image_address != NULL && rdp.color_image_address == rdp.z_buf_address)
         gfx_cimg_switch((uint32_t) (uintptr_t) rdp.color_image_address, gfx_cimg_width);
@@ -6506,7 +6506,7 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
     int16_t height = !flip ? lry - uly : lrx - ulx;
     float lrs = ((uls << 7) + dsdx * width) >> 7;
     float lrt = ((ult << 7) + dtdy * height) >> 7;
-    /* the same for a plain rectangle: San Francisco Rush draws every 2D picture bottom row first (T steps by -1), and each came out
+    /* the same for a plain rectangle: the Rush games draw every 2D picture bottom row first (T steps by -1), and each came out
      * one row low with its other end's row under it */
     if ((flip_rdp || !flip) && dsdx < 0) { /* one pixel's step in S10.5: dsdx / 32 */
         uls = (int16_t) (uls - dsdx / 32);

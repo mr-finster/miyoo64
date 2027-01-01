@@ -471,7 +471,7 @@ void hh_gfx_run_task(OSTask *task)
     if (dl == NULL)
         return;
     if (hh_gfx_skip > 0) { hh_gfx_skip--; return; }
-    hh_frame_black = 0; /* San Francisco Rush blanks the screen as it submits a frame and shows it again when the frame is done, before
+    hh_frame_black = 0; /* The Rush games blank the screen as it submits a frame and shows it again when the frame is done, before
                          * the retrace that puts it up: a frame is never shown black */
     t0 = port_time_us();
     gfx_start_frame();

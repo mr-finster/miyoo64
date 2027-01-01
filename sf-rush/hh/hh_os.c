@@ -454,8 +454,8 @@ static void hh_set_state(HhThread *f, int state)
 /* BK_RSPYIELD: a graphics task in flight on its own stack (see hh_rsp_run) -- while it is, only threads above the
  * main thread's priority run (the scheduler, the audio thread, the system threads). */
 static OSTask *g_rsp_cur SAVESTATE_EXCLUDE;
-/* San Francisco Rush: the game's logic and display lists are at 3 to 6. The controller thread, at 10, runs too: once a retrace it reads
- * the pad and moves the cars by a sixtieth of a second (0x80076578), whatever retraces it missed. Parked with the others
+/* The Rush games: the game's logic and display lists are at 3 to 6. The controller thread, at 10, runs too: once a retrace it reads
+ * the pad and moves the cars by a sixtieth of a second (thread 5, 0x800809D8), whatever retraces it missed. Parked with the others
  * it lost the retraces of every drawing, and the cars were the slower the longer the pictures took (104 miles an hour at
  * the same moment of the attract race with 1 ms, 89 with 24 ms). */
 #define HH_RSP_FLOOR 9
@@ -591,7 +591,7 @@ void hh_os_post_event(OSEvent e)
 }
 
 /* A serial (controller) transfer: its event comes when the bus is done, a third of a millisecond later, not at once.
- * San Francisco Rush waits for a read to be under way and then for its end, so a read that ends as it starts is never seen. */
+ * the Rush games wait for a read to be under way and then for its end, so a read that ends as it starts is never seen. */
 void hh_os_start_si(void)
 {
     static OSTimer si;
@@ -1315,7 +1315,7 @@ void osSpTaskYield(void)
         const char *e = getenv("SFRUSH_SPYIELD");
         on = !(e && e[0] == '0');
     }
-    /* San Francisco Rush's scheduler is libultra's: with two retraces in its queue and a sound task waiting it asks twice before it
+    /* The Rush games' scheduler is libultra's: with two retraces in its queue and a sound task waiting it asks twice before it
      * reads the first answer. One answer for the two, as from the RSP: a second one passed for the sound task's end, the
      * frame was started again, and the sound's own end then passed for the frame's (the program stopped with "RSP task
      * started while another is pending", paced, on a slow host). Cruis'n USA's own scheduler needed the second. */
