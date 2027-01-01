@@ -100,7 +100,7 @@ static void hh_ipl3(void)
 #else /* Q64 */
     hh_xram_put(Q64_ENTRY, hh_rom + 0x1000, n);
 #endif
-    hh_wr32(0x80000300u, 1);           /* osTvType: NTSC */
+    hh_wr32(0x80000300u, MP3_TV);      /* osTvType */
     hh_wr32(0x80000304u, 0);           /* osRomType */
     hh_wr32(0x80000308u, 0xB0000000u); /* osRomBase */
     hh_wr32(0x8000030Cu, 0);           /* osResetType: cold */
@@ -152,8 +152,8 @@ static void hh_load_rom(const char *path)
     close(fd);
     hh_rom_size = n;
 #if defined(MP3)
-    if (memcmp(hh_rom + 0x20, "MarioParty3 ", 12) != 0 || hh_rom[0x3E] != 'E') {
-        fprintf(stderr, "FATAL: %s is not Mario Party 3 (USA)\n", path);
+    if (memcmp(hh_rom + 0x20, "MarioParty3 ", 12) != 0 || hh_rom[0x3E] != MP3_CODE) {
+        fprintf(stderr, "FATAL: %s is not Mario Party 3 (" MP3_REGION ")\n", path);
 #elif defined(MM64)
     if (memcmp(hh_rom + 0x20, "Mega Man 64 ", 12) != 0 || hh_rom[0x3E] != 'E') {
         fprintf(stderr, "FATAL: %s is not Mega Man 64 (USA)\n", path);

@@ -65,16 +65,16 @@
 #define HH_LOCAL_NEW "New rom.z64: checking it"
 #define HH_LOCAL_NEW2 "once, before the game data."
 #define HH_LOCAL_BAD "The rom.z64 can't be used."
-#define HH_LOCAL_FIX "Use the USA ROM as rom.z64."
+#define HH_LOCAL_FIX "Use the " MP3_REGION " ROM as rom.z64."
 #else
 #define HH_LOCAL_WHERE " (next to the executable)"
 #define HH_LOCAL_NEW "New rom.z64: checking it"
 #define HH_LOCAL_NEW2 "once, before the game data."
 #define HH_LOCAL_BAD "The rom.z64 can't be used."
-#define HH_LOCAL_FIX "Use the USA ROM as rom.z64."
+#define HH_LOCAL_FIX "Use the " MP3_REGION " ROM as rom.z64."
 #endif
 #if defined(MP3)
-static const char kRomSha1[] = "6beb80ff822b96bcf85dcdb512e8b2b7969d8259"; /* Mario Party 3 (USA) */
+static const char kRomSha1[] = MP3_SHA1;
 #elif defined(MM64)
 static const char kRomSha1[] = "f24fe0aff01aec018e2dd558ec4f076cf328129f"; /* Mega Man 64 (USA) */
 #elif defined(DRM)
@@ -346,9 +346,9 @@ static u8 *hh_card_check(const char *path, const char **why, const char **say, c
         fclose(f);
         return NULL;
     }
-    if (hdr[0x3E] != 'E') { /* the cart's country code: E USA, P Europe, J Japan */
+    if (hdr[0x3E] != MP3_CODE) { /* the cart's country code: E USA, P Europe, J Japan */
 #if defined(MP3)
-        printf("[card] %s: a Mario Party 3 ROM, but not the USA one this port is built for (country code '%c')\n",
+        printf("[card] %s: a Mario Party 3 ROM, but not the " MP3_REGION " one this port is built for (country code '%c')\n",
 #elif defined(MM64)
         printf("[card] %s: a Mega Man 64 ROM, but not the USA one this port is built for (country code '%c')\n",
 #elif defined(DRM)
@@ -358,7 +358,7 @@ static u8 *hh_card_check(const char *path, const char **why, const char **say, c
 #endif
                path, hdr[0x3E] >= 0x20 && hdr[0x3E] < 0x7F ? hdr[0x3E] : '?');
 #if defined(MP3)
-        *why = "not the Mario Party 3 (USA) dump";
+        *why = "not the Mario Party 3 (" MP3_REGION ") dump";
 #elif defined(MM64)
         *why = "not the Mega Man 64 (USA) dump";
 #elif defined(DRM)
@@ -367,7 +367,7 @@ static u8 *hh_card_check(const char *path, const char **why, const char **say, c
         *why = "not the Quest 64 (USA) dump";
 #endif
         *say = hdr[0x3E] == 'P' ? "It is the European (PAL) version." :
-               hdr[0x3E] == 'J' ? "It is the Japanese version." : "It is not the USA version.";
+               hdr[0x3E] == 'J' ? "It is the Japanese version." : "It is not the " MP3_REGION " version.";
         fclose(f);
         return NULL;
     }
@@ -400,8 +400,8 @@ static u8 *hh_card_check(const char *path, const char **why, const char **say, c
     hh_sha1(p, HH_ROM_SIZE, hex);
     if (strcmp(hex, kRomSha1) != 0) {
 #if defined(MP3)
-        printf("[card] %s: a Mario Party 3 ROM, but not the USA one this port is built for (SHA-1 %s)\n", path, hex);
-        *why = "not the Mario Party 3 (USA) dump";
+        printf("[card] %s: a Mario Party 3 ROM, but not the " MP3_REGION " one this port is built for (SHA-1 %s)\n", path, hex);
+        *why = "not the Mario Party 3 (" MP3_REGION ") dump";
 #elif defined(MM64)
         printf("[card] %s: a Mega Man 64 ROM, but not the USA one this port is built for (SHA-1 %s)\n", path, hex);
         *why = "not the Mega Man 64 (USA) dump";
@@ -485,7 +485,7 @@ static int hh_card_try(const char *path, const char *out)
         hh_romscreen_fail(sProg.sub, "Can't save the ROM copy:", err, "Is the SD card full or locked?");
     }
 #if defined(MP3)
-    printf("[card] %s: Mario Party 3 (USA) verified, saved as %s\n", path, out);
+    printf("[card] %s: Mario Party 3 (" MP3_REGION ") verified, saved as %s\n", path, out);
 #elif defined(MM64)
     printf("[card] %s: Mega Man 64 (USA) verified, saved as %s\n", path, out);
 #elif defined(DRM)
@@ -500,7 +500,31 @@ static int hh_card_try(const char *path, const char *out)
  * hh_card_local_rom checked), the save folder (q64.z64, the copy, never), the path that worked last time, Roms/, the
  * card two folders deep. Each candidate goes through hh_card_try: the header, the SHA-1, the copy; one that fails is
  * passed over. */
+#ifdef MP3_PAL
+/* hh_load_rom maps z64 or converts v64/n64 into RAM. Keep the one verified
+ * cartridge where the user put it, even when discovered outside the app. */
+static char sPalPath[1024];
+static int hh_card_mrf_try(const char *path, void *out)
+{
+    const char *why, *say;
+    (void)out;
+    if (strlen(path) >= sizeof(sPalPath)) return 0;
+    u8 *image = hh_card_check(path, &why, &say, HH_FOOT_CARD, 0);
+    if (!image) {
+        printf("[card] %s: %s, passed over\n", path, why);
+        if (say) {
+            sReject = say;
+            snprintf(sRejectName, sizeof(sRejectName), "%s", hh_card_base(path));
+        }
+        return 0;
+    }
+    free(image);
+    strcpy(sPalPath, path);
+    return 1;
+}
+#else
 static int hh_card_mrf_try(const char *path, void *out) { return hh_card_try(path, (const char *)out); }
+#endif
 static int hh_card_search(const char *save, const char *out)
 {
 #if defined(MP3)
@@ -636,8 +660,16 @@ const char *hh_card_setup(void)
     if (getenv(HH_ENV("BENCH_CHILD")) == NULL) /* a bench run appends to its parent's log */
         hh_card_log(dir);
     hh_card_cfg(dir);
+#ifdef MP3_PAL
+    const char *explicit_path = getenv(HH_ENV("ROM"));
+    if (explicit_path && hh_card_mrf_try(explicit_path, NULL)) {
+        hh_romscreen_card_done();
+        return sPalPath;
+    }
+#else
     if (getenv(HH_ENV("ROM")) != NULL)
         return getenv(HH_ENV("ROM"));
+#endif
     snprintf(sRebuildPath, sizeof(sRebuildPath), "%s/rebuild", dir);
     if (sRebuildAllowed && stat(sRebuildPath, &st) == 0) {
         char ok[600];
@@ -660,13 +692,17 @@ const char *hh_card_setup(void)
 #else /* Q64 */
     snprintf(rom, sizeof(rom), "%s/q64.z64", dir);
 #endif
+#ifdef MP3_PAL
+    if (!sRebuild && stat(rom, &st) == 0 && hh_card_mrf_try(rom, NULL)) {
+#else
     if (!sRebuild && stat(rom, &st) == 0 && (u32)st.st_size == HH_ROM_SIZE) {
+#endif
         printf("[card] rom: %s\n", rom);
         hh_romscreen_card_done(); /* the game folder's rom.z64 was refused on the screen */
         return rom;
 #if defined(MP3)
     }
-    printf("[card] first start: looking for your Mario Party 3 (USA) ROM on the card\n");
+    printf("[card] first start: looking for your Mario Party 3 (" MP3_REGION ") ROM on the card\n");
     /* the first frame has every line the later ones have (the name line says where it looks), so the
      * layout holds from the first frame to Done */
 #elif defined(MM64)
@@ -688,6 +724,13 @@ const char *hh_card_setup(void)
     hh_romscreen_progress("Looking on the SD card", "First start: building the game", "data from your ROM.",
                           "Looking for your ROM...", 0, HH_FOOT_CARD);
     found = hh_card_search(dir, rom);
+#ifdef MP3_PAL
+    if (found) {
+        printf("[card] %s: Mario Party 3 (Europe) verified in place\n", sPalPath);
+        hh_romscreen_card_done();
+        return sPalPath;
+    }
+#endif
     if (!found && sRebuild && stat(rom, &st) == 0) {
         /* a rebuild with the dump gone from the card (the README lets it go): the copy itself is checked in full on
          * the screen (it is replaced only by a dump that checks out: hh_card_try writes a .tmp and renames) */
@@ -704,7 +747,7 @@ const char *hh_card_setup(void)
 #else /* Q64 */
             hh_romscreen_fail("q64.z64", "The ROM copy failed its check.", say ? say : "It could not be read.",
 #endif
-                              "Copy your USA ROM to the SD card.");
+                              "Copy your " MP3_REGION " ROM to the SD card.");
         }
         free(p);
         printf("[card] rebuild: no dump on the card; %s verified in place\n", rom);
@@ -713,7 +756,7 @@ const char *hh_card_setup(void)
     }
     if (!found) {
 #if defined(MP3)
-        printf("FATAL: no Mario Party 3 (USA) ROM found. Copy your dump (.z64, .n64 or .v64) to the\n"
+        printf("FATAL: no Mario Party 3 (" MP3_REGION ") ROM found. Copy your dump (.z64, .n64 or .v64) to the\n"
 #elif defined(MM64)
         printf("FATAL: no Mega Man 64 (USA) ROM found. Copy your dump (.z64, .n64 or .v64) to the\n"
 #elif defined(DRM)
@@ -725,7 +768,7 @@ const char *hh_card_setup(void)
         if (sReject != NULL)
 #if defined(MP3)
             hh_romscreen_fail(sRejectName, "This Mario Party 3 ROM can't be used.", sReject,
-                              "This port needs Mario Party 3 (USA).");
+                              "This port needs Mario Party 3 (" MP3_REGION ").");
 #elif defined(MM64)
             hh_romscreen_fail(sRejectName, "This Mega Man 64 ROM can't be used.", sReject,
                               "This port needs Mega Man 64 (USA).");
@@ -739,13 +782,13 @@ const char *hh_card_setup(void)
         if (sLocalReject != NULL)
             hh_romscreen_fail(HH_LOCAL_ROM HH_LOCAL_WHERE, HH_LOCAL_BAD, sLocalReject, HH_LOCAL_FIX);
 #if defined(MP3)
-        hh_romscreen_fail(NULL, "No Mario Party 3 ROM found.", "Copy your USA ROM (.z64/.v64/.n64)",
+        hh_romscreen_fail(NULL, "No Mario Party 3 ROM found.", "Copy your " MP3_REGION " ROM (.z64/.v64/.n64)",
 #elif defined(MM64)
-        hh_romscreen_fail(NULL, "No Mega Man 64 ROM found.", "Copy your USA ROM (.z64/.v64/.n64)",
+        hh_romscreen_fail(NULL, "No Mega Man 64 ROM found.", "Copy your " MP3_REGION " ROM (.z64/.v64/.n64)",
 #elif defined(DRM)
-        hh_romscreen_fail(NULL, "No Dr. Mario 64 ROM found.", "Copy your USA ROM (.z64/.v64/.n64)",
+        hh_romscreen_fail(NULL, "No Dr. Mario 64 ROM found.", "Copy your " MP3_REGION " ROM (.z64/.v64/.n64)",
 #else /* Q64 */
-        hh_romscreen_fail(NULL, "No Quest 64 ROM found.", "Copy your USA ROM (.z64/.v64/.n64)",
+        hh_romscreen_fail(NULL, "No Quest 64 ROM found.", "Copy your " MP3_REGION " ROM (.z64/.v64/.n64)",
 #endif
                           "to the SD card, up to 2 folders deep.");
     }

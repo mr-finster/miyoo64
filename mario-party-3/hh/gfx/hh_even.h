@@ -68,7 +68,7 @@ static uint64_t even_slot(void) {
 }
 #elif HH_EVEN == 2
 static uint64_t even_slot(void) {
-    const uint64_t now = hh_host_ns(), next = hh_vi_host_ns(hh_vicount + 1), r = 1000000000u / 60u;
+    const uint64_t now = hh_host_ns(), next = hh_vi_host_ns(hh_vicount + 1), r = 1000000000u / MP3_HZ;
     if (!next || next > now + 4 * r || now > next + 4 * r) return 0;
     uint64_t at = next; /* the retrace just passed */
     while (at > now) at -= r;

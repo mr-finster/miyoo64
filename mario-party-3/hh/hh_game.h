@@ -5,9 +5,32 @@
 #ifndef HH_GAME_H
 #define HH_GAME_H
 
+#ifdef MP3_PAL
+#define MP3_REGION "Europe"
+#define MP3_CODE 'P'
+#define MP3_SHA1 "9e1ddfe872c6d43ae51010a9e8a6fe2d2e634b50"
+#define MP3_TV 0
+#define MP3_HZ 50u
+#define MP3_CLOCK 49656530u
+#define MP3_OVERLAY 0x800CE080u
+#define MP3_MG_INDEX 0x800CCEE8u
+#define MP3_MG_KIND 0x800A6BD4u
+#define HH_SS_MAGIC 0x4D503350u /* MP3P */
+#else
+#define MP3_REGION "USA"
+#define MP3_CODE 'E'
+#define MP3_SHA1 "6beb80ff822b96bcf85dcdb512e8b2b7969d8259"
+#define MP3_TV 1
+#define MP3_HZ 60u
+#define MP3_CLOCK 48681812u
+#define MP3_OVERLAY 0x800CE200u
+#define MP3_MG_INDEX 0x800CD068u
+#define MP3_MG_KIND 0x800A6D44u
+#define HH_SS_MAGIC 0x4D503353u /* MP3S */
+#endif
+
 #define HH_GAME_ID   "mp3"           /* file names, the state build id, the fallback program name */
 #define HH_ENV(name) "MP3_" name      /* environment knobs: MP3_DATA, MP3_RESUME_ANSWER, MP3_MENU_TEST */
-#define HH_SS_MAGIC  0x4D503353u      /* 'MP3S': save-state header magic */
 #define HH_SS_SPARSE 1                /* states skip all-zero 4 KB pages */
 #define HH_DEFAULT_3D_PCT 100
 #define HH_BETWEEN 1                 /* 60 pictures a second where the game makes 30: gfx/hh_between.h (MP3_BETWEEN=0: off) */

@@ -1,4 +1,4 @@
-"""romimage.py: the code image the recompiler reads, made from a Mario Party 3 (USA) ROM (our own analysis).
+"""romimage.py: the code image the recompiler reads, made from a Mario Party 3 (USA or Europe) ROM (our own analysis).
 
 One stretch of the main segment is stored scrambled and unscrambled by the game itself before its first call (the
 reset routine's body: it stops the RCP and restarts the CPU). The routine in front of it: a3 = the stretch's address

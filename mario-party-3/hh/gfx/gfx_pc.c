@@ -7572,7 +7572,11 @@ static void box_scissor(uint32_t ulx, uint32_t uly, uint32_t lrx, uint32_t lry) 
  * way back, in full view. The wipe belongs to the screen, not to the scene: over a scene with a box it is drawn at the
  * box's scale (0.9), so on the panel it has one size and one place all the way through, as on the N64. A picture with
  * the drawing and no box (the last of the black ones) does not keep the box before it (sBoxLogo). MP3_WIPEBOX=0: off. */
-#define MP3_WIPE_DL 0x800A26D8u /* the display list every wipe starts with */
+#ifdef MP3_PAL
+#define MP3_WIPE_DL 0x800A2568u
+#else
+#define MP3_WIPE_DL 0x800A26D8u
+#endif
 static int sWipe SAVESTATE_EXCLUDE; /* from that list to the next scissor that is not the whole frame */
 static void wipe_box(int32_t *ulx, int32_t *uly, int32_t *lrx, int32_t *lry, int16_t *ds, int16_t *dt) {
     static int on SAVESTATE_EXCLUDE = -1;

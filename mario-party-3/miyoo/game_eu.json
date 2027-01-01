@@ -1,0 +1,19 @@
+{
+  "id": "mp3",
+  "title": "Mario Party 3 PAL Test",
+  "folder": "MarioParty3PALTest",
+  "exe": "marioparty3",
+  "files": [
+    "marioparty3"
+  ],
+  "icon": "icon.png",
+  "env": "MP3",
+  "data": "data",
+  "rom": {
+    "name": "Mario Party 3 (Europe)",
+    "sha1": "9e1ddfe872c6d43ae51010a9e8a6fe2d2e634b50",
+    "size": 33554432
+  },
+  "system": "MARIOPARTY3PAL",
+  "minui_tag": "MP3PAL"
+}

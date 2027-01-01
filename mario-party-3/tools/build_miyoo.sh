@@ -13,9 +13,15 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TREE=$(cd "${1:?build tree}" && pwd)
 OUT=$(readlink -f "${2:-$HERE/MarioParty3-miyoo.zip}")
-rm -f "$OUT"
 TC="${MIYOO_TOOLCHAIN:-/opt/miyoomini-toolchain}/usr/bin/arm-linux-gnueabihf-"
 GAME="$HERE/miyoo/game.json"
+LAYOUTS=()
+if [ -f "$TREE/gen/mp3_eu.flag" ]; then
+    GAME="$HERE/miyoo/game_eu.json"
+    LAYOUTS=(--layouts app)
+    HH_RELEASE=${HH_RELEASE:-PAL-test1}
+    OUT=$(readlink -f "${2:-$HERE/MarioParty3PALTest-miyoo.zip}")
+fi
 VER=$(git -C "$HERE" rev-parse --short HEAD)
 REL=${HH_RELEASE:-$(sed -n 's/^HH_RELEASE ?= *//p' "$HERE/hh/Makefile.handheld")}
 echo "build $REL ($VER)"
@@ -62,14 +68,17 @@ HAVE=$(cd "$STAGE/build" && ls -A | sort | tr '\n' ' ' | sed 's/ $//')
 [ "$HAVE" = "$WANT" ] || { echo "FAIL: staged files '$HAVE' are not exactly '$WANT'"; exit 1; }
 echo "  $HAVE"
 echo "pack"
-python3 "$HERE/miyoo/tools/miyoo_pack.py" "$GAME" --build "$STAGE/build" -o "$OUT" | sed 's/^/  /'
-python3 - "$OUT" <<'PY'
+python3 "$HERE/miyoo/tools/miyoo_pack.py" "$GAME" --build "$STAGE/build" "${LAYOUTS[@]}" -o "$OUT" | sed 's/^/  /'
+python3 - "$OUT" "$GAME" <<'PY'
 import sys, zipfile
 names = zipfile.ZipFile(sys.argv[1]).namelist()
-app = 'App/MarioParty3/'
+import json
+app = 'App/' + json.load(open(sys.argv[2]))['folder'] + '/'
 want = set(app + f for f in ['marioparty3', 'launch.sh', 'config.json', 'icon.png', 'full_resolution'])
 have = set(n for n in names if n.startswith(app))
 bad = sorted(have ^ want)
+if app == "App/MarioParty3PALTest/" and set(names) != want:
+    sys.exit("Unexpected files outside the PAL test app")
 bad += [n for n in names if n.lower().endswith(('.md', '.txt', '.z64', '.v64', '.n64', '.bin', '.rom', '.u64'))]
 if bad: sys.exit('FAIL: the zip: ' + ', '.join(bad))
 print('  %s: %d files, no ROM, no data' % (sys.argv[1].rsplit('/', 1)[-1], len(names)))

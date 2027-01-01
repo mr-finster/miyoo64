@@ -24,6 +24,7 @@
 #include "handheld_menu.h"
 #include "savestate.h"
 #include "miyoo_font.h"
+#include "mp3_text.h"
 #include "miyoo_remap.h"
 #if defined(MIYOO)
 #include "miyoo_sleepsave.h"
@@ -44,7 +45,7 @@ extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
 extern void controller_handheld_key(int sym, int down) __attribute__((weak));
 
 enum { I_RESUME, I_SAVE, I_LOAD, I_CONTROLS, I_EXIT, I_COUNT };
-static const char *ITEM[I_COUNT] = { "RESUME", "SAVE STATE", "LOAD STATE", "CONTROLS", "EXIT GAME" };
+
 #define SLOT_MIN 1
 #define SLOT_MAX 9
 
@@ -71,10 +72,15 @@ static void fill(SDL_Surface *s, int x, int y, int w, int h, uint32_t c) {
 static void text_at(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t c) {
     const uint32_t px = SDL_MapRGB(s->format, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
     const int bpp = s->format->BytesPerPixel;
-    for (; *t; t++, x += 8 * k) {
-        const unsigned ch = (unsigned char)*t;
+    for (; *t; x += 8 * k) {
+#ifdef MP3_PAL
+        uint8_t g[8];
+        mp3_glyph(&t, g);
+#else
+        const unsigned ch = (unsigned char)*t++;
         if (ch < 0x20 || ch > 0x7E) continue;
         const uint8_t *g = kMiyooFont[ch - 0x20];
+#endif
         for (int gy = 0; gy < 8; gy++)
             for (int gx = 0; gx < 8; gx++) {
                 if (!(g[gy] & (1u << gx))) continue;
@@ -92,7 +98,7 @@ static void text_at(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t
             }
     }
 }
-static int text_w(const char *t, int k) { return (int)strlen(t) * 8 * k; }
+static int text_w(const char *t, int k) { return MP3_WIDTH(t, k); }
 static void text_centered(SDL_Surface *s, int cy, int k, const char *t, uint32_t c) {
     text_at(s, (s->w - text_w(t, k)) / 2, cy - 4 * k, k, t, c);
 }
@@ -149,13 +155,15 @@ static void panel(SDL_Surface *s, int x, int y, int w, int h) {
 }
 
 static void slot_label(char *buf, size_t n, int item) {
-    if (item == I_LOAD && sAutoSel && AUTO_AVAILABLE()) snprintf(buf, n, "<  AUTO SAVE  >");
-    else snprintf(buf, n, "<   SLOT %d   >", sSlot);
+    if (item == I_LOAD && sAutoSel && AUTO_AVAILABLE()) snprintf(buf, n, "%s", MP3_TEXT("<  AUTO SAVE  >", "< AUTOSAVE >", "< SAUVEGARDE AUTO >", "< AUTOGUARDADO >"));
+    else snprintf(buf, n, MP3_TEXT("<   SLOT %d   >", "< PLATZ %d >", "< SLOT %d >", "< RANURA %d >"), sSlot);
 }
 
 static void compose_menu(int cur, int confirm) {
     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
-    const int pw = 420, ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2; /* centred (640x480 or the panel) */
+    const char *const ITEM[I_COUNT] = { MP3_TR(RESUME, "RESUME"), MP3_TR(SAVE, "SAVE STATE"),
+        MP3_TR(LOAD, "LOAD STATE"), MP3_TR(CONTROLS, "CONTROLS"), MP3_TR(EXIT, "EXIT GAME") };
+    const int pw = MP3_TEXT(420, 560, 560, 560), ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2; /* centred (640x480 or the panel) */
     panel(sDraw, px, py, pw, ph);
     text_centered(sDraw, py + 34, 3, HH_TITLE_CAPS, C_TEXT);
     fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
@@ -170,17 +178,18 @@ static void compose_menu(int cur, int confirm) {
         const int au = cur == I_LOAD && sAutoSel && AUTO_AVAILABLE();
         slot_label(buf, sizeof(buf), cur);
         text_centered(sDraw, info_y - 12, 2, buf, C_TEXT);
-        text_centered(sDraw, info_y + 14, 2, confirm ? "ARE YOU SURE? (A)" : (au || savestate_slot_valid(sSlot)) ? "USED" : "FREE",
+        text_centered(sDraw, info_y + 14, 2, confirm ? MP3_TR(SURE, "ARE YOU SURE? (A)") : (au || savestate_slot_valid(sSlot)) ? MP3_TR(USED, "USED") : MP3_TR(FREE, "FREE"),
                       confirm ? C_SEL : C_DIM);
     } else if (cur == I_EXIT && confirm) {
-        text_centered(sDraw, info_y, 2, "ARE YOU SURE? (A)", C_SEL);
+        text_centered(sDraw, info_y, 2, MP3_TR(SURE, "ARE YOU SURE? (A)"), C_SEL);
     } else {
-        text_centered(sDraw, info_y, 2, "A: SELECT   B/MENU: BACK", C_DIM);
+        text_centered(sDraw, info_y, 2, MP3_TEXT("A: SELECT   B/MENU: BACK", "A: BESTÄTIGEN   B/MENU: ZURÜCK", "A : VALIDER   B/MENU : RETOUR", "A: ACEPTAR   B/MENU: ATRÁS"), C_DIM);
     }
 }
 
 extern int gfx_miyoo_rotate(void); /* gfx_sdl12.c: the panel wants the picture turned 180 degrees */
 
+static void dump_ppm(SDL_Surface *s, const char *path);
 static void show(SDL_Surface *screen) {
     if (!screen) return;
     if (gfx_miyoo_rotate() && screen->format->BitsPerPixel == 32 && screen->w == SCREEN_W && screen->h == SCREEN_H) {
@@ -209,6 +218,16 @@ static void show(SDL_Surface *screen) {
         SDL_BlitSurface(sDraw, NULL, screen, NULL);
     }
     SDL_Flip(screen);
+#ifdef MP3_PAL
+    /* Capture the actual interactive menu in display orientation for hardware tests. */
+    const char *dir = getenv(HH_ENV("MENU_DUMP"));
+    if (dir && *dir && sDraw) {
+        static unsigned sequence SAVESTATE_EXCLUDE;
+        char path[512];
+        snprintf(path, sizeof(path), "%s/menu%03u.ppm", dir, sequence++);
+        dump_ppm(sDraw, path);
+    }
+#endif
 }
 
 /* A key let go while the menu is up must be let go in the game too (the kit's B6). */
@@ -237,12 +256,11 @@ void handheld_menu_notify_wait(const char *msg) {
  * drawn on the next frame, and none comes before the write. The picture stays up until the game has quit. */
 static void compose_saving(void) {
     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
-    const int pw = 360, ph = 130, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
+    const int pw = MP3_TEXT(360, 500, 500, 500), ph = 130, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
     panel(sDraw, px, py, pw, ph);
-    text_centered(sDraw, py + 48, 4, "SAVING...", C_TEXT);
-    text_centered(sDraw, py + 98, 2, "PLEASE WAIT", C_DIM);
+    text_centered(sDraw, py + 48, 4, MP3_TEXT("SAVING...", "SPEICHERN...", "SAUVEGARDE...", "GUARDANDO..."), C_TEXT);
+    text_centered(sDraw, py + 98, 2, MP3_TEXT("PLEASE WAIT", "BITTE WARTEN", "VEUILLEZ PATIENTER", "ESPERA"), C_DIM);
 }
-static void dump_ppm(SDL_Surface *s, const char *path);
 void handheld_menu_saving(void) {
     if (!sInited || !sScreenPtr) return;
     gfx_miyoo_present_now(); /* the present thread is idle after this: the game thread, which feeds it, is here */
@@ -295,10 +313,15 @@ void miyoo_menu_overlay_turned(SDL_Surface *screen, int rot) {
         for (int x = 2 * m1; x < 2 * (m1 + bw1); x++) TURN_PUT(x, y, black);
     int x0 = 2 * (m1 + 4);
     const int y0 = 2 * (m1 + 3);
-    for (const char *t = msg; *t; t++, x0 += 16) {
-        const unsigned ch = (unsigned char)*t;
+    for (const char *t = msg; *t; x0 += 16) {
+#ifdef MP3_PAL
+        uint8_t g[8];
+        mp3_glyph(&t, g);
+#else
+        const unsigned ch = (unsigned char)*t++;
         if (ch < 0x20 || ch > 0x7E) continue;
         const uint8_t *g = kMiyooFont[ch - 0x20];
+#endif
         for (int gy = 0; gy < 8; gy++)
             for (int gx = 0; gx < 8; gx++) {
                 if (!(g[gy] & (1u << gx))) continue;
@@ -417,7 +440,7 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
 int handheld_menu_resume_prompt(void) {
     SDL_Surface *screen = sScreenPtr;
     if (!sInited || !screen) return 1;
-    static const char *OPT[2] = { "RESUME GAME", "NEW GAME" };
+    const char *const OPT[2] = { MP3_TR(RESUME_GAME, "RESUME GAME"), MP3_TR(NEW_GAME, "NEW GAME") };
     int opt = 0, confirm = 0, dirty = 1, result = -2;
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) { } /* anything held from the launch */
@@ -427,7 +450,7 @@ int handheld_menu_resume_prompt(void) {
             SDL_FillRect(sDraw, NULL, SDL_MapRGB(sDraw->format, 0, 0, 0));
             text_centered(sDraw, oy + 120, 4, HH_TITLE_CAPS, C_TEXT);
             for (int i = 0; i < 2; i++) text_centered(sDraw, oy + 240 + i * 60, 3, OPT[i], i == opt ? C_SEL : C_DIM);
-            if (confirm) text_centered(sDraw, oy + 400, 2, "ARE YOU SURE? (A)", C_SEL);
+            if (confirm) text_centered(sDraw, oy + 400, 2, MP3_TR(SURE, "ARE YOU SURE? (A)"), C_SEL);
             show(screen);
             dirty = 0;
         }

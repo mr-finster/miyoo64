@@ -539,7 +539,7 @@ static u64 hh_vi_hold(void)
     if (g_dp_grace == (u64)-1) {
         const char *e = getenv(HH_ENV("DPGRACE"));
         const long ms = e && e[0] ? atol(e) : HH_DPGRACE_DEFAULT;
-        g_dp_grace = (u64)(ms > 0 ? ms : 0) * (HH_VI_COUNTS * 60u / 1000u);
+        g_dp_grace = (u64)(ms > 0 ? ms : 0) * (HH_COUNT_HZ / 1000u);
     }
     return (g_rsp_cur != NULL || g_vi_after_task) && g_paced ? g_dp_grace : 0;
 }

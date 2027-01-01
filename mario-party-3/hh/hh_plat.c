@@ -42,7 +42,11 @@ const char *hh_miyoo_home(void)
         slash = strrchr(exe, '/');
         if (n <= 0 || slash == NULL)
 #if defined(MP3)
+#ifdef MP3_PAL
+            snprintf(home, sizeof(home), "/mnt/SDCARD/App/MarioParty3PALTest/data");
+#else
             snprintf(home, sizeof(home), "/mnt/SDCARD/App/MarioParty3/data");
+#endif
 #elif defined(MM64)
             snprintf(home, sizeof(home), "/mnt/SDCARD/App/MegaMan64/data");
 #elif defined(DRM)
@@ -215,7 +219,7 @@ void hh_plat_vi(u32 vicount, int new_frame)
         hh_os_dump("stall");
         fflush(stderr);
     }
-    if (vicount % 60 == 0 && (getenv(HH_ENV("LOGVERBOSE")) != NULL || getenv(HH_ENV("BENCH_CHILD")) != NULL)) /* per-second chatter: Bench, or BK_LOGVERBOSE=1 (debug.cfg logverbose=1) */
+    if (vicount % MP3_HZ == 0 && (getenv(HH_ENV("LOGVERBOSE")) != NULL || getenv(HH_ENV("BENCH_CHILD")) != NULL)) /* per-second chatter: Bench, or BK_LOGVERBOSE=1 (debug.cfg logverbose=1) */
     {
         extern u64 hh_ai_samples;
         extern uint32_t hh_rsp_yields;

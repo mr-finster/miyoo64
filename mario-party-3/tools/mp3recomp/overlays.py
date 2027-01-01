@@ -1,9 +1,9 @@
-"""overlays.py: the code overlays of a Mario Party 3 (USA) ROM, found by our own analysis.
+"""overlays.py: the code overlays of a Mario Party 3 (USA or Europe) ROM, found by our own analysis.
 
 The main segment holds a table of the game's overlays: 9 words a record (ROM start, ROM end, load address, text start,
 text end, data start, data end, bss start, bss end), the load address equal to the text start, the ROM range as long as
-text and data together. Every record that fits that shape is an overlay. Two load addresses: 0x801059A0 (the scenes:
-title, menus, the boards, the minigames) and 0x800D6B70 (three larger ones below it, loaded together with a scene). The
+text and data together. Every record that fits that shape is an overlay. Two load addresses: 0x801059A0 (EU 0x80105870, the scenes:
+title, menus, the boards, the minigames) and 0x800D6B70 (EU 0x800D69F0, three larger ones below it, loaded together with a scene). The
 overlays are stored raw (no compression): a load is a PI DMA of the record's ROM range to its address."""
 import struct
 
