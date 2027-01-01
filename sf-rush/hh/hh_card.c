@@ -310,8 +310,8 @@ static int hh_card_check(const char *path, const char **why, const char **say, c
         return 0;
     }
     if ((u32)st.st_size != HH_ROM_SIZE) {
-        *why = "not a 8 MB file";
-        *say = "It is not a 8 MB ROM.";
+        *why = "not an 8 MB file";
+        *say = "It is not an 8 MB ROM.";
         fclose(f);
         return 0;
     }
@@ -506,8 +506,8 @@ static int hh_card_local_rom(const char *dir, char *out, size_t len)
     if (snprintf(out, len, "%s/" HH_LOCAL_ROM, self) >= (int)len || stat(out, &st) != 0)
         return 0; /* no rom.z64 there: the card, as before */
     if (!S_ISREG(st.st_mode) || (unsigned long long)st.st_size != HH_ROM_SIZE) {
-        printf("[card] %s: not a 8 MB file, passed over for the card\n", out);
-        sLocalReject = "It is not a 8 MB ROM.";
+        printf("[card] %s: not an 8 MB file, passed over for the card\n", out);
+        sLocalReject = "It is not an 8 MB ROM.";
         return 0;
     }
     /* checked before: the same size and time as the rom.z64 whose SHA-1 was the dump's */
@@ -599,8 +599,8 @@ const char *hh_card_setup(void)
         printf("FATAL: no San Francisco Rush (USA) ROM found. Copy your dump (.z64, .n64 or .v64) to the\n"
                "card, at most two folders deep (the root, Games/, Roms/N64/, ...), and start again.\n");
         if (sReject != NULL)
-            hh_romscreen_fail(sRejectName, "This San Francisco Rush ROM can't be used.", sReject,
-                              "This port needs San Francisco Rush (USA).");
+            hh_romscreen_fail(sRejectName, "This ROM can't be used.", sReject,
+                              "This port needs the USA one.");
         if (sLocalReject != NULL)
             hh_romscreen_fail(HH_LOCAL_ROM HH_LOCAL_WHERE, HH_LOCAL_BAD, sLocalReject, HH_LOCAL_FIX);
         hh_romscreen_fail(NULL, "No San Francisco Rush ROM found.", "Copy your USA ROM (.z64/.v64/.n64)",

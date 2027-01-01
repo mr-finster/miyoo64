@@ -188,7 +188,7 @@ static void script_end(int key)
     }
     sScriptHeld[0] = 0;
     sScriptAt = sScriptN;
-    fprintf(stderr, "padscript: over at retrace %u, the player %s\n", hh_vicount, key < 0 ? "opened the menu" : "pressed a key");
+    fprintf(stderr, "padscript: over at retrace %u, the player %s\n", hh_vicount, key == -1 ? "is in a race" : key < 0 ? "opened the menu" : "pressed a key");
 }
 
 /* MENU (gfx_sdl12.c): the keys pressed in our own menu do not come here, and a script that went on under it would play the game for them */
@@ -197,6 +197,12 @@ void hh_input_menu(void) { script_end(-2); }
 static void hh_input_script(void)
 {
     script_read();
+    if (sScriptAt < sScriptN) { /* SFRUSH_PADSCRIPT_END=race: it is also over as soon as a race is there */
+        static int race SAVESTATE_EXCLUDE = -1;
+        extern int32_t hh_bk_map(void);
+        if (race < 0) { const char *e = getenv("SFRUSH_PADSCRIPT_END"); race = e && strcmp(e, "race") == 0; }
+        if (race && hh_bk_map() != 0) script_end(-1);
+    }
     while (sScriptAt < sScriptN && hh_vicount >= sScript[sScriptAt].vi) {
         const char *keys = sScript[sScriptAt++].keys, *p;
         sScriptKey = 1;

@@ -14,7 +14,9 @@ and, where it says so, on the ARM program under an emulator:
 - the pictures, compared with the N64's at the same moment of a race on every track with an exact N64 renderer; the
   sound, measured against the N64's;
 - the players and their records on the Controller Pak, kept over a restart; the save states;
-- on the ARM program, the one in the zip: @ARM@
+- on the ARM program, the one in the zip: a whole race from the title through the menus to the place, the lap times and the name, the
+  first minutes of all seven tracks (the same pictures as the PC build's), the port's menu, the auto save and RESUME GAME, and
+  paced starts.
 
 **No game data is included**, here or in the zip. The executable holds the game's code recompiled to ARM, but none of the
 ROM's data or assets: the pictures, models, sounds and text are read from your ROM on the Miyoo, and the release checks
