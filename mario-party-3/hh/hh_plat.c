@@ -43,7 +43,7 @@ const char *hh_miyoo_home(void)
         if (n <= 0 || slash == NULL)
 #if defined(MP3)
 #ifdef MP3_PAL
-            snprintf(home, sizeof(home), "/mnt/SDCARD/App/MarioParty3PALTest/data");
+            snprintf(home, sizeof(home), "/mnt/SDCARD/App/MarioParty3PAL/data");
 #else
             snprintf(home, sizeof(home), "/mnt/SDCARD/App/MarioParty3/data");
 #endif

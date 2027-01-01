@@ -1,7 +1,7 @@
 {
   "id": "mp3",
-  "title": "Mario Party 3 PAL Test",
-  "folder": "MarioParty3PALTest",
+  "title": "Mario Party 3 PAL",
+  "folder": "MarioParty3PAL",
   "exe": "marioparty3",
   "files": [
     "marioparty3"

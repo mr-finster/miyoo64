@@ -21,13 +21,14 @@ generated from the ROM at all. You need your own ROM.
 Download `MarioParty3-miyoo.zip` from https://miyoo-n64.pages.dev, and install it as the
 [top-level README](../README.md#install) says.
 
-## Europe (PAL) test build
+## Europe (PAL)
 
 Use the same two build commands below with a separate empty build directory. Setup checks the normalized
 ROM digest and selects the corresponding library map. The European target produces
-`MarioParty3PALTest-miyoo.zip` for Onion Apps. Extract it to the card root and put your own ROM beside
-`launch.sh` as `App/MarioParty3PALTest/rom.z64`, or leave it in `Roms/N64/`. The PAL build uses the
-verified cartridge in place. Keep it on the card. Do not mix the two regions' build directories or saves.
+`MarioParty3PAL-miyoo.zip` for Onion Apps. Extract it to the card root and put your own ROM beside
+`launch.sh` as `App/MarioParty3PAL/rom.z64`, or leave it in `Roms/N64/`. The PAL build uses the
+verified cartridge in place. Keep it on the card. The PAL app keeps saves, states and ROM checks in
+`App/MarioParty3PAL/data/`. Keep the two regions' build directories and saves separate.
 
 * Mario Party 3 (Europe), NMVP revision 0, 32 MiB, SHA-1 `9e1ddfe872c6d43ae51010a9e8a6fe2d2e634b50` in z64 order.
   The runtime accepts .z64, .v64 and .n64 byte orders.
@@ -107,7 +108,7 @@ On the Miyoo Mini toolchain (`/opt/miyoomini-toolchain`, as in the other games) 
 compiler, and your ROM:
 
     tools/setup.sh <dir> <your ROM>     # N64Recomp at the pinned commit + our analysis -> <dir>/gen
-    tools/build_miyoo.sh <dir>          # MarioParty3-miyoo.zip + the release gates
+    tools/build_miyoo.sh <dir>          # MarioParty3-miyoo.zip (USA) or MarioParty3PAL-miyoo.zip (Europe)
 
 `tools/setup.sh` clones N64Recomp at commit `ffb39cdad1da5de07eaaa48bd1db4a89a7986771` into `<dir>`, builds it, checks
 the ROM's SHA-1, and writes the recompiled C into `<dir>/gen`. That C is made from the ROM: it stays in the build tree
