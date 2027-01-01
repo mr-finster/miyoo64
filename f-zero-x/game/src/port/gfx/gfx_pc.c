@@ -3140,7 +3140,9 @@ static inline int cc2_a_input(uint8_t mux, int slot, const struct RGBA *shade, i
  * machines' explosion debris, (1 - SHADE) * SHADE_ALPHA + SHADE (hud_gfx D_4007FD8): each shard
  * whitened by its own alpha. The packed combiner id has no code for an alpha in C and read it as
  * 0, so every shard came out in the plain machine colour (saturated blue) where the N64 shows
- * pale and white shards. Set on G_SETCOMBINE; the vertex colour is then evaluated from the raw
+ * pale and white shards. The cut ends of the track (the rim of a tunnel, course.c, D_8014210 to D_8014640) are
+ * (PRIM - SHADE) * PRIM_ALPHA + SHADE with a red that pulses in PRIM: they stayed black. Set on
+ * G_SETCOMBINE; the vertex colour is then evaluated from the raw
  * cycle-1 inputs. FZX_CCSHADEA=0: as before. */
 static bool gfx_cc1_shadea;
 static struct RGBA gfx_blend_color;  /* G_SETBLENDCOLOR (FZX_BLENDCOL) */
@@ -3149,7 +3151,7 @@ static int gfx_ccshadea_on SAVESTATE_EXCLUDE = -1;
 static void gfx_cc1_shadea_set(void) {
     const uint8_t *c = rdp.cc1;
     if (gfx_ccshadea_on < 0) { const char *e = getenv("FZX_CCSHADEA"); gfx_ccshadea_on = !(e && e[0] == '0'); }
-    gfx_cc1_shadea = gfx_ccshadea_on && c[2] == G_CCMUX_SHADE_ALPHA &&
+    gfx_cc1_shadea = gfx_ccshadea_on && (c[2] == G_CCMUX_SHADE_ALPHA || c[2] == G_CCMUX_PRIMITIVE_ALPHA) &&
                      c[0] != G_CCMUX_TEXEL0 && c[0] != G_CCMUX_TEXEL1 && c[0] != G_CCMUX_COMBINED &&
                      c[1] != G_CCMUX_TEXEL0 && c[1] != G_CCMUX_TEXEL1 && c[1] != G_CCMUX_COMBINED &&
                      c[3] != G_CCMUX_TEXEL0 && c[3] != G_CCMUX_TEXEL1 && c[3] != G_CCMUX_COMBINED;
