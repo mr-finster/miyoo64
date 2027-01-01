@@ -647,6 +647,28 @@ static int hh_card_local_rom(const char *dir, char *out, size_t len)
     return 1;
 }
 
+#ifdef MP3_PAL
+/* The finder remembers a verified ROM in rom_path.txt. Direct paths bypass
+ * the finder, so remember them too. A NULL path only probes the cache. */
+static int hh_card_pal_rom(const char *dir, const char *path)
+{
+    u8 hdr[64];
+    int order;
+    uint64_t size;
+    if (!sRebuild && mrf_known(dir, sPalPath, sizeof(sPalPath)) &&
+        (!path || strcmp(path, sPalPath) == 0) &&
+        mrf_header(sPalPath, hdr, &order, &size) && size == HH_ROM_SIZE &&
+        memcmp(hdr + 0x3B, "NMVP\0", 5) == 0) {
+        printf("[card] unchanged PAL ROM: %s\n", sPalPath);
+        return 1;
+    }
+    if (!path || !hh_card_mrf_try(path, NULL))
+        return 0;
+    mrf_remember(&(MrfSearch){ .save_dir = dir }, sPalPath);
+    return 1;
+}
+#endif
+
 /* The log and the knobs; then the ROM to run: rom.z64 in the game's folder where it is, else
  * q64.z64, made from the card's dump the first time. Only the work (the game folder's one check, the
  * first start) opens the screen (hh_romscreen.c), and it is down again before this returns. */
@@ -660,13 +682,7 @@ const char *hh_card_setup(void)
     if (getenv(HH_ENV("BENCH_CHILD")) == NULL) /* a bench run appends to its parent's log */
         hh_card_log(dir);
     hh_card_cfg(dir);
-#ifdef MP3_PAL
-    const char *explicit_path = getenv(HH_ENV("ROM"));
-    if (explicit_path && hh_card_mrf_try(explicit_path, NULL)) {
-        hh_romscreen_card_done();
-        return sPalPath;
-    }
-#else
+#ifndef MP3_PAL
     if (getenv(HH_ENV("ROM")) != NULL)
         return getenv(HH_ENV("ROM"));
 #endif
@@ -678,6 +694,13 @@ const char *hh_card_setup(void)
         snprintf(ok, sizeof(ok), "%s/" HH_LOCAL_ROM_OK, dir);
         remove(ok); /* the game folder's rom.z64 is checked again (a missing record only means one more check) */
     }
+#ifdef MP3_PAL
+    const char *explicit_path = getenv(HH_ENV("ROM"));
+    if (explicit_path && hh_card_pal_rom(dir, explicit_path)) {
+        hh_romscreen_card_done();
+        return sPalPath;
+    }
+#endif
     if (hh_card_local_rom(dir, rom, sizeof(rom))) {
         printf("[card] rom: %s" HH_LOCAL_WHERE "\n", rom);
         hh_romscreen_card_done();
@@ -693,7 +716,7 @@ const char *hh_card_setup(void)
     snprintf(rom, sizeof(rom), "%s/q64.z64", dir);
 #endif
 #ifdef MP3_PAL
-    if (!sRebuild && stat(rom, &st) == 0 && hh_card_mrf_try(rom, NULL)) {
+    if (stat(rom, &st) == 0 && hh_card_pal_rom(dir, rom)) {
 #else
     if (!sRebuild && stat(rom, &st) == 0 && (u32)st.st_size == HH_ROM_SIZE) {
 #endif
@@ -702,6 +725,12 @@ const char *hh_card_setup(void)
         return rom;
 #if defined(MP3)
     }
+#ifdef MP3_PAL
+    if (hh_card_pal_rom(dir, NULL)) {
+        hh_romscreen_card_done();
+        return sPalPath;
+    }
+#endif
     printf("[card] first start: looking for your Mario Party 3 (" MP3_REGION ") ROM on the card\n");
     /* the first frame has every line the later ones have (the name line says where it looks), so the
      * layout holds from the first frame to Done */
