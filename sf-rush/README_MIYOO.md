@@ -27,7 +27,7 @@ game data in it.** It reads the game's data from your own USA ROM.
 
 1. Unzip `SFRush-miyoo.zip` onto the SD card's root, letting it merge with the folders there.
 2. Put your ROM in `App/SFRush/` as `rom.z64`, or in `Roms/N64/` under any name. It must be **San Francisco Rush: Extreme
-   Racing USA (USA)**, SHA-1 `01b0a31b1accc18061e8c85f6c5edf0dbd79f097` (the .z64 byte order), 12 MB. Any byte order works.
+   Racing (USA)**, SHA-1 `cc62539cb30b180c3c7e0aa927786ed061d8d9ab` (the .z64 byte order), 8 MB. Any byte order works.
 3. Start **San Francisco Rush**. The first start finds and checks the ROM, once, with a bar on the screen, and ends on a short page with the
    most useful keys; any button closes it.
 

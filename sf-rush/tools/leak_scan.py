@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Leak scan: tools/leak_scan.py <rom.z64> <budget-for-exe> <exe> [other shipped files...]
 
-Every 32-byte block (with at least 8 distinct byte values) of the ROM and of every raw-deflate stream in it inflated
-(none is expected in San Francisco Rush, whose assets have their own formats), each also with 16- and 32-bit units swapped (the port's host order), against
-every byte offset of each shipped file. The first shipped file (the executable) may hold up to <budget> such windows;
+Every 32-byte block (with at least 8 distinct byte values) of the ROM, of every stream in it that the game's own unpacker
+(LZSS, sfrushrecomp/analyze.py unpack) opens -- the game section, and every word of that section that is a place in the ROM from which a stream
+unpacks -- and of every raw-deflate stream inflated (none is expected), each also with 16- and 32-bit units swapped (the
+port's host order), against every byte offset of each shipped file. The first shipped file (the executable) may hold up to <budget> such windows;
 every other file none."""
-import sys, zlib
+import os, struct, sys, zlib
 import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sfrushrecomp'))
+from analyze import PACKED, unpack
 
 M = np.uint64(0x9E3779B97F4A7C15)
 def h4(q):
@@ -37,6 +40,24 @@ def inflated_assets(rom):
         i += 16
     return out, len(out)
 
+def unpacked_assets(rom):
+    """the game section, and what its words that are ROM addresses lead to (its tables of packed tracks, models, pictures)"""
+    game, n = unpack(rom, PACKED['game'][0])
+    out, seen = [game], set()
+    todo = sorted(w for w in set(struct.unpack('>%dI' % (len(game) // 4), game[:len(game) // 4 * 4])) if w & 15 == 0) # each begins a row of 16
+    for a in todo:
+        while 0x1000 <= a < len(rom) - 16 and a not in seen: # a stream, and whatever follows it
+            seen.add(a)
+            try:
+                d, n = unpack(rom, a)
+            except IndexError:
+                break
+            if d is None or len(d) < 256:
+                break
+            out.append(d)
+            a = (a + n + 15) & ~15
+    return out, len(out)
+
 def swapped(raw, w):
     n = len(raw) // w * w
     return np.frombuffer(raw[:n], np.uint8).reshape(-1, w)[:, ::-1].tobytes()
@@ -49,10 +70,12 @@ budget = int(sys.argv[2])
 srcs = [rom]
 assets, n = inflated_assets(rom)
 srcs += assets
+more, u = unpacked_assets(rom)
+srcs += more
 # the port swaps words and halfwords to host order: look for those too
 srcs += [swapped(s, w) for s in list(srcs) for w in (2, 4)]
 H = np.unique(np.concatenate([blocks(s) for s in srcs]))
-print('  sources: ROM, %d inflated streams: %d distinct blocks' % (n, len(H)))
+print('  sources: ROM, %d inflated streams, %d unpacked ones (%d KB): %d distinct blocks' % (n, u, sum(map(len, more)) >> 10, len(H)))
 bad = False
 for k, f in enumerate(sys.argv[3:]):
     d = open(f, 'rb').read()

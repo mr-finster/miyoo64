@@ -276,11 +276,11 @@ static const char *hh_card_base(const char *path)
     return b ? b + 1 : path;
 }
 
-/* The dump this port needs (an N64 header in any byte order, the title San Francisco Rush, 12 MB, the USA
+/* The dump this port needs (an N64 header in any byte order, the title San Francisco Rush, 8 MB, the USA
  * cart, the USA cart's SHA-1 in z64 order): its byte order (hh_card_order), or 0 and why not (why: the
  * log; *say: the screen's sentence when the file is a San Francisco Rush dump, else NULL). The header comes
- * first (64 bytes), so another game's ROM is passed over without reading 12 MB; those are read a
- * megabyte at a time, as the Mini has no 12 MB to spare. foot: the screen's
+ * first (64 bytes), so another game's ROM is passed over without reading 8 MB; those are read a
+ * megabyte at a time, as the Mini has no 8 MB to spare. foot: the screen's
  * footer (NULL: no screen); steps: the bar's steps after the read and the hash (a copy to write). */
 static int hh_card_check(const char *path, const char **why, const char **say, const char *foot, u32 steps)
 {
@@ -310,8 +310,8 @@ static int hh_card_check(const char *path, const char **why, const char **say, c
         return 0;
     }
     if ((u32)st.st_size != HH_ROM_SIZE) {
-        *why = "not a 12 MB file";
-        *say = "It is not a 12 MB ROM.";
+        *why = "not a 8 MB file";
+        *say = "It is not a 8 MB ROM.";
         fclose(f);
         return 0;
     }
@@ -506,8 +506,8 @@ static int hh_card_local_rom(const char *dir, char *out, size_t len)
     if (snprintf(out, len, "%s/" HH_LOCAL_ROM, self) >= (int)len || stat(out, &st) != 0)
         return 0; /* no rom.z64 there: the card, as before */
     if (!S_ISREG(st.st_mode) || (unsigned long long)st.st_size != HH_ROM_SIZE) {
-        printf("[card] %s: not a 12 MB file, passed over for the card\n", out);
-        sLocalReject = "It is not a 12 MB ROM.";
+        printf("[card] %s: not a 8 MB file, passed over for the card\n", out);
+        sLocalReject = "It is not a 8 MB ROM.";
         return 0;
     }
     /* checked before: the same size and time as the rom.z64 whose SHA-1 was the dump's */

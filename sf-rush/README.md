@@ -6,18 +6,15 @@ Mini's ARM CPU. It runs on this repository's handheld layer (libultra's OS on co
 the audio microcode in C, the Miyoo kit). No decompilation and no symbols of the game are used: the functions are found
 in the ROM itself.
 
-**0.1.0, a beta.** On our Miyoo Mini a race held an even 30 pictures a second. Only a few minutes were played there, so
-please report what you find. What was seen working on the PC build of the same code and, where it says so, on the ARM program under an
-emulator:
+**0.1.0, a first version to try: it has not run on a Miyoo Mini yet.** What was seen working on the PC build of the same code
+and, where it says so, on the ARM program under an emulator:
 
-- one race on all seven cities, the Half Pipe and Crash, forwards, and backwards with the mirror and the fog on; the Stunt
-  arena; practice; a circuit of 28 races, left and gone on with after a restart; records, setup and the pause menu;
+- one race on all six tracks and on the hidden seventh, whole races of three laps with the computer's cars, and the six backwards, mirrored and in
+  heavy fog; practice; a circuit of several races; records, setup and the pause menu;
 - the pictures, compared with the N64's at the same moment of a race on every track with an exact N64 renderer; the
   sound, measured against the N64's;
-- the players and their records and circuits on the Controller Pak, kept over a restart; the save states;
-- on the ARM program, the one in the zip: a whole race from the title through the menus to the results and the records, the first
-  minutes of all nine tracks (the same pictures as the PC build's), the port's menu, the auto save and RESUME GAME, and 24
-  starts of 24.
+- the players and their records on the Controller Pak, kept over a restart; the save states;
+- on the ARM program, the one in the zip: @ARM@
 
 **No game data is included**, here or in the zip. The executable holds the game's code recompiled to ARM, but none of the
 ROM's data or assets: the pictures, models, sounds and text are read from your ROM on the Miyoo, and the release checks
@@ -26,7 +23,7 @@ need your own ROM.
 
 ## Your ROM
 
-- **San Francisco Rush: Extreme Racing (USA)**, SHA-1 `01b0a31b1accc18061e8c85f6c5edf0dbd79f097` (12 MB, the .z64 byte order)
+- **San Francisco Rush: Extreme Racing (USA)**, SHA-1 `cc62539cb30b180c3c7e0aa927786ed061d8d9ab` (8 MB, the .z64 byte order)
 - .z64, .v64 or .n64. Other dumps, the European one among them, are refused; the screen says why.
 
 ## Controls
@@ -43,13 +40,14 @@ The keys are the game's own layout, one for each button; its CONTROLS screen (SE
 | R1 | gear up | R | R |
 | L1 | gear down | L | Z |
 | R2 | gas, a second key | C-right | A |
-| L2 | horn | C-left | C-right |
+| L2 | brake, a second key | C-left | B |
 | SELECT | abort: gives up a stuck car and puts it back on the road | Z | C-up |
 | START | pause | OK | START |
 | MENU | the port's menu | the same | none: save states, controls, exit |
 
-On SELECT TRACK and SELECT CAR, left and right choose; up and down go through the options in the box (backward, mirror, fog,
-wind, laps, drones; transmission, colours), and left and right then change the one that is lit.
+Laps, the number of cars, backward, mirror, fog, wind, difficulty and damage ("deaths") are in SETUP > OPTIONS; the music can be chosen in
+SETUP > AUDIO. On SELECT CAR, left and right choose the car, up and down its
+colours, and SELECT (the N64's Z) the automatic or the manual gearbox.
 
 MENU > CONTROLS moves any of the keys to another button. The port's menu opens as MENU is let go, so MENU+POWER, the OS's
 screenshot, takes the game's picture and not the menu's.
@@ -63,15 +61,14 @@ are there again at the next start. ENTER CODE and the circuit's codes are the ga
 
 ## Known issues
 
-- Played for a few minutes on a Mini, in races only. Counted in instructions, the start with all cars and a car on fire may drop
-  below 30 pictures a second.
+- Not played on a Mini yet. By a model of its two cores the start of a race, with all cars and their smoke, is the heaviest moment.
 - One controller, so no game for two players. The Rumble Pak is not there either.
 - Only the USA ROM: the replaced libultra calls are a list of its addresses.
 
 ## How it is made
 
-- `tools/sfrushrecomp/analyze.py`: unpacks the two packed parts of the cartridge (raw deflate: the game, and the menus)
-  and finds the functions and jump tables of the three sections. `gen_syms.py` writes from them the symbols and
+- `tools/sfrushrecomp/analyze.py`: unpacks the packed part of the cartridge (the game, in the game's own LZSS)
+  and finds the functions and jump tables of the two sections. `gen_syms.py` writes from them the symbols and
   configuration N64Recomp reads. libultra's functions (`sfrush_us_hle.txt`: threads, message queues, timers, PI/SI/VI/AI/SP)
   are renamed so that the runtime's own take their place.
 - `hh/`: the runtime. The game's own hooks are in `hh_sfrush.c` (the Controller Pak as a file, test switches) and
@@ -95,7 +92,7 @@ of this repository).
 ## Credits
 
 - The port is built on yughias' Cruis'n USA port ([cruisn-usa](../cruisn-usa/)) and the runtime shared by this
-  repository's recompiled games.
+  repository's recompiled games, by way of [Rush 2](../rush-2/), the next game of the same engine.
 - [N64Recomp](https://github.com/N64Recomp/N64Recomp) by Mr-Wiseguy and contributors (MIT): the static recompiler.
   `hh/recomp/recomp.h` is from it (`hh/recomp/LICENSE.N64Recomp`).
 - The renderer comes from the Super Mario 64 PC port's Fast3D.

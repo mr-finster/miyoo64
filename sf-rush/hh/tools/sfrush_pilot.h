@@ -22,7 +22,7 @@
 #define CAR_AHEAD 0x950
 #define R2_MODE 0x800EA428u                              /* 1 track, 2 car, 3 on the road, 5 6 after the race */
 #define R2_ROAD 3
-#define R2_MIRROR 0 /* the track is shown and steered mirrored: not looked for yet */
+#define R2_MIRROR ((PILOT_RD(0x800D9EACu) >> 16) & 1) /* the byte 0x800D9EAD: the track is shown and steered mirrored (the one before it: driven backwards) */
 
 static float pilot_f(uint32_t a) { uint32_t w = PILOT_RD(a); float f; memcpy(&f, &w, 4); return f; }
 
