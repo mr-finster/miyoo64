@@ -77,6 +77,31 @@ class GateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             gate.reviewer(self.rules)
 
+    def test_converter_requires_exact_binary_path_and_offset(self):
+        data = b'ELF fixture' + self.word
+        row = dict(file=gate.CONVERTER, begin='.dynamic+197', finish='.got+1',
+                   first=11, end=len(data), digest=scan.sha(self.word))
+        self.rules.write_text(f'converter@11/{scan.sha(data)}\t{row["digest"]}\tfixture\n')
+        check = gate.reviewer(self.rules)
+        self.assertIsNone(check(dict(row, file='other'), data, {}, {}))
+        self.assertIsNone(check(dict(row, first=12), data, {}, {}))
+        self.assertIsNone(check(row, b'X'+data[1:], {}, {}))
+        self.assertEqual(check(row, data, {}, {}), 'fixture')
+        self.assertIsNone(check(row, data, {}, {}))
+
+    def test_renderer_gap_checks_both_function_addresses(self):
+        data = bytearray(struct.pack('<I64xI', 0x4034037c, 0x403395d8))
+        functions = {('.text', 'cm_row_m10_rr_n_'): 0x4034037c,
+                     ('.text', 'cm_row_f8_'): 0x403395d8}
+        row = dict(file=gate.BINARY, begin='.rodata/sCmRowS+574',
+                   finish='.rodata/sCmRowF8+0', first=2, end=69, digest='fixture')
+        expected = (row['begin']+'->cm_row_f8_', scan.sha(bytes(64)))
+        self.assertEqual(gate.context(row, data, {}, functions), expected)
+        for pos in (0, 4, 71):
+            wrong = data.copy()
+            wrong[pos] ^= 1
+            self.assertNotEqual(gate.context(row, wrong, {}, functions), expected)
+
     def test_sstage_pointer_checks_all_bytes(self):
         prefix = b'x' * 43
         data = bytearray(prefix + struct.pack('<I', 0x1000) + b'Reading the ROM\0')

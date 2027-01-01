@@ -6,7 +6,28 @@ enum { MT_DIAGNOSTIC = 1000 };
 #include "miyoo_menu.c"
 #include "miyoo_i18n.c"
 #include <assert.h>
-static int saved,loads,controls,exited,muted,valid,resets,cancel_boot;
+#include <unistd.h>
+static int saved,loads,controls,exited,muted,valid,resets,cancel_boot,guide_present,guide_opened,guide_language;
+Guide *guide_load_new(const char *p){(void)p;if(!guide_present)return NULL;Guide *g=calloc(1,sizeof *g);assert(g);strcpy(g->game,"paper-mario-pal");strcpy(g->guide,"sample");g->count=1;return g;}
+static int file_menu, saved_slot, archived;
+int pm_guide_slot(void){return 2;}
+int pm_guide_file_menu(void){return file_menu;}
+void __real_fio_save_game(int slot){saved_slot=slot;}
+int progress_archive(const char *path,const char *reason){
+ assert(!strcmp(path,"guide/progress/pm.txt.slot2") && !strcmp(reason,"old"));
+ archived++;
+ return 0;
+}
+int pm_guide_supported(const char *id){(void)id;return 0;}
+int pm_guide_live_query(void *ctx,const char *id){(void)ctx;(void)id;return -1;}
+int pm_guide_image_action(void *p){(void)p;return 0;}
+void miyoo_guide_set_shared_images(const char *a,const char *b,const char *c,const char *d){(void)a;(void)b;(void)c;(void)d;}
+void miyoo_guide_set_symbol_size(int size){(void)size;}
+void miyoo_guide_set_image_action(MiyooGuideImageAction a,void *b){(void)a;(void)b;}
+void miyoo_guide_set_language(int l){guide_language=l;}
+void miyoo_guide_set_capability(int (*f)(const char *)){(void)f;}
+void miyoo_guide_set_auto(int (*f)(void *,const char *),void *p){(void)f;(void)p;}
+int miyoo_guide_packages(SDL_Surface *a,void (*b)(void),void (*c)(int,int),int (*d)(void),const MiyooGuideConfig *e,const char *f){(void)a;(void)b;(void)c;(void)d;assert(e->slot==2 && !strcmp(f,"guide/content/guide.tsv"));guide_opened++;return 0;}
 int gfx_soft_bilinear, gfx_soft_magbilin;
 void gfx_sdl12_set_display_mode(int v){(void)v;}
 void gfx_sdl12_set_res_dynamic(int v){(void)v;}
@@ -26,6 +47,7 @@ void savestate_request_exit_save(void){exited++;}
 void savestate_cancel_boot_load(void){cancel_boot++;}
 void port_game_soft_reset_request(void){resets++;}
 void miyoo_remap_screen(SDL_Surface *a,SDL_Surface *b,void(*c)(void),void(*d)(int,int),int(*e)(void)){(void)a;(void)b;(void)c;(void)d;(void)e;controls++;}
+void miyoo_remap_test_dump(SDL_Surface *a,SDL_Surface *b,const char *c){(void)a;(void)b;(void)c;}
 static void key(SDLKey sym){SDL_Event e;memset(&e,0,sizeof e);e.type=SDL_KEYDOWN;e.key.keysym.sym=sym;assert(SDL_PushEvent(&e)==0);}
 static void run(SDL_Surface *screen,int down,int confirm,int close){for(int i=0;i<down;i++)key(SDLK_DOWN);key(SDLK_SPACE);if(confirm)key(SDLK_SPACE);if(close)key(SDLK_ESCAPE);handheld_menu_run(screen);}
 static void assert_row_in_panel(SDL_Surface *s,int y0,int y1){
@@ -34,7 +56,7 @@ static void assert_row_in_panel(SDL_Surface *s,int y0,int y1){
  assert(max>=0 && min>=left && max<right);
 }
 int main(void){
- assert(I_COUNT==7 && ITEM[0]==MT_RESUME && ITEM[1]==MT_SAVE && ITEM[2]==MT_LOAD && ITEM[3]==MT_CONTROLS && ITEM[4]==MT_LANGUAGE && ITEM[5]==MT_RESET_GAME && ITEM[6]==MT_EXIT);
+ assert(I_COUNT==8 && ITEM[0]==MT_RESUME && ITEM[1]==MT_SAVE && ITEM[2]==MT_LOAD && ITEM[3]==MT_CONTROLS && ITEM[4]==MT_LANGUAGE && ITEM[5]==MT_GUIDE && ITEM[6]==MT_RESET_GAME && ITEM[7]==MT_EXIT);
  for (int i=0;i<I_COUNT;i++) assert(ITEM[i]!=MT_DIAGNOSTIC);
  miyoo_i18n_choose(MIYOO_DE);
  assert(!strcmp(miyoo_i18n(MT_ACCEPT_HINT),"A: BESTÄTIGEN"));
@@ -42,6 +64,7 @@ int main(void){
  miyoo_i18n_choose(MIYOO_FR);
  assert(!strcmp(miyoo_i18n(MT_RESET_SURE),"Sûr ? (A)"));
  miyoo_i18n_choose(MIYOO_ES);
+ assert(!strcmp(miyoo_i18n(MT_GUIDE),"GUÍA"));
  assert(!strcmp(miyoo_i18n(MT_YES_NO),"A: SÍ  B: NO"));
  { uint8_t glyph[8], unknown[8]; miyoo_glyph(0xfb, glyph); miyoo_glyph('?', unknown); assert(memcmp(glyph, unknown, 8)); }
  miyoo_i18n_choose(MIYOO_AUTO);
@@ -89,14 +112,16 @@ int main(void){
  for(int lang=MIYOO_EN;lang<=MIYOO_ES;lang++) {
    miyoo_i18n_preview(lang); int common=menu_unselected_scale(364), minimum=3;
    for(int i=0;i<I_COUNT;i++) {
+     if(i==I_GUIDE)continue;
      int fit=miyoo_menu_label_scale(miyoo_text_w(miyoo_i18n(ITEM[i]),3),0,364);
      if(fit<minimum)minimum=fit;
    }
    assert(common==minimum); printf("language %d common bitmap scale %d (cell %d px)\n",lang,common,8*common);
    for(int selected=0;selected<I_COUNT;selected++) {
+     if(selected==I_GUIDE)continue;
      compose_menu(selected,0); assert(menu_unselected_scale(364)==common);
-     for(int i=0;i<I_COUNT;i++) if(i!=selected) {
-       const char *label=miyoo_i18n(ITEM[i]); int cy=(480-374)/2+92+i*31;
+     for(int i=0;i<I_COUNT;i++) if(i!=selected && i!=I_GUIDE) {
+       const char *label=miyoo_i18n(ITEM[i]); int cy=(480-374)/2+92+(i-(i>I_GUIDE))*31;
        assert(miyoo_text_w(label,common)<=364);
        SDL_FillRect(expected,NULL,0); text_centered(expected,cy,common,label,C_TEXT);
        Uint32 white=SDL_MapRGB(sDraw->format,0xEC,0xEC,0xEC);
@@ -114,12 +139,24 @@ int main(void){
  for(int lang=MIYOO_EN;lang<=MIYOO_ES;lang++){
    miyoo_i18n_preview(lang);
    for(int i=0;i<I_COUNT;i++){
-     int cy=(480-374)/2+92+i*31; int left=(sDraw->w-420)/2+28;
+     int cy=(480-374)/2+92+(i-(i>I_GUIDE))*31; int left=(sDraw->w-420)/2+28;
      SDL_FillRect(sDraw,NULL,0); SDL_Rect lane={(Sint16)left,(Sint16)(cy-13),364,26};
      SDL_SetClipRect(sDraw,&lane); text_centered(sDraw,cy,1,miyoo_i18n(ITEM[i]),0xFFFFFFFF); SDL_SetClipRect(sDraw,NULL);
      assert_row_in_panel(sDraw,cy-13,cy+13);
    }
    miyoo_i18n_preview(MIYOO_MANUAL_AUTO);
  }
+ char guide_test_dir[]="/tmp/pm-guide-menu-XXXXXX"; assert(mkdtemp(guide_test_dir)); assert(chdir(guide_test_dir)==0); assert(mkdir("guide",0700)==0);
+ guide_present=1; miyoo_i18n_choose(MIYOO_FR);
+ for(int i=0;i<5;i++)key(SDLK_DOWN);key(SDLK_SPACE);key(SDLK_ESCAPE);handheld_menu_run(screen);
+ assert(guide_opened==1 && guide_language==MIYOO_FR && !muted);
+ /* Regular saves preserve checks. Creating or copying only archives the destination. */
+ const char *checks[]={"guide/progress/pm.txt.slot2","guide/progress/pm.txt.slot1","guide/progress/pm.txt"};
+ for(int i=0;i<3;i++){FILE *f=fopen(checks[i],"w");assert(f && !fclose(f));}
+ __wrap_fio_save_game(2);assert(saved_slot==2 && !archived);
+ file_menu=1; saved_slot=-1;
+ __wrap_fio_save_game(2);assert(saved_slot==2 && archived==1);
+ for(int i=0;i<3;i++)assert(!unlink(checks[i]));
+ assert(rmdir("guide/progress")==0 && rmdir("guide/settings")==0 && rmdir("guide")==0); assert(chdir("/")==0 && rmdir(guide_test_dir)==0);
  SDL_Quit();puts("public menu: Resume, Save, Load, Controls, Language, Reset and Exit dispatch PASS");return 0;
 }

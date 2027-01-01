@@ -23,8 +23,8 @@ them launch the same App/PaperMarioPAL installation and save data.
 The first launch builds an asset cache from the ROM and can take longer.
 
 MENU in the game has RESUME, SAVE STATE, LOAD STATE, CONTROLS (to move any
-button), LANGUAGE (the menu's own language), RESET GAME (which warns before
-unsaved progress is lost) and EXIT GAME.
+button), LANGUAGE (the menu's own language), GUIDE (when available), RESET GAME
+(which warns before unsaved progress is lost) and EXIT GAME.
 
 UPDATING AND SAVES
 ------------------
@@ -55,4 +55,15 @@ Made by SunnyBoon, on the miyoo64 project and the Paper Mario decompilation.
 Source: https://github.com/mr-finster/miyoo64
 Unofficial community software; Nintendo and Paper Mario belong to their owners.
 
-Paper Mario PAL 1.0 does not include the Universal Guide.
+OFFLINE GUIDE
+-------------
+The PAL game menu includes the offline Universal Guide in English, German,
+French and Spanish, following the menu language. Press SELECT in the guide
+and confirm Add ROM images to create optional images locally from your
+verified PAL ROM. The game and guide work offline without these images.
+Manual checks are stored per save slot in App/PaperMarioPAL/guide/progress/.
+Loading a state restores automatic progress and keeps the slot's current
+manual checks. Guide settings are shared across slots.
+No ROMs or generated images are distributed in this package. Guide text and
+converter provenance are described in the source repository; final independent
+provenance review remains outstanding.

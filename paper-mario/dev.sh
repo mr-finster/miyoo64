@@ -29,9 +29,9 @@ fi
 
 GITENV=(-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*')
 if [ "$#" -eq 0 ]; then
-  exec docker run --rm -it --platform linux/amd64 "${GITENV[@]}" -v "$PROJECT_ROOT":/work "$IMAGE" bash
+  exec docker run --rm -it --platform linux/amd64 "${GITENV[@]}" -v "$PROJECT_ROOT":/work -v "$PROJECT_ROOT/../kit-guide":/kit-guide:ro -v "$PROJECT_ROOT/../kit-i18n":/kit-i18n:ro "$IMAGE" bash
 elif [ "$#" -eq 1 ]; then
-  exec docker run --rm --platform linux/amd64 "${GITENV[@]}" -v "$PROJECT_ROOT":/work "$IMAGE" bash -c "$1"
+  exec docker run --rm --platform linux/amd64 "${GITENV[@]}" -v "$PROJECT_ROOT":/work -v "$PROJECT_ROOT/../kit-guide":/kit-guide:ro -v "$PROJECT_ROOT/../kit-i18n":/kit-i18n:ro "$IMAGE" bash -c "$1"
 else
-  exec docker run --rm --platform linux/amd64 "${GITENV[@]}" -v "$PROJECT_ROOT":/work "$IMAGE" "$@"
+  exec docker run --rm --platform linux/amd64 "${GITENV[@]}" -v "$PROJECT_ROOT":/work -v "$PROJECT_ROOT/../kit-guide":/kit-guide:ro -v "$PROJECT_ROOT/../kit-i18n":/kit-i18n:ro "$IMAGE" "$@"
 fi

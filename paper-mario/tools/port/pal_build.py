@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import subprocess
 
 PAL_SHA1 = '2111d39265a317414d359e35a7d971c4dfa5f9e1'
@@ -63,6 +64,14 @@ def main(argv=None):
     # the debug sections (3 MB) go; .symtab stays: pal_release_gates.py reads the pair's stamps by name
     strip = os.environ.get('MIYOO_TOOLCHAIN', '/opt/miyoomini-toolchain')+'/usr/bin/arm-linux-gnueabihf-strip'
     subprocess.run([strip, '--strip-debug', '--remove-section=.comment', B+'/pm64'], cwd=root, check=True)
+    guide = root / B / 'guide'
+    for name in json.loads((root / 'miyoo/game-pal-1.0.json').read_text())['files']:
+        if name.startswith('guide/') and not name.startswith('guide/tools/'):
+            dest = root / B / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / name, dest)
+    if not (guide / 'tools/paper-mario-pal-image-converter').is_file():
+        raise RuntimeError('PAL guide converter was not built')
     print('New PAL pair built with stamp '+stamp+'. Package and pass all release gates before distribution; no hardware validation is implied.')
     return 0
 

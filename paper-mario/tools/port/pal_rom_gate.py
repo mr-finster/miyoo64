@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'tools'))
 import rom_scan
 
 BINARY = 'App/PaperMarioPAL/pm64'
+CONVERTER = 'App/PaperMarioPAL/guide/tools/paper-mario-pal-image-converter'
 COVER = 'Roms/PORTS/Imgs/Paper Mario PAL.png'
 POLICY = Path(__file__).with_name('pal_rom_ranges.tsv')
 
@@ -18,6 +19,10 @@ def context(row, data, sections, functions):
     digest = row['digest']
     if row['file'] == COVER:
         return f'cover@{start}/{rom_scan.sha(data)}', digest
+    # The small standalone converter is deterministic. Pin the entire ELF
+    # as well as each span so even a changed pointer outside a hit fails.
+    if row['file'] == CONVERTER and 'begin' in row:
+        return f'converter@{start}/{rom_scan.sha(data)}', digest
     if row['file'] != BINARY or 'begin' not in row:
         return None
     left, right = row['begin'], row['finish']
@@ -36,6 +41,13 @@ def context(row, data, sections, functions):
 
     # Validate entire pointers even if only their low bytes match. Fingerprint
     # the fixed prefix separately so relocation cannot hide new payload bytes.
+    # The guide link can expose both high bytes of the previous row
+    # pointer. Validate both complete functions around the 16 empty slots.
+    if left == '.rodata/sCmRowS+574' and right.startswith('.rodata/sCmRowF8+'):
+        if (66 < end-start <= 70
+                and word(start-2) == functions.get(('.text', 'cm_row_m10_rr_n_'))
+                and word(start+66) == functions.get(('.text', 'cm_row_f8_'))):
+            return left+'->cm_row_f8_', rom_scan.sha(data[start+2:start+66])
     targets = {'.rodata/sCmRowS+447': 'cm_row_m10_rr_b_azd',
                '.rodata/sCmRowS+575': 'cm_row_f8_'}
     if left in targets:

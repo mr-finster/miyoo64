@@ -209,8 +209,11 @@ def main():
 
     z = Zip(a.out)
     # the game, once: App/<folder>/ (the stock OS and Onion: Apps)
+    extra_exec = set(g.get('executable_files', []))
+    if not extra_exec.issubset(set(g['files'])):
+        sys.exit('game.json executable_files must be listed in files')
     for f in g['files']:
-        z.add(app + f, open(os.path.join(a.build, f), 'rb').read(), exe=(f == exe))
+        z.add(app + f, open(os.path.join(a.build, f), 'rb').read(), exe=(f == exe or f in extra_exec))
     z.add(app + 'launch.sh', tpl('launch.sh', **kv), exe=True)
     z.add(app + 'config.json', tpl('app_config.json', **kv))
     z.add(app + 'icon.png', icon)
