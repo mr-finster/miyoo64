@@ -1,5 +1,8 @@
 #include "transition_circle.h"
 
+#if defined(HANDHELD)
+#include <stdlib.h>
+#endif
 #include "color.h"
 #include "gfx.h"
 #include "sfx.h"
@@ -47,6 +50,45 @@ Vtx sTransCircleVtx[34] = {
 Gfx sTransCircleDL[26] = {
 #include "assets/code/fbdemo_circle/sTransCircleDL.inc.c"
 };
+
+#if defined(HANDHELD)
+/* The circle's rim lies inside the picture's four corners: where the game closes to black, a triangle of 10 by 16 pixels
+ * of the scene stays in each. The N64 has them too; a television did not show its picture's edge, this screen does.
+ * Here the rim's four edges at the corners go on outwards, as the circle would: the same lines from the centre, the
+ * texture's radius going on. Nothing inside the rim changes. OOT_CIRCLECORNER=0: as on the N64. */
+static Gfx* TransitionCircle_DrawCorners(Gfx* gfx) {
+    static const u8 rim[4] = { 1, 11, 17, 27 }; /* sTransCircleVtx: an edge is the rim's vertex there and the next but one */
+    static Vtx vtx[4][4];
+    static s8 state = -1;
+    s32 i;
+    s32 j;
+
+    if (state < 0) {
+        const char* e = getenv("OOT_CIRCLECORNER");
+
+        state = !(e != NULL && e[0] == '0');
+        for (i = 0; i < 4; i++) {
+            for (j = 0; j < 4; j++) {
+                const Vtx* v = &sTransCircleVtx[rim[i] + (j & 1) * 2];
+
+                vtx[i][j] = *v;
+                if (j & 2) { /* a quarter further out; the centre's texture row is half the rim's */
+                    vtx[i][j].v.ob[0] = v->v.ob[0] * 5 / 4;
+                    vtx[i][j].v.ob[1] = v->v.ob[1] * 5 / 4;
+                    vtx[i][j].v.tc[1] = v->v.tc[1] * 9 / 8;
+                }
+            }
+        }
+    }
+    if (state) {
+        for (i = 0; i < 4; i++) {
+            gSPVertex(gfx++, vtx[i], 4, 0);
+            gSP2Triangles(gfx++, 0, 1, 2, 0, 1, 3, 2, 0);
+        }
+    }
+    return gfx;
+}
+#endif
 
 void TransitionCircle_Start(void* thisx) {
     TransitionCircle* this = (TransitionCircle*)thisx;
@@ -185,6 +227,9 @@ void TransitionCircle_Draw(void* thisx, Gfx** gfxP) {
         gSPMatrix(gfx++, &modelView[2], G_MTX_NOPUSH | G_MTX_MUL | G_MTX_MODELVIEW);
     }
     gSPDisplayList(gfx++, sTransCircleDL);
+#if defined(HANDHELD)
+    gfx = TransitionCircle_DrawCorners(gfx);
+#endif
     gDPPipeSync(gfx++);
     *gfxP = gfx;
 }
