@@ -3698,6 +3698,12 @@ void gfx_scegu_draw_triangles_2d(float buf_vbo[], size_t buf_vbo_len, size_t num
         static int s2dSkip SAVESTATE_EXCLUDE = -1;
         if (s2dSkip < 0) { const char *e = getenv("OOT_2DSKIP"); s2dSkip = !(e && e[0] == '0'); }
         if (s2dSkip && use_alpha && (!a_tex || a_in) && ca < amin) continue; /* fa = !a_tex ? ca : a_in ? ta*ca/255 : ta */
+        /* The countdown's digits are 9 pixels wide and 250 high, clamped: below the picture only its clear last row. */
+        if (magbil && use_alpha && a_tex && tex->wrap_t == WRAP_CLAMP && dvdy > 0.0f && (float)(cy1 - y0) * dvdy + v0 > (float)(tex->h + 1)) {
+            int i = 0;
+            while (i < tex->w && (int)(texel_at(tex->px, tex->is16, (tex->h - 1) * tex->w + i) >> 24) < amin) i++;
+            if (i == tex->w) cy1 = imin(cy1, y0 + (int)(((float)(tex->h + 1) - v0) / dvdy) + 1);
+        }
         /* plain: the texel IS the pixel (both channels from the texture, no
          * input, or a white opaque input that changes nothing). */
         const bool t16 = tex && tex->is16; const void *texpx = tex ? tex->px : NULL;

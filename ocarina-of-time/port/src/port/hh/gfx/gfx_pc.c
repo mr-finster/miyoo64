@@ -5447,8 +5447,24 @@ static void gfx_sp_tri1_2d(uint8_t vtx1_idx, uint8_t vtx2_idx, UNUSED uint8_t vt
              * screen wide or more (a full-screen effect layer, not HUD art), magnified at all (issue 12: the Lens of
              * Truth's circle, 0.56 texels a pixel, came out in stair steps where the N64 filters a soft edge) */
             const bool wide = w * 4 >= (int) gfx_current_dimensions.width * 3;
-            magbil = magbil && ((abs(fs[1] - fs[0]) * 2 < w * 32 && abs(ft[1] - ft[0]) * 2 < h * 32) ||
-                                (wide && abs(fs[1] - fs[0]) < w * 32 && abs(ft[1] - ft[0]) < h * 32));
+            const bool fits = magbil; /* the corners fit S10.5 */
+            magbil = fits && ((abs(fs[1] - fs[0]) * 2 < w * 32 && abs(ft[1] - ft[0]) * 2 < h * 32) ||
+                              (wide && abs(fs[1] - fs[0]) < w * 32 && abs(ft[1] - ft[0]) < h * 32));
+            /* HUD art the game draws a little larger than its texture (the countdown's digits, 0.86 texels a pixel):
+             * nearest gave it double columns and rows, a stair at every edge. Filtered as the N64 does it, and from the
+             * N64's sample point (the pixel's corner is the texel's middle there). Art at its own size or shrunk stays
+             * as it is. OOT_MAGHUD=0: nearest, as before. */
+            static int sMagHud SAVESTATE_EXCLUDE = -1;
+            if (sMagHud < 0) { const char *e = getenv("OOT_MAGHUD"); sMagHud = !(e && e[0] == '0'); }
+            const int as = abs(fs[1] - fs[0]), at = abs(ft[1] - ft[0]);
+            if (sMagHud && fits && !magbil && !wide && w > 0 && h > 0 && as != 0 && at != 0 && as * 50 <= w * 32 * 51 &&
+                at * 50 <= h * 32 * 51 && (as * 51 < w * 32 * 50 || at * 51 < h * 32 * 50)) {
+                const int os = 16 - (fs[1] - fs[0]) * 16 / (w * 32), ot = 16 - (ft[1] - ft[0]) * 16 / (h * 32);
+                if (fs[1] + os <= 32767 && ft[1] + ot <= 32767 && fs[1] > fs[0] && ft[1] > ft[0]) {
+                    for (int i = 0; i < 2; i++) { fs[i] += os; ft[i] += ot; }
+                    magbil = true;
+                }
+            }
         }
     }
     
