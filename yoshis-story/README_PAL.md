@@ -25,6 +25,25 @@ state over a French test EEPROM restored German. Leaving Options wrote the
 German settings back to disk. Back up the entire data directory before
 testing old states.
 
+## Save states
+
+The PAL target keeps the kit's existing 4 KiB sparse maps. YSP1 writes up
+to 16 consecutive present pages per LZ4 block using acceleration 4 and a
+4 KiB compressor table. Each block has a 32-bit length. A full-length
+block is raw. The last page may be short. The XXH32
+footer covers all maps, lengths and block payloads. The reader validates
+the header, build and ranges, bounds the input size and checks the footer,
+spare bits, lengths and decompressed sizes before applying any bytes.
+Absent pages restore as zero. The normal temporary file, CRC-32 seal,
+fsync, rename and directory sync remain in use. A sleep save hands the
+completed temporary file to the kit worker for sealing and sync.
+
+Keep the previous app and its saves intact. States from the earlier YSP0
+build and other link stamps cannot be loaded here. Occupied manual slots
+require confirmation to replace. Incompatible automatic saves are retained
+with a `.rejected` suffix, numbered on collision. Use only a fresh app
+directory. This build has no state conversion tool.
+
 ## Build a private test app
 
 Run in `yoshis-story/` on Linux with the [USA build prerequisites](README.md#building-the-miyoo-zip)
@@ -32,6 +51,9 @@ and NumPy for the scan. Use a fresh private directory outside the checkout.
 Set ROM to your own dump. Set N64RECOMP to an absolute path for an existing
 pinned executable or let setup build it. With CMake 4 the pinned dependencies
 may require `export CMAKE_POLICY_VERSION_MINIMUM=3.5`.
+PAL setup also checks out LZ4 v1.10.0 at
+`ebb370ca83af193212df4dcbadcc5d87bc0de2f0` under `$TREE/lz4`.
+Keep the library and xxHash BSD notices with any local staging materials.
 
 ```bash
 set -eu
@@ -60,7 +82,7 @@ For a first local install, copy the five staged files into a fresh
 `App/YoshisStoryEurope/` and place your dump there separately as `rom.z64`.
 Start **Yoshi's Story (Europe)** from Onion Apps. Saves and logs go in that app's
 `data/`. Each link creates a new build stamp. Keep the matching executable
-for any saved states you intend to use. The PAL state magic is `59535030`.
+for any saved states you intend to use. The PAL state magic is `59535031`.
 
 ## ROM and runtime checks
 

@@ -350,7 +350,11 @@ static void slot_name(int slot, char *out, size_t n) {
 int savestate_slot_exists(int slot) {
     char name[32]; slot_name(slot, name, sizeof(name));
     FILE *f = fopen(port_save_path(name), "rb");
+#ifdef YS_PACKED_STATE
+    if (!f) return errno != ENOENT; /* don't offer a silent overwrite on an I/O error */
+#else
     if (!f) return 0;
+#endif
     fclose(f);
     return 1;
 }
@@ -361,6 +365,9 @@ int savestate_slot_exists(int slot) {
  * ever delete a file. */
 enum { STATE_OK = 1, STATE_MISMATCH = 0, STATE_UNREADABLE = -1 };
 static char sMismatch[160] SAVESTATE_EXCLUDE; /* why the last state_check said STATE_MISMATCH */
+#ifdef YS_PACKED_STATE
+#include "ys_state.h"
+#endif
 static int state_check(FILE *f) {
     SsRange r[SS_MAX_RANGES];
     const int n = layout(r);
@@ -372,7 +379,9 @@ static int state_check(FILE *f) {
         snprintf(sMismatch, sizeof(sMismatch), "shorter than a header");
         return ferror(f) ? STATE_UNREADABLE : STATE_MISMATCH;
     }
+#ifndef YS_PACKED_STATE
     const int sparse = (h.nranges & SS_SPARSE_FLAG) != 0;
+#endif
     if (h.magic != HH_SS_MAGIC || (h.nranges & ~(SS_SPARSE_FLAG | SS_LEAN_FLAG)) != (uint32_t) n) {
         snprintf(sMismatch, sizeof(sMismatch), "not a state of this layout (magic %08X, %u ranges, want %d)",
                  (unsigned) h.magic, (unsigned) (h.nranges & ~SS_SPARSE_FLAG), n);
@@ -388,6 +397,12 @@ static int state_check(FILE *f) {
                      (unsigned) h.start[i], (unsigned) h.size[i], (unsigned) (uintptr_t) r[i].base, (unsigned) r[i].size);
             return STATE_MISMATCH;
         }
+#ifdef YS_PACKED_STATE
+    /* The caller checks the body with ys_read, once, at the point of use. */
+    if (h.nranges == (SS_SPARSE_FLAG | (uint32_t)n)) return STATE_OK;
+    snprintf(sMismatch, sizeof(sMismatch), "invalid YSP1 flags");
+    return STATE_MISMATCH;
+#else
     long want = (long) (sizeof(SaveHeader) + layout_bytes(r, n));
     int bms = 1; /* bitmaps a range: the pages in the file, and (lean) the pages as at the start */
 #if defined(HH_SS_LEAN)
@@ -422,11 +437,19 @@ static int state_check(FILE *f) {
     if (len < 0 || fseek(f, pos, SEEK_SET) != 0) return STATE_UNREADABLE;
     if (len != want) snprintf(sMismatch, sizeof(sMismatch), "%ld bytes, the header says %ld (cut off)", len, want);
     return len == want ? STATE_OK : STATE_MISMATCH;
+#endif
 }
 static int state_file_check(const char *path) {
     FILE *f = fopen(path, "rb");
     if (!f) return STATE_UNREADABLE;
-    const int st = state_check(f);
+    int st = state_check(f);
+#ifdef YS_PACKED_STATE
+    SsRange r[SS_MAX_RANGES];
+    if (st == STATE_OK) {
+        const int n = layout(r);
+        st = ys_read(f, r, n, 0);
+    }
+#endif
     fclose(f);
     return st;
 }
@@ -491,6 +514,9 @@ static int save_write(FILE *f, const SsRange *r, int n) {
     if (lean) h.nranges |= SS_LEAN_FLAG;
 #endif
     if (fwrite(&h, sizeof(h), 1, f) != 1) return 0;
+#ifdef YS_PACKED_STATE
+    return ys_pack(f, r, n);
+#else
 #if defined(HH_SS_LEAN)
     if (lean && fwrite(&sPrId, sizeof(sPrId), 1, f) != 1) return 0;
 #endif
@@ -531,8 +557,12 @@ static int save_write(FILE *f, const SsRange *r, int n) {
         }
     }
     return 1;
+#endif
 }
 
+#ifdef YS_PACKED_STATE
+static int protect_quick SAVESTATE_EXCLUDE;
+#endif
 static void save_begin(int slot, SaveJob *j) {
     SsRange r[SS_MAX_RANGES];
     const int n = layout(r);
@@ -554,6 +584,12 @@ static void save_begin(int slot, SaveJob *j) {
      * the new one is complete: a power cut, a full card or an I/O error mid-write
      * all leave it as it was. */
     errno = 0;
+#ifdef YS_PACKED_STATE
+    if (slot == QUICKSAVE_SLOT && protect_quick) {
+        snprintf(j->why, sizeof(j->why), "unreadable previous auto save kept");
+        return;
+    }
+#endif
     j->f = fopen(j->tmp, "wb");
 #if defined(HH_SS_LEAN)
     pm_begin();
@@ -587,6 +623,9 @@ static int save_finish(int slot, SaveJob *j) {
             j->t_write - j->t0, mi);
     fflush(stderr);
     if (ok) SS_SEAL(j->tmp); /* all its bytes are in the file (save_begin flushed it): its size and CRC-32 beside it */
+#ifdef YS_PACKED_STATE
+    if (ok) fprintf(stderr, "YSP1 slot %d to seal %.2f ms\n", slot, ss_ms() - j->t0);
+#endif
     if (j->f) {
         if (fflush(j->f) != 0 || fsync(fileno(j->f)) != 0) { if (ok) snprintf(j->why, sizeof(j->why), "fsync: %s", strerror(errno)); ok = 0; }
         t_sync = ss_ms();
@@ -720,6 +759,10 @@ static int do_load_file_locked(const char *path, int slot) {
 #endif
 
     size_t got = 0;
+#ifdef YS_PACKED_STATE
+    int body = ys_read(f, r, n, 1);
+    if (body == STATE_OK) got = layout_bytes(r, n);
+#else
     {
         SaveHeader h; /* state_check left f just past the header: read the sparse flag again */
         const long pos = ftell(f);
@@ -780,6 +823,7 @@ static int do_load_file_locked(const char *path, int slot) {
             }
         }
     }
+#endif
     fclose(f);
 
 #if !defined(HH_SS_INCLUDE_LIST)
@@ -790,7 +834,12 @@ static int do_load_file_locked(const char *path, int slot) {
 #endif
 
     if (got != layout_bytes(r, n)) {
+#ifdef YS_PACKED_STATE
+        fprintf(stderr, "savestate: slot %d rejected (%s)\n", slot,
+                body == STATE_MISMATCH ? sMismatch : "read or allocation failure");
+#else
         fprintf(stderr, "savestate: slot %d short read -- game memory is now inconsistent\n", slot);
+#endif
         return 0;
     }
 
@@ -964,6 +1013,16 @@ void savestate_boot_prompt(void) {
     const int st = state_file_check(sBootPath);
     if (st != STATE_OK) {
         if (st == STATE_MISMATCH && is_quick) {
+#ifdef YS_PACKED_STATE
+            /* Retain every incompatible quick save, even across repeated upgrades. */
+            char rej[540];
+            unsigned suffix = 0;
+            snprintf(rej, sizeof(rej), "%s.rejected", sBootPath);
+            while (access(rej, F_OK) == 0)
+                snprintf(rej, sizeof(rej), "%s.rejected.%u", sBootPath, ++suffix);
+            protect_quick = errno != ENOENT || rename(sBootPath, rej) != 0;
+            fprintf(stderr, "savestate: %s, kept %s\n", sMismatch, protect_quick ? sBootPath : rej);
+#else
             /* Not deleted: kept (one) as state_quick.sav.rejected, so nothing is lost while a mismatch is
              * looked into. A newer rejected state replaces the older one. */
             char rej[540];
@@ -971,7 +1030,11 @@ void savestate_boot_prompt(void) {
             const int kept = rename(sBootPath, rej) == 0;
             fprintf(stderr, "savestate: auto save not loaded: %s; %s\n", sMismatch,
                     kept ? "kept as state_quick.sav.rejected" : "left in place (rename failed)");
+#endif
         } else {
+#ifdef YS_PACKED_STATE
+            if (is_quick) protect_quick = 1;
+#endif
             fprintf(stderr, "savestate: %s can't be read; not loaded\n", sBootPath);
         }
         sBootPath[0] = 0;

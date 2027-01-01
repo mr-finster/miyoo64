@@ -30,6 +30,13 @@ if not dest.exists():
     with dest.open("xb") as f:
         f.write(d)
 PY
+if [ "$REGION" = pal ]; then
+    LZ="$DIR/lz4"
+    if [ ! -e "$LZ" ]; then
+        git clone -q --depth=1 --branch v1.10.0 https://github.com/lz4/lz4.git "$LZ"
+    fi
+    [ "$(git -C "$LZ" rev-parse HEAD)" = ebb370ca83af193212df4dcbadcc5d87bc0de2f0 ] || { echo "Expected LZ4 v1.10.0 in $LZ" >&2; exit 1; }
+fi
 PIN=$(grep -o -E '[0-9a-f]{40}' "$HERE/DECOMP_COMMIT" | head -1)
 R=${3:-${N64RECOMP:-}}
 if [ -z "$R" ]; then

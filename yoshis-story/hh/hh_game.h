@@ -7,7 +7,8 @@
 
 #ifdef YS_PAL
 #define HH_GAME_ID "yspal"
-#define HH_SS_MAGIC 0x59535030u
+#define YS_PACKED_STATE 1
+#define HH_SS_MAGIC 0x59535031u /* YSP1 */
 #define YS_REGION "Europe"
 #define YS_CART 'P'
 #define YS_FULL 50
