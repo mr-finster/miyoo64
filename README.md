@@ -357,7 +357,7 @@ are kept next to it.
 
 Not in a release yet: **[imaccept2](https://github.com/imaccept2)** made a native
 [Conker's Bad Fur Day for the Mini Plus](https://github.com/imaccept2/conker-miyoo-native) and offered it to this project.
-SunnyBoon takes it further.
+They and SunnyBoon are working on it together.
 
 ### Found, tested and suggested
 
