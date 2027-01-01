@@ -172,6 +172,15 @@ emulator on a PC; where a Mini was used, the entry says so.
   picture in which they are closest. In Rainbow Cloud a pale puff lights up the whole screen for a moment.
 - Majora's Mask 1.0.21, and its European (PAL) version: the smoke of an explosion and the breath that blows at Snowhead are
   soft clouds, as on the N64. Each cloud stood in a large triangle with hard edges. Ocarina of Time 1.1.16 has the same fix.
+- Ocarina of Time 1.1.16 (American and European): a texture that is mirrored and then held at its edge was mirrored once
+  more beyond it. In the Forest Temple the Poe sister Amy had three eyes and Beth had four, and horses had a white spot on
+  the nose. They look as on the N64 now. Majora's Mask had the same fix in 1.0.4.
+- Ocarina of Time 1.1.16 and Majora's Mask 1.0.21 (American and European): the digits of the countdowns (the hot rooms,
+  the minigames) have smooth edges, as on the N64. Some of their columns and rows were drawn twice.
+- Ocarina of Time 1.1.16 and Majora's Mask 1.0.21 (American and European): the circle that closes at a door covers the
+  four corners of the screen. The N64 leaves a small triangle of the scene in each, which a TV's frame hid.
+- Super Smash Bros. 1.1.12: on the Yoshi's Story stage the white stitches round the big heart in the background are no
+  longer drawn a second time across it, and Luigi's cap has one L, not two.
 - Pokemon Snap 1.0.2: the camera's shutter darkens the picture for the same time with every photo. With 60 pictures a second it
   could be half as long now and then.
 - Kirby 64 1.0.1, Mega Man 64 1.0.1, Quest 64 1.0.1, Pilotwings 64 1.0.5 (with 60 pictures a second set by hand) and
