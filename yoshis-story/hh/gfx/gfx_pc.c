@@ -6052,15 +6052,23 @@ static void gfx_sp_movemem(uint8_t index, uint8_t offset, const void* data) {
         case G_MV_L0:
         case G_MV_L1:
         case G_MV_L2:
-#if defined(Q64)
+#if defined(Q64) || defined(YS)
         /* F3D's eight light slots: with n lights the ambient one is light n (Quest 64 sets three, so its ambient comes
          * in as G_MV_L3; it was dropped and every lit model outdoors was drawn with no ambient: Brian, trees and
-         * houses far darker than on the N64) */
+         * houses far darker than on the N64). Yoshi's Story sets four, so the fourth and the ambient light were lost
+         * (YS_LIGHTS8=0: as before) */
         case G_MV_L3:
         case G_MV_L4:
         case G_MV_L5:
         case G_MV_L6:
         case G_MV_L7:
+#endif
+#if defined(YS)
+            if (index > G_MV_L2) {
+                static int on SAVESTATE_EXCLUDE = -1;
+                if (on < 0) { const char *e = getenv(HH_ENV("LIGHTS8")); on = !(e && e[0] == '0'); }
+                if (!on) break;
+            }
 #endif
             // NOTE: reads out of bounds if it is an ambient light
             memcpy(rsp.current_lights + (index - G_MV_L0) / 2, data, sizeof(Light_t));
