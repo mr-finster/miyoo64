@@ -46,6 +46,10 @@ def load_sections(rom):
     assert main_entry and bss0 > entry, "unexpected entry code"
     size = bss0 - entry
     main = Section("main", entry, rom[0x1000:0x1000 + size], rom=0x1000)
+    # The RSP boot program follows CPU text in both revision 0 images. Its
+    # graphics and audio microcodes also contain jr ra. Bound the linear
+    # sweep, but keep the entire segment for data and pointer discovery.
+    main.text_end = {b"NMVP\0": 0x8008EF50, b"NMVE\0": 0x8008F0F0}.get(bytes(rom[0x3B:0x40]))
     return [main], {"entry": entry, "main_entry": main_entry, "main_bss": (bss0, bss0 + bsssz), "main_rom": 0x1000}
 
 
