@@ -6,8 +6,9 @@ that repository. Its owner describes the original converter as project-authored
 and MIT-licensed under the notice reproduced in `paper-mario/guide/LICENSE`.
 The separate LICENSE.miyoo64 preserves the existing miyoo64 port-code notice;
 its stated scope does not independently license third-party material. These
-statements are not an independent rights review; final provenance review remains
-open before publication.
+statements describe source history. The upstream source hash was checked
+against the project snapshot identified in `guide/README.md`. This check
+does not determine third-party rights.
 
 This port uses an app-local output directory, the pinned recipe and the PAL
 port's normalized z64, v64, n64 and 48 MiB mirror handling. It contains no ROM
