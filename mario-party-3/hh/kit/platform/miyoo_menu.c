@@ -154,6 +154,15 @@ static void panel(SDL_Surface *s, int x, int y, int w, int h) {
     fill(s, x, y, w, h, C_PANEL);
 }
 
+static int panel_width(int english, int translated) {
+#ifdef MP3_PAL
+    if (mp3_language()) return translated;
+#else
+    (void)translated;
+#endif
+    return english;
+}
+
 static void slot_label(char *buf, size_t n, int item) {
     if (item == I_LOAD && sAutoSel && AUTO_AVAILABLE()) snprintf(buf, n, "%s", MP3_TEXT("<  AUTO SAVE  >", "< AUTOSAVE >", "< SAUVEGARDE AUTO >", "< AUTOGUARDADO >"));
     else snprintf(buf, n, MP3_TEXT("<   SLOT %d   >", "< PLATZ %d >", "< SLOT %d >", "< RANURA %d >"), sSlot);
@@ -163,7 +172,7 @@ static void compose_menu(int cur, int confirm) {
     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
     const char *const ITEM[I_COUNT] = { MP3_TR(RESUME, "RESUME"), MP3_TR(SAVE, "SAVE STATE"),
         MP3_TR(LOAD, "LOAD STATE"), MP3_TR(CONTROLS, "CONTROLS"), MP3_TR(EXIT, "EXIT GAME") };
-    const int pw = MP3_TEXT(420, 560, 560, 560), ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2; /* centred (640x480 or the panel) */
+    const int pw = panel_width(420, 560), ph = 374, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2; /* centred (640x480 or the panel) */
     panel(sDraw, px, py, pw, ph);
     text_centered(sDraw, py + 34, 3, HH_TITLE_CAPS, C_TEXT);
     fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
@@ -256,7 +265,7 @@ void handheld_menu_notify_wait(const char *msg) {
  * drawn on the next frame, and none comes before the write. The picture stays up until the game has quit. */
 static void compose_saving(void) {
     SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
-    const int pw = MP3_TEXT(360, 500, 500, 500), ph = 130, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
+    const int pw = panel_width(360, 500), ph = 130, px = (sDraw->w - pw) / 2, py = (sDraw->h - ph) / 2;
     panel(sDraw, px, py, pw, ph);
     text_centered(sDraw, py + 48, 4, MP3_TEXT("SAVING...", "SPEICHERN...", "SAUVEGARDE...", "GUARDANDO..."), C_TEXT);
     text_centered(sDraw, py + 98, 2, MP3_TEXT("PLEASE WAIT", "BITTE WARTEN", "VEUILLEZ PATIENTER", "ESPERA"), C_DIM);

@@ -38,7 +38,8 @@ verified cartridge in place. Keep it on the card. Do not mix the two regions' bu
   overlays. The platform supplies PAL TV type, 50 retraces/s and the PAL audio clock. Two retraces per
   game image means 25 game images/s. Extra pictures are presentation only.
 * Use the in-game save for progress across builds. Save states require the exact same executable.
-  This is a hardware test candidate. The US validation numbers below apply only to the USA version.
+  To continue a board after a restart, select EVERY TURN in the game's pause menu. The default can be DON'T SAVE.
+  This is a hardware test candidate. The US validation numbers apply only to the USA version.
 
 ## Your ROM (USA)
 
@@ -73,7 +74,7 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 
 - The Mini is one controller, so the other players are the computer's.
 - Not checked: the Game Guy room, the results screens against the N64, and 22 of the minigames against the N64.
-- The game runs at the N64's 30 frames a second and shows 60 pictures, one of them halfway between two frames, when the
+- The USA version runs at the N64's 30 frames a second and shows 60 pictures, one of them halfway between two frames, when the
   Mini has time for both (`fps=30` in [`debug.cfg`](README_MIYOO.md#settings): one a frame). The busier minigames stay at
   30; the party boards' scrolling is even at every refresh of the screen either way. Moving textures still change 30 times
   a second.
