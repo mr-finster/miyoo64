@@ -2,7 +2,9 @@
 
 ## Scope and evidence
 
-Tests used one Miyoo Mini Plus running Onion v4.6.0-b2-20261204, ARMv7, two cores online, 103360 KiB reported RAM, with the original ondemand governor. CPU clock was left alone. All test files were isolated on the card. The German cartridge was read from the existing ROM folder. The three other cartridges were verified after transfer. Test launches used Onion's existing command handoff with an idle MainUI guard. The original US sources, app and save locations were untouched.
+The [launcher display follow-up](DISPLAY.md) covers the two reported display faults, the packaged fix and the four-cartridge tests on a second device.
+
+The initial tests used one Miyoo Mini Plus running Onion v4.6.0-b2-20261204, ARMv7, two cores online, 103360 KiB reported RAM, with the original ondemand governor. CPU clock was left alone. All test files were isolated on the card. The German cartridge was read from the existing ROM folder. The three other cartridges were verified after transfer. Test launches used Onion's existing command handoff with an idle MainUI guard. The original US sources, app and save locations were untouched.
 
 The first hardware series used development binaries built from the 6c1f81e4 base with the local PAL changes. The executable stamps below identify those runs. A separate clean build adds the presented focus indicator, removes the development scene shortcut and uses stable state stamps. The first series' states cannot be resumed in the packaged builds. Its cartridge saves can be read by the matching region.
 

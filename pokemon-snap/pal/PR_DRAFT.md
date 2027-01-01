@@ -15,6 +15,7 @@ The PAL runtime combines the existing recompiler services with Snap's input and 
 ## Test coverage
 
 * Verified the four original IDs, revisions, normalized hashes and overlay layouts. Exercised byte swapping, corruption rejection, selection across several cartridges and remembering the last valid ID.
+* Reproduced both launcher display faults on a second Mini Plus. Verified the [32-bit menu and game handoff](DISPLAY.md) with active display page captures for all four cartridges.
 * Ran fresh starts, Beach gameplay, photos, grading, state save/load and cartridge writes on a Miyoo Mini Plus for all four languages. The [validation notes](VALIDATION.md) identify the builds and separate test input from physical key presses.
 * Ran 24 short direct course starts in an ARM proxy for the other six courses. Passed independent rebuild, ROM and VPK0 leak, metadata and archive checks.
 * [Build and install instructions](README.md) include the supported hashes and exact private build inputs.
