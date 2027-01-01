@@ -194,6 +194,8 @@ emulator on a PC; where a Mini was used, the entry says so.
   longer drawn a second time across it, and Luigi's cap has one L, not two.
 - F-Zero X 1.1.9: the markers over the three leading rivals (1ST, 2ND, 3RD) are hidden behind what is nearer, such as a
   gate, as on the N64. They were drawn over it. Pokemon Snap's dust goes by the same rule now.
+- F-Zero X 1.1.9: the rim of a tunnel's mouth pulses in red as on the N64. It stayed black. Found through SunnyBoon's
+  report on Conker's Bad Fur Day, which had the same fault.
 - Pokemon Stadium: the big letters VS before a battle shine as on the N64. The light lay on them from the wrong side.
 - Pokemon Snap 1.0.2: the camera's shutter darkens the picture for the same time with every photo. With 60 pictures a
   second it could be half as long now and then.
