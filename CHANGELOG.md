@@ -195,8 +195,6 @@ emulator on a PC; where a Mini was used, the entry says so.
 - F-Zero X 1.1.9: the markers over the three leading rivals (1ST, 2ND, 3RD) are hidden behind what is nearer, such as a
   gate, as on the N64. They were drawn over it. Pokemon Snap's dust goes by the same rule now.
 - Pokemon Stadium: the big letters VS before a battle shine as on the N64. The light lay on them from the wrong side.
-- Yoshi's Story 1.0.1 reads all of the lights the game sets, and Pokemon Snap 1.0.2 a light colour that comes with a
-  surface. No picture changes in the scenes we compared.
 - Pokemon Snap 1.0.2: the camera's shutter darkens the picture for the same time with every photo. With 60 pictures a
   second it could be half as long now and then.
 - Kirby 64 1.0.1, Mega Man 64 1.0.1, Quest 64 1.0.1, Pilotwings 64 1.0.5 (with 60 pictures a second set by hand) and
