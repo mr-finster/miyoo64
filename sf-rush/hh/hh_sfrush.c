@@ -25,7 +25,8 @@ const char *hh_plat_save_dir(void);
 /* gfx_pc.c's static-texel test: empty ranges (no texture lives in the executable) */
 char _ftext[1], _fbss[1], __assets_start[1], __assets_end[1];
 
-int32_t hh_bk_map(void) { return 0; } /* the "stage" in PERF/STALL/HITCH lines: none known yet */
+/* the "stage" in PERF/STALL/HITCH lines: the track, 1 to 6 and 7 the hidden one, while a race runs; else 0 */
+int32_t hh_bk_map(void) { return hh_rd32(0x800EA428u) == 3 ? hh_rd8(0x80100050u) + 1 : 0; }
 void hh_heap_check(void) {}
 
 /* a test switch read once per name (cached by the literal's address) */
