@@ -23,6 +23,9 @@
 #include <errno.h>
 #include <fcntl.h>
 #include "hh_game.h"
+#if defined(YS_PAL) && defined(MIYOO)
+#include "miyoo_i18n.h"
+#endif
 #include "handheld_menu.h" /* the resume prompt, notify, power-off helpers (stubs off handheld) */
 #if defined(HANDHELD) && defined(MIYOO)
 #include "miyoo_sleepsave.h" /* the resume state at a POWER press and when idle */
@@ -846,6 +849,9 @@ static int do_load_file_locked(const char *path, int slot) {
     const double t_read = ss_ms(); /* a local: the stack is not in the state */
     if (hh_game_save_reapply) hh_game_save_reapply(); /* k1.8: the card's save over the state's copy of it */
     gfx_savestate_fixup();
+#if defined(YS_PAL) && defined(MIYOO)
+    miyoo_i18n_log("restore");
+#endif
     fprintf(stderr, "savestate: slot %d loaded (read %.0f ms, fixup %.0f ms)\n", slot, t_read - t0, ss_ms() - t_read);
     return 1;
 }
@@ -913,10 +919,17 @@ static void sleep_save(int kind) {
  * had run, and even when it failed). */
 static void notify_result(int save, int slot, int ok) {
     char msg[32];
+#if defined(YS_PAL) && defined(MIYOO)
+    if (!ok) snprintf(msg, sizeof(msg), "%s", save ? YS_TEXT(SAVE_FAILED) : YS_TEXT(LOAD_FAILED));
+    else if (save) snprintf(msg, sizeof(msg), YS_TEXT(SAVED), slot);
+    else if (slot == QUICKSAVE_SLOT) snprintf(msg, sizeof(msg), "%s", YS_TEXT(LOADED_AUTO));
+    else snprintf(msg, sizeof(msg), YS_TEXT(LOADED), slot);
+#else
     if (!ok)                         snprintf(msg, sizeof(msg), "%s", save ? "SAVE FAILED" : "LOAD FAILED");
     else if (save)                   snprintf(msg, sizeof(msg), "SAVED SLOT %d", slot);
     else if (slot == QUICKSAVE_SLOT) snprintf(msg, sizeof(msg), "LOADED AUTO SAVE");
     else                             snprintf(msg, sizeof(msg), "LOADED SLOT %d", slot);
+#endif
     handheld_menu_notify(msg);
     (void) msg; /* handheld_menu_notify is a no-op macro off handheld */
 }

@@ -22,6 +22,7 @@ ifeq ($(REGION),pal)
 GAME_NAME := Yoshi Story PAL
 GAME_ELF := yoshistory-pal
 GAME_DEFS += -DYS_PAL=1
+GAME_MENU_C := $(GAME_HH)/kit/platform/miyoo_i18n.c
 LZ4_DIR ?= lz4/lib
 # 4 KiB compressor hash table on the Cortex-A7. Keep the same setting in the header.
 LZ4_FLAGS := -DLZ4_MEMORY_USAGE=12

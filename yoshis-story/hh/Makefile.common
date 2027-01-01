@@ -57,7 +57,7 @@ GFX_C     := $(HH)/gfx/gfx_pc.c $(HH)/gfx/gfx_cc.c $(HH)/gfx/gfx_soft.c \
              $(if $(filter miyoo,$(PLAT)),$(HH)/gfx/gfx_sdl12.c,$(HH)/gfx/gfx_null.c)
 AUDIO_C   := $(HH)/audio/hh_aspclassic.c $(GAME_AUDIO_C) \
              $(if $(filter miyoo,$(PLAT)),$(HH)/audio/hh_audio_sdl.c,$(HH)/audio/hh_audio_null.c)
-KIT_C     := $(if $(filter miyoo,$(PLAT)),$(HH)/kit/platform/miyoo_menu.c $(HH)/kit/platform/miyoo_worker.c \
+KIT_C     := $(if $(filter miyoo,$(PLAT)),$(HH)/kit/platform/miyoo_menu.c $(GAME_MENU_C) $(HH)/kit/platform/miyoo_worker.c \
              $(HH)/kit/platform/miyoo_clock.c $(HH)/kit/platform/miyoo_sleepsave.c $(HH)/kit/platform/miyoo_remap.c,) \
              $(HH)/kit/platform/savestate.c $(HH)/kit/platform/hh_priority.c
 CTX_S     := $(call hh_src,hh_ctx.S)

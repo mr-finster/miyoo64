@@ -25,6 +25,20 @@ state over a French test EEPROM restored German. Leaving Options wrote the
 German settings back to disk. Back up the entire data directory before
 testing old states.
 
+## Miyoo menu
+
+Use MENU → LANGUAGE to choose AUTO (default), English, Deutsch or Français.
+A or START confirms. B or MENU cancels. Only the handheld UI reads
+`data/menu-language.cfg`. Its AUTO/EN/DE/FR selection lives outside state
+snapshots. The original options menu still controls the game and its EEPROM.
+
+NYSP reads bits 27–26 of the word at `800F95F4` (load at `800686FC`,
+then left 4 and right 30). EN is 0, DE is 3 and FR is 2. A reserved value
+falls back to English. AUTO reads that word on every redraw and after a load.
+Only before the first game read does it use the EEPROM setting for the boot
+prompt. The shared text, language IDs, UTF-8 reader and extended glyphs
+come from [kit-i18n](../kit-i18n). Use its `sync.sh --check` to verify the local copies.
+
 ## Save states
 
 The PAL target keeps the kit's existing 4 KiB sparse maps. YSP1 writes up

@@ -569,6 +569,23 @@ s32 osEepromProbe(OSMesgQueue *mq) { (void)mq; return EEPROM_TYPE_4K; }
  * was made (hh_game_save_reapply). */
 int hh_eeprom_game_read;
 
+#if defined(YS_PAL) && defined(MIYOO)
+#include "kit/platform/miyoo_language.h"
+/* NYSP rev 0, original options reader at 800686FC. The resume prompt
+ * precedes the game's first EEPROM read. After that use the live word,
+ * including immediately after a state load, never the host EEPROM copy. */
+int port_pal_language(void)
+{
+    unsigned v = hh_eeprom_game_read ? hh_rd32(0x800F95F4u) >> 26 :
+                 g_eeprom[0] == 0xff ? 0 : g_eeprom[0] >> 2;
+    switch (v & 3) {
+        case 3: return MIYOO_MENU_DE;
+        case 2: return MIYOO_MENU_FR;
+        default: return MIYOO_MENU_EN;
+    }
+}
+#endif
+
 s32 osEepromLongRead(OSMesgQueue *mq, u8 address, u8 *buffer, int nbytes)
 {
     (void)mq;
