@@ -432,7 +432,11 @@ static void hh_perf_frame(uint32_t render_us)
             extern unsigned ys_n_shown, ys_n_skip, ys_n_late, ys_n_slow; extern uint64_t ys_draw_ns; extern int ys_rate_get(void), ys_rate_now(void);
             static unsigned vi0 SAVESTATE_EXCLUDE;
             extern unsigned int hh_vicount;
+#ifdef YS_PAL
+            const float s = (float)(hh_vicount - vi0) / YS_FULL;
+#else
             const float s = (float)(hh_vicount - vi0) / 59.94f;
+#endif
             extern unsigned ys_gap[5];
             port_log_always("RATE set %d now %d | shown %.1f/s steps %.1f/s left out %u late %u slow %u retraces | a picture %.1f ms"
                             " | shown after <=20 ms %u <=36 %u <=53 %u longer %u, longest %.1f\n", ys_rate_get(), ys_rate_now(),

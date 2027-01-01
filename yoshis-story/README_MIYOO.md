@@ -1,5 +1,7 @@
 # Yoshi's Story on the Miyoo Mini
 
+This guide covers the USA release. See [Europe, revision 0](README_PAL.md) for the separate PAL development build.
+
 A port to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), made by static recompilation of your own ROM
 with [N64Recomp](https://github.com/N64Recomp/N64Recomp). No decompilation is used. It uses a software renderer and
 has save states. **There is no game data in it.** It reads the game's data from your own USA ROM.

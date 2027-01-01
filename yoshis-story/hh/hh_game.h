@@ -5,10 +5,23 @@
 #ifndef HH_GAME_H
 #define HH_GAME_H
 
+#ifdef YS_PAL
+#define HH_GAME_ID "yspal"
+#define HH_SS_MAGIC 0x59535030u
+#define YS_REGION "Europe"
+#define YS_CART 'P'
+#define YS_FULL 50
+#define YS_HALF 25
+#else
+#define YS_REGION "USA"
+#define YS_CART 'E'
+#define YS_FULL 60
+#define YS_HALF 30
 #define HH_GAME_ID   "ys"           /* file names, the state build id, the fallback program name */
-#define HH_ENV(name) "YS_" name      /* environment knobs: YS_DATA, YS_RESUME_ANSWER, YS_MENU_TEST */
 #define HH_SS_MAGIC  0x59535459u      /* 'YSTY': save-state header magic */
+#endif
 #define HH_SS_SPARSE 1                /* states skip all-zero 4 KB pages */
+#define HH_ENV(name) "YS_" name
 #define HH_DEFAULT_3D_PCT 100
 #define HH_TITLE_CAPS "YOSHI'S STORY"   /* the menu's and the ROM screen's title */
 

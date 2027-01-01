@@ -12,6 +12,13 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TREE=$(cd "${1:?build tree}" && pwd)
+# This script always packages the USA manifest. Check before touching an existing zip.
+if [[ ${REGION:-us} != us ]] || ! (cd "$TREE" &&
+    echo "b13072fef6c6df48c07d8822c01e5bc59036f6da  rom.z64" | sha1sum --check --status &&
+    cmp -s rom.z64 gen/rom.z64); then
+    echo "Expected a USA build tree. For PAL see README_PAL.md and tools/stage_pal.py" >&2
+    exit 1
+fi
 OUT=$(readlink -f "${2:-$HERE/YoshiStory-miyoo.zip}")
 rm -f "$OUT"
 TC="${MIYOO_TOOLCHAIN:-/opt/miyoomini-toolchain}/usr/bin/arm-linux-gnueabihf-"

@@ -7,7 +7,11 @@
 #include <ultra64.h>
 
 #define HH_COUNT_HZ  46875000u   /* osGetCount() rate: half the 93.75 MHz CPU clock */
+#ifdef YS_PAL
+#define HH_VI_COUNTS (HH_COUNT_HZ / 50u)
+#else
 #define HH_VI_COUNTS 781250u     /* one 60 Hz retrace in osGetCount() units */
+#endif
 
 /* hh_os.c */
 void hh_os_init(int paced);

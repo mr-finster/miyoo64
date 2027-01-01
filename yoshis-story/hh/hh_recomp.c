@@ -191,6 +191,10 @@ void hle_ys_recv(uint8_t *rdram, recomp_context *ctx)
     static const char *dl SAVESTATE_EXCLUDE = (const char *)1; static char dir[256] SAVESTATE_EXCLUDE; static unsigned n;
     const uint32_t q = A0;
     RET(osRecvMesg(PTR(A0), PTR(A1), (int32_t)A2));
+#ifdef YS_PAL
+    if (q != 0x8010AD90u) return;
+    n++;
+#else /* US-only WIN and BOSS debug writes */
     if (q != 0x8010A1D0u) return;
     n++;
     { /* YS_WIN=<n> (tests): n pictures after a level's start the game's own routine for an eaten fruit runs with 29 on
@@ -228,6 +232,7 @@ void hle_ys_recv(uint8_t *rdram, recomp_context *ctx)
             }
         }
     }
+#endif
     if (dl == (const char *)1) { dl = getenv(HH_ENV("RAMSTEP")); if (dl) { const char *c = strchr(dl, ':'); snprintf(dir, sizeof(dir), "%.*s", (int)(c - dl), dl); dl = c + 1; } }
     if (dl && *dl && strtoul(dl, NULL, 10) <= n) {
         char f[320]; FILE *o; snprintf(f, sizeof(f), "%s/%06u.ram", dir, n);

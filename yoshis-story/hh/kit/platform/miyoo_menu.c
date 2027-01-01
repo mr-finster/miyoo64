@@ -183,9 +183,15 @@ static void compose_menu(int cur, int confirm) {
                       confirm ? C_SEL : C_DIM);
 #if defined(YS)
     } else if (cur == I_RATE) {
+#ifdef YS_PAL
+        const int half = ys_rate_get() == YS_HALF;
+        text_centered(sDraw, info_y - 12, 2, half ? "<   25   >" : "<   50   >", C_TEXT);
+        text_centered(sDraw, info_y + 14, 2, half ? "LIMIT TO 25 FPS" : "25 WHERE 50 IS TOO MUCH", C_DIM);
+#else
         const int r30 = ys_rate_get() == 30;
         text_centered(sDraw, info_y - 12, 2, r30 ? "<   30   >" : "<   60   >", C_TEXT);
         text_centered(sDraw, info_y + 14, 2, r30 ? "ALWAYS 30 FPS" : "30 WHERE 60 IS TOO MUCH", C_DIM);
+#endif
 #endif
     } else if (cur == I_EXIT && confirm) {
         text_centered(sDraw, info_y, 2, "ARE YOU SURE? (A)", C_SEL);
@@ -384,7 +390,7 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                 break;
             case SDLK_LEFT:
 #if defined(YS)
-                if (cur == I_RATE) { ys_rate_set(ys_rate_get() == 30 ? 60 : 30); dirty = 1; break; }
+                if (cur == I_RATE) { ys_rate_set(ys_rate_get() == YS_HALF ? YS_FULL : YS_HALF); dirty = 1; break; }
 #endif
                 if (cur == I_SAVE || cur == I_LOAD) {
                     if (cur == I_LOAD && sAutoSel) { sAutoSel = 0; sSlot = SLOT_MAX; }
@@ -395,7 +401,7 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
                 break;
             case SDLK_RIGHT:
 #if defined(YS)
-                if (cur == I_RATE) { ys_rate_set(ys_rate_get() == 30 ? 60 : 30); dirty = 1; break; }
+                if (cur == I_RATE) { ys_rate_set(ys_rate_get() == YS_HALF ? YS_FULL : YS_HALF); dirty = 1; break; }
 #endif
                 if (cur == I_SAVE || cur == I_LOAD) {
                     if (cur == I_LOAD && sAutoSel) { sAutoSel = 0; sSlot = SLOT_MIN; }
@@ -408,7 +414,7 @@ void handheld_menu_run(struct SDL_Surface *screen_) {
             case SDLK_RETURN: /* START */
                 if (cur == I_RESUME) running = 0;
 #if defined(YS)
-                else if (cur == I_RATE) { ys_rate_set(ys_rate_get() == 30 ? 60 : 30); dirty = 1; }
+                else if (cur == I_RATE) { ys_rate_set(ys_rate_get() == YS_HALF ? YS_FULL : YS_HALF); dirty = 1; }
 #endif
                 else if (cur == I_CONTROLS) { sRemapScreen = screen; miyoo_remap_screen(sDraw, sBackup, remap_show, remap_key, remap_close); confirm = 0; dirty = 1; }
                 else if (cur == I_SAVE) {

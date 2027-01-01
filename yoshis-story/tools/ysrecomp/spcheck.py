@@ -4,10 +4,18 @@ import re,glob,sys
 KNOWN={'func_80067380','func_80068EC0','func_80071220','func_80071498','func_800715C0','func_80071AE0','func_80071D20', # the ends of
        'func_80071FC0','func_800720C0','func_80072440','func_800726AC','func_80072844','func_8007DE20','func_80089C80','func_80091160', # threads' endless loops, never reached
        'func_800843FC'} # libultra's, goes on in a stub
+if len(sys.argv) > 2 and sys.argv[2] == 'ys_pal_hle.txt':
+    # NYSP: unreachable thread epilogues (lw ra, no jal references) and
+    # __osEnqueueAndYield falling through to the context switch stub.
+    KNOWN = {'func_80067D20','func_800694A0','func_80071820','func_80071A98','func_80071BC0',
+             'func_800721C0','func_80072400','func_800726A0','func_800727A0','func_80072B20',
+             'func_80072D8C','func_80072F24','func_8007E500','func_8008A360','func_80091840',
+             'func_80084ADC'}
 bad=0
 for f in sorted(glob.glob(sys.argv[1]+'/funcs/*.c')):
     fn=None; body=[]
     def chk(fn,body):
+        global bad
         ins={}; order=[]
         for a,t in body:
             if a not in ins: order.append(a)

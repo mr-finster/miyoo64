@@ -18,4 +18,11 @@ GAME_AUDIO_C =
 GAME_SKIP  = 
 GAME_ASFLAGS = 
 GAME_REC_INC = -DQ64=1 -DYS=1 -I $(GAME_HH) -I $(HH)
+ifeq ($(REGION),pal)
+GAME_NAME := Yoshi Story PAL
+GAME_ELF := yoshistory-pal
+GAME_DEFS += -DYS_PAL=1
+BUILD_DIR ?= build/pal-$(PLAT)
+HH_RELEASE := dev
+endif
 include $(GAME_HH)/Makefile.common
