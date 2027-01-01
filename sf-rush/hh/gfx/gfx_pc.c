@@ -6883,8 +6883,15 @@ static void gfx_run_dl(Gfx* cmd) {
                 break;
             }
 #endif
+#if defined(F3DEX_GBI_2) || defined(F3DEX_GBI)
 #ifdef F3DEX_GBI_2
-            case 0x04: /* G_BRANCH_Z: go on at G_RDPHALF_1's list when the vertex is no deeper than w1 (screen Z, s15.16) */
+#define HH_OP_BRANCH_Z 0x04
+#define HH_OP_MODIFYVTX 0x02
+#else /* F3DEX 1.21 has both too. San Francisco Rush's cars choose the size of their texture by it, near and far */
+#define HH_OP_BRANCH_Z 0xB0
+#define HH_OP_MODIFYVTX 0xB2
+#endif
+            case HH_OP_BRANCH_Z: /* G_BRANCH_Z: go on at G_RDPHALF_1's list when the vertex is no deeper than w1 (screen Z, s15.16) */
             {
                 /* Kirby 64 picks the detail of each part of Kirby's body with it, each list ending in an always-true one */
                 const uint32_t i = C0(0, 12) / 2;
@@ -6899,7 +6906,7 @@ static void gfx_run_dl(Gfx* cmd) {
                 }
                 break;
             }
-            case 0x02: /* G_MODIFYVTX */
+            case HH_OP_MODIFYVTX: /* G_MODIFYVTX */
             {
                 const uint32_t i = C0(0, 16) / 2, w1 = cmd->words.w1;
                 struct LoadedVertex *mv = &rsp.loaded_vertices[i < MAX_VERTICES ? i : 0];

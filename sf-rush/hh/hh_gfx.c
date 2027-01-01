@@ -463,12 +463,14 @@ void hh_gfx_before_swap(void)
 
 /* One gfx task = one frame's display list (rspGfxTaskStart: data_ptr = the first Gfx,
  * a KSEG0 pointer). */
+int hh_gfx_skip SAVESTATE_EXCLUDE; /* tests (SFRUSH_RAMLOAD): so many frames that were begun before the memory changed are not drawn */
 void hh_gfx_run_task(OSTask *task)
 {
     Gfx *dl = (Gfx *)task->t.data_ptr;
     uint32_t t0;
     if (dl == NULL)
         return;
+    if (hh_gfx_skip > 0) { hh_gfx_skip--; return; }
     hh_frame_black = 0; /* San Francisco Rush blanks the screen as it submits a frame and shows it again when the frame is done, before
                          * the retrace that puts it up: a frame is never shown black */
     t0 = port_time_us();

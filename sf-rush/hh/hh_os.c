@@ -463,6 +463,7 @@ static OSTask *g_rsp_cur SAVESTATE_EXCLUDE;
  * starts it again; and 1 = it was drawn to its end meanwhile (another graphics task needed the renderer). */
 static OSTask *g_rsp_held SAVESTATE_EXCLUDE;
 static int g_rsp_held_done SAVESTATE_EXCLUDE;
+int hh_rsp_busy(void) { return g_rsp_cur != NULL || g_rsp_held != NULL; } /* (tests: SFRUSH_RAMLOAD) */
 static int hh_parked(const HhThread *f) { return (g_rsp_cur != NULL || g_rsp_held != NULL) && f->t->priority <= HH_RSP_FLOOR; }
 
 /* Highest-priority runnable thread, FIFO among equals. */

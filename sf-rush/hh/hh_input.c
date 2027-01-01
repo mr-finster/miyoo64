@@ -28,7 +28,7 @@
 #include "miyoo_remap.h"
 #endif
 
-#define ADDR_PAUSED 0x8002305Cu /* a byte: 0 on the road, else the pause menu's page */
+#define ADDR_PAUSED 0x80021604u /* a byte: 0 on the road, else the pause menu's page */
 #define STICK_FULL 80 /* a full push of the N64 stick */
 #define STEER_VIS 8   /* retraces from the middle to a full push */
 
@@ -219,6 +219,7 @@ static u32 sSteerVi SAVESTATE_EXCLUDE;
 #include "tools/sfrush_pilot.h"
 u32 hh_pollcount; /* the game's pad reads so far (one a retrace) */
 static int test_steer; /* SFRUSH_PILOT_KEYS=1: the driver has the d-pad's keys alone, as a player here has: -1, 0, 1 */
+extern int hh_rsp_busy(void);
 static void test_pad(u16 *btn)
 {
     static const char *arg SAVESTATE_EXCLUDE = (const char *)1;
@@ -231,14 +232,14 @@ static void test_pad(u16 *btn)
     }
     if (every > 0 && hh_pollcount % (u32)every == 0 && hh_rd32(R2_MODE) == 3) {
         printf("cars %u", (unsigned)hh_pollcount);
-        for (int i = 0; i < 8; i++) printf(" %.1f %.1f %.1f %.1f", pilot_f(R2_CAR(i) + 0x224), pilot_f(R2_CAR(i) + 0x228), pilot_f(R2_CAR(i) + 0x22C), pilot_f(R2_CAR(i) + 0x3D4));
+        for (int i = 0; i < 8; i++) printf(" %.1f %.1f %.1f %.1f", pilot_f(R2_CAR(i) + CAR_POS), pilot_f(R2_CAR(i) + CAR_POS + 4), pilot_f(R2_CAR(i) + CAR_POS + 8), CAR_V(R2_CAR(i)));
         printf("\n");
     }
     { /* SFRUSH_RAMLOAD=<read>:<file>:<hex from>-<hex to>,... : at that pad read, these ranges of the N64's own memory (the
          * reference's M64REF_RAMPOLL dump), so that both draw the same moment of a race */
         static const char *rl SAVESTATE_EXCLUDE = (const char *)1;
         if (rl == (const char *)1) rl = getenv("SFRUSH_RAMLOAD");
-        if (rl && strtoul(rl, NULL, 10) <= hh_pollcount) {
+        if (rl && strtoul(rl, NULL, 10) <= hh_pollcount && !hh_rsp_busy()) { /* (not under a picture that is being drawn) */
             char file[300] = "", *end;
             const char *f = strchr(rl, ':'), *r = f ? strchr(f + 1, ':') : NULL;
             FILE *in = NULL;
@@ -250,7 +251,7 @@ static void test_pad(u16 *btn)
                 r = *end == ',' ? end : NULL;
             }
             printf("RAMLOAD at read %u: %s\n", (unsigned)hh_pollcount, in ? "ok" : "no file");
-            if (in) fclose(in);
+            if (in) { extern int hh_gfx_skip; fclose(in); hh_gfx_skip = 2; }
             rl = NULL;
         }
     }

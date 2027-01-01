@@ -15,12 +15,19 @@
 #ifndef SAVESTATE_EXCLUDE
 #define SAVESTATE_EXCLUDE
 #endif
-#define R2_CAR(i) (0x800F5470u + (uint32_t)(i) * 0x81Cu) /* a car: place at +224, its axes at +7BC (the third looks ahead), speed ft/s at +3D4 */
-#define R2_MODE 0x8010C0D0u                              /* 1 track, 2 car, 3 on the road, 5 6 after the race */
+#define R2_CAR(i) (0x800EE700u + (uint32_t)(i) * 0xA68u) /* a car: place at +2A0 (feet, y downwards), its axes at +950 (the first looks ahead), its velocity at +9F4 (ft/s) */
+#define CAR_POS 0x2A0
+#define CAR_AHEAD 0x950
+#define R2_MODE 0x800EA428u                              /* 1 track, 2 car, 3 on the road, 5 6 after the race */
 #define R2_ROAD 3
-#define R2_MIRROR ((PILOT_RD(0x8010C288u) >> 8) & 1) /* the track is shown and steered mirrored */
+#define R2_MIRROR 0 /* the track is shown and steered mirrored: not looked for yet */
 
 static float pilot_f(uint32_t a) { uint32_t w = PILOT_RD(a); float f; memcpy(&f, &w, 4); return f; }
+
+static float CAR_V(uint32_t a) /* the speed ahead */
+{
+    return pilot_f(a + 0x9F4) * pilot_f(a + CAR_AHEAD) + pilot_f(a + 0x9F8) * pilot_f(a + CAR_AHEAD + 4) + pilot_f(a + 0x9FC) * pilot_f(a + CAR_AHEAD + 8);
+}
 
 struct pilot_out { int on, sx, gas, brake, abort, reverse, view, horn; };
 
@@ -32,15 +39,15 @@ static struct pilot_out sfrush_pilot_auto(unsigned poll)
     static int cnt[8] SAVESTATE_EXCLUDE, cur SAVESTATE_EXCLUDE, at SAVESTATE_EXCLUDE = -1, slow SAVESTATE_EXCLUDE, tick SAVESTATE_EXCLUDE;
     struct pilot_out o = { 0 };
     const uint32_t me = R2_CAR(0);
-    const float x = pilot_f(me + 0x224), y = pilot_f(me + 0x228), z = pilot_f(me + 0x22C), v = pilot_f(me + 0x3D4);
-    const float fx = pilot_f(me + 0x7D4), fz = pilot_f(me + 0x7DC);
+    const float x = pilot_f(me + CAR_POS), y = pilot_f(me + CAR_POS + 4), z = pilot_f(me + CAR_POS + 8), v = CAR_V(me);
+    const float fx = pilot_f(me + CAR_AHEAD), fz = pilot_f(me + CAR_AHEAD + 8);
     int c, i;
     (void)poll;
     if (tr == NULL) tr = calloc(8, sizeof(*tr));
     if (PILOT_RD(R2_MODE) != 3) { memset(cnt, 0, sizeof(cnt)); at = -1; cur = 0; slow = 0; return o; }
     for (c = 1; c < 8; c++) {
         const uint32_t k = R2_CAR(c);
-        const float p[4] = { pilot_f(k + 0x224), pilot_f(k + 0x228), pilot_f(k + 0x22C), fabsf(pilot_f(k + 0x3D4)) };
+        const float p[4] = { pilot_f(k + CAR_POS), pilot_f(k + CAR_POS + 4), pilot_f(k + CAR_POS + 8), fabsf(CAR_V(k)) };
         float *q = cnt[c] ? tr[c][cnt[c] - 1] : NULL, d = q ? (p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]) : 1e9f;
         if (d < 100.0f || cnt[c] >= TRMAX) continue;
         memcpy(tr[c][cnt[c]], p, sizeof(p));
@@ -109,7 +116,7 @@ static struct pilot_out sfrush_pilot_roam(unsigned seed)
     static unsigned r SAVESTATE_EXCLUDE, left SAVESTATE_EXCLUDE;
     static int sx SAVESTATE_EXCLUDE, slow SAVESTATE_EXCLUDE, back SAVESTATE_EXCLUDE;
     struct pilot_out o = { 0 };
-    const float v = pilot_f(R2_CAR(0) + 0x3D4);
+    const float v = CAR_V(R2_CAR(0));
     if (PILOT_RD(R2_MODE) != 3) return o;
     if (r == 0) r = seed * 2654435761u + 1;
     if (left == 0) {
@@ -156,8 +163,8 @@ static struct pilot_out sfrush_pilot(const char *arg, unsigned poll)
     if (n < 10 || poll < from || PILOT_RD(R2_MODE) != 3) { at = -1; return o; }
     {
         const uint32_t car = R2_CAR(0);
-        const float x = pilot_f(car + 0x224), z = pilot_f(car + 0x22C), v = pilot_f(car + 0x3D4);
-        const float fx = pilot_f(car + 0x7D4), fz = pilot_f(car + 0x7DC);
+        const float x = pilot_f(car + CAR_POS), z = pilot_f(car + CAR_POS + 8), v = CAR_V(car);
+        const float fx = pilot_f(car + CAR_AHEAD), fz = pilot_f(car + CAR_AHEAD + 8);
         float best = 1e18f, ahead = 45.0f + 0.45f * fabsf(v), d, dx, dz, side, front, err;
         int i, k, b = 0, span = at < 0 ? n : 120;
         for (k = at < 0 ? 0 : -30; k < span; k++) { /* the nearest point, near the last one */
