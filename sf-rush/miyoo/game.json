@@ -1,0 +1,13 @@
+{
+  "id": "sfrush",
+  "title": "San Francisco Rush",
+  "folder": "SFRush",
+  "exe": "sfrush",
+  "files": ["sfrush"],
+  "icon": "icon.png",
+  "env": "SFRUSH",
+  "data": "data",
+  "rom": {"name": "San Francisco Rush - Extreme Racing (USA)", "sha1": "cc62539cb30b180c3c7e0aa927786ed061d8d9ab", "size": 8388608},
+  "system": "SFRUSHUSA",
+  "minui_tag": "SFRUSH"
+}

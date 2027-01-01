@@ -1,0 +1,70 @@
+# San Francisco Rush: Extreme Racing (USA): the libultra OS/device functions the runtime replaces, found by our own analysis of the ROM:
+# the call graph, the hardware registers and structures they touch, and a comparison of their code (addresses masked)
+# with the same libultra functions in this repository's other recompiled games. name  vram
+hle_osInitialize 80003e20
+hle_osPiRawReadIo 800040b0
+hle_osCreateThread 80004110
+hle_osStartThread 80004260
+hle_osCreatePiManager 800043b0
+hle_osSetThreadPri 80004540
+hle_osCreateMesgQueue 80004620
+hle_osInvalICache 80004650
+hle_osInvalDCache 800046d0
+hle_osPiStartDma 80004820
+hle_osRecvMesg 80004930
+hle_osCreateViManager 80004a70
+hle_osViSetMode 80004dd0
+hle_osViBlack 80004e40
+hle_osSetEventMesg 80004eb0
+hle_osViSetEvent 80004f20
+hle_osSetIntMask 80004f90
+hle_osGetTime 80005030
+hle_osJamMesg 800050c0
+hle_osViSwapBuffer 80005210
+hle_osSendMesg 80005260
+hle_osSpTaskYielded 800053b0
+hle_osViGetCurrentFramebuffer 80005430
+hle_osViGetNextFramebuffer 80005470
+hle_osWritebackDCacheAll 800054b0
+hle_osSpTaskLoad 800055fc
+hle_osSpTaskStartGo 8000578c
+hle_osDpSetNextBuffer 800057d0
+hle_osSpTaskYield 80005880
+hle_osContInit 800066a0
+hle_osContStartQuery 80006a60
+hle_osContGetQuery 80006ae4
+hle_osContStartReadData 80006b10
+hle_osContGetReadData 80006bd4
+hle_osViSetSpecialFeatures 80006dc0
+hle_osAiSetFrequency 80007f40
+hle_osAiSetNextBuffer 8000a1f0
+hle_osAiGetLength 8000a2a0
+# the Rumble Pak: none (osMotorInit finds the Controller Pak; these two are never reached then)
+hle_osMotorStop 8000ac10
+hle_osMotorStart 8000ad78
+hle_osStopThread 8000d7b0
+hle_osWritebackDCache 8000e250
+hle___osDisableInt 8000e5f0
+hle___osRestoreInt 8000e610
+hle_osGetThreadPri 8000e920
+hle_osGetCount 8000f9c0
+hle_osVirtualToPhysical 8000fcf0
+hle_osSetTimer 8000fec0
+hle___osSiCreateAccessQueue 80010050
+hle___osSiGetAccess 800100a0
+hle___osSiRelAccess 800100e4
+# the Controller Pak: libultra's file system runs recompiled, on these three
+hle___osPfsGetStatus 80013290
+hle___osContRamRead 80014100
+hle___osContRamWrite 80014980
+hle_osDestroyThread 800155b0
+hle_osYieldThread 80015800
+# the compiler's 64-bit integer <-> floating point helpers (their instructions are not N64Recomp's)
+hle_d_to_ll 80006f80
+hle_f_to_ll 80006f9c
+hle_d_to_ull 80006fb8
+hle_f_to_ull 80007058
+hle_ll_to_d 800070f4
+hle_ll_to_f 8000710c
+hle_ull_to_d 80007124
+hle_ull_to_f 80007158
