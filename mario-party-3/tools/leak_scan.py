@@ -23,6 +23,8 @@ def blocks(raw):
     return h4(np.frombuffer(raw[:n], '<u8').reshape(-1, 4)[distinct >= 8])
 
 def inflated_assets(rom):
+    # Give zlib the same candidate windows without copying up to 2 MiB per probe.
+    rom = memoryview(rom)
     out, i = [], 0x1000
     while i < len(rom):
         try:
