@@ -1,6 +1,6 @@
 <h1 align="center">Miyoo64</h1>
 
-<p align="center"><b>29 N64 games running natively on the Miyoo Mini family, built from the decompilation projects and, for 12, by static recompilation.</b></p>
+<p align="center"><b>30 N64 games running natively on the Miyoo Mini family, built from the decompilation projects and, for 13, by static recompilation.</b></p>
 
 <p align="center">
   <a href="https://github.com/mr-finster/miyoo64/releases/latest"><img src="https://img.shields.io/github/v/release/mr-finster/miyoo64" alt="Latest release"></a>
@@ -23,7 +23,7 @@
 
 ## About
 
-Native ports of 29 N64 games to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip). No emulation: each game's C code, rebuilt by its decompilation community (for Dr. Mario 64, Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64, Yoshi's Story, Cruis'n USA, Star Wars Episode I: Racer, Rush 2: Extreme Racing USA, Pokemon Stadium and StarCraft 64, recompiled from your own ROM by N64Recomp), runs on the Mini's ARM CPU and is drawn by a software renderer that uses both of its cores. Every game has save states (9 slots and an auto save), the same in-game menu (MENU: resume, save, load, controls, exit; a few games add an item of their own), and picks up where you left off after a power-off.
+Native ports of 30 N64 games to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip). No emulation: each game's C code, rebuilt by its decompilation community (for Dr. Mario 64, Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64, Yoshi's Story, Cruis'n USA, Star Wars Episode I: Racer, Rush 2: Extreme Racing USA, San Francisco Rush: Extreme Racing, Pokemon Stadium and StarCraft 64, recompiled from your own ROM by N64Recomp), runs on the Mini's ARM CPU and is drawn by a software renderer that uses both of its cores. Every game has save states (9 slots and an auto save), the same in-game menu (MENU: resume, save, load, controls, exit; a few games add an item of their own), and picks up where you left off after a power-off.
 
 12 games that run at 30 frames a second on the N64 are shown at up to 60 pictures a second: Mario Kart 64, Star Fox 64, Diddy Kong Racing, Super Mario 64, Paper Mario, Kirby 64, Mario Party 3, Pokemon Snap, Mega Man 64, Quest 64, Star Wars Episode I: Racer and Pokemon Stadium. Where the Mini has time for it, each frame is drawn twice, first with everything halfway from the frame before. On our Miyoo Mini, in one short run each, it was 60 for 98 to 99% of the time in Star Fox 64 (a level), Mario Kart 64 (Kalimari Desert), Super Mario 64 (Bob-omb Battlefield), Diddy Kong Racing (Whale Bay, Pirate Lagoon) and Kirby 64 (the first stage). In Pokemon Snap it was 99% on the Beach and 83% in the Cave. Racer is at 60 when the field is spread out, about 62% of a race we measured, and at 30 otherwise. Pokemon Stadium aims for 60 in battles and mini-games. Others have less room: Paper Mario, Mario Party 3, Mega Man 64 and Quest 64 are often at 30. The game itself keeps its own speed, and scenes that are too busy stay at an even 30. `fps=30` in the game's settings file turns it off (each game's README says where).
 
@@ -64,6 +64,7 @@ European (PAL) versions of Super Mario 64, Ocarina of Time (alpha), Diddy Kong R
 | Cruis'n USA | 🧪 Beta (1.0.0) | New, by yughias: the whole tour of 14 races with its ending, all 14 tracks compared against the N64; races at 30 fps on a Mini v4 and on our Mini, the game's own rate; static recompilation, no decompilation; known issues in its [README](cruisn-usa/README.md#known-issues) |
 | Star Wars Episode I: Racer | 🧪 Beta (0.1.0) | New: all 25 tracks, the tournament, Free Play and Time Attack, Watto's shop, the junkyard and the pit droids; 60 pictures a second when the field is spread out (about 62% of a race on our Mini), 30 otherwise; static recompilation, no decompilation; known issues in its [README](racer/README.md#known-issues) |
 | Rush 2: Extreme Racing USA | 🧪 Beta (0.1.0) | New: the seven cities, the Half Pipe, Crash and the Stunt arena, circuits and records on the Controller Pak; a race at an even 30 pictures a second on our Mini; static recompilation, no decompilation; known issues in its [README](rush-2/README.md#known-issues) |
+| San Francisco Rush: Extreme Racing | 🧪 Beta (0.1.0) | New: the six tracks and the hidden seventh, also backwards, mirrored and in fog, practice, the circuit and records on the Controller Pak; every track compared against the N64; played on our Mini; static recompilation, no decompilation; known issues in its [README](sf-rush/README.md#known-issues) |
 | Pokemon Stadium | 🧪 Beta (0.0.1) | New, by yughias: the four cups, the Gym Leader Castle, Battle Now, the Kids Club's nine mini-games and the Gallery, with rental Pokemon; battles and mini-games aim for 60 pictures a second (the game's own rate is 30), the menus at the N64's 640x480; static recompilation, no decompilation; known issues in its [README](pokemon-stadium/README.md#known-issues) |
 | StarCraft 64 | 🧪 Beta (0.9.0) | New, by tbui0801: missions, scenario maps, the Encyclopedia and the game's own saves; hints on the screen show the Miyoo's own buttons, and A twice picks every unit of a kind; static recompilation, no decompilation; known issues in its [README](starcraft-64/README.md#known-issues) |
 | AeroGauge | 🧪 Its own download, by alondero | Not in this repository, its releases or the All Game Pack: get it from [alondero's page](https://github.com/alondero/aerogauge-recomp/releases/latest), with its controls and known limits. Built on this project's handheld layer; it needs your own USA ROM |
@@ -102,6 +103,7 @@ On the Mini v4 and Mini Flip (752x560 screens) every game fills the whole screen
 | Cruis'n USA | [cruisn-usa](cruisn-usa/) | No decompilation: your ROM, statically recompiled by [N64Recomp](https://github.com/N64Recomp/N64Recomp) |
 | Star Wars Episode I: Racer | [racer](racer/) | No decompilation: your ROM, statically recompiled by [N64Recomp](https://github.com/N64Recomp/N64Recomp) |
 | Rush 2: Extreme Racing USA | [rush-2](rush-2/) | No decompilation: your ROM, statically recompiled by [N64Recomp](https://github.com/N64Recomp/N64Recomp) |
+| San Francisco Rush: Extreme Racing | [sf-rush](sf-rush/) | No decompilation: your ROM, statically recompiled by [N64Recomp](https://github.com/N64Recomp/N64Recomp) |
 | Pokemon Stadium | [pokemon-stadium](pokemon-stadium/) | No decompilation: your ROM, statically recompiled by [N64Recomp](https://github.com/N64Recomp/N64Recomp) |
 | StarCraft 64 | [starcraft-64](starcraft-64/) | No decompilation: your ROM, statically recompiled by [N64Recomp](https://github.com/N64Recomp/N64Recomp), on the recipe of [StarCraft64-recomp](https://github.com/n0madic/StarCraft64-recomp) |
 
@@ -109,7 +111,7 @@ Each folder is one game and builds on its own.
 
 ## Install
 
-1. Download the game's zip from the [latest release](https://github.com/mr-finster/miyoo64/releases/latest) or https://miyoo-n64.pages.dev, or `Miyoo64-all-miyoo.zip` for all 29 US games at once.
+1. Download the game's zip from the [latest release](https://github.com/mr-finster/miyoo64/releases/latest) or https://miyoo-n64.pages.dev, or `Miyoo64-all-miyoo.zip` for all 30 US games at once.
 2. Put your Miyoo's SD card in your computer.
 3. Unzip the download and copy the folders your OS needs to the root of the card, merging them with the folders already there (Onion and Red Onion: `App` and `Roms`; MinUI: `App`, `Emus` and `Roms`; Allium: `App` and `Apps`; stock and spruce: `App`). On Windows, drag them onto the card and choose to replace the files. On a Mac, don't drag folders in Finder (Replace deletes the whole folder on the card); unzip with Terminal instead: `unzip -o <zip> -d /Volumes/<card>`.
 4. Put your ROM in the game's folder as `App/<Game>/rom.z64`. Any .z64, .v64 or .n64 dump works, renamed to rom.z64. The table below has the version each game needs.
@@ -156,6 +158,7 @@ Each game checks the dump and refuses any other version (the screen says which o
 | Cruis'n USA | `App/CruisnUSA/` | Cruis'n USA (USA) (Rev 2), also called V1.2 | `54a875ee0b482036fa401a6bc2b242699f0259f7` |
 | Star Wars Episode I: Racer | `App/Racer/` | Star Wars Episode I: Racer (USA) | `3542d5597c8a56ea8f5c63bceae97a24c4c08d58` |
 | Rush 2: Extreme Racing USA | `App/Rush2/` | Rush 2: Extreme Racing USA (USA) | `01b0a31b1accc18061e8c85f6c5edf0dbd79f097` |
+| San Francisco Rush: Extreme Racing | `App/SFRush/` | San Francisco Rush: Extreme Racing (USA) | `cc62539cb30b180c3c7e0aa927786ed061d8d9ab` |
 | Pokemon Stadium | `App/PokemonStadium/` | Pokemon Stadium (USA), 1.0 (the first print) | `ed7bef5a306f88c0a6e96b15e71fee2ef32058f3` |
 | StarCraft 64 | `App/StarCraft64/` | StarCraft 64 (USA) | `a36d91b5aac7bb95df0d7de5f9814f5270e25c2b` |
 
@@ -183,7 +186,7 @@ converted. Besides `App/<Game>/rom.z64`, each game also looks in `Roms/N64/` and
 card down to two folders deep, under any file name. Leave the ROM on the
 card after the first start. F-Zero X and Paper Mario read it where it is while they run. Kirby 64, Mario Party 3,
 Mega Man 64, Quest 64, Wave Race 64, Yoshi's Story, Dr. Mario 64, Pilotwings 64, The New Tetris, Pokemon Snap, Cruis'n USA,
-Episode I Racer, Rush 2, Pokemon Stadium, StarCraft 64, Banjo-Kazooie, GoldenEye 007 and Perfect Dark read `App/<Game>/rom.z64` where it is, or the copy they made in the
+Episode I Racer, Rush 2, San Francisco Rush, Pokemon Stadium, StarCraft 64, Banjo-Kazooie, GoldenEye 007 and Perfect Dark read `App/<Game>/rom.z64` where it is, or the copy they made in the
 game's `data/` folder if they found the ROM anywhere else, so keep that file.
 
 ## Controls
@@ -226,6 +229,7 @@ Each game's own button layout is in its folder's README:
 [Cruis'n USA](cruisn-usa/README.md#controls),
 [Star Wars Episode I: Racer](racer/README.md#controls),
 [Rush 2: Extreme Racing USA](rush-2/README.md#controls),
+[San Francisco Rush: Extreme Racing](sf-rush/README.md#controls),
 [Pokemon Stadium](pokemon-stadium/README.md#controls),
 [StarCraft 64](starcraft-64/README.md#controls).
 
@@ -239,7 +243,7 @@ buttons. MENU and the d-pad cannot be changed, so the menu is always reachable.
 
 ## How it's built
 
-Each game is its decompilation project's C code (for the 12 without one, N64Recomp's C of your own ROM's code) compiled for the Mini's ARM CPU, with a port layer per game: a software renderer descended from the Super Mario 64 PC port's Fast3D (reworked to split each frame's drawing across both cores), audio through the Mini's SDL 1.2, and a shared kit for the panel, the game menu, save states and the CPU clock (which it puts back after the Mini sleeps: [Sleep and wake](docs/SLEEP-AND-WAKE.md)). On first start 9 of the games (Mario Kart 64, Ocarina of Time, GoldenEye 007, Star Fox 64, Paper Mario, Super Mario 64, Majora's Mask, Harvest Moon 64 and Pokemon Snap) rebuild their data from your ROM using recipes (numbers only, no game data) shipped in the zip. The others check the ROM and read their data from it, or from a file they make out of it.
+Each game is its decompilation project's C code (for the 13 without one, N64Recomp's C of your own ROM's code) compiled for the Mini's ARM CPU, with a port layer per game: a software renderer descended from the Super Mario 64 PC port's Fast3D (reworked to split each frame's drawing across both cores), audio through the Mini's SDL 1.2, and a shared kit for the panel, the game menu, save states and the CPU clock (which it puts back after the Mini sleeps: [Sleep and wake](docs/SLEEP-AND-WAKE.md)). On first start 9 of the games (Mario Kart 64, Ocarina of Time, GoldenEye 007, Star Fox 64, Paper Mario, Super Mario 64, Majora's Mask, Harvest Moon 64 and Pokemon Snap) rebuild their data from your ROM using recipes (numbers only, no game data) shipped in the zip. The others check the ROM and read their data from it, or from a file they make out of it.
 
 ## Build it yourself
 
@@ -268,7 +272,7 @@ which refuses to package a zip if any file in it matches the ROM. Nothing read f
 written into this repository (each folder's `.gitignore` is an allowlist) or the public zip.
 GoldenEye 007, Paper Mario, Super Mario 64, Majora's Mask, Harvest Moon 64, Banjo-Kazooie, Pilotwings 64, The New
 Tetris, Doom 64 and Pokemon Snap fetch their decompilation's code or data at build time, at a pinned commit, and the
-12 recompiled games fetch N64Recomp the same way. Perfect Dark fetches the PC port's asset metadata (names and IDs).
+13 recompiled games fetch N64Recomp the same way. Perfect Dark fetches the PC port's asset metadata (names and IDs).
 Perfect Dark, Doom 64, Pilotwings 64 and The New Tetris build without the ROM (the last three need it for the leak
 scan).
 
@@ -300,6 +304,7 @@ The steps for each game are in its README, under "Building the Miyoo zip":
 [Cruis'n USA](cruisn-usa/README.md#building-the-miyoo-zip),
 [Star Wars Episode I: Racer](racer/README.md#building),
 [Rush 2: Extreme Racing USA](rush-2/README.md#building),
+[San Francisco Rush: Extreme Racing](sf-rush/README.md#building),
 [Pokemon Stadium](pokemon-stadium/README.md#building-the-miyoo-zip),
 [StarCraft 64](starcraft-64/README.md#building-the-miyoo-zip).
 
@@ -319,7 +324,7 @@ are kept next to it.
 ### Contributors
 
 - **[mr-finster](https://github.com/mr-finster)**: started Miyoo64 and made the
-  [website](https://miyoo-n64.pages.dev): the ports of 26 of the 29 games, their renderers, the game menu and save
+  [website](https://miyoo-n64.pages.dev): the ports of 27 of the 30 games, their renderers, the game menu and save
   states, and the releases; works closely with cacuracaptors (Kooky) to blend all of our improvements into this one project
 - **[cacuracaptors](https://github.com/cacuracaptors)** (Kooky): the first Mario Kart 64 for the Mini
   ([mk64-miyoomini](https://github.com/cacuracaptors/mk64-miyoomini)), then Ocarina of Time's 30 fps frame interpolation, its
@@ -328,7 +333,7 @@ are kept next to it.
   modern controls, light halos and faster sky; the idea of the two
   cores taking a frame's rows from both ends, in Ocarina of Time and Majora's Mask, and in GoldenEye 007 and Perfect
   Dark until 1.7.0; in Perfect Dark the idea for its lighter menus, the sound's turn before the drawing, the shorter
-  wait of one core for the other at a picture's end (now in 13 games) and the tools to test it with; in Diddy Kong Racing
+  wait of one core for the other at a picture's end (now in 14 games) and the tools to test it with; in Diddy Kong Racing
   the backdrops drawn eight pixels at a time (now in Super Mario 64 and Mario Kart 64 too)
   ([PRs #18, #20, #22, #48 to #52, #67, #68, #84, #85, #86, #91](https://github.com/mr-finster/miyoo64/pulls?q=is%3Apr+author%3Acacuracaptors))
 - **[SunnyBoon](https://github.com/SunnyBoon)**: the European (PAL) versions of Paper Mario, Super
@@ -339,7 +344,8 @@ are kept next to it.
 - **[yughias](https://github.com/yughias)**: Cruis'n USA ([PR #75](https://github.com/mr-finster/miyoo64/pull/75)) and Pokemon
   Stadium ([PR #80](https://github.com/mr-finster/miyoo64/pull/80)), recompilations of their own; three fixes in Kirby 64 and the clean horizon
   of Wave Race 64, from their own Kirby 64 ([PR #72](https://github.com/mr-finster/miyoo64/pull/72)); and Wave Race 64's full screen without the stretch
-  ([PR #78](https://github.com/mr-finster/miyoo64/pull/78)). Racer and Rush 2 are built on their Cruis'n USA
+  ([PR #78](https://github.com/mr-finster/miyoo64/pull/78)). Racer, Rush 2 and San Francisco
+  Rush are built on their Cruis'n USA
 - **[tbui0801](https://github.com/tbui0801)**: StarCraft 64, a recompilation of their own
   ([PR #81](https://github.com/mr-finster/miyoo64/pull/81))
 - **[alondero](https://github.com/alondero)**: AeroGauge and Automobili Lamborghini for the Mini, their own downloads
@@ -377,8 +383,9 @@ Most fixes start with a report. These people sent them, with logs and save state
   [jyamoty](https://www.reddit.com/user/jyamoty) (the squashed first start on the Mini Flip),
   [Mk4nb](https://www.reddit.com/user/Mk4nb) (bringing a save into Super Smash Bros.),
   [Mac9k5](https://www.reddit.com/user/Mac9k5) (Super Smash Bros.' credits),
-  [swak77100](https://www.reddit.com/user/swak77100) (asked for the European versions) and
-  [kicksoda](https://www.reddit.com/user/kicksoda) (screenshots without the menu in them)
+  [swak77100](https://www.reddit.com/user/swak77100) (asked for the European versions),
+  [kicksoda](https://www.reddit.com/user/kicksoda) (screenshots without the menu in them) and
+  [disneyplusser](https://www.reddit.com/user/disneyplusser) (asked for San Francisco Rush)
 
 And everyone else who wrote in on GitHub and Reddit. If your name is missing here, tell us in an issue.
 
@@ -421,7 +428,7 @@ Built on the work of the decompilation communities:
   [N64Recomp](https://github.com/N64Recomp/N64Recomp) (Mr-Wiseguy and contributors, MIT), on the Pilotwings 64 port's
   handheld layer
 - Mario Party 3, Mega Man 64, Quest 64, Wave Race 64, Kirby 64, Yoshi's Story, Cruis'n USA,
-  Star Wars Episode I: Racer, Rush 2: Extreme Racing USA, Pokemon Stadium and StarCraft 64: no decompilation;
+  Star Wars Episode I: Racer, Rush 2: Extreme Racing USA, San Francisco Rush: Extreme Racing, Pokemon Stadium and StarCraft 64: no decompilation;
   [N64Recomp](https://github.com/N64Recomp/N64Recomp) (MIT) on the player's ROM, as Dr. Mario 64, on its handheld layer. StarCraft 64 also takes its
   names, addresses and 2D renderer from [StarCraft64-recomp](https://github.com/n0madic/StarCraft64-recomp) (MIT)
 - Doom 64: [Erick194/DOOM64-RE](https://github.com/Erick194/DOOM64-RE) (GPL-3.0), with

@@ -6,8 +6,8 @@ Mini's ARM CPU. It runs on this repository's handheld layer (libultra's OS on co
 the audio microcode in C, the Miyoo kit). No decompilation and no symbols of the game are used: the functions are found
 in the ROM itself.
 
-**0.1.0, a first version to try: it has not run on a Miyoo Mini yet.** What was seen working on the PC build of the same code
-and, where it says so, on the ARM program under an emulator:
+**0.1.0, a beta.** It was played on a Miyoo Mini and ran well. The rest was tested on a PC and in an emulator of the Mini's processor. Please
+report what you find. What was seen working on the PC build of the same code and, where it says so, on the ARM program:
 
 - one race on all six tracks and on the hidden seventh, whole races of three laps with the computer's cars, and the six backwards, mirrored and in
   heavy fog; practice; a circuit of several races; records, setup and the pause menu;
@@ -63,7 +63,8 @@ are there again at the next start. ENTER CODE and the circuit's codes are the ga
 
 ## Known issues
 
-- Not played on a Mini yet. By a model of its two cores the start of a race, with all cars and their smoke, is the heaviest moment.
+- Played for a short while on a Mini. The start of a race, with all cars and their smoke, is the heaviest moment and may drop below 30 pictures a second.
+- A circuit of 24 races was not played to its end.
 - One controller, so no game for two players. The Rumble Pak is not there either.
 - Only the USA ROM: the replaced libultra calls are a list of its addresses.
 

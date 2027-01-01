@@ -3,10 +3,10 @@
 Newest first. Downloads: the [releases](https://github.com/mr-finster/miyoo64/releases). Each game's own fixes are
 also on https://miyoo-n64.pages.dev (Changelog under each game).
 
-## 1.8.0 (2027-01-01: five new games, up to 60 pictures a second in 12 games, and pictures closer to the N64)
+## 1.8.0 (2027-01-01: six new games, up to 60 pictures a second in 12 games, and pictures closer to the N64)
 
-New games: Cruis'n USA (by yughias), Star Wars Episode I: Racer, Rush 2: Extreme Racing USA, Pokemon Stadium (by
-yughias) and StarCraft 64 (by tbui0801), which makes 29 games. 12 games are shown at up to 60 pictures a second,
+New games: Cruis'n USA (by yughias), Star Wars Episode I: Racer, Rush 2: Extreme Racing USA, San Francisco Rush: Extreme
+Racing, Pokemon Stadium (by yughias) and StarCraft 64 (by tbui0801), which makes 30 games. 12 games are shown at up to 60 pictures a second,
 Pilotwings 64 holds an even 30, Majora's Mask runs at 30 without a setting, many games look closer to the N64, the
 MENU button leaves MENU+POWER to the system's screenshot, and 12 pull requests from 5 people are in. Every game is
 rebuilt. Save states from the versions before may not load. The games' own saves do. These changes were checked in an
@@ -35,6 +35,13 @@ emulator on a PC; where a Mini was used, the entry says so.
   their records on a Controller Pak that is a file on the card. On our Miyoo Mini a race held an even 30 pictures a
   second. Every track was compared with an exact N64 renderer. Known: one player only, and the start of a race with all
   the cars in view may drop below 30.
+- New: San Francisco Rush: Extreme Racing (USA ROM), 0.1.0, a beta (`SFRush-miyoo.zip`, `App/SFRush`), asked for by
+  disneyplusser on Reddit. Static recompilation of the player's ROM with [N64Recomp](https://github.com/N64Recomp/N64Recomp),
+  on the same runtime as Rush 2, the next game of the series. The six tracks and the hidden seventh, forwards, backwards,
+  mirrored and in fog, practice, the circuit, and players with their records on a Controller Pak that is a file on the
+  card. We played it on our Miyoo Mini and it ran well, at up to the N64's 30 pictures a second. All seven tracks were
+  compared with an exact N64 renderer. Records are only kept for a player made with CREATE PLAYER: JUST PLAY saves
+  nothing. Known: one player only, and no Rumble Pak.
 - New: Pokemon Stadium (USA ROM, 1.0), 0.0.1, a beta (`PokemonStadium-miyoo.zip`, `App/PokemonStadium`), made by yughias
   ([PR #80](https://github.com/mr-finster/miyoo64/pull/80)). Static recompilation of the player's ROM with
   [N64Recomp](https://github.com/N64Recomp/N64Recomp). Battles with rental Pokemon, the cups, the Gym Leader Castle, the
@@ -217,7 +224,7 @@ emulator on a PC; where a Mini was used, the entry says so.
   `launch.sh` turn the two off.
 - GoldenEye 007 1.1.12, Perfect Dark 1.0.12 (both versions), Banjo-Kazooie 1.0.8, Doom 64 1.0.1, Kirby 64 1.0.1, Mario
   Party 3 1.0.1, Mega Man 64 1.0.1, Pilotwings 64 1.0.5, Pokemon Snap 1.0.2, Quest 64 1.0.1, Star Wars
-  Episode I: Racer, Rush 2 and Pokemon Stadium: at the end of a picture one core waits less for the other. The core
+  Episode I: Racer, Rush 2, San Francisco Rush and Pokemon Stadium: at the end of a picture one core waits less for the other. The core
   that is done first takes over half of what the other still has to draw. It had to wait until the other was through with
   the group of triangles it was drawing, and now it gets its half after the next triangle. The pictures are the same. From
   cacuracaptors (Kooky, [PR #86](https://github.com/mr-finster/miyoo64/pull/86)), who wrote it for Perfect Dark and
