@@ -6,8 +6,8 @@ Mini's ARM CPU. It runs on this repository's handheld layer (libultra's OS on co
 the audio microcode in C, the Miyoo kit). No decompilation and no symbols of the game are used: the functions are found
 in the ROM itself.
 
-**0.1.0, a beta.** It was played for a few minutes on a Miyoo Mini: a race at an even 30 pictures a second. The rest was tested on a PC
-and in an emulator of the Mini's processor. Please report what you find. What was seen working on the PC build of the same code and, where it says so, on the ARM program:
+**0.1.0, a beta.** It was played for a few minutes on a Miyoo Mini: a race, at 60 pictures a second when the field is spread out (about 62 % of
+that race) and at 30 otherwise. The rest was tested on a PC and in an emulator of the Mini's processor. Please report what you find. What was seen working on the PC build of the same code and, where it says so, on the ARM program:
 
 - power-on, the films, the title and all menus; a tournament race with its results, winnings and the next course; Watto's shop (a part
   bought), the junkyard, the pit droids, the hangar; Time Attack; Free Play on all 25 tracks, four of them for five and a half minutes each, two to the finish;
@@ -56,9 +56,9 @@ are separate.
 
 ## Known issues
 
-- The long races and the busiest tracks were not tried on a Mini yet. 30 pictures a second is the most: a picture and the
-  game's own work take 17 to 21 ms of the 33 there, too long for an even 60. `fps=60` in `debug.cfg` adds second pictures where there is time
-  ([Settings](README_MIYOO.md#settings)); it has not run on a Mini.
+- The long races and the busiest tracks were not tried on a Mini yet. 60 pictures a second hold when the field is spread out. At the start,
+  with many pods near, there is no time for two pictures a frame, and it is 30. `fps=30` in [`debug.cfg`](README_MIYOO.md#settings): always 30.
+- Snow and rain near the eye, the dots on the map and moving textures still change 30 times a second.
 - One controller, so no race for two players: the game does not offer one. No Rumble Pak.
 - The game runs as on an N64 without the Expansion Pak: the other pods have fewer parts, and OPTIONS > RESOLUTION stays at LO-RES.
 - Edges are harder than on the N64, whose picture output softens them; only the cables of a pod are drawn soft.

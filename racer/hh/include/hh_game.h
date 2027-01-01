@@ -10,8 +10,7 @@
 #define HH_DEFAULT_3D_PCT 100
 #define HH_NEARCLIP_DEFAULT 0        /* F3DEX.NoN: nothing is clipped at the near plane */
 #define HH_EVEN 1                    /* a picture goes up a fixed number of refreshes after its retrace (gfx/hh_even.h; RACER_PANEL=0: off) */
-#define HH_BETWEEN 1                 /* two pictures a frame, the first halfway from the one before (gfx/hh_between.h), with fps=60 in debug.cfg */
-#define HH_BETWEEN_FPS 30            /* and without that line: one */
+#define HH_BETWEEN 1                 /* two pictures a frame, the first halfway from the one before (gfx/hh_between.h); fps=30 in debug.cfg: one */
 #define HH_TITLE_CAPS "EPISODE I RACER" /* the menu's and the ROM screen's title */
 
 #if !defined(__ASSEMBLER__)

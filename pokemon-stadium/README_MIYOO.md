@@ -10,7 +10,9 @@ has save states. **There is no game data in it.** It reads the game's data from 
 
 - **Screen:** battles are the N64's 320x240 picture, scaled to the panel nearest-neighbour; the menus are 640x480, as on the
   N64. On a Mini v4 or Mini Flip it fills the panel's full height.
-- **Speed:** on a Mini v4 a battle runs at 28 to 30 pictures a second (the game's own rate is 30), and so do the menus.
+- **Speed:** the game's own rate is 30 frames a second. Battles and mini-games aim for 60 pictures: where there is time for it each
+  frame is drawn twice, first with everything halfway from the one before, and where there is not it holds 30. The menus stay at 30
+  (28 to 30 on a Mini v4). `fps=30` turns the second picture off (below). The TWO lines of `console.log` say how many frames had two.
 - **Power:** when the OS shuts the game down (the power button, or any SIGTERM), the game saves the auto save and
   quits. The next start asks RESUME GAME or NEW GAME, the same as EXIT GAME in the menu.
 - **Sleep:** a POWER press to sleep, or a while with no button, writes the auto save first. A sleep save cut off by a
@@ -55,7 +57,7 @@ In `App/PokemonStadium/data/debug.cfg`, one `PKS_NAME=value` per line (or in `la
 
 | Setting | Default | What |
 |---|---|---|
-| `fps=60` | 30 | battles and mini-games: a second picture for each of the game's, halfway from the one before, wherever there is time for it (to try). The menus stay as they are, and the game, its clock and its sound are the same |
+| `fps=30` | | 30 pictures a second in battles and mini-games, as on the N64; without it 60, when there is time for them. The menus, the game, its clock and its sound are the same |
 | `PKS_FLIPFILL` | 1 | Mini v4 / Flip: `0` gives the 640x480 picture with a border |
 | `PKS_HIRES` | 2 | `1` draws the 640x480 menus at half size: quicker, the small text harder to read |
 | `PKS_PANEL` | 1 | `0`: a picture goes up as soon as it is drawn, for more or fewer refreshes of the panel by turns. With `1` each one that is ready in time stays up for as many as the game gives it (two is an even 30, one is 60); it goes up at most one refresh (17 ms) later |

@@ -8,8 +8,8 @@ and compiled for the Mini's ARM CPU. It runs on this repository's handheld layer
 **No decompilation is used.** The game's functions are found by our own analysis of the ROM (`tools/pksrecomp`), and the
 libultra calls the runtime replaces were identified by us from the code's call graph and hardware accesses.
 
-**0.0.1, a beta:** the menus and rental battles were played on a Mini v4 and on a Mini, the battles at about the game's own
-30 pictures a second. On the PC the cups, the Gym Leader Castle and the nine mini-games were played to their ends, and each
+**0.0.1, a beta:** the menus and rental battles were played on a Mini v4 and on a Mini, the battles at the game's own
+30 frames a second, with a second picture for each where there is time for it (it aims for 60). On the PC the cups, the Gym Leader Castle and the nine mini-games were played to their ends, and each
 of the 151 Pokemon was put in a battle and looked at. What is not tried yet is under
 [Known issues](#known-issues).
 
@@ -51,6 +51,8 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 ## Known issues
 
 - Tried on a Mini v4 and a Mini. The menus, drawn at 640x480, run at 28 to 30 pictures a second on a Mini v4 (the game's own rate is 30).
+- Battles and mini-games go between 60 and 30 pictures a second as there is time (`fps=30` in [`debug.cfg`](README_MIYOO.md#settings): always 30).
+  The wind behind Razor Leaf and the names over the players in a mini-game still change 30 times a second.
 - Two cup rounds, the whole Gym Leader Castle and the nine mini-games were played to the end on a PC build only.
 - Ekans' Hoop Hurl always throws at full strength: the d-pad is the stick, and it has no half way.
 - Not there: the Transfer Pak (and with it the GB Tower and your own Pokemon from a cartridge) and more than one player.
