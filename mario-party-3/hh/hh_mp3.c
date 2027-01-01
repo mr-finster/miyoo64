@@ -203,10 +203,15 @@ void hh_game_vi(unsigned vicount)
         }
         poke = *end == ',' ? end + 1 : NULL;
     }
+#ifdef MP3_PAL
+    enum { MG_RULES = 0x71, MG_RESULTS = 0x72 };
+#else
+    enum { MG_RULES = 0x70, MG_RESULTS = 0x71 };
+#endif
     { /* MP3_MGLIST=<n>,<n>,... (tests, as tools/m64ref_mp3.c's M64REF_MGLIST on mupen64plus): the minigames the game
-       * plays, in this order within each kind. The board leaves its pick (1-based, the minigame table at 0x800A6D40,
+       * plays, in this order within each kind. The board leaves its pick (1-based, the minigame table at MP3_MG_KIND - 4,
        * 20 bytes each, the kind in byte 4: 0 4-player, 1 2-vs-2, 2 1-vs-3, 3 battle, 4 duel, 5 item, 6 Game Guy) in the
-       * byte at 0x800CD068, and the rules screen (overlay 0x70: the current overlay's word at 0x800CE200) reads it at
+       * byte at MP3_MG_INDEX, and the rules screen reads it at
        * its start. A new pick is replaced by the list's next minigame of the same kind (another kind's teams crash
        * the minigame), which is used up when the rules screen comes. */
         static int sN SAVESTATE_EXCLUDE = -1;
@@ -226,17 +231,17 @@ void hh_game_vi(unsigned vicount)
             const uint32_t cur = hh_rd32(MP3_OVERLAY);
             const uint8_t v = hh_rd8(MP3_MG_INDEX);
 #define MG_KIND(n) hh_rd8(MP3_MG_KIND + ((uint32_t)(n) - 1) * 20)
-            if (cur == 0x70 && sLast != 0x70) {
+            if (cur == MG_RULES && sLast != MG_RULES) {
                 int i;
                 printf("mglist vi %u: minigame %u\n", vicount, (unsigned)v);
                 for (i = 0; i < sN; i++)
                     if (!sUsed[i] && sList[i] == v) { sUsed[i] = 1; break; }
-            } else if (cur != 0x70 && v >= 1 && v <= 72) {
+            } else if (cur != MG_RULES && v >= 1 && v <= 72) {
                 /* a pick already played comes back outside a minigame (free play's "again", the board): the next */
                 int i, used = 0;
                 for (i = 0; i < sN; i++)
                     if (sUsed[i] && sList[i] == v) used = 1;
-                if (v == sSeen && !(used && cur >= 0x47 && cur != 0x71))
+                if (v == sSeen && !(used && cur >= 0x47 && cur != MG_RESULTS))
                     goto mg_done;
                 sSeen = v;
                 for (i = 0; i < sN; i++)
@@ -253,7 +258,8 @@ mg_done:
     }
     { /* MP3_FORCE=<hex addr>=<hex byte>@<hex addr>=<hex word>;... (tests, M64REF_FORCE on mupen64plus): that byte of
        * N64 RAM is written each retrace while the word holds the value, e.g. the board the Battle Royal setup picks
-       * (0x800CD059, 0-5) while the setup (overlay 0x78) runs: 800CD059=1@800CE200=78 */
+       * (0x800CD059, 0-5) while the setup (overlay 0x78) runs: 800CD059=1@800CE200=78 (US),
+       * 800CCED9=1@800CE080=78 (EU) */
         static int nf SAVESTATE_EXCLUDE = -1;
         static uint32_t fa[8] SAVESTATE_EXCLUDE, fv[8] SAVESTATE_EXCLUDE, ca[8] SAVESTATE_EXCLUDE, cv[8] SAVESTATE_EXCLUDE;
         int i;
