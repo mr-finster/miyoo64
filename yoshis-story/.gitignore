@@ -16,6 +16,7 @@
 !tools/*.py
 !tools/test/
 !tools/test/rspcheck.c
+!tools/test/ys_state_streams.c
 !tools/ysrecomp/
 !tools/ysrecomp/*.py
 !tools/ysrecomp/*.sh

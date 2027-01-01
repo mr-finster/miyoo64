@@ -362,6 +362,28 @@ int savestate_slot_exists(int slot) {
     return 1;
 }
 
+/* Return the writable prefix and the number of bytes to skip after it.
+ * glibc COPY relocations can put the stream pointers in the saved .bss.
+ * Other threads log during a restore (Mario Party 3 crashed in vfprintf),
+ * so never write even a temporary value from the previous process. */
+static size_t ss_writable(const char *dst, size_t len, size_t *skip) {
+    *skip = 0;
+#ifdef __GLIBC__
+    const uintptr_t start = (uintptr_t)dst;
+    const uintptr_t streams[] = { (uintptr_t)&stdin, (uintptr_t)&stdout, (uintptr_t)&stderr };
+    for (size_t i = 0; i < 3; i++) {
+        const uintptr_t end = streams[i] + sizeof(FILE *);
+        if (end <= start) continue;
+        size_t offset = streams[i] > start ? streams[i] - start : 0;
+        if (offset >= len) continue;
+        size_t bytes = end - start - offset;
+        *skip = bytes < len - offset ? bytes : len - offset;
+        len = offset;
+    }
+#endif
+    return len;
+}
+
 /* One check for the boot prompt, the menu and the loader: magic, layout, build
  * id and exact size (header + the ranges; shorter = cut off mid-write). Leaves f
  * just past the header. A read error is not a mismatch -- only a mismatch may
@@ -697,33 +719,23 @@ static int do_load_file(const char *path, int slot) {
     return ok;
 }
 
-/* fread into the program's memory, leaving out the C library's stdin/stdout/stderr pointers where the link put copies of
- * them inside a range (glibc's R_ARM_COPY: at the start of .bss). The other threads log while a state is read (the present
- * thread's "fills the panel" line), and for the time from the fread to the end of the load the pointer was the process's that
- * wrote the state: Mario Party 3 crashed there (vfprintf, 2026-12-22). The bytes are read past, never written. */
+#ifndef YS_PACKED_STATE
 static size_t ss_fread(char *dst, size_t len, FILE *f) {
     size_t got = 0;
-#ifdef __GLIBC__
     while (got < len) {
-        char *at = dst + got, *const end = dst + len, *hole = NULL;
-        char *const h[3] = { (char *) &stdin, (char *) &stdout, (char *) &stderr };
-        for (int i = 0; i < 3; i++) if (h[i] >= at && h[i] < end && (!hole || h[i] < hole)) hole = h[i];
-        const size_t run = (size_t) ((hole ? hole : end) - at);
-        if (run && fread(at, 1, run, f) != run) return got;
+        size_t skip;
+        size_t run = ss_writable(dst + got, len - got, &skip);
+        if (run && fread(dst + got, 1, run, f) != run) return got;
         got += run;
-        if (hole) {
-            char skip[sizeof(FILE *)];
-            size_t n = (size_t) (end - hole);
-            if (n > sizeof(skip)) n = sizeof(skip);
-            if (fread(skip, 1, n, f) != n) return got;
-            got += n;
+        if (skip) {
+            char discard[sizeof(FILE *)];
+            if (fread(discard, 1, skip, f) != skip) return got;
+            got += skip;
         }
     }
     return got;
-#else
-    return fread(dst, 1, len, f);
-#endif
 }
+#endif
 
 /* 1 = loaded. 0 = nothing changed (no file, another build, a read error before
  * any game memory was touched) or a short read (game memory is then partly
@@ -752,11 +764,8 @@ static int do_load_file_locked(const char *path, int slot) {
         if (!saved) { fclose(f); return 0; }
         if (keep) memcpy(saved, __start_dontsave, keep);
     }
-    /* A glibc desktop build copies stdin/stdout/stderr into the executable's .bss
-     * (R_386_COPY), inside the region: keep this process's handles, not the
-     * writer's (Star Fox 64). The handheld build's copies sit below __data_start;
-     * build_miyoo.sh gate 2b proves it. */
-#ifdef __GLIBC__
+    /* The unpacked sparse path can also clear whole pages. */
+#if defined(__GLIBC__) && !defined(YS_PACKED_STATE)
     FILE *const live_in = stdin, *const live_out = stdout, *const live_err = stderr;
 #endif
 #endif
@@ -830,7 +839,7 @@ static int do_load_file_locked(const char *path, int slot) {
     fclose(f);
 
 #if !defined(HH_SS_INCLUDE_LIST)
-#ifdef __GLIBC__
+#if defined(__GLIBC__) && !defined(YS_PACKED_STATE)
     stdin = live_in; stdout = live_out; stderr = live_err;
 #endif
     if (saved) { if (keep) memcpy(__start_dontsave, saved, keep); free(saved); }

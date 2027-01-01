@@ -66,6 +66,23 @@ done:
     return ok;
 }
 
+/* Consume the complete block, skipping the same live bytes as ss_fread.
+ * A null source represents an absent page. */
+static void ys_copy(char *dst, const char *src, size_t len) {
+    while (len) {
+        size_t skip;
+        size_t run = ss_writable(dst, len, &skip);
+        if (src) {
+            memcpy(dst, src, run);
+            src += run + skip;
+        } else {
+            memset(dst, 0, run);
+        }
+        dst += run + skip;
+        len -= run + skip;
+    }
+}
+
 /* Validate all lengths, spare bits and LZ4 output sizes before touching the
  * first live byte. Restore from the same immutable buffer, with no second
  * card read and no snapshot of the 13 MB writable address space. */
@@ -81,7 +98,7 @@ static int ys_walk(const SsRange *r, int n, const unsigned char *at,
             char *dst = r[i].base + p * SS_PAGE;
             if (!(map[p >> 3] & (1u << (p & 7)))) {
                 size_t len = ss_page_len(r + i, p++);
-                if (restore && !ss_page_zero(dst, len)) memset(dst, 0, len);
+                if (restore && !ss_page_zero(dst, len)) ys_copy(dst, NULL, len);
                 continue;
             }
             size_t q = ys_run(map, p, np);
@@ -92,9 +109,14 @@ static int ys_walk(const SsRange *r, int n, const unsigned char *at,
             at += sizeof(stored);
             if (!stored || stored > len || stored > (size_t)(end - at)) return 0;
             if (stored == len) {
-                if (restore) memcpy(dst, at, len);
-            } else if (LZ4_decompress_safe((const char *)at, restore ? dst : scratch,
-                                           stored, len) != (int)len) return 0;
+                if (restore) ys_copy(dst, (const char *)at, len);
+            } else {
+                size_t skip;
+                /* On restore, stage only blocks that overlap a stream. */
+                char *out = restore && ss_writable(dst, len, &skip) == len ? dst : scratch;
+                if (LZ4_decompress_safe((const char *)at, out, stored, len) != (int)len) return 0;
+                if (restore && out == scratch) ys_copy(dst, scratch, len);
+            }
             at += stored;
             p = q;
         }
@@ -123,11 +145,9 @@ static int ys_read(FILE *f, const SsRange *r, int n, int restore) {
         status = STATE_UNREADABLE;
     else if (XXH32(data, bytes, 0) == footer &&
              ys_walk(r, n, data, data + bytes, (char *)data + bytes, 0)) {
-        if (restore) {
-            fprintf(stderr, "YSP1 load staging %zu bytes\n", bytes + YS_BLOCK);
-            ys_walk(r, n, data, data + bytes, NULL, 1);
-        }
-        status = STATE_OK;
+        if (restore) fprintf(stderr, "YSP1 load staging %zu bytes\n", bytes + YS_BLOCK);
+        if (!restore || ys_walk(r, n, data, data + bytes, (char *)data + bytes, 1))
+            status = STATE_OK;
     }
     free(data);
     return status;
