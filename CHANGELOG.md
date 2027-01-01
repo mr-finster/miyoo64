@@ -41,7 +41,7 @@ emulator on a PC; where a Mini was used, the entry says so.
   mirrored and in fog, practice, the circuit, and players with their records on a Controller Pak that is a file on the
   card. We played it on our Miyoo Mini and it ran well, at up to the N64's 30 pictures a second. All seven tracks were
   compared with an exact N64 renderer. Records are only kept for a player made with CREATE PLAYER: JUST PLAY saves
-  nothing. Known: one player only, and no Rumble Pak.
+  nothing. The clouds in the cars' rear windows move on evenly, as on the N64. Known: one player only, and no Rumble Pak.
 - New: Pokemon Stadium (USA ROM, 1.0), 0.0.1, a beta (`PokemonStadium-miyoo.zip`, `App/PokemonStadium`), made by yughias
   ([PR #80](https://github.com/mr-finster/miyoo64/pull/80)). Static recompilation of the player's ROM with
   [N64Recomp](https://github.com/N64Recomp/N64Recomp). Battles with rental Pokemon, the cups, the Gym Leader Castle, the
