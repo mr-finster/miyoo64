@@ -9,7 +9,7 @@
  *   X             L: view                              C-up
  *   Y             C-down: reverse                      C-down
  *   L1 / R1       Z / R: gear down / up                L / R (both: DEFAULTS on the CONTROLS screen)
- *   L2            C-right: horn                        C-left
+ *   L2            B: brake, a second key               C-left
  *   R2            A: gas, a second key                 C-right
  *   SELECT        C-up: abort (a wrecked or stuck      Z
  *                 car is put back on the road)
@@ -104,7 +104,7 @@ const struct miyoo_remap_row miyoo_remap_rows[] = {
     { MR_TEXT, MB_R1, 0, 0, "GEAR UP" },
     { MR_TEXT, MB_L1, 0, 0, "GEAR DOWN" },
     { MR_TEXT, MB_R2, 0, 0, "GAS, 2ND KEY" },
-    { MR_TEXT, MB_L2, 0, 0, "HORN" },
+    { MR_TEXT, MB_L2, 0, 0, "BRAKE, 2ND KEY" },
     { MR_TEXT, MB_SELECT, 0, 0, "ABORT, RESET CAR" },
     { MR_START, MB_START, 0, 0, "PAUSE, START" },
     { MR_STICK, MB_DPAD, 0, 0, "STEER, MENUS" },
@@ -232,7 +232,7 @@ static void test_pad(u16 *btn)
     }
     if (every > 0 && hh_pollcount % (u32)every == 0 && hh_rd32(R2_MODE) == 3) {
         printf("cars %u", (unsigned)hh_pollcount);
-        for (int i = 0; i < 8; i++) printf(" %.1f %.1f %.1f %.1f", pilot_f(R2_CAR(i) + CAR_POS), pilot_f(R2_CAR(i) + CAR_POS + 4), pilot_f(R2_CAR(i) + CAR_POS + 8), CAR_V(R2_CAR(i)));
+        for (int i = 0; i < 8; i++) printf(" %.1f %.1f %.1f %.1f", pilot_f(R2_CAR(i) + CAR_X), pilot_f(R2_CAR(i) + CAR_Y), pilot_f(R2_CAR(i) + CAR_Z), CAR_V(R2_CAR(i)));
         printf("\n");
     }
     { /* SFRUSH_RAMLOAD=<read>:<file>:<hex from>-<hex to>,... : at that pad read, these ranges of the N64's own memory (the
@@ -307,7 +307,7 @@ void hh_input_poll(void)
     if (hh_rd32(R2_MODE) == R2_ROAD && hh_rd8(ADDR_PAUSED) == 0) {
         if (key[K_X]) btn |= L_TRIG;
         if (key[K_L]) btn |= Z_TRIG;
-        if (key[K_L2]) btn |= R_CBUTTONS;
+        if (key[K_L2]) btn |= B_BUTTON;
         if (key[K_R2]) btn |= A_BUTTON;
         if (key[K_SELECT]) btn |= U_CBUTTONS;
     } else {
