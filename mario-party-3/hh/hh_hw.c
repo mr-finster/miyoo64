@@ -675,6 +675,18 @@ static void hh_ai_update(u64 now)
     }
 }
 
+#ifdef MP3_PAL
+/* The PAL mixer checks AI_STATUS before mixing the next frame. Expose the
+ * N64's two DMA slots here, not the extra host capacity for bursty clients.
+ * Reporting "ready" while both slots are occupied advances the mixer even
+ * when osAiSetNextBuffer will reject its output. */
+u32 hh_mp3_ai_status(void)
+{
+    hh_ai_update(hh_os_now());
+    return (g_ai_n > 0 ? 0x40000000u : 0) | (g_ai_n >= 2 ? 0x80000000u : 0);
+}
+#endif
+
 s32 osAiSetFrequency(u32 frequency)
 {
     f32 f = MP3_CLOCK / (f32)frequency + .5f;
