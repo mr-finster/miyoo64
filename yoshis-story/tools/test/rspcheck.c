@@ -1,4 +1,4 @@
-/* Test only (PC): runs the game's own sound program (read from the ROM at run time) in a small RSP interpreter on the
+/* Test only (PC): runs the game's own sound program (from the current audio task) in a small RSP interpreter on the
  * same command list and the same RAM as hh_ys_audio.c, and compares the RAM both leave. YS_AUCHECK=1. */
 #include <stdint.h>
 #include <stdio.h>
@@ -13,10 +13,13 @@ static void svb(int t, int e, uint8_t x) { uint16_t *p = (uint16_t *)&v[t][e >> 
 static int16_t cl(int64_t x) { return x > 32767 ? 32767 : x < -32768 ? -32768 : x; }
 static int16_t clu(int64_t a) { return a > 0x7FFFFFFFLL ? -1 : a < -0x80000000LL ? 0 : (int16_t)a; }
 static int sel(int e, int i) { return e < 2 ? i : e < 4 ? (i & 6) | (e & 1) : e < 8 ? (i & 4) | (e & 3) : e & 7; }
-int rspcheck_run(uint8_t *ram, const uint8_t *text, const uint8_t *data, uint32_t list, uint32_t bytes)
+static int rspcheck_run(uint8_t *ram, uint32_t text, uint32_t data, uint32_t list, uint32_t bytes)
 {
     uint32_t pc = 0, npc = 4; long n; R = ram;
-    memset(D, 0, 4096); memcpy(I, text, 4096); memcpy(D, data, 0x2E0); memset(r, 0, sizeof(r));
+    /* Read the task's microcode from word-swapped RDRAM. Its location varies by region. */
+    memset(D, 0, sizeof(D)); memset(r, 0, sizeof(r));
+    for (n = 0; n < 4096; n++) I[n] = rb(text + n);
+    for (n = 0; n < 0x2E0; n++) D[n] = rb(data + n);
     D[0xFF0] = list >> 24; D[0xFF1] = list >> 16; D[0xFF2] = list >> 8; D[0xFF3] = list;
     D[0xFF4] = bytes >> 24; D[0xFF5] = bytes >> 16; D[0xFF6] = bytes >> 8; D[0xFF7] = bytes;
     for (n = 0; n < 50000000; n++) {
@@ -84,15 +87,18 @@ int rspcheck_run(uint8_t *ram, const uint8_t *text, const uint8_t *data, uint32_
     return -2;
 }
 extern void hh_ysaudio_run(const uint32_t *cmd, int count, uint32_t ucode_data);
-extern unsigned char *hh_rom;
-void rspcheck(const uint32_t *cmd, int count, uint32_t data)
+void rspcheck(const uint32_t *cmd, int count, uint32_t text, uint32_t data)
 {
-    static uint8_t *a, *b; static uint32_t tot, lists, bad, worst; uint32_t i, first = 0, diff = 0; static uint32_t ops[32];
-    uint8_t *ram = (uint8_t *)0x80000000u; const int rc0 = a == NULL;
-    if (rc0) { a = malloc(8 << 20); b = malloc(4 << 20); }
+    static uint8_t *a; static uint32_t tot, lists, bad, worst; uint32_t i, first = 0, diff = 0; static uint32_t ops[32];
+    uint8_t *ram = (uint8_t *)0x80000000u;
+    static int chk = -1;
+    if (chk < 0) chk = getenv("YS_AUCHECK") != NULL;
+    if (!chk) { hh_ysaudio_run(cmd, count, data); return; }
+    if (!a) a = malloc(8 << 20);
+    if (!a) { perror("rspcheck"); exit(1); }
     memcpy(a, ram, 4 << 20);
-    i = rspcheck_run(a, hh_rom + (0x80094260u - 0x80000400u + 0x1000), hh_rom + (0x800B4080u - 0x80000400u + 0x1000), (uint32_t)(uintptr_t)cmd, count * 8);
-    if (i) { printf("rspcheck rc %d\n", (int)i); return; }
+    i = rspcheck_run(a, text, data, (uint32_t)(uintptr_t)cmd, count * 8);
+    if (i) { fprintf(stderr, "rspcheck rc %d\n", (int)i); exit(1); }
     for (i = 0; (int)i < count; i++) ops[cmd[2 * i] >> 24 & 31]++;
     hh_ysaudio_run(cmd, count, data);
     for (i = 0; i < 4 << 20; i += 2) if (*(uint16_t *)(a + i) != *(uint16_t *)(ram + i)) { int d = abs(*(int16_t *)(a + i) - *(int16_t *)(ram + i)); if (!diff++) first = i; if ((uint32_t)d > worst) worst = d; }

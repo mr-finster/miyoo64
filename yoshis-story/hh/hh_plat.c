@@ -163,6 +163,12 @@ void hh_plat_rsp_task(OSTask *task)
         if (p != 0)
 #if defined(MP3) || defined(MM64)
             (naudio ? hh_aspnaudio_run : hh_aspclassic_run)((const uint32_t *)p, n);
+#elif defined(__i386__)
+        {
+            extern void rspcheck(const uint32_t *cmd, int count, uint32_t text, uint32_t data);
+            rspcheck((const uint32_t *)p, (int)(task->t.data_size / 8),
+                     (uint32_t)(uintptr_t)task->t.ucode, (uint32_t)(uintptr_t)task->t.ucode_data);
+        }
 #else /* Q64 DRM */
             hh_ysaudio_run((const uint32_t *)p, (int)(task->t.data_size / 8), (uint32_t)(uintptr_t)task->t.ucode_data);
 #endif

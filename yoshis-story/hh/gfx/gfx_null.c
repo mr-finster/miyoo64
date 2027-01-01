@@ -18,6 +18,7 @@ static void n_handle_events(void) {}
 static bool n_start_frame(void) { return true; }
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 extern uint32_t *gfx_soft_get_framebuffer(int *w, int *h);
 extern unsigned int hh_vicount;
 /* BK_DUMP=<dir>: every BK_DUMP_EVERY'th frame (default 60) from BK_DUMP_FROM, as <dir>/f<frame>_v<vi>.ppm;
