@@ -1322,8 +1322,17 @@ static inline uint32_t gfx_mask_period(uint32_t n, uint8_t mask) {
 }
 /* The sampler's wrap for one axis: a clamped tile wider than its mask period
  * repeats inside the tile (the RDP clamps to the tile, then masks), so it wraps. */
+static int gfx_mirrorclamp SAVESTATE_EXCLUDE = -1; /* OOT_MIRRORCLAMP=0: the mirrored copy drawn beyond the tile, as before */
 static inline uint8_t gfx_tile_cm(uint8_t cm, uint8_t mask, uint16_t lo, uint16_t hi) {
     const int extent = ((int) hi - (int) lo + 4) / 4;
+    /* Mirrored and clamped, and the tile is no wider than one period of the mask (gsDPLoadTextureBlock with
+     * G_TX_MIRROR | G_TX_CLAMP): the RDP clamps to the tile first, so the mirrored copy is never reached. Baked in
+     * (gfx_mirror_flags) it was drawn beyond the tile's far edge: the Poe sister Amy had three eyes, Beth four. Majora's
+     * Mask has had this since its 1.0.4 (the Keaton Mask's second pair of eyes). */
+    if ((cm & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP) && mask != 0 && mask < 16 && extent > 0 && extent <= (1 << mask)) {
+        if (gfx_mirrorclamp < 0) { const char *e = getenv("OOT_MIRRORCLAMP"); gfx_mirrorclamp = !(e && e[0] == '0'); }
+        if (gfx_mirrorclamp) return (uint8_t) (cm & ~G_TX_MIRROR);
+    }
     if (mask != 0 && mask < 16 && (cm & G_TX_CLAMP) && extent > (1 << mask) && gfx_tilemask_on()) cm &= (uint8_t) ~G_TX_CLAMP;
     return cm;
 }
