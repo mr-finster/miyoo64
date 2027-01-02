@@ -690,14 +690,15 @@ static void tri(int cx, int cy, int s, int dir, uint32_t c) {
 static void text(int x, int y, int k, const char *t, uint32_t c) {
     for (; *t; x += 8 * k) {
 #ifdef MP3_PAL
-        uint8_t g[8];
-        mp3_glyph(&t, g);
+        uint8_t rows[11];
+        const uint8_t *g = mp3_glyph(&t, rows);
+        for (int gy = -3; gy < 8; gy++)
 #else
         const unsigned ch = (unsigned char)*t++;
         if (ch < 0x20 || ch > 0x7E) continue;
         const uint8_t *g = kMiyooFont[ch - 0x20];
-#endif
         for (int gy = 0; gy < 8; gy++)
+#endif
             for (int gx = 0; gx < 8; gx++)
                 if (g[gy] & (1u << gx)) rect(x + gx * k, y + gy * k, k, k, c);
     }
