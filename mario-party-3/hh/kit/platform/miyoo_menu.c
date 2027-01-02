@@ -74,14 +74,15 @@ static void text_at(SDL_Surface *s, int x, int y, int k, const char *t, uint32_t
     const int bpp = s->format->BytesPerPixel;
     for (; *t; x += 8 * k) {
 #ifdef MP3_PAL
-        uint8_t g[8];
-        mp3_glyph(&t, g);
+        uint8_t rows[11];
+        const uint8_t *g = mp3_glyph(&t, rows);
+        for (int gy = -3; gy < 8; gy++)
 #else
         const unsigned ch = (unsigned char)*t++;
         if (ch < 0x20 || ch > 0x7E) continue;
         const uint8_t *g = kMiyooFont[ch - 0x20];
-#endif
         for (int gy = 0; gy < 8; gy++)
+#endif
             for (int gx = 0; gx < 8; gx++) {
                 if (!(g[gy] & (1u << gx))) continue;
                 for (int dy = 0; dy < k; dy++) {
@@ -324,14 +325,15 @@ void miyoo_menu_overlay_turned(SDL_Surface *screen, int rot) {
     const int y0 = 2 * (m1 + 3);
     for (const char *t = msg; *t; x0 += 16) {
 #ifdef MP3_PAL
-        uint8_t g[8];
-        mp3_glyph(&t, g);
+        uint8_t rows[11];
+        const uint8_t *g = mp3_glyph(&t, rows);
+        for (int gy = -3; gy < 8; gy++)
 #else
         const unsigned ch = (unsigned char)*t++;
         if (ch < 0x20 || ch > 0x7E) continue;
         const uint8_t *g = kMiyooFont[ch - 0x20];
-#endif
         for (int gy = 0; gy < 8; gy++)
+#endif
             for (int gx = 0; gx < 8; gx++) {
                 if (!(g[gy] & (1u << gx))) continue;
                 for (int d = 0; d < 4; d++) {

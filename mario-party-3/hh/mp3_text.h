@@ -4,13 +4,14 @@
 #include <stdint.h>
 #include "../../kit-i18n/miyoo_common_text.h"
 #include "../../kit-i18n/miyoo_utf8.h"
-void miyoo_glyph(unsigned cp, uint8_t rows[8]);
+void miyoo_glyph_extended(unsigned cp, uint8_t rows[11]);
 int mp3_language(void);
 #define MP3_TEXT(...) ((const char *const[]){__VA_ARGS__}[mp3_language()])
 #define MP3_TR(id, us) MP3_TEXT(MIYOO_##id##_4)
 #define MP3_WIDTH(s,k) miyoo_utf8_width(s,k)
-static inline void mp3_glyph(const char **p, uint8_t rows[8]) {
-    miyoo_glyph(miyoo_utf8_next(p), rows);
+static inline const uint8_t *mp3_glyph(const char **p, uint8_t rows[11]) {
+    miyoo_glyph_extended(miyoo_utf8_next(p), rows);
+    return rows + 3; /* keep the original baseline, with three rows above it for accents */
 }
 #else
 #define MP3_TEXT(en,de,fr,es) en
