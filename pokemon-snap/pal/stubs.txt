@@ -1,0 +1,8 @@
+func_80032FA0
+func_80033704
+func_800354A0
+func_80037230
+func_800382A0
+func_8003B180
+func_8003CFA0
+func_8003CFBC
