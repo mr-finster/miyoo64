@@ -23,6 +23,9 @@
 #include <errno.h>
 #include <fcntl.h>
 #include "hh_game.h"
+#if defined(YS_PAL) && defined(MIYOO)
+#include "miyoo_i18n.h"
+#endif
 #include "handheld_menu.h" /* the resume prompt, notify, power-off helpers (stubs off handheld) */
 #if defined(HANDHELD) && defined(MIYOO)
 #include "miyoo_sleepsave.h" /* the resume state at a POWER press and when idle */
@@ -350,9 +353,35 @@ static void slot_name(int slot, char *out, size_t n) {
 int savestate_slot_exists(int slot) {
     char name[32]; slot_name(slot, name, sizeof(name));
     FILE *f = fopen(port_save_path(name), "rb");
+#ifdef YS_PACKED_STATE
+    if (!f) return errno != ENOENT; /* don't offer a silent overwrite on an I/O error */
+#else
     if (!f) return 0;
+#endif
     fclose(f);
     return 1;
+}
+
+/* Return the writable prefix and the number of bytes to skip after it.
+ * glibc COPY relocations can put the stream pointers in the saved .bss.
+ * Other threads log during a restore (Mario Party 3 crashed in vfprintf),
+ * so never write even a temporary value from the previous process. */
+static size_t ss_writable(const char *dst, size_t len, size_t *skip) {
+    *skip = 0;
+#ifdef __GLIBC__
+    const uintptr_t start = (uintptr_t)dst;
+    const uintptr_t streams[] = { (uintptr_t)&stdin, (uintptr_t)&stdout, (uintptr_t)&stderr };
+    for (size_t i = 0; i < 3; i++) {
+        const uintptr_t end = streams[i] + sizeof(FILE *);
+        if (end <= start) continue;
+        size_t offset = streams[i] > start ? streams[i] - start : 0;
+        if (offset >= len) continue;
+        size_t bytes = end - start - offset;
+        *skip = bytes < len - offset ? bytes : len - offset;
+        len = offset;
+    }
+#endif
+    return len;
 }
 
 /* One check for the boot prompt, the menu and the loader: magic, layout, build
@@ -361,6 +390,9 @@ int savestate_slot_exists(int slot) {
  * ever delete a file. */
 enum { STATE_OK = 1, STATE_MISMATCH = 0, STATE_UNREADABLE = -1 };
 static char sMismatch[160] SAVESTATE_EXCLUDE; /* why the last state_check said STATE_MISMATCH */
+#ifdef YS_PACKED_STATE
+#include "ys_state.h"
+#endif
 static int state_check(FILE *f) {
     SsRange r[SS_MAX_RANGES];
     const int n = layout(r);
@@ -372,7 +404,9 @@ static int state_check(FILE *f) {
         snprintf(sMismatch, sizeof(sMismatch), "shorter than a header");
         return ferror(f) ? STATE_UNREADABLE : STATE_MISMATCH;
     }
+#ifndef YS_PACKED_STATE
     const int sparse = (h.nranges & SS_SPARSE_FLAG) != 0;
+#endif
     if (h.magic != HH_SS_MAGIC || (h.nranges & ~(SS_SPARSE_FLAG | SS_LEAN_FLAG)) != (uint32_t) n) {
         snprintf(sMismatch, sizeof(sMismatch), "not a state of this layout (magic %08X, %u ranges, want %d)",
                  (unsigned) h.magic, (unsigned) (h.nranges & ~SS_SPARSE_FLAG), n);
@@ -388,6 +422,12 @@ static int state_check(FILE *f) {
                      (unsigned) h.start[i], (unsigned) h.size[i], (unsigned) (uintptr_t) r[i].base, (unsigned) r[i].size);
             return STATE_MISMATCH;
         }
+#ifdef YS_PACKED_STATE
+    /* The caller checks the body with ys_read, once, at the point of use. */
+    if (h.nranges == (SS_SPARSE_FLAG | (uint32_t)n)) return STATE_OK;
+    snprintf(sMismatch, sizeof(sMismatch), "invalid YSP1 flags");
+    return STATE_MISMATCH;
+#else
     long want = (long) (sizeof(SaveHeader) + layout_bytes(r, n));
     int bms = 1; /* bitmaps a range: the pages in the file, and (lean) the pages as at the start */
 #if defined(HH_SS_LEAN)
@@ -422,11 +462,19 @@ static int state_check(FILE *f) {
     if (len < 0 || fseek(f, pos, SEEK_SET) != 0) return STATE_UNREADABLE;
     if (len != want) snprintf(sMismatch, sizeof(sMismatch), "%ld bytes, the header says %ld (cut off)", len, want);
     return len == want ? STATE_OK : STATE_MISMATCH;
+#endif
 }
 static int state_file_check(const char *path) {
     FILE *f = fopen(path, "rb");
     if (!f) return STATE_UNREADABLE;
-    const int st = state_check(f);
+    int st = state_check(f);
+#ifdef YS_PACKED_STATE
+    SsRange r[SS_MAX_RANGES];
+    if (st == STATE_OK) {
+        const int n = layout(r);
+        st = ys_read(f, r, n, 0);
+    }
+#endif
     fclose(f);
     return st;
 }
@@ -491,6 +539,9 @@ static int save_write(FILE *f, const SsRange *r, int n) {
     if (lean) h.nranges |= SS_LEAN_FLAG;
 #endif
     if (fwrite(&h, sizeof(h), 1, f) != 1) return 0;
+#ifdef YS_PACKED_STATE
+    return ys_pack(f, r, n);
+#else
 #if defined(HH_SS_LEAN)
     if (lean && fwrite(&sPrId, sizeof(sPrId), 1, f) != 1) return 0;
 #endif
@@ -531,8 +582,12 @@ static int save_write(FILE *f, const SsRange *r, int n) {
         }
     }
     return 1;
+#endif
 }
 
+#ifdef YS_PACKED_STATE
+static int protect_quick SAVESTATE_EXCLUDE;
+#endif
 static void save_begin(int slot, SaveJob *j) {
     SsRange r[SS_MAX_RANGES];
     const int n = layout(r);
@@ -554,6 +609,12 @@ static void save_begin(int slot, SaveJob *j) {
      * the new one is complete: a power cut, a full card or an I/O error mid-write
      * all leave it as it was. */
     errno = 0;
+#ifdef YS_PACKED_STATE
+    if (slot == QUICKSAVE_SLOT && protect_quick) {
+        snprintf(j->why, sizeof(j->why), "unreadable previous auto save kept");
+        return;
+    }
+#endif
     j->f = fopen(j->tmp, "wb");
 #if defined(HH_SS_LEAN)
     pm_begin();
@@ -587,6 +648,9 @@ static int save_finish(int slot, SaveJob *j) {
             j->t_write - j->t0, mi);
     fflush(stderr);
     if (ok) SS_SEAL(j->tmp); /* all its bytes are in the file (save_begin flushed it): its size and CRC-32 beside it */
+#ifdef YS_PACKED_STATE
+    if (ok) fprintf(stderr, "YSP1 slot %d to seal %.2f ms\n", slot, ss_ms() - j->t0);
+#endif
     if (j->f) {
         if (fflush(j->f) != 0 || fsync(fileno(j->f)) != 0) { if (ok) snprintf(j->why, sizeof(j->why), "fsync: %s", strerror(errno)); ok = 0; }
         t_sync = ss_ms();
@@ -655,33 +719,23 @@ static int do_load_file(const char *path, int slot) {
     return ok;
 }
 
-/* fread into the program's memory, leaving out the C library's stdin/stdout/stderr pointers where the link put copies of
- * them inside a range (glibc's R_ARM_COPY: at the start of .bss). The other threads log while a state is read (the present
- * thread's "fills the panel" line), and for the time from the fread to the end of the load the pointer was the process's that
- * wrote the state: Mario Party 3 crashed there (vfprintf, 2026-12-22). The bytes are read past, never written. */
+#ifndef YS_PACKED_STATE
 static size_t ss_fread(char *dst, size_t len, FILE *f) {
     size_t got = 0;
-#ifdef __GLIBC__
     while (got < len) {
-        char *at = dst + got, *const end = dst + len, *hole = NULL;
-        char *const h[3] = { (char *) &stdin, (char *) &stdout, (char *) &stderr };
-        for (int i = 0; i < 3; i++) if (h[i] >= at && h[i] < end && (!hole || h[i] < hole)) hole = h[i];
-        const size_t run = (size_t) ((hole ? hole : end) - at);
-        if (run && fread(at, 1, run, f) != run) return got;
+        size_t skip;
+        size_t run = ss_writable(dst + got, len - got, &skip);
+        if (run && fread(dst + got, 1, run, f) != run) return got;
         got += run;
-        if (hole) {
-            char skip[sizeof(FILE *)];
-            size_t n = (size_t) (end - hole);
-            if (n > sizeof(skip)) n = sizeof(skip);
-            if (fread(skip, 1, n, f) != n) return got;
-            got += n;
+        if (skip) {
+            char discard[sizeof(FILE *)];
+            if (fread(discard, 1, skip, f) != skip) return got;
+            got += skip;
         }
     }
     return got;
-#else
-    return fread(dst, 1, len, f);
-#endif
 }
+#endif
 
 /* 1 = loaded. 0 = nothing changed (no file, another build, a read error before
  * any game memory was touched) or a short read (game memory is then partly
@@ -710,16 +764,17 @@ static int do_load_file_locked(const char *path, int slot) {
         if (!saved) { fclose(f); return 0; }
         if (keep) memcpy(saved, __start_dontsave, keep);
     }
-    /* A glibc desktop build copies stdin/stdout/stderr into the executable's .bss
-     * (R_386_COPY), inside the region: keep this process's handles, not the
-     * writer's (Star Fox 64). The handheld build's copies sit below __data_start;
-     * build_miyoo.sh gate 2b proves it. */
-#ifdef __GLIBC__
+    /* The unpacked sparse path can also clear whole pages. */
+#if defined(__GLIBC__) && !defined(YS_PACKED_STATE)
     FILE *const live_in = stdin, *const live_out = stdout, *const live_err = stderr;
 #endif
 #endif
 
     size_t got = 0;
+#ifdef YS_PACKED_STATE
+    int body = ys_read(f, r, n, 1);
+    if (body == STATE_OK) got = layout_bytes(r, n);
+#else
     {
         SaveHeader h; /* state_check left f just past the header: read the sparse flag again */
         const long pos = ftell(f);
@@ -780,23 +835,32 @@ static int do_load_file_locked(const char *path, int slot) {
             }
         }
     }
+#endif
     fclose(f);
 
 #if !defined(HH_SS_INCLUDE_LIST)
-#ifdef __GLIBC__
+#if defined(__GLIBC__) && !defined(YS_PACKED_STATE)
     stdin = live_in; stdout = live_out; stderr = live_err;
 #endif
     if (saved) { if (keep) memcpy(__start_dontsave, saved, keep); free(saved); }
 #endif
 
     if (got != layout_bytes(r, n)) {
+#ifdef YS_PACKED_STATE
+        fprintf(stderr, "savestate: slot %d rejected (%s)\n", slot,
+                body == STATE_MISMATCH ? sMismatch : "read or allocation failure");
+#else
         fprintf(stderr, "savestate: slot %d short read -- game memory is now inconsistent\n", slot);
+#endif
         return 0;
     }
 
     const double t_read = ss_ms(); /* a local: the stack is not in the state */
     if (hh_game_save_reapply) hh_game_save_reapply(); /* k1.8: the card's save over the state's copy of it */
     gfx_savestate_fixup();
+#if defined(YS_PAL) && defined(MIYOO)
+    miyoo_i18n_log("restore");
+#endif
     fprintf(stderr, "savestate: slot %d loaded (read %.0f ms, fixup %.0f ms)\n", slot, t_read - t0, ss_ms() - t_read);
     return 1;
 }
@@ -864,10 +928,17 @@ static void sleep_save(int kind) {
  * had run, and even when it failed). */
 static void notify_result(int save, int slot, int ok) {
     char msg[32];
+#if defined(YS_PAL) && defined(MIYOO)
+    if (!ok) snprintf(msg, sizeof(msg), "%s", save ? YS_TEXT(SAVE_FAILED) : YS_TEXT(LOAD_FAILED));
+    else if (save) snprintf(msg, sizeof(msg), YS_TEXT(SAVED), slot);
+    else if (slot == QUICKSAVE_SLOT) snprintf(msg, sizeof(msg), "%s", YS_TEXT(LOADED_AUTO));
+    else snprintf(msg, sizeof(msg), YS_TEXT(LOADED), slot);
+#else
     if (!ok)                         snprintf(msg, sizeof(msg), "%s", save ? "SAVE FAILED" : "LOAD FAILED");
     else if (save)                   snprintf(msg, sizeof(msg), "SAVED SLOT %d", slot);
     else if (slot == QUICKSAVE_SLOT) snprintf(msg, sizeof(msg), "LOADED AUTO SAVE");
     else                             snprintf(msg, sizeof(msg), "LOADED SLOT %d", slot);
+#endif
     handheld_menu_notify(msg);
     (void) msg; /* handheld_menu_notify is a no-op macro off handheld */
 }
@@ -964,6 +1035,16 @@ void savestate_boot_prompt(void) {
     const int st = state_file_check(sBootPath);
     if (st != STATE_OK) {
         if (st == STATE_MISMATCH && is_quick) {
+#ifdef YS_PACKED_STATE
+            /* Retain every incompatible quick save, even across repeated upgrades. */
+            char rej[540];
+            unsigned suffix = 0;
+            snprintf(rej, sizeof(rej), "%s.rejected", sBootPath);
+            while (access(rej, F_OK) == 0)
+                snprintf(rej, sizeof(rej), "%s.rejected.%u", sBootPath, ++suffix);
+            protect_quick = errno != ENOENT || rename(sBootPath, rej) != 0;
+            fprintf(stderr, "savestate: %s, kept %s\n", sMismatch, protect_quick ? sBootPath : rej);
+#else
             /* Not deleted: kept (one) as state_quick.sav.rejected, so nothing is lost while a mismatch is
              * looked into. A newer rejected state replaces the older one. */
             char rej[540];
@@ -971,7 +1052,11 @@ void savestate_boot_prompt(void) {
             const int kept = rename(sBootPath, rej) == 0;
             fprintf(stderr, "savestate: auto save not loaded: %s; %s\n", sMismatch,
                     kept ? "kept as state_quick.sav.rejected" : "left in place (rename failed)");
+#endif
         } else {
+#ifdef YS_PACKED_STATE
+            if (is_quick) protect_quick = 1;
+#endif
             fprintf(stderr, "savestate: %s can't be read; not loaded\n", sBootPath);
         }
         sBootPath[0] = 0;

@@ -65,15 +65,17 @@
 #define HH_LOCAL_NEW "New rom.z64: checking it"
 #define HH_LOCAL_NEW2 "once, before the game data."
 #define HH_LOCAL_BAD "The rom.z64 can't be used."
-#define HH_LOCAL_FIX "Use the USA ROM as rom.z64."
+#define HH_LOCAL_FIX "Use the " YS_REGION " ROM as rom.z64."
 #else
 #define HH_LOCAL_WHERE " (next to the executable)"
 #define HH_LOCAL_NEW "New rom.z64: checking it"
 #define HH_LOCAL_NEW2 "once, before the game data."
 #define HH_LOCAL_BAD "The rom.z64 can't be used."
-#define HH_LOCAL_FIX "Use the USA ROM as rom.z64."
+#define HH_LOCAL_FIX "Use the " YS_REGION " ROM as rom.z64."
 #endif
-#if defined(MP3)
+#if defined(YS_PAL)
+static const char kRomSha1[] = "5b56ec1da78456f968129baddc1f233e1fb4f4f3";
+#elif defined(MP3)
 static const char kRomSha1[] = "6beb80ff822b96bcf85dcdb512e8b2b7969d8259"; /* Mario Party 3 (USA) */
 #elif defined(MM64)
 static const char kRomSha1[] = "f24fe0aff01aec018e2dd558ec4f076cf328129f"; /* Mega Man 64 (USA) */
@@ -185,6 +187,17 @@ static void hh_sha1(const u8 *p, u32 n, char hex[41])
 }
 
 /* ------------------------------------------------------------------------------------ */
+
+#ifdef YS_PAL
+/* Also check explicit YS_ROM and cached copies, which skip first-start discovery. */
+int ys_pal_verified(const u8 *p, u32 n)
+{
+    char hex[41];
+    if (n != HH_ROM_SIZE || memcmp(p + 0x3b, "NYSP\0", 5)) return 0;
+    hh_sha1(p, n, hex);
+    return strcmp(hex, kRomSha1) == 0;
+}
+#endif
 
 static void hh_card_log(const char *dir)
 {
@@ -346,7 +359,7 @@ static u8 *hh_card_check(const char *path, const char **why, const char **say, c
         fclose(f);
         return NULL;
     }
-    if (hdr[0x3E] != 'E') { /* the cart's country code: E USA, P Europe, J Japan */
+    if (hdr[0x3E] != YS_CART) { /* the cart's country code: E USA, P Europe, J Japan */
 #if defined(MP3)
         printf("[card] %s: a Mario Party 3 ROM, but not the USA one this port is built for (country code '%c')\n",
 #elif defined(MM64)
@@ -354,7 +367,7 @@ static u8 *hh_card_check(const char *path, const char **why, const char **say, c
 #elif defined(DRM)
         printf("[card] %s: a Dr. Mario 64 ROM, but not the USA one this port is built for (country code '%c')\n",
 #else /* Q64 */
-        printf("[card] %s: a Yoshi's Story ROM, but not the USA one this port is built for (country code '%c')\n",
+        printf("[card] %s: a Yoshi's Story ROM, but not the " YS_REGION " one this port is built for (country code '%c')\n",
 #endif
                path, hdr[0x3E] >= 0x20 && hdr[0x3E] < 0x7F ? hdr[0x3E] : '?');
 #if defined(MP3)
@@ -364,10 +377,14 @@ static u8 *hh_card_check(const char *path, const char **why, const char **say, c
 #elif defined(DRM)
         *why = "not the Dr. Mario 64 (USA) dump";
 #else /* Q64 */
-        *why = "not the Yoshi's Story (USA) dump";
+        *why = "not the Yoshi's Story (" YS_REGION ") dump";
 #endif
+#ifdef YS_PAL
+        *say = "This needs the European PAL ROM.";
+#else
         *say = hdr[0x3E] == 'P' ? "It is the European (PAL) version." :
                hdr[0x3E] == 'J' ? "It is the Japanese version." : "It is not the USA version.";
+#endif
         fclose(f);
         return NULL;
     }
@@ -409,8 +426,8 @@ static u8 *hh_card_check(const char *path, const char **why, const char **say, c
         printf("[card] %s: a Dr. Mario 64 ROM, but not the USA one this port is built for (SHA-1 %s)\n", path, hex);
         *why = "not the Dr. Mario 64 (USA) dump";
 #else /* Q64 */
-        printf("[card] %s: a Yoshi's Story ROM, but not the USA one this port is built for (SHA-1 %s)\n", path, hex);
-        *why = "not the Yoshi's Story (USA) dump";
+        printf("[card] %s: a Yoshi's Story ROM, but not the " YS_REGION " one this port is built for (SHA-1 %s)\n", path, hex);
+        *why = "not the Yoshi's Story (" YS_REGION ") dump";
 #endif
         *say = "It is damaged or modified.";
         free(p);
@@ -491,7 +508,7 @@ static int hh_card_try(const char *path, const char *out)
 #elif defined(DRM)
     printf("[card] %s: Dr. Mario 64 (USA) verified, saved as %s\n", path, out);
 #else /* Q64 */
-    printf("[card] %s: Yoshi's Story (USA) verified, saved as %s\n", path, out);
+    printf("[card] %s: Yoshi's Story (" YS_REGION ") verified, saved as %s\n", path, out);
 #endif
     return ok;
 }
@@ -681,7 +698,7 @@ const char *hh_card_setup(void)
      * layout holds from the first frame to Done */
 #else /* Q64 */
     }
-    printf("[card] first start: looking for your Yoshi's Story (USA) ROM on the card\n");
+    printf("[card] first start: looking for your Yoshi's Story (" YS_REGION ") ROM on the card\n");
     /* the first frame has every line the later ones have (the name line says where it looks), so the
      * layout holds from the first frame to Done */
 #endif
@@ -704,7 +721,7 @@ const char *hh_card_setup(void)
 #else /* Q64 */
             hh_romscreen_fail("ys.z64", "The ROM copy failed its check.", say ? say : "It could not be read.",
 #endif
-                              "Copy your USA ROM to the SD card.");
+                              "Copy your " YS_REGION " ROM to the SD card.");
         }
         free(p);
         printf("[card] rebuild: no dump on the card; %s verified in place\n", rom);
@@ -719,7 +736,7 @@ const char *hh_card_setup(void)
 #elif defined(DRM)
         printf("FATAL: no Dr. Mario 64 (USA) ROM found. Copy your dump (.z64, .n64 or .v64) to the\n"
 #else /* Q64 */
-        printf("FATAL: no Yoshi's Story (USA) ROM found. Copy your dump (.z64, .n64 or .v64) to the\n"
+        printf("FATAL: no Yoshi's Story (" YS_REGION ") ROM found. Copy your dump (.z64, .n64 or .v64) to the\n"
 #endif
                "card, at most two folders deep (the root, Games/, Roms/N64/, ...), and start again.\n");
         if (sReject != NULL)
@@ -734,7 +751,7 @@ const char *hh_card_setup(void)
                               "This port needs Dr. Mario 64 (USA).");
 #else /* Q64 */
             hh_romscreen_fail(sRejectName, "This Yoshi's Story ROM can't be used.", sReject,
-                              "This port needs Yoshi's Story (USA).");
+                              "This port needs Yoshi's Story (" YS_REGION ").");
 #endif
         if (sLocalReject != NULL)
             hh_romscreen_fail(HH_LOCAL_ROM HH_LOCAL_WHERE, HH_LOCAL_BAD, sLocalReject, HH_LOCAL_FIX);
@@ -745,7 +762,7 @@ const char *hh_card_setup(void)
 #elif defined(DRM)
         hh_romscreen_fail(NULL, "No Dr. Mario 64 ROM found.", "Copy your USA ROM (.z64/.v64/.n64)",
 #else /* Q64 */
-        hh_romscreen_fail(NULL, "No Yoshi's Story ROM found.", "Copy your USA ROM (.z64/.v64/.n64)",
+        hh_romscreen_fail(NULL, "No Yoshi's Story ROM found.", "Copy your " YS_REGION " ROM (.z64/.v64/.n64)",
 #endif
                           "to the SD card, up to 2 folders deep.");
     }

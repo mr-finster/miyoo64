@@ -5,6 +5,7 @@
 !.gitignore
 !README.md
 !README_MIYOO.md
+!README_PAL.md
 !DECOMP_COMMIT
 !hh/
 !hh/**
@@ -15,6 +16,7 @@
 !tools/*.py
 !tools/test/
 !tools/test/rspcheck.c
+!tools/test/ys_state_streams.c
 !tools/ysrecomp/
 !tools/ysrecomp/*.py
 !tools/ysrecomp/*.sh

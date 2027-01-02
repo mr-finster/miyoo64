@@ -23,6 +23,41 @@ recomp_func_t *get_function(int32_t vram);
 int32_t hh_eeprom_rw(int write, uint32_t block, uint32_t buf, int32_t n);
 int32_t osAiSetNextBuffer(void *buf, uint32_t len);
 
+#ifdef YS_PAL
+/* The PAL thread calls its own VI mode wrapper before osViBlack. */
+#define BOOT_WORD      0x801090E0u
+#define HEAP_ALLOC     0x800650ECu
+#define PER_PICTURE    0x800A8C90u
+#define WAIT_VI        0x80075D88u
+#define VI_QUEUE       0x8010AD70u
+#define RECV_MSG       0x80082B90u
+#define SHOW_QUEUE     0x8010ADB8u
+#define SHOW_OFF       0x800A8C50u
+#define SET_BLACK      0x80071F74u
+#define BLACK_FLAG     0x800A8BE8u
+#define SWAP_FB        0x8008B910u
+#define SET_FB         0x80071850u
+#define GET_FB         0x80091BD0u
+#define FREE_RECORD    0x80071E0Cu
+#define VI_NS 20000000ll
+#else
+#define BOOT_WORD      0x80108620u
+#define HEAP_ALLOC     0x80064DD0u
+#define PER_PICTURE    0x800A8520u
+#define WAIT_VI        0x800756A8u
+#define VI_QUEUE       0x8010A1B0u
+#define RECV_MSG       0x800824B0u
+#define SHOW_QUEUE     0x8010A1F8u
+#define SHOW_OFF       0x800A84E0u
+#define SET_BLACK      0x800867A0u
+#define BLACK_FLAG     0x800A8488u
+#define SWAP_FB        0x8008B230u
+#define SET_FB         0x80071250u
+#define GET_FB         0x800914F0u
+#define FREE_RECORD    0x8007180Cu
+#define VI_NS 16683333ll
+#endif
+
 #define A0 ((uint32_t)ctx->r4)
 #define A1 ((uint32_t)ctx->r5)
 #define A2 ((uint32_t)ctx->r6)
@@ -78,7 +113,6 @@ void hle_ys_ai_set_next(uint8_t *rdram, recomp_context *ctx)
 /* ---- what the boot code leaves ---------------------------------------------------------------------------------
  * The game looks at three things to see that the right boot chip started it: two halfwords of the cartridge's own boot
  * code (0x8006F500 reads them through the PI), and the first words of the RSP's memories (hh_boot.c). */
-#define BOOT_WORD 0x80108620u
 void hle_ys_boot_word(uint8_t *rdram, recomp_context *ctx)
 {
     const uint8_t *r = hh_rom + 0x458;
@@ -100,7 +134,7 @@ void hle_ys_ovl_load(uint8_t *rdram, recomp_context *ctx)
     int i;
     static int log SAVESTATE_EXCLUDE = -1;
     ctx->r4 = (gpr)(int32_t)(v1 - v0);
-    get_function((int32_t)0x80064DD0)(rdram, ctx); /* the heap */
+    get_function((int32_t)HEAP_ALLOC)(rdram, ctx); /* the heap */
     block = (uint32_t)ctx->r2;
     if (log < 0) { const char *e = getenv(HH_ENV("OVLLOG")); log = e && e[0] == '1'; }
     if (log) printf("[ovl] vi %u rom %06X-%06X -> %08X (heap %08X)\n", hh_vicount, (unsigned)r0, (unsigned)r1, (unsigned)v0, (unsigned)block);
@@ -161,8 +195,6 @@ void hh_game_vi(unsigned vicount)
 uint64_t hh_vi_host_ns(unsigned v);
 uint64_t hh_host_ns(void);
 uint32_t gfx_ys_fb(void);
-#define PER_PICTURE 0x800A8520u /* retraces a picture stands (a byte) */
-#define VI_NS 16683333ll
 /* retraces behind that are made up for: two where our drawing is what takes the time, none elsewhere (a wait for the
  * cartridge: the N64 is late too). YS_LAGMAX=<n> (tests): always n */
 static int sLagMax SAVESTATE_EXCLUDE = -1, sBusy SAVESTATE_EXCLUDE;
@@ -185,16 +217,16 @@ int ys_rate_get(void)
 {
     if (ys_rate < 0) {
         const char *e = getenv(HH_ENV("RATE"));
-        int v = 60;
+        int v = YS_FULL;
         if (e && e[0]) v = atoi(e);
         else {
             char p[512];
             FILE *f;
             rate_path(p, sizeof p);
             f = fopen(p, "r");
-            if (f) { if (fscanf(f, "%d", &v) != 1) v = 60; fclose(f); }
+            if (f) { if (fscanf(f, "%d", &v) != 1) v = YS_FULL; fclose(f); }
         }
-        ys_rate = v == 30 ? 30 : 60;
+        ys_rate = v == YS_HALF ? YS_HALF : YS_FULL;
     }
     return ys_rate;
 }
@@ -202,20 +234,34 @@ void ys_rate_set(int fps)
 {
     char p[512];
     FILE *f;
-    ys_rate = fps == 30 ? 30 : 60;
+    ys_rate = fps == YS_HALF ? YS_HALF : YS_FULL;
     sEvery = 1;
     rate_path(p, sizeof p);
     f = fopen(p, "w");
     if (f) { fprintf(f, "%d\n", ys_rate); fclose(f); }
 }
 
+#ifdef YS_PAL
+#define FB_PAGE_START 0x80114000u
+#define FB_PAGE_END 0x80184000u
+#define FB_SIZE (320u * 240u * 2u)
+static int fb_index(uint32_t a)
+{
+    a = (a & 0xFFFFFFu) - 0x113880u;
+    return a == 0 ? 0 : a == FB_SIZE ? 1 : a == 2 * FB_SIZE ? 2 : -1;
+}
+static uint32_t fb_addr(int i) { return 0x80113880u + i * FB_SIZE; }
+#else
+#define FB_PAGE_START 0x80113000u
+#define FB_PAGE_END 0x80183000u
 static int fb_index(uint32_t a) { a &= 0xFFFFFFu; return a == 0x112CC0u ? 0 : a == 0x1384C0u ? 1 : a == 0x15DCC0u ? 2 : -1; }
+static uint32_t fb_addr(int i) { return i == 0 ? 0x80112CC0u : i == 1 ? 0x801384C0u : 0x8015DCC0u; }
+#endif
 
 /* A page turn draws the old scene's last picture from its frame buffer, for 2 seconds. When that one was left out its
  * buffer holds a picture three steps old: it gets the last one drawn instead, a step old, copied when that one's own
  * buffer is about to be drawn over (which is only then: in play the left out buffer is drawn first). */
 static int8_t sSrc[3] = { 0, 1, 2 }, sLast; /* whose picture each buffer should show; the one last drawn */
-static uint32_t fb_addr(int i) { return i == 0 ? 0x80112CC0u : i == 1 ? 0x801384C0u : 0x8015DCC0u; }
 void hh_ys_fb_kept(uint32_t a)
 {
     const int t = fb_index(a);
@@ -238,7 +284,7 @@ static int want_skip(void)
     static int at SAVESTATE_EXCLUDE, sum SAVESTATE_EXCLUDE, wait_s SAVESTATE_EXCLUDE = 2, grace SAVESTATE_EXCLUDE;
     const int hold = (int)(hh_rd32(PER_PICTURE & ~3u) >> 24) > 0 ? (int)(hh_rd32(PER_PICTURE & ~3u) >> 24) : 1;
     const uint64_t now = hh_host_ns();
-    const int least = ys_rate_get() == 30 ? 2 : 1;
+    const int least = ys_rate_get() == YS_HALF ? 2 : 1;
     int pend = 0, i, skip, over;
     int64_t late;
     uint64_t t;
@@ -328,7 +374,7 @@ void hh_ys_drawn(int drawn)
     if (log < 0) log = getenv(HH_ENV("RATELOG")) != NULL; /* YS_RATELOG=1 (tests): every picture */
     if (log) printf("pic vi %u read %u fb %d %s due %u avg %u every %d\n", hh_vicount, hh_pollcount, i, drawn ? "drawn" : "left out", sDue, sAvgUs, sEvery);
 }
-int ys_rate_now(void) { return sEvery == 3 ? 20 : ys_rate_get() == 30 || sEvery == 2 ? 30 : 60; }
+int ys_rate_now(void) { return sEvery == 3 ? (YS_FULL + 1) / 3 : ys_rate_get() == YS_HALF || sEvery == 2 ? YS_HALF : YS_FULL; }
 
 /* 0x80071974, the thread that shows the pictures, one record of the queue at a time: the same calls in the same order.
  * The original sets the picture, waits until it is the one shown and then until it has stood its retraces, counted from
@@ -338,7 +384,7 @@ static void call1(uint8_t *rdram, recomp_context *ctx, uint32_t f, uint32_t a, u
     ctx->r4 = (gpr)(int32_t)a; ctx->r5 = (gpr)(int32_t)b; ctx->r6 = (gpr)(int32_t)c;
     get_function((int32_t)f)(rdram, ctx);
 }
-#define VI_WAIT1() call1(rdram, ctx, 0x800756A8u, 0x8010A1B0u, 1, 0)
+#define VI_WAIT1() call1(rdram, ctx, WAIT_VI, VI_QUEUE, 1, 0)
 void hle_ys_show_thread(uint8_t *rdram, recomp_context *ctx)
 {
     uint32_t prev = 0, rec, fb, w, last = 0;
@@ -348,12 +394,12 @@ void hle_ys_show_thread(uint8_t *rdram, recomp_context *ctx)
     if (sLagMax == -1) { const char *e = getenv(HH_ENV("LAGMAX")); sLagMax = e ? atoi(e) : -2; }
     ctx->r29 = (gpr)(int32_t)((uint32_t)ctx->r29 - 0x48);
     for (;;) {
-        call1(rdram, ctx, 0x800824B0u, 0x8010A1F8u, (uint32_t)ctx->r29 + 0x3C, 1); /* osRecvMesg */
+        call1(rdram, ctx, RECV_MSG, SHOW_QUEUE, (uint32_t)ctx->r29 + 0x3C, 1); /* osRecvMesg */
         rec = hh_rd32((uint32_t)ctx->r29 + 0x3C);
-        if (rec == 0 || hh_rd32(0x800A84E0u) != 0) {
+        if (rec == 0 || hh_rd32(SHOW_OFF) != 0) {
             if (rec) { const int i = fb_index(hh_rd32(rec)); if (i >= 0) sFb[i] = 0; }
             sDue = 0;
-            call1(rdram, ctx, 0x800867A0u, 1, 0, 0);
+            call1(rdram, ctx, SET_BLACK, 1, 0, 0);
             VI_WAIT1();
         } else {
             int i, hold, left;
@@ -361,18 +407,18 @@ void hle_ys_show_thread(uint8_t *rdram, recomp_context *ctx)
             w = hh_rd32(rec + 0x14);
             hold = (int)(w >> 24) > 0 ? (int)(w >> 24) : 1;
             hh_wr32(rec + 0x14, w & 0xFF00FFFFu);
-            call1(rdram, ctx, 0x800867A0u, hh_rd32(0x800A8488u) != 0, 0, 0);
+            call1(rdram, ctx, SET_BLACK, hh_rd32(BLACK_FLAG) != 0, 0, 0);
             fb = hh_rd32(rec);
             i = fb_index(fb);
             left = i >= 0 && sFb[i] == 2;
             if (i >= 0) sFb[i] = 0;
             sTaken = hold;
             set = hh_vicount;
-            if (!left) call1(rdram, ctx, 0x8008B230u, fb, 0, 0); /* osViSwapBuffer */
-            call1(rdram, ctx, 0x80071250u, fb, hh_rd32(rec + 8) & 0xFFFFu, 0x10);
+            if (!left) call1(rdram, ctx, SWAP_FB, fb, 0, 0); /* osViSwapBuffer */
+            call1(rdram, ctx, SET_FB, fb, hh_rd32(rec + 8) & 0xFFFFu, 0x10);
             if (!left)
                 for (;;) {
-                    call1(rdram, ctx, 0x800914F0u, 0, 0, 0); /* osViGetCurrentFramebuffer */
+                    call1(rdram, ctx, GET_FB, 0, 0, 0); /* osViGetCurrentFramebuffer */
                     if ((uint32_t)ctx->r2 == fb && !(wasleft && hh_vicount == set)) break; /* the same buffer again (two in turn, one left out): from the next retrace all the same */
                     VI_WAIT1();
                 }
@@ -392,7 +438,7 @@ void hle_ys_show_thread(uint8_t *rdram, recomp_context *ctx)
               if (log) printf("show vi %u rec %08X fb %d %s hold %d at %u next %u\n", hh_vicount, rec, i, left ? "not set" : "set", hold, at, sDue); }
             hh_wr32(rec + 0x14, (hh_rd32(rec + 0x14) & 0xFF00FFFFu) | (uint32_t)hold << 16);
         }
-        if (prev) call1(rdram, ctx, 0x8007180Cu, prev, 0, 0);
+        if (prev) call1(rdram, ctx, FREE_RECORD, prev, 0, 0);
         prev = rec;
     }
 }
@@ -408,7 +454,7 @@ void ys_state_loaded(void) { sInARow = 0; sEvery = 1; sAvgUs = 0; }
 static int sProt;
 static uintptr_t sSeen[256];
 static int sSeenN;
-static void fb_prot(int how) { mprotect((void *)0x80113000u, 0x80183000u - 0x80113000u, how); }
+static void fb_prot(int how) { mprotect((void *)FB_PAGE_START, FB_PAGE_END - FB_PAGE_START, how); }
 static void fb_segv(int sig, siginfo_t *si, void *uc)
 {
     const uintptr_t a = (uintptr_t)si->si_addr;
@@ -420,7 +466,7 @@ static void fb_segv(int sig, siginfo_t *si, void *uc)
     const uintptr_t pc = 0; const int wr = 0;
 #endif
     int i;
-    if (a < 0x80113000u || a >= 0x80183000u) { signal(sig, SIG_DFL); return; }
+    if (a < FB_PAGE_START || a >= FB_PAGE_END) { signal(sig, SIG_DFL); return; }
     for (i = 0; i < sSeenN && sSeen[i] != pc; i++) {}
     if (i == sSeenN && i < 256) { sSeen[sSeenN++] = pc; fprintf(stderr, "[fbprot] vi %u %s %08X by %08X\n", hh_vicount, wr ? "write" : "read", (unsigned)a, (unsigned)pc); }
     fb_prot(PROT_READ | PROT_WRITE);

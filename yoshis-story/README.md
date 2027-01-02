@@ -1,5 +1,7 @@
 # Yoshi's Story for the Miyoo Mini
 
+This guide covers the USA release. See [Europe, revision 0](README_PAL.md) for the separate PAL development build.
+
 A native port of Yoshi's Story to the Miyoo Mini family (Mini, Mini Plus, Mini v4, Mini Flip), made by **static
 recompilation** of your own ROM, as [Dr. Mario 64](../dr-mario-64/) here is and as the PC recompilations such as Zelda
 64: Recompiled are: the game's MIPS code is translated to C by [N64Recomp](https://github.com/N64Recomp/N64Recomp) (MIT)

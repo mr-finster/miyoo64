@@ -100,7 +100,11 @@ static void hh_ipl3(void)
 #else /* Q64 */
     hh_xram_put(YS_ENTRY, hh_rom + 0x1000, n);
 #endif
+#ifdef YS_PAL
+    hh_wr32(0x80000300u, OS_TV_PAL);
+#else
     hh_wr32(0x80000300u, 1);           /* osTvType: NTSC */
+#endif
     hh_wr32(0x80000304u, 0);           /* osRomType */
     hh_wr32(0x80000308u, 0xB0000000u); /* osRomBase */
     hh_wr32(0x8000030Cu, 0);           /* osResetType: cold */
@@ -172,8 +176,13 @@ static void hh_load_rom(const char *path)
     if (memcmp(hh_rom + 0x20, "DR.MARIO 64", 11) != 0 || hh_rom[0x3E] != 'E') {
         fprintf(stderr, "FATAL: %s is not Dr. Mario 64 (USA)\n", path);
 #else /* Q64 */
+#ifdef YS_PAL
+    extern int ys_pal_verified(const u8 *, u32);
+    if (!ys_pal_verified(hh_rom, n)) {
+#else
     if (memcmp(hh_rom + 0x20, "YOSHI STORY", 11) != 0 || hh_rom[0x3E] != 'E') {
-        fprintf(stderr, "FATAL: %s is not Yoshi's Story (USA)\n", path);
+#endif
+        fprintf(stderr, "FATAL: %s is not Yoshi's Story (" YS_REGION ")\n", path);
 #endif
         exit(1);
     }
@@ -483,7 +492,7 @@ int main(int argc, char **argv)
        * stole a frame every 2 s); after the card setup so the log has the line and
        * debug.cfg's BK_PRIO counts. BK_PRIO=0: off. */
 #else /* Q64 */
-        printf("SESSION ys %s version %s build %08X\n", port_build_release, port_build_version, (unsigned)port_build_stamp);
+        printf("SESSION " HH_GAME_ID " %s version %s build %08X\n", port_build_release, port_build_version, (unsigned)port_build_stamp);
         fflush(stdout);
     }
     { /* kit k1.6: nice -10 before any thread or child exists, so all inherit it (an OS helper script

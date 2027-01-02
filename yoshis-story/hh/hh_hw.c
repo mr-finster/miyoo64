@@ -24,7 +24,11 @@
 /* ------------------------------------------------------------------------------------ */
 /* system                                                                               */
 
+#ifdef YS_PAL
+s32 osTvType = OS_TV_PAL;
+#else
 s32 osTvType = OS_TV_NTSC;
+#endif
 s32 osResetType = 0; /* cold reset */
 u32 osMemSize = 0x400000;
 u64 osClockRate = 62500000ull;
@@ -565,6 +569,23 @@ s32 osEepromProbe(OSMesgQueue *mq) { (void)mq; return EEPROM_TYPE_4K; }
  * was made (hh_game_save_reapply). */
 int hh_eeprom_game_read;
 
+#if defined(YS_PAL) && defined(MIYOO)
+#include "kit/platform/miyoo_language.h"
+/* NYSP rev 0, original options reader at 800686FC. The resume prompt
+ * precedes the game's first EEPROM read. After that use the live word,
+ * including immediately after a state load, never the host EEPROM copy. */
+int port_pal_language(void)
+{
+    unsigned v = hh_eeprom_game_read ? hh_rd32(0x800F95F4u) >> 26 :
+                 g_eeprom[0] == 0xff ? 0 : g_eeprom[0] >> 2;
+    switch (v & 3) {
+        case 3: return MIYOO_MENU_DE;
+        case 2: return MIYOO_MENU_FR;
+        default: return MIYOO_MENU_EN;
+    }
+}
+#endif
+
 s32 osEepromLongRead(OSMesgQueue *mq, u8 address, u8 *buffer, int nbytes)
 {
     (void)mq;
@@ -617,7 +638,11 @@ void hh_game_save_reapply(void) {}
 /* ------------------------------------------------------------------------------------ */
 /* audio interface: a 2-deep DMA FIFO playing at the DAC rate, in game time               */
 
-#define HH_VI_NTSC_CLOCK 48681812u
+#ifdef YS_PAL
+#define HH_AI_CLOCK 49656530u
+#else
+#define HH_AI_CLOCK 48681812u
+#endif
 static u32 g_ai_dacrate = 2208;
 /* The N64's FIFO is 2 deep; here up to HH_AI_FIFO (round 19). Game time moves in event steps,
  * so after a 35-45 ms frame the audio thread mixes its 2-3 waiting frames at one instant and the
@@ -644,7 +669,7 @@ u64 hh_ai_samples SAVESTATE_EXCLUDE; /* stereo samples accepted, running total (
 static u64 hh_ai_duration(u32 len)
 {
     /* len/4 stereo samples, each dacrate VI-clock ticks, in 46.875 MHz counts */
-    return (u64)(len / 4) * g_ai_dacrate * HH_COUNT_HZ / HH_VI_NTSC_CLOCK;
+    return (u64)(len / 4) * g_ai_dacrate * HH_COUNT_HZ / HH_AI_CLOCK;
 }
 
 static void hh_ai_update(u64 now)
@@ -662,12 +687,12 @@ static void hh_ai_update(u64 now)
 
 s32 osAiSetFrequency(u32 frequency)
 {
-    f32 f = HH_VI_NTSC_CLOCK / (f32)frequency + .5f;
+    f32 f = HH_AI_CLOCK / (f32)frequency + .5f;
     u32 dacRate = (u32)f;
     if (dacRate < AI_MIN_DAC_RATE)
         return -1;
     g_ai_dacrate = dacRate;
-    return HH_VI_NTSC_CLOCK / (s32)dacRate;
+    return HH_AI_CLOCK / (s32)dacRate;
 }
 
 u32 osAiGetLength(void)
@@ -676,7 +701,7 @@ u32 osAiGetLength(void)
     hh_ai_update(now);
     if (g_ai_n == 0 || now < g_ai[0].start)
         return g_ai_n ? g_ai[0].len : 0;
-    played = (now - g_ai[0].start) * HH_VI_NTSC_CLOCK / ((u64)g_ai_dacrate * HH_COUNT_HZ) * 4;
+    played = (now - g_ai[0].start) * HH_AI_CLOCK / ((u64)g_ai_dacrate * HH_COUNT_HZ) * 4;
     played &= ~7ull; /* the AI DMA moves 8-byte units */
     return played >= g_ai[0].len ? 0 : g_ai[0].len - (u32)played;
 }
@@ -719,7 +744,7 @@ s32 osAiSetNextBuffer(void *buf, u32 len)
         u32 i, n = len / 4 > 0x2000 ? 0x2000 : len / 4;
         for (i = 0; i < n; i++)
             out[i] = in[i] << 16 | in[i] >> 16;
-        hh_plat_audio_out(out, n * 4, HH_VI_NTSC_CLOCK / g_ai_dacrate);
+        hh_plat_audio_out(out, n * 4, HH_AI_CLOCK / g_ai_dacrate);
     }
     return 0;
 }
