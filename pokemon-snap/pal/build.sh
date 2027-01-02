@@ -11,10 +11,21 @@ test -x "$recomp/build/N64Recomp"
 version=$(git rev-parse --short HEAD)
 tree=$(realpath -m "${1:?new working directory}")
 mkdir "$tree"
-cp -r ../mario-party-3/hh "$tree/runtime"
-cp -r hh/gfx/. "$tree/runtime/gfx/"
-cp hh/hh_input.c hh/hh_gfx.c "$tree/runtime/"
-patch --batch --fuzz=0 -p1 -d "$tree/runtime" <pal/runtime.patch
+# Keep the compiler paths (and hence the object-based savestate stamps) stable.
+# Only SDK headers come from the recompiler port. All C and assembly is Snap's.
+rt="$tree/runtime"
+cp -r pal/runtime "$rt"
+mkdir -p "$rt/include/PR"
+cp -r ../mario-party-3/hh/include/ultra "$rt/include/"
+mkdir "$rt/recomp"
+cp ../mario-party-3/hh/recomp/{recomp.h,LICENSE.N64Recomp} "$rt/recomp/"
+cp hh/include/PR/os.h "$rt/include/PR/"
+cp hh/include/hh_port.h "$rt/include/"
+cp hh/hh_romscreen.h "$rt/"
+cp hh/gfx/{gfx_cc.c,gfx_sdl12.c,gfx_soft.c,gfx_cc.h,gfx_pc.h,gfx_rendering_api.h} \
+   hh/gfx/{gfx_screen_config.h,gfx_window_manager_api.h,hh_panel.h,macros.h,port.h} "$rt/gfx/"
+cp hh/kit/platform/{handheld_menu.h,hh_declick.h,hh_priority.c,miyoo_clock.[ch],miyoo_font.h} \
+   hh/kit/platform/{miyoo_sleepsave.[ch],miyoo_worker.h,savestate.h} "$rt/kit/platform/"
 mkdir "$tree/stage"
 cp pal/app/{launch.sh,config.json} miyoo/icon.png "$tree/stage/"
 printf '%s\n' "$version" >"$tree/version"
