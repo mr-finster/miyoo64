@@ -1,0 +1,6 @@
+{
+  "label": "Pokemon Snap PAL",
+  "icon": "icon.png",
+  "launch": "launch.sh",
+  "description": "Pokemon Snap PAL (DE, FR, IT, ES)"
+}
