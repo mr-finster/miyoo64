@@ -39,14 +39,37 @@ The bytes from ROM 0x1000 through 0x415BF have the same SHA-1 in all four images
 | NPFS | 4EFE60 | 55C4C0 | A09600, A9CA40, AA64D0 |
 
 * `gen.py` reads each verified image and generates the DMA tables and function declarations using the shared static analysis in `mario-party-3/tools/mp3recomp`. Each build identifies 4473 functions. The eight entries in `stubs.txt` fail explicitly if reached. Unexercised paths need further play testing.
-* `runtime.patch` applies only to a private copy of the existing recompiler runtime. The input, renderer and display code come from Snap. The virtual machine interfaces use the shared default Q64 build path. Code runs natively and cartridge data is read at the game's own DMA offsets. The generated tables are linked into their corresponding executable. There is no separate PAL recipe or extracted audio track.
+* `pal/runtime/` contains the PAL runtime sources. The virtual machine interfaces use the Q64 path. Code runs natively and cartridge data is read at the game's own DMA offsets. The generated tables are linked into their corresponding executable. There is no separate PAL recipe or extracted audio track.
 * The renderer converts vertices, textures, palettes, lights and viewport data from the recompiler's word layout. Display buffers are distinguished from the detector, photo and depth targets via the PAL scheduler's framebuffer list. A full-size write to the detector corrupts live game objects. `hooks.py` also handles the two direct audio length reads and mirrors the game's focus indicator on the presented image.
 * The retrace interval is 937500 ticks at 46875000 Hz. Courses normally advance every two retraces, giving 25 game frames per second. The audio clock is 49656530 Hz. The device mixer reported about 31995 Hz input and 48000 Hz output. PAL presents native frames without the US intermediate-picture path. The shared Miyoo clock code applies the model's default boost during gameplay and restores the previous clock and governor on exit. Set `SNAP_CPUCLOCK=0` before launch to opt out.
 * The selector uses Miyoo64's ROM header, byte-order and whole-file SHA-1 routines. The chosen executable checks its input again. The native menu uses the shared `kit-i18n` strings, UTF-8 widths and Latin glyphs, plus Snap-specific mapping labels.
 
+## Runtime ownership
+
+The starting point is the private Snap PAL runtime assembled by `pal/build.sh` at
+[`afd5ffeb`](https://github.com/mr-finster/miyoo64/commit/afd5ffebcf35fabacee34e22625a6e7783a9a79b)
+after #95 and #97. The PAL display-list interpreter, framebuffer conversion and input
+come from `pokemon-snap/hh`. The other local runtime files come from the handheld
+recompiler layer in `mario-party-3/hh`, with the Snap adaptations already applied.
+The project code is covered by the [repository licence](../../LICENSE). Original
+file notices and [upstream credits](../../README.md#licence) still apply.
+
+* Edit PAL routines directly in `pal/runtime/`. Keep the staged filenames, object
+  order and compiler paths stable. The savestate build ID hashes the unstripped
+  objects, including debug information. The inherited MP3 names in the local
+  headers are internal to this copy.
+* `build.sh` lists the unchanged files shared with Snap US, including the software
+  rasterizer, SDL display, clock and sleep support. Menu strings and glyphs come
+  from `kit-i18n`. The only inputs from Mario Party 3 are the existing libultra
+  headers, `recomp.h` with `LICENSE.N64Recomp`, and the analysis helpers used by
+  `gen.py`. No Mario Party 3 runtime source or makefile is compiled or patched.
+* Review relevant upstream fixes individually, especially changes to the scheduler,
+  audio, menu and savestate code. Apply them to the PAL sources and compare the
+  four builds with the previous version before updating a device.
+
 ## Private builds
 
-Work in `pokemon-snap`. Use a clean checkout and keep every build tree outside tracked sources. Required tools include Bash, GNU patch, Git, Python 3, NumPy, pyelftools, binutils and Docker with the repository's `conker-m53-arm` toolchain image. Set `IMAGE` to an equivalent local image if necessary. Use a built [N64Recomp](https://github.com/N64Recomp/N64Recomp) checkout at `ffb39cdad1da5de07eaaa48bd1db4a89a7986771` with `build/N64Recomp`. The leak scanner uses the codec from an ethteck/pokemonsnap checkout at `49e0b808541b180c659584f459e57dbd3d4cb647` with exactly the existing `decomp.patch` applied. No US ROM is used for PAL compilation.
+Work in `pokemon-snap`. Use a clean checkout and keep every build tree outside tracked sources. Required tools include Bash, Git, Python 3, NumPy, pyelftools, binutils and Docker with the repository's `conker-m53-arm` toolchain image. Set `IMAGE` to an equivalent local image if necessary. Use a built [N64Recomp](https://github.com/N64Recomp/N64Recomp) checkout at `ffb39cdad1da5de07eaaa48bd1db4a89a7986771` with `build/N64Recomp`. The leak scanner uses the codec from an ethteck/pokemonsnap checkout at `49e0b808541b180c659584f459e57dbd3d4cb647` with exactly the existing `decomp.patch` applied. No US ROM is used for PAL compilation.
 
 Prepare `D/image.z64`, `F/image.z64`, `I/image.z64` and `S/image.z64` under the private input folder. Symlinks to originals work. Build input is in z64 order. Only the installed game accepts all three byte orders.
 

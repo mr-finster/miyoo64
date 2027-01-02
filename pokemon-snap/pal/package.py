@@ -15,6 +15,10 @@ from elftools.elf.elffile import ELFFile
 here = Path(__file__).resolve().parent
 os.chdir(here.parent)
 regions = 'DFIS'
+# These are the only inputs outside pokemon-snap. Check them both at packaging
+# time and against each build's commit, independently of other games' releases.
+shared = ('../kit-i18n', '../mario-party-3/hh/include/ultra',
+          '../mario-party-3/hh/recomp', '../mario-party-3/tools/mp3recomp')
 expected = {'NPF'+d for d in regions} | {'selector', 'launch.sh', 'config.json', 'icon.png'}
 pin = '49e0b808541b180c659584f459e57dbd3d4cb647'
 tool = 'ffb39cdad1da5de07eaaa48bd1db4a89a7986771'
@@ -45,7 +49,7 @@ def provenance():
     require(git(decomp, 'diff', pin) == Path('decomp.patch').read_bytes(), 'decomp.patch')
     require(git(recomp, 'rev-parse', 'HEAD').decode().strip() == tool and
             not git(recomp, 'diff', tool), 'N64Recomp revision')
-    require(not git('.', 'diff', 'HEAD', '--', '.', '../mario-party-3', '../kit-i18n'), 'uncommitted source')
+    require(not git('.', 'diff', 'HEAD', '--', '.', *shared), 'uncommitted source')
     print('P  verified decomp, patch and recompiler')
 
 
@@ -53,7 +57,7 @@ def read_build(tree):
     ver = (tree/'version').read_text().strip()
     require(re.fullmatch('[a-f0-9]{7,40}', ver), 'invalid build version')
     require(not git('.', 'diff', ver, '--', 'hh', 'miyoo', 'pal', 'tools',
-                    '../mario-party-3', '../kit-i18n', ':(exclude)pal/*.md'), 'source differs from build ' + ver)
+                    *shared, ':(exclude)pal/*.md'), 'source differs from build ' + ver)
     stage = tree/'stage'
     require({p.name for p in stage.iterdir()} == expected, 'stage allowlist')
     require(all(p.is_file() and not p.is_symlink() for p in stage.iterdir()), 'unexpected file type')
