@@ -232,7 +232,12 @@ void hle_osWritebackDCacheAll(uint8_t *rdram, recomp_context *ctx) {}
 void hle_osVirtualToPhysical(uint8_t *rdram, recomp_context *ctx) { RET(A0 & 0x1FFFFFFFu); }
 
 void hle_osAiGetLength(uint8_t *rdram, recomp_context *ctx) { RET(osAiGetLength()); }
+#ifdef MP3_PAL
+uint32_t hh_mp3_ai_status(void);
+void hle_osAiGetStatus(uint8_t *rdram, recomp_context *ctx) { RET(hh_mp3_ai_status()); }
+#else
 void hle_osAiGetStatus(uint8_t *rdram, recomp_context *ctx) { RET(0); }
+#endif
 void hle_osAiSetFrequency(uint8_t *rdram, recomp_context *ctx) { RET(osAiSetFrequency(A0)); }
 void hle_osAiSetNextBuffer(uint8_t *rdram, recomp_context *ctx) { RET(osAiSetNextBuffer(PTR(A0), A1)); }
 

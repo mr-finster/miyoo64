@@ -159,7 +159,7 @@ static void panel_follow(uint64_t slot)
     const uint64_t up = __atomic_load_n(&sPanUpPub, __ATOMIC_ACQUIRE);
     const double p = (double)__atomic_load_n(&sPanPPub, __ATOMIC_RELAXED);
     double e;
-    if (p <= 0.0 || fabs(p - 16666667.0) > 300000.0) { hh_panel_ppm = 0; return; } /* not a 60 Hz panel: the game keeps its speed */
+    if (MP3_HZ != 60 || p <= 0.0 || fabs(p - 16666667.0) > 300000.0) { hh_panel_ppm = 0; return; } /* not a 60 Hz panel: the game keeps its speed */
     hh_panel_ppm = (int)((16666667.0 / p - 1.0) * 1e6);
     if (!slot || !up || slot < up || slot - up > 1000000000u) return;
     e = (fmod((double)(slot - up), p) - p / 2) / 8;

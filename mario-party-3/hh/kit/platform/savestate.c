@@ -12,6 +12,7 @@
  * stdio guard folded in; save and load results reach the player (B7).
  */
 #include "savestate.h"
+#include "mp3_text.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -860,10 +861,10 @@ static void sleep_save(int kind) {
  * had run, and even when it failed). */
 static void notify_result(int save, int slot, int ok) {
     char msg[32];
-    if (!ok)                         snprintf(msg, sizeof(msg), "%s", save ? "SAVE FAILED" : "LOAD FAILED");
-    else if (save)                   snprintf(msg, sizeof(msg), "SAVED SLOT %d", slot);
-    else if (slot == QUICKSAVE_SLOT) snprintf(msg, sizeof(msg), "LOADED AUTO SAVE");
-    else                             snprintf(msg, sizeof(msg), "LOADED SLOT %d", slot);
+    if (!ok)                         snprintf(msg, sizeof(msg), "%s", save ? MP3_TR(SAVE_FAILED, "SAVE FAILED") : MP3_TR(LOAD_FAILED, "LOAD FAILED"));
+    else if (save)                   snprintf(msg, sizeof(msg), MP3_TR(SAVED, "SAVED SLOT %d"), slot);
+    else if (slot == QUICKSAVE_SLOT) snprintf(msg, sizeof(msg), MP3_TR(LOADED_AUTO, "LOADED AUTO SAVE"));
+    else                             snprintf(msg, sizeof(msg), MP3_TR(LOADED, "LOADED SLOT %d"), slot);
     handheld_menu_notify(msg);
     (void) msg; /* handheld_menu_notify is a no-op macro off handheld */
 }
@@ -907,7 +908,7 @@ void savestate_check(void) {
         sExitSave = 0;
         if (!sBootPath[0]) {
             handheld_menu_saving();
-            if (!do_save(QUICKSAVE_SLOT)) handheld_menu_notify_wait("SAVE FAILED");
+            if (!do_save(QUICKSAVE_SLOT)) handheld_menu_notify_wait(MP3_TR(SAVE_FAILED, "SAVE FAILED"));
         }
         port_request_exit();
     }
