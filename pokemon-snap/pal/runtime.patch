@@ -362,16 +362,28 @@
  void hle_osAfterPreNMI(uint8_t *rdram, recomp_context *ctx) { RET(0); }
 --- a/kit/platform/miyoo_menu.c
 +++ b/kit/platform/miyoo_menu.c
-@@ -73,7 +73,7 @@
+@@ -73,16 +73,15 @@
      const uint32_t px = SDL_MapRGB(s->format, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
      const int bpp = s->format->BytesPerPixel;
      for (; *t; x += 8 * k) {
 -#ifdef MP3_PAL
+-        uint8_t rows[11];
+-        const uint8_t *g = mp3_glyph(&t, rows);
+-        for (int gy = -3; gy < 8; gy++)
 +#if defined(MP3_PAL) || defined(SNAP_PAL)
-         uint8_t g[8];
-         mp3_glyph(&t, g);
++        uint8_t g[8];
++        mp3_glyph(&t, g);
  #else
-@@ -154,25 +154,16 @@
+         const unsigned ch = (unsigned char)*t++;
+         if (ch < 0x20 || ch > 0x7E) continue;
+         const uint8_t *g = kMiyooFont[ch - 0x20];
++#endif
+         for (int gy = 0; gy < 8; gy++)
+-#endif
+             for (int gx = 0; gx < 8; gx++) {
+                 if (!(g[gy] & (1u << gx))) continue;
+                 for (int dy = 0; dy < k; dy++) {
+@@ -155,25 +154,16 @@
      fill(s, x, y, w, h, C_PANEL);
  }
 
@@ -400,7 +412,7 @@
      panel(sDraw, px, py, pw, ph);
      text_centered(sDraw, py + 34, 3, HH_TITLE_CAPS, C_TEXT);
      fill(sDraw, px + 30, py + 62, pw - 60, 2, C_EDGE);
-@@ -192,7 +183,7 @@
+@@ -193,7 +183,7 @@
      } else if (cur == I_EXIT && confirm) {
          text_centered(sDraw, info_y, 2, MP3_TR(SURE, "ARE YOU SURE? (A)"), C_SEL);
      } else {
@@ -409,7 +421,7 @@
      }
  }
 
-@@ -265,10 +256,10 @@
+@@ -266,10 +256,10 @@
   * drawn on the next frame, and none comes before the write. The picture stays up until the game has quit. */
  static void compose_saving(void) {
      SDL_BlitSurface(sBackup, NULL, sDraw, NULL);
@@ -423,16 +435,28 @@
  }
  void handheld_menu_saving(void) {
      if (!sInited || !sScreenPtr) return;
-@@ -323,7 +314,7 @@
+@@ -324,16 +314,15 @@
      int x0 = 2 * (m1 + 4);
      const int y0 = 2 * (m1 + 3);
      for (const char *t = msg; *t; x0 += 16) {
 -#ifdef MP3_PAL
+-        uint8_t rows[11];
+-        const uint8_t *g = mp3_glyph(&t, rows);
+-        for (int gy = -3; gy < 8; gy++)
 +#if defined(MP3_PAL) || defined(SNAP_PAL)
-         uint8_t g[8];
-         mp3_glyph(&t, g);
++        uint8_t g[8];
++        mp3_glyph(&t, g);
  #else
-@@ -457,7 +448,7 @@
+         const unsigned ch = (unsigned char)*t++;
+         if (ch < 0x20 || ch > 0x7E) continue;
+         const uint8_t *g = kMiyooFont[ch - 0x20];
++#endif
+         for (int gy = 0; gy < 8; gy++)
+-#endif
+             for (int gx = 0; gx < 8; gx++) {
+                 if (!(g[gy] & (1u << gx))) continue;
+                 for (int d = 0; d < 4; d++) {
+@@ -459,7 +448,7 @@
          if (dirty) {
              const int oy = (sDraw->h - SCREEN_H) / 2; /* 0; the panel's size after a menu on a Mini v4 / Flip */
              SDL_FillRect(sDraw, NULL, SDL_MapRGB(sDraw->format, 0, 0, 0));
@@ -441,7 +465,7 @@
              for (int i = 0; i < 2; i++) text_centered(sDraw, oy + 240 + i * 60, 3, OPT[i], i == opt ? C_SEL : C_DIM);
              if (confirm) text_centered(sDraw, oy + 400, 2, MP3_TR(SURE, "ARE YOU SURE? (A)"), C_SEL);
              show(screen);
-@@ -523,7 +514,7 @@
+@@ -525,7 +514,7 @@
      compose_saving();
      snprintf(path, sizeof(path), "%s/saving.ppm", dir);
      dump_ppm(sDraw, path);
@@ -452,16 +476,28 @@
      dump_ppm(sDraw, path);
 --- a/kit/platform/miyoo_remap.c
 +++ b/kit/platform/miyoo_remap.c
-@@ -689,7 +689,7 @@
+@@ -689,16 +689,15 @@
 
  static void text(int x, int y, int k, const char *t, uint32_t c) {
      for (; *t; x += 8 * k) {
 -#ifdef MP3_PAL
+-        uint8_t rows[11];
+-        const uint8_t *g = mp3_glyph(&t, rows);
+-        for (int gy = -3; gy < 8; gy++)
 +#if defined(MP3_PAL) || defined(SNAP_PAL)
-         uint8_t g[8];
-         mp3_glyph(&t, g);
++        uint8_t g[8];
++        mp3_glyph(&t, g);
  #else
-@@ -827,7 +827,7 @@
+         const unsigned ch = (unsigned char)*t++;
+         if (ch < 0x20 || ch > 0x7E) continue;
+         const uint8_t *g = kMiyooFont[ch - 0x20];
++#endif
+         for (int gy = 0; gy < 8; gy++)
+-#endif
+             for (int gx = 0; gx < 8; gx++)
+                 if (g[gy] & (1u << gx)) rect(x + gx * k, y + gy * k, k, k, c);
+     }
+@@ -828,7 +827,7 @@
          if (r->n64 < MR_TEXT) icon_n64(px + 44, cy, r->n64);
          text(px + 72, cy - 7, 2, row_name(r), sel ? C_SEL : fixed ? C_DIM : C_TEXT);
          if (r->what && r->n64 < MR_TEXT) text(px + 72 + 8 * 2 * 8, cy - 3, 1, mp3_action(i, r->what), C_DIM);
@@ -470,7 +506,7 @@
          if (sel && mode == M_LISTEN) {
              if (blink) text(x, cy - 7, 2, MP3_TR(PRESS, "PRESS..."), C_SEL);
              continue;
-@@ -851,7 +851,7 @@
+@@ -852,7 +851,7 @@
          text_c(px + pw / 2, fy, 2, MP3_TR(PRESS_NEW, "PRESS THE NEW BUTTON  MENU: CANCEL"), C_SEL);
      } else if (mode == M_SWAP) {
          /* the row has no button to give back: the other row is left without one */
@@ -481,7 +517,7 @@
      } else if (mode == M_RESET) {
 --- a/mp3_text.h
 +++ b/mp3_text.h
-@@ -1,6 +1,9 @@
+@@ -1,17 +1,21 @@
  #ifndef MP3_TEXT_H
  #define MP3_TEXT_H
 -#ifdef MP3_PAL
@@ -492,12 +528,19 @@
  #include <stdint.h>
  #include "../../kit-i18n/miyoo_common_text.h"
  #include "../../kit-i18n/miyoo_utf8.h"
-@@ -8,6 +11,8 @@
+-void miyoo_glyph_extended(unsigned cp, uint8_t rows[11]);
++void miyoo_glyph(unsigned cp, uint8_t rows[8]);
  int mp3_language(void);
  #define MP3_TEXT(...) ((const char *const[]){__VA_ARGS__}[mp3_language()])
  #define MP3_TR(id, us) MP3_TEXT(MIYOO_##id##_4)
 +#endif
 +#if defined(MP3_PAL) || defined(SNAP_PAL)
  #define MP3_WIDTH(s,k) miyoo_utf8_width(s,k)
- static inline void mp3_glyph(const char **p, uint8_t rows[8]) {
-     miyoo_glyph(miyoo_utf8_next(p), rows);
+-static inline const uint8_t *mp3_glyph(const char **p, uint8_t rows[11]) {
+-    miyoo_glyph_extended(miyoo_utf8_next(p), rows);
+-    return rows + 3; /* keep the original baseline, with three rows above it for accents */
++static inline void mp3_glyph(const char **p, uint8_t rows[8]) {
++    miyoo_glyph(miyoo_utf8_next(p), rows);
+ }
+ #else
+ #define MP3_TEXT(en,de,fr,es) en
