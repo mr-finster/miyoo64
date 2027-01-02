@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gen_syms.py <image> <outdir> <hle.txt> [stubs.txt]: our own analysis of a Mario Party 3 (USA) ROM's code image
+"""gen_syms.py <image> <outdir> <hle.txt> [stubs.txt]: our own analysis of a Mario Party 3 (USA or Europe) ROM's code image
 (romimage.py) -> an N64Recomp symbols TOML (the main segment and every code overlay as a section, at their real ROM
 offsets), a config, the function tables the runtime looks calls up in (main, then one table per overlay: hh/hh_ovl.c)
 and the layout the runtime needs (mp3_layout.h). Everything written is made from the player's ROM: it stays in the
@@ -38,11 +38,12 @@ def analyse():
     mainf = {s: (f.end, f.bad) for s, f in funcs.items() if main.vram <= s < main.end and not f.bad}
     table, table_at = find_overlay_table(img, main)
     # the lower load address's overlays first: the scene overlays call into them
-    low = [t for t in table if t[3] != 0x801059A0]
-    high = [t for t in table if t[3] == 0x801059A0]
+    board_base, scene_base = sorted({t[3] for t in table})
+    low = [t for t in table if t[3] == board_base]
+    high = [t for t in table if t[3] == scene_base]
     calls_low = set()
     for k, r, r1, v, te in high:
-        calls_low |= {c for c in jal_targets(img, r, te - v) if c < 0x801059A0}
+        calls_low |= {c for c in jal_targets(img, r, te - v) if c < scene_base}
     ext = set(mainf)
     ovl = {}
     lowf = set()

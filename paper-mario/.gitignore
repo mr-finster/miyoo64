@@ -95,3 +95,11 @@ build/
 
 !miyoo/icon-pal.png
 !miyoo/cover-pal.png
+
+# Offline guide source data; runtime images, progress and settings remain private.
+!guide/LICENSE
+!guide/content/*.tsv
+!guide/content/*.ini
+!guide/content/guide_pal_badge_recipe.json
+!guide/images/map.tsv
+!guide/README.md

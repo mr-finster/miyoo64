@@ -1,0 +1,13 @@
+{
+  "id": "yspal",
+  "title": "Yoshi's Story (Europe)",
+  "folder": "YoshisStoryPAL",
+  "exe": "yoshistory-pal",
+  "files": ["yoshistory-pal"],
+  "icon": "icon.png",
+  "env": "YS",
+  "data": "data",
+  "rom": {"name": "Yoshi's Story (Europe)", "sha1": "5b56ec1da78456f968129baddc1f233e1fb4f4f3", "size": 16777216},
+  "system": "YOSHISSTORYPAL",
+  "minui_tag": "YSPAL"
+}

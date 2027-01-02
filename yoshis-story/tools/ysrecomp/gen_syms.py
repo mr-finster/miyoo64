@@ -6,19 +6,25 @@ player's ROM: it stays in the build tree.
 
 hle.txt: "name vram" lines, the functions the runtime replaces (hle_*). stubs.txt: names of functions N64Recomp could
 not translate (run_recomp.sh): each becomes a call into the runtime that stops with a message."""
-import os, struct, sys
+import hashlib, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from analyze import Program, discover, lui_constants, plausible_start
 from overlays import find_overlays, overlay_program
 
 rom = open(sys.argv[1], "rb").read()
+pal = hashlib.sha1(rom).hexdigest() == "5b56ec1da78456f968129baddc1f233e1fb4f4f3"
+if pal != (os.path.basename(sys.argv[3]) == "ys_pal_hle.txt"):
+    sys.exit("PAL ROM and HLE list must match")
 out = sys.argv[2]
 os.makedirs(out, exist_ok=True)
 names = {}
 for line in open(sys.argv[3]):
     line = line.split("#")[0].split()
     if len(line) >= 2:
-        names[int(line[1], 16)] = line[0]
+        addr = int(line[1], 16)
+        if addr in names or line[0] in names.values():
+            sys.exit(f"Duplicate HLE entry: {line[0]} at {addr:08X}")
+        names[addr] = line[0]
 stubs = set()
 if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):
     stubs = {l.strip() for l in open(sys.argv[4]) if l.strip()}
@@ -45,7 +51,7 @@ secs += [(sec.name, ent[0], ent[2], ent[1] - ent[0], of) for ent, sec, of in ovl
 
 
 def rom_word(sec, a):
-    return int.from_bytes(rom[sec[1] + a - sec[2]:][:4], "big")
+    return struct.unpack_from(">I", rom, sec[1] + a - sec[2])[0]
 
 
 def fname(s):
@@ -56,7 +62,7 @@ def fname(s):
 # The heap block an overlay came with (hh_ys.c hle_ys_ovl_load): the game's release (0x80064E84) and its "is this in the
 # heap" (0x80064F94) get the block where the overlay's address is given
 HOOKS = "".join('[[patches.hook]]\nfunc = "func_%s"\ntext = "ctx->r4 = (gpr)(int32_t)hh_ys_heap_ptr((uint32_t)ctx->r4);"\n' % a
-                for a in ("80064E84", "80064F94"))
+                for a in (("800651A0", "800652B0") if pal else ("80064E84", "80064F94")))
 toml, allnames = [], []
 for sec in secs:
     name, r, v, n, fs = sec
@@ -106,13 +112,17 @@ with open(os.path.join(out, "ys_hle.h"), "w") as f:
 info = p.info
 with open(os.path.join(out, "ys_layout.h"), "w") as f:
     f.write("/* made by gen_syms.py from the player's ROM (layout only) */\n")
+    f.write("#if %sdefined(YS_PAL)\n#error Wrong region for generated symbols\n#endif\n" % ("!" if pal else ""))
     f.write("#define YS_ENTRY 0x%Xu\n#define YS_MAIN_ROM 0x%Xu\n#define YS_MAIN_SIZE 0x%Xu\n" % (info["entry"], main.rom, len(main.data)))
     f.write("#define YS_MAIN_BSS0 0x%Xu\n#define YS_MAIN_BSS1 0x%Xu\n" % info["main_bss"])
 with open(os.path.join(out, "overlays.txt"), "w") as f:
     for ent, sec, of in ovls:
         f.write("rom %06X-%06X vram %08X-%08X text %X functions %d\n" % (*ent, sec.text_end - sec.vram, len(of)))
 missing = sorted(a for a in names if a not in statf)
-assert not missing, "replaced functions not found: " + " ".join("%08X" % a for a in missing)
+if missing:
+    sys.exit("replaced functions not found: " + " ".join("%08X" % a for a in missing))
 uncov = sorted(c for _, sec, of in ovls for f in of.values() for c in f.calls if sec.vram <= c < sec.end and c not in of)
 print("gen_syms: main %d functions (%d replaced), %d overlays %d functions; %d overlay calls without a target" %
       (len(statf), len(names), len(ovls), sum(len(of) for _, _, of in ovls), len(uncov)))
+if pal and (uncov or len(names) != 58 or len(stubs) != 7 or len(ign) != len(names) + len(stubs)):
+    sys.exit("NYSP rev 0 requires 58 HLE replacements, seven stop stubs and resolved overlay calls")

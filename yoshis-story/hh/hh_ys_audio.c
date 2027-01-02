@@ -1,4 +1,4 @@
-/* Yoshi's Story sound command lists ("NEAD Yoshi", the 24-entry command set of its RSP program at 0x80094260, data
+/* Yoshi's Story sound command lists ("NEAD Yoshi", the 24-entry command set of its US RSP program at 0x80094260, data
  * 0x800B4080). Written from the behaviour of that program in the cartridge, command by command; the filter table is
  * read from the game's RAM, not stored here. Halfwords in dmem are host order, bytes are at ^1. */
 #include <stdint.h>
@@ -141,19 +141,9 @@ static void filter(unsigned fl, uint32_t w0, uint32_t w1)
     wr(w1, x, 16);
 }
 
-#if defined(__i386__) /* tests on the PC: YS_AUCHECK=1 checks each list against the game's own RSP program */
-#define YS_RSPCHECK 1
-extern void rspcheck(const uint32_t *cmd, int count, uint32_t data);
-#endif
-
 void hh_ysaudio_run(const uint32_t *cmd, int count, uint32_t ucode_data)
 {
     int i, n;
-#ifdef YS_RSPCHECK
-    static int chk = -1, in;
-    if (chk < 0) chk = getenv("YS_AUCHECK") != NULL;
-    if (chk && !in) { in = 1; rspcheck(cmd, count, ucode_data); in = 0; return; }
-#endif
     if (!lut_ok) { rd(&lut[0][0], ucode_data + 0xE0, 512); lut_ok = 1; }
     for (; count-- > 0; cmd += 2) {
         const uint32_t w0 = cmd[0], w1 = cmd[1];
@@ -202,6 +192,6 @@ void hh_ysaudio_run(const uint32_t *cmd, int count, uint32_t ucode_data)
         }
     }
 }
-#ifdef YS_RSPCHECK
+#if defined(__i386__)
 #include "../tools/test/rspcheck.c"
 #endif

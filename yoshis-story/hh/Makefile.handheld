@@ -18,4 +18,25 @@ GAME_AUDIO_C =
 GAME_SKIP  = 
 GAME_ASFLAGS = 
 GAME_REC_INC = -DQ64=1 -DYS=1 -I $(GAME_HH) -I $(HH)
+ifeq ($(REGION),pal)
+GAME_NAME := Yoshi Story PAL
+GAME_ELF := yoshistory-pal
+GAME_DEFS += -DYS_PAL=1
+GAME_MENU_C := $(GAME_HH)/kit/platform/miyoo_i18n.c
+LZ4_DIR ?= lz4/lib
+# 4 KiB compressor hash table on the Cortex-A7. Keep the same setting in the header.
+LZ4_FLAGS := -DLZ4_MEMORY_USAGE=12
+GAME_DEFS += -I$(LZ4_DIR) $(LZ4_FLAGS)
+BUILD_DIR ?= build/pal-$(PLAT)
+HH_RELEASE := dev
+endif
 include $(GAME_HH)/Makefile.common
+
+# PAL state blocks use pinned LZ4 sources in the private build tree.
+ifeq ($(REGION),pal)
+LIBS += $(BUILD_DIR)/lz4.o
+$(ELF): $(BUILD_DIR)/lz4.o
+$(BUILD_DIR)/lz4.o: $(LZ4_DIR)/lz4.c $(LZ4_DIR)/lz4.h $(GAME_HH)/Makefile.handheld
+	@mkdir -p $(dir $@)
+	$(V)$(CC) $(MARCH) $(LZ4_FLAGS) -O3 -c -o $@ $<
+endif

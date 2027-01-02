@@ -21,7 +21,28 @@ generated from the ROM at all. You need your own ROM.
 Download `MarioParty3-miyoo.zip` from https://miyoo-n64.pages.dev, and install it as the
 [top-level README](../README.md#install) says.
 
-## Your ROM
+## Europe (PAL)
+
+Use the same two build commands below with a separate empty build directory. Setup checks the normalized
+ROM digest and selects the corresponding library map. The European target produces
+`MarioParty3PAL-miyoo.zip` for Onion Apps. Extract it to the card root and put your own ROM beside
+`launch.sh` as `App/MarioParty3PAL/rom.z64`, or leave it in `Roms/N64/`. The PAL build uses the
+verified cartridge in place. Keep it on the card. The PAL app keeps saves, states and ROM checks in
+`App/MarioParty3PAL/data/`. Keep the two regions' build directories and saves separate.
+
+* Mario Party 3 (Europe), NMVP revision 0, 32 MiB, SHA-1 `9e1ddfe872c6d43ae51010a9e8a6fe2d2e634b50` in z64 order.
+  The runtime accepts .z64, .v64 and .n64 byte orders.
+* The game offers English, French, German and Spanish at first boot. With existing save data,
+  hold A while the game starts to show the language selection again. The Miyoo menu follows the
+  confirmed choice. The resume prompt reads the cartridge save before the game starts.
+* One ARM executable for all four languages. The original PAL code drives timers, text, minigames and
+  overlays. The platform supplies PAL TV type, 50 retraces/s and the PAL audio clock. Two retraces per
+  game image means 25 game images/s. Extra pictures are presentation only.
+* Use the in-game save for progress across builds. Save states require the exact same executable.
+  To continue a board after a restart, select EVERY TURN in the game's pause menu. The default can be DON'T SAVE.
+  This is a hardware test candidate. The US validation numbers apply only to the USA version.
+
+## Your ROM (USA)
 
 - **Mario Party 3 (USA)**
 - SHA-1 `6beb80ff822b96bcf85dcdb512e8b2b7969d8259` (32 MB, the .z64 byte order)
@@ -54,11 +75,11 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 
 - The Mini is one controller, so the other players are the computer's.
 - Not checked: the Game Guy room, the results screens against the N64, and 22 of the minigames against the N64.
-- The game runs at the N64's 30 frames a second and shows 60 pictures, one of them halfway between two frames, when the
+- The USA version runs at the N64's 30 frames a second and shows 60 pictures, one of them halfway between two frames, when the
   Mini has time for both (`fps=30` in [`debug.cfg`](README_MIYOO.md#settings): one a frame). The busier minigames stay at
   30; the party boards' scrolling is even at every refresh of the screen either way. Moving textures still change 30 times
   a second.
-- Only the USA ROM: the replaced libultra calls are a list of its addresses.
+- Each build accepts its own region. The PAL and US versions have different libultra addresses.
 
 ## More
 
@@ -67,9 +88,9 @@ MENU > CONTROLS moves any of these to another button ([how](../README.md#control
 ## How it is made
 
 - `tools/mp3recomp/analyze.py`, `overlays.py`, `gen_syms.py`: our own analysis of the ROM. The boot code, the main
-  segment and its 130 code overlays (the menus, boards and minigames); functions by recursive descent from the entry
+  segment and its 130 US or 131 European code overlays (the menus, boards and minigames); functions by recursive descent from the entry
   points along calls, branches and jump tables, then a sweep of the gaps. The result is a symbols file for N64Recomp.
-- `tools/mp3recomp/mp3_us_hle.txt`: the libultra functions the runtime replaces with its own, by address, as we
+- `tools/mp3recomp/mp3_us_hle.txt` and `tools/mp3recomp/mp3_eu_hle.txt`: the libultra functions the runtime replaces with its own, by address, as we
   identified them.
 - `tools/mp3recomp/run_recomp.sh`: N64Recomp on that; the few functions it cannot translate (COP0, TLB) become stubs
   that stop with a message if the game ever calls one.
@@ -87,7 +108,7 @@ On the Miyoo Mini toolchain (`/opt/miyoomini-toolchain`, as in the other games) 
 compiler, and your ROM:
 
     tools/setup.sh <dir> <your ROM>     # N64Recomp at the pinned commit + our analysis -> <dir>/gen
-    tools/build_miyoo.sh <dir>          # MarioParty3-miyoo.zip + the release gates
+    tools/build_miyoo.sh <dir>          # MarioParty3-miyoo.zip (USA) or MarioParty3PAL-miyoo.zip (Europe)
 
 `tools/setup.sh` clones N64Recomp at commit `ffb39cdad1da5de07eaaa48bd1db4a89a7986771` into `<dir>`, builds it, checks
 the ROM's SHA-1, and writes the recompiled C into `<dir>/gen`. That C is made from the ROM: it stays in the build tree

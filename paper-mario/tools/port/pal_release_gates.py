@@ -74,6 +74,13 @@ PACKAGE_MODES = {
     'Apps/Paper Mario PAL.pak/config.json': 0o644,
     'Apps/Paper Mario PAL.pak/icon.png': 0o644,
 }
+# Only the authored guide content and the locally built tool are shipped.
+for name in ('groups.tsv', 'guide.tsv', 'guide_pal_badge_recipe.json', 'hints.tsv',
+             'manifest.ini', 'translations-en.tsv', 'translations-es.tsv', 'translations-fr.tsv'):
+    PACKAGE_MODES[APP+'guide/content/'+name] = 0o644
+PACKAGE_MODES[APP+'guide/images/map.tsv'] = 0o644
+PACKAGE_MODES[APP+'guide/LICENSE'] = 0o644
+PACKAGE_MODES[APP+'guide/tools/paper-mario-pal-image-converter'] = 0o755
 PACKAGE_DIRS = {APP+'data/', 'Roms/PORTS/Games/'}
 
 def validate_package(z):
@@ -109,6 +116,7 @@ def main(argv=None):
     for pattern in ['game/port/*.c','game/port/*.h','kit/platform/*.c','kit/platform/*.h','bench/kit/*.c','bench/kit/*.h','miyoo/templates/*']:
         for f in root.glob(pattern):git(root,'ls-files','--error-unmatch',str(f.relative_to(root)))
     for f in ['miyoo/tools/miyoo_pack.py','miyoo/icon.png','miyoo/game-pal.json','miyoo/game-pal-1.0.json','miyoo/README-PAL-1.0.txt','tools/port/gen_build.py','tools/port/rom_segments.py','tools/port/pal_build.py','tools/port/pal_release_gates.py']:git(root,'ls-files','--error-unmatch',f)
+    git(root, 'ls-files', '--error-unmatch', 'tools/guide-converter/converter.c')
     with tempfile.TemporaryDirectory(prefix='pal-release-gate-') as tmp:
         tmp=Path(tmp);files={}
         with zipfile.ZipFile(a.zip) as z:
@@ -118,6 +126,13 @@ def main(argv=None):
                 b=z.read(row);assert not re.search(rb'xmpmeta|Photoshop|/Users/|/home/|/root/|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}',b)
                 assert not re.search(rb'PaperMarioPALTest|M143[469]|M14\.39',b)
                 dest=tmp/row.filename;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(b)
+                if row.filename.startswith(APP+'guide/'):
+                    name = row.filename[len(APP):]
+                    if name.startswith('guide/tools/'):
+                        assert b == (a.binary.parent/name).read_bytes(), 'wrong guide converter'
+                    else:
+                        git(root, 'ls-files', '--error-unmatch', name)
+                        assert b == (root/name).read_bytes(), 'stale guide file: '+name
                 files[row.filename]=dest
         files.update({name:files[APP+name] for name in ['pm64','recipes.bin','launch.sh','config.json','icon.png','full_resolution']})
         assert files['pm64'].read_bytes()==a.binary.read_bytes()

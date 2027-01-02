@@ -502,6 +502,9 @@ void miyoo_remap_test_dump(SDL_Surface *draw, SDL_Surface *backdrop, const char 
 #include <SDL/SDL.h>
 #include "miyoo_remap.h"
 #include "miyoo_font.h"
+#ifdef YS_PAL
+#include "miyoo_i18n.h"
+#endif
 
 /* The log lines go to stderr; a port whose release gate refuses a copied stderr in its executable (F-Zero X)
  * builds with MIYOO_REMAP_LOG=<its own logger>. */
@@ -687,16 +690,28 @@ static void tri(int cx, int cy, int s, int dir, uint32_t c) {
 }
 
 static void text(int x, int y, int k, const char *t, uint32_t c) {
+#ifdef YS_PAL
+    for (; *t; x += 8 * k) {
+        uint8_t rows[11];
+        miyoo_glyph_extended(miyoo_utf8_next(&t), rows);
+        const uint8_t *g = rows + 3;
+        for (int gy = -3; gy < 8; gy++)
+#else
     for (; *t; t++, x += 8 * k) {
         const unsigned ch = (unsigned char)*t;
         if (ch < 0x20 || ch > 0x7E) continue;
         const uint8_t *g = kMiyooFont[ch - 0x20];
         for (int gy = 0; gy < 8; gy++)
+#endif
             for (int gx = 0; gx < 8; gx++)
                 if (g[gy] & (1u << gx)) rect(x + gx * k, y + gy * k, k, k, c);
     }
 }
+#ifdef YS_PAL
+static int text_w(const char *t, int k) { return miyoo_utf8_width(t, k); }
+#else
 static int text_w(const char *t, int k) { return (int)strlen(t) * 8 * k; }
+#endif
 static void text_c(int cx, int cy, int k, const char *t, uint32_t c) { text(cx - text_w(t, k) / 2, cy - 4 * k, k, t, c); }
 
 static const uint32_t C_TEXT = 0xECECEC, C_DIM = 0x808080, C_SEL = 0xFFC040, C_PANEL = 0x101418, C_EDGE = 0x505860,
@@ -804,7 +819,11 @@ static void compose(SDL_Surface *draw, SDL_Surface *backdrop, int cur, int top, 
     const int pw = 600, ph = 448, px = (draw->w - pw) / 2, py = (draw->h - ph) / 2;
     rect(px - 2, py - 2, pw + 4, ph + 4, C_EDGE);
     rect(px, py, pw, ph, C_PANEL);
+#ifdef YS_PAL
+    text_c(px + pw / 2, py + 26, 3, YS_TEXT(CONTROLS), C_TEXT);
+#else
     text_c(px + pw / 2, py + 26, 3, "CONTROLS", C_TEXT);
+#endif
     rect(px + 30, py + 48, pw - 60, 2, C_EDGE);
     text(px + 30, py + 54, 1, "N64", C_DIM);
     text(px + pw - 30 - text_w("MIYOO", 1), py + 54, 1, "MIYOO", C_DIM);
@@ -813,17 +832,43 @@ static void compose(SDL_Surface *draw, SDL_Surface *backdrop, int cur, int top, 
         const int sel = i == cur;
         if (sel) rect(px + 14, cy - 14, pw - 28, 28, C_BAR);
         if (i == miyoo_remap_nrows) {
+#ifdef YS_PAL
+            text_c(px + pw / 2, cy + 1, 2, YS_TEXT(RESET_DEFAULT), sel ? C_SEL : C_TEXT);
+#else
             text_c(px + pw / 2, cy + 1, 2, "RESET TO DEFAULT", sel ? C_SEL : C_TEXT);
+#endif
             continue;
         }
         const struct miyoo_remap_row *r = &miyoo_remap_rows[i];
         const int fixed = row_fixed(r);
         if (r->n64 < MR_TEXT) icon_n64(px + 44, cy, r->n64);
         text(px + 72, cy - 7, 2, row_name(r), sel ? C_SEL : fixed ? C_DIM : C_TEXT);
+#ifdef YS_PAL
+        if (r->what) {
+            const char *what = r->what;
+            switch (r->n64) {
+            case MR_A: what = YS_TR(r->what, "SPRINGEN, OK", "SAUT, OK"); break;
+            case MR_B: what = YS_TR(r->what, "ZUNGE, ZURÜCK", "LANGUE, RETOUR"); break;
+            case MR_Z: what = YS_TR(r->what, "EI WERFEN", "LANCER UN OEUF"); break;
+            case MR_R: what = YS_TR(r->what, "SCHNUPPERN, ANSEHEN", "RENIFLER, OBSERVER"); break;
+            case MR_L: what = YS_TR(r->what, "FRUCHTRING AN/AUS", "AFFICHER LES FRUITS"); break;
+            case MR_START: what = YS_TR(r->what, "PAUSE, OK", "PAUSE, OK"); break;
+            case MR_STICK: what = YS_TR(r->what, "GEHEN, MENÜS", "MARCHER, MENUS"); break;
+            case MR_CUP: case MR_CDOWN: case MR_CLEFT: case MR_CRIGHT:
+                what = YS_TR(r->what, "EI WERFEN (WIE Z)", "LANCER UN OEUF (Z)"); break;
+            }
+            text(px + 200, cy - 3, 1, what, C_DIM);
+        }
+#else
         if (r->what && r->n64 < MR_TEXT) text(px + 72 + 8 * 2 * 8, cy - 3, 1, r->what, C_DIM);
+#endif
         int x = px + 396;
         if (sel && mode == M_LISTEN) {
+#ifdef YS_PAL
+            if (blink) text(x, cy - 7, 2, YS_TEXT(PRESS), C_SEL);
+#else
             if (blink) text(x, cy - 7, 2, "PRESS...", C_SEL);
+#endif
             continue;
         }
         if (r->mod) {
@@ -842,20 +887,46 @@ static void compose(SDL_Surface *draw, SDL_Surface *backdrop, int cur, int top, 
     char buf[64];
     const int fy = py + ph - 24;
     if (mode == M_LISTEN) {
+#ifdef YS_PAL
+        text_c(px + pw / 2, fy, 2, YS_TEXT(PRESS_NEW), C_SEL);
+#else
         text_c(px + pw / 2, fy, 2, "PRESS THE NEW BUTTON  MENU: CANCEL", C_SEL);
+#endif
     } else if (mode == M_SWAP) {
         /* the row has no button to give back: the other row is left without one */
+#ifdef YS_PAL
+        snprintf(buf, sizeof(buf), "%s %s? A/B",
+                 map_inv(row_out(&miyoo_remap_rows[cur])) ? YS_TEXT(SWAP) : YS_TEXT(TAKE),
+                 row_name(&miyoo_remap_rows[pend >> 8]));
+#else
         snprintf(buf, sizeof(buf), "%s %.10s? A: YES  B: NO", map_inv(row_out(&miyoo_remap_rows[cur])) ? "SWAP WITH" : "TAKE FROM",
                  row_name(&miyoo_remap_rows[pend >> 8]));
+#endif
         text_c(px + pw / 2, fy, 2, buf, C_SEL);
     } else if (mode == M_RESET) {
+#ifdef YS_PAL
+        text_c(px + pw / 2, fy, 2, YS_TEXT(RESET_ALL), C_SEL);
+#else
         text_c(px + pw / 2, fy, 2, "RESET ALL? A: YES  B: NO", C_SEL);
+#endif
     } else if (cur == miyoo_remap_nrows) {
+#ifdef YS_PAL
+        text_c(px + pw / 2, fy, 2, YS_TEXT(RESET_HINT), C_DIM);
+#else
         text_c(px + pw / 2, fy, 2, "A: RESET   B: BACK", C_DIM);
+#endif
     } else if (row_fixed(&miyoo_remap_rows[cur])) {
+#ifdef YS_PAL
+        text_c(px + pw / 2, fy, 2, YS_TEXT(FIXED), C_DIM);
+#else
         text_c(px + pw / 2, fy, 2, "FIXED   B: BACK", C_DIM);
+#endif
     } else {
+#ifdef YS_PAL
+        text_c(px + pw / 2, fy, 2, YS_TEXT(CHANGE), C_DIM);
+#else
         text_c(px + pw / 2, fy, 2, "A: CHANGE   B: BACK", C_DIM);
+#endif
     }
     if (SDL_MUSTLOCK(draw)) SDL_UnlockSurface(draw);
 }

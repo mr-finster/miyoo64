@@ -7,7 +7,7 @@
 #include <ultra64.h>
 
 #define HH_COUNT_HZ  46875000u   /* osGetCount() rate: half the 93.75 MHz CPU clock */
-#define HH_VI_COUNTS 781250u     /* one 60 Hz retrace in osGetCount() units */
+#define HH_VI_COUNTS (HH_COUNT_HZ / MP3_HZ)
 
 /* hh_os.c */
 void hh_os_init(int paced);

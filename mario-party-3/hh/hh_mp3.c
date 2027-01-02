@@ -86,13 +86,22 @@ void hle___osMotorAccess(uint8_t *rdram, recomp_context *ctx) { (void)rdram; RET
 int hh_mp3_board_cam(float *z, float *fx, float *fy)
 {
     union { uint32_t u; float f; } a, b, c;
+    #ifdef MP3_PAL
+    const int i = hh_ovl_live_at(0x800D69F0u);
+#else
     const int i = hh_ovl_live_at(0x800D6B70u);
+#endif
     uint32_t za, sa;
     int kind = 1;
     if (i < 0) return 0;
     switch (hh_ovl_table[i].rom) {
+#ifdef MP3_PAL
+        case 0x0EA6B0u: za = 0x80101120u; sa = 0x801048C8u; break;
+        case 0x0BE710u: za = 0x80100FD0u; sa = 0x80104818u; kind = 2; break;
+#else
         case 0x0EA790u: za = 0x80101250u; sa = 0x801049F8u; break;
         case 0x0BE940u: za = 0x80101000u; sa = 0x80104848u; kind = 2; break;
+#endif
         default: return 0;
     }
     a.u = hh_rd32(za); b.u = hh_rd32(sa); c.u = hh_rd32(sa + 4);
@@ -119,26 +128,36 @@ void hh_pic_retrace(unsigned vicount, int new_frame)
     static uint32_t n SAVESTATE_EXCLUDE, hist[NB] SAVESTATE_EXCLUDE, steps[5] SAVESTATE_EXCLUDE, mx SAVESTATE_EXCLUDE;
     static uint64_t sum[4] SAVESTATE_EXCLUDE;
     static uint32_t p0 SAVESTATE_EXCLUDE;
+    static uint64_t r0 SAVESTATE_EXCLUDE;
+    extern uint64_t hh_render_us_total;
     extern uint32_t gfx_presents;
     static int log SAVESTATE_EXCLUDE = -1;
     uint32_t cur, d[HH_ACCT_N];
     int i;
     if (!new_frame) return;
     { extern void hh_mp3_flip(unsigned vicount); hh_mp3_flip(vicount); }
-    cur = hh_rd32(0x800CE200);
+    cur = hh_rd32(MP3_OVERLAY);
     hh_pic_mark(vicount, cur);
     if (log < 0) log = getenv(HH_ENV("PICLOG")) ? atoi(getenv(HH_ENV("PICLOG"))) : 1; /* 0 off, 2 also each picture */
     if (log == 2) printf("MARK %u %02X\n", vicount, (unsigned)cur);
     if (!log) return;
     for (i = 0; i < HH_ACCT_N; i++) { d[i] = hh_os_acct_us[i] - a0[i]; a0[i] = hh_os_acct_us[i]; }
-    if (vicount < vl || vicount - vl > 60) { vl = vicount; if (n == 0) v0 = vicount; return; } /* a load, a pause */
-    if (cur != ovl || vicount - v0 >= 600) {
+    if (vicount < vl || vicount - vl > MP3_HZ) {
+        /* State load or pause. Do not mix samples from two timelines. */
+        vl = v0 = vicount;
+        p0 = gfx_presents;
+        r0 = hh_render_us_total;
+        n = mx = 0;
+        memset(hist, 0, sizeof hist); memset(steps, 0, sizeof steps); memset(sum, 0, sizeof sum);
+        return;
+    }
+    if (cur != ovl || vicount - v0 >= 10 * MP3_HZ) {
         if (n >= 15) {
             uint32_t c = 0;
             for (i = 0; i < NB - 1 && (c += hist[i]) * 100 < n * 95; i++) {}
             printf("PICS ovl %02X mg %u vi %u-%u | %.1f pictures/s | work %.1f ms, 95%% under %d, worst %.1f | draw %.1f game %.1f sound+vi %.1f"
                    " | steps 1:%u 2:%u 3:%u 4:%u 5+:%u | shown %u\n", (unsigned)ovl, ovl <= 0x40 ? (unsigned)ovl : ovl <= 0x46 ? (unsigned)ovl + 1 : 0, (unsigned)v0, (unsigned)vl,
-                   60.0 * n / (vl > v0 ? vl - v0 : 1), sum[0] / 1000.0 / n, i + 1, mx / 1000.0, sum[1] / 1000.0 / n, sum[2] / 1000.0 / n,
+                   (double)MP3_HZ * n / (vl > v0 ? vl - v0 : 1), sum[0] / 1000.0 / n, i + 1, mx / 1000.0, sum[1] / 1000.0 / n, sum[2] / 1000.0 / n,
                    sum[3] / 1000.0 / n, (unsigned)steps[0], (unsigned)steps[1], (unsigned)steps[2], (unsigned)steps[3], (unsigned)steps[4], (unsigned)(gfx_presents - p0));
         }
         p0 = gfx_presents;
@@ -146,8 +165,6 @@ void hh_pic_retrace(unsigned vicount, int new_frame)
         memset(hist, 0, sizeof hist); memset(steps, 0, sizeof steps); memset(sum, 0, sizeof sum);
     }
     {
-        extern uint64_t hh_render_us_total;
-        static uint64_t r0 SAVESTATE_EXCLUDE;
         const uint32_t st = vicount - vl, draw = (uint32_t)(hh_render_us_total - r0);
         uint32_t game = 0, work, rest;
         r0 = hh_render_us_total;
@@ -186,10 +203,15 @@ void hh_game_vi(unsigned vicount)
         }
         poke = *end == ',' ? end + 1 : NULL;
     }
+#ifdef MP3_PAL
+    enum { MG_RULES = 0x71, MG_RESULTS = 0x72 };
+#else
+    enum { MG_RULES = 0x70, MG_RESULTS = 0x71 };
+#endif
     { /* MP3_MGLIST=<n>,<n>,... (tests, as tools/m64ref_mp3.c's M64REF_MGLIST on mupen64plus): the minigames the game
-       * plays, in this order within each kind. The board leaves its pick (1-based, the minigame table at 0x800A6D40,
+       * plays, in this order within each kind. The board leaves its pick (1-based, the minigame table at MP3_MG_KIND - 4,
        * 20 bytes each, the kind in byte 4: 0 4-player, 1 2-vs-2, 2 1-vs-3, 3 battle, 4 duel, 5 item, 6 Game Guy) in the
-       * byte at 0x800CD068, and the rules screen (overlay 0x70: the current overlay's word at 0x800CE200) reads it at
+       * byte at MP3_MG_INDEX, and the rules screen reads it at
        * its start. A new pick is replaced by the list's next minigame of the same kind (another kind's teams crash
        * the minigame), which is used up when the rules screen comes. */
         static int sN SAVESTATE_EXCLUDE = -1;
@@ -206,25 +228,25 @@ void hh_game_vi(unsigned vicount)
             }
         }
         if (sN > 0) {
-            const uint32_t cur = hh_rd32(0x800CE200);
-            const uint8_t v = hh_rd8(0x800CD068);
-#define MG_KIND(n) hh_rd8(0x800A6D44 + ((uint32_t)(n) - 1) * 20)
-            if (cur == 0x70 && sLast != 0x70) {
+            const uint32_t cur = hh_rd32(MP3_OVERLAY);
+            const uint8_t v = hh_rd8(MP3_MG_INDEX);
+#define MG_KIND(n) hh_rd8(MP3_MG_KIND + ((uint32_t)(n) - 1) * 20)
+            if (cur == MG_RULES && sLast != MG_RULES) {
                 int i;
                 printf("mglist vi %u: minigame %u\n", vicount, (unsigned)v);
                 for (i = 0; i < sN; i++)
                     if (!sUsed[i] && sList[i] == v) { sUsed[i] = 1; break; }
-            } else if (cur != 0x70 && v >= 1 && v <= 72) {
+            } else if (cur != MG_RULES && v >= 1 && v <= 72) {
                 /* a pick already played comes back outside a minigame (free play's "again", the board): the next */
                 int i, used = 0;
                 for (i = 0; i < sN; i++)
                     if (sUsed[i] && sList[i] == v) used = 1;
-                if (v == sSeen && !(used && cur >= 0x47 && cur != 0x71))
+                if (v == sSeen && !(used && cur >= 0x47 && cur != MG_RESULTS))
                     goto mg_done;
                 sSeen = v;
                 for (i = 0; i < sN; i++)
                     if (!sUsed[i] && sList[i] >= 1 && sList[i] <= 72 && MG_KIND(sList[i]) == MG_KIND(v)) {
-                        hh_wr8(0x800CD068, sList[i]);
+                        hh_wr8(MP3_MG_INDEX, sList[i]);
                         sSeen = sList[i];
                         break;
                     }
@@ -236,7 +258,8 @@ mg_done:
     }
     { /* MP3_FORCE=<hex addr>=<hex byte>@<hex addr>=<hex word>;... (tests, M64REF_FORCE on mupen64plus): that byte of
        * N64 RAM is written each retrace while the word holds the value, e.g. the board the Battle Royal setup picks
-       * (0x800CD059, 0-5) while the setup (overlay 0x78) runs: 800CD059=1@800CE200=78 */
+       * (0x800CD059, 0-5) while the setup (overlay 0x78) runs: 800CD059=1@800CE200=78 (US),
+       * 800CCED9=1@800CE080=78 (EU) */
         static int nf SAVESTATE_EXCLUDE = -1;
         static uint32_t fa[8] SAVESTATE_EXCLUDE, fv[8] SAVESTATE_EXCLUDE, ca[8] SAVESTATE_EXCLUDE, cv[8] SAVESTATE_EXCLUDE;
         int i;
@@ -284,10 +307,17 @@ mg_done:
  * at 0x800B1800. The new buffer is on the screen at R + 2, however soon it is ready. The picture halfway is drawn after the last
  * of the lists and goes up at R + 2, the frame's own at R + 3. */
 #include "hh_between.h"
+#ifdef MP3_PAL
+#define TASK 0x800B1680u
+#define TASK_FLAGS (TASK + 0x44u)
+#define STUB 0x800CC210u
+#define FRAME_STEP 0x800B1820u
+#else
 #define TASK 0x800B1800u
 #define TASK_FLAGS 0x800B1844u /* 1: the frame's last */
 #define STUB 0x800CC390u       /* what a task is given: the frame buffer's segment, and a branch to the list */
 #define FRAME_STEP 0x800B19A0u
+#endif
 extern int hh_vi_black_game;
 uint64_t hh_vi_host_ns(unsigned v);
 uint64_t hh_host_ns(void);
@@ -330,7 +360,7 @@ int hh_between_due(long *since, long *period)
     if (hh_rd32(FRAME_STEP) != 2 || hh_vi_black_game) return 0; /* 60 pictures of its own or no even step; a black screen */
     *since = t ? (long)((int64_t)(hh_host_ns() - t) / 1000) : -1;
     if (t && *since < (long)(hh_mp3_own_us + sGameUs)) *since = hh_mp3_own_us + sGameUs; /* some of the game's work is still to come */
-    *period = 33366;
+    *period = MP3_HZ == 50 ? 40000 : 33366;
     return 1;
 }
 /* A list in the program's own data that only sets a mode, which many models call first, says nothing of which model it is: what

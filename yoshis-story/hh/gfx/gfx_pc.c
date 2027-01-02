@@ -6550,7 +6550,12 @@ static void gfx_dp_set_texture_image(uint32_t format, uint32_t size, uint32_t wi
         static int on = -1; extern uint32_t hh_cimg_addr; extern int hh_cimg_w; extern unsigned int hh_vicount;
         const uint32_t a = (uint32_t) (uintptr_t) addr & 0x1FFFFFFFu;
         if (on < 0) on = getenv(HH_ENV("FBPROT")) != NULL;
-        if (on && a >= 0x112CC0u && a < 0x1834C0u) port_log("fbtex vi %u %08X w %u cimg %08X w %d\n", hh_vicount, (unsigned) a, (unsigned) width + 1, (unsigned) hh_cimg_addr, hh_cimg_w);
+#ifdef YS_PAL
+        const uint32_t first_fb = 0x113880u;
+#else
+        const uint32_t first_fb = 0x112CC0u;
+#endif
+        if (on && a >= first_fb && a < first_fb + 3 * 320 * 240 * 2) port_log("fbtex vi %u %08X w %u cimg %08X w %d\n", hh_vicount, (unsigned) a, (unsigned) width + 1, (unsigned) hh_cimg_addr, hh_cimg_w);
     }
 #endif
     _UNUSED(format);

@@ -537,6 +537,8 @@ def write_mac_makefile(plat, units, defs, paths=None, out_dir=None, ovl_segs=())
             out.append(f'{obj}: CFLAGS += {OVL_CFLAGS}')
         objs.append(obj)
     for fn in sorted(os.listdir(os.path.join(ROOT, 'game', 'port'))):
+        if region != 'pal' and fn in ('pm_guide_map.c', 'port_guide_auto.c'):
+            continue
         if fn.endswith('.c') and fn not in host_side:
             obj = f'{obj_root}/port/{fn[:-2]}.o'
             out.append(f'{obj}: {ROOT}/game/port/{fn}\n\t@mkdir -p $(@D)\n'
@@ -1084,6 +1086,8 @@ def generate(plat, region='us'):
         host_side = {'port_host.c', 'port_rom.c', 'port_gfx.c', 'port_input.c', 'port_segments.c', 'port_sdl.c', 'port_assets_hh.c',
                      'port_mixer.c', 'port_audio_out.c', 'port_hh.c', 'port_state.c'}
         kit_inc = f'-I{C_ROOT}/bench/kit -I{C_ROOT}/kit/platform -I{C_DECOMP}/include'
+        if plat == 'miyoo' and region == 'pal':
+            kit_inc += ' -I/kit-guide'
         kit_defs = '-DTARGET_HANDHELD=1 -DPM64=1 -DF3DEX_GBI_2=1 -D_LANGUAGE_C=1 -DPORT_NO_FPS=1 -DNON_MATCHING=1 -DAVOID_UB=1'
         if region == 'pal':
             # Host-side ROM readers don't see the decomp's VERSION_PAL define.
@@ -1108,6 +1112,8 @@ def generate(plat, region='us'):
                   '  depfile = $out.d', '  deps = gcc', '  description = cc $in', '']
         port_objs = []
         for fn in sorted(os.listdir(os.path.join(ROOT, 'game', 'port'))):
+            if region != 'pal' and fn in ('pm_guide_map.c', 'port_guide_auto.c'):
+                continue
             if not fn.endswith('.c'):
                 continue
             if shared_game and fn not in host_side:  # the handheld's game-side port file
@@ -1125,14 +1131,24 @@ def generate(plat, region='us'):
         kit_files = ('savestate.c',)
         if plat == 'miyoo':  # the Miyoo kit (the shared Miyoo kit): the panel, its menu, the second core, the clock
             kit_files += ('miyoo_panel.c', 'miyoo_menu.c', 'miyoo_remap.c', 'miyoo_worker.c', 'miyoo_clock.c', 'miyoo_sleepsave.c')
-            if region == 'pal': kit_files += ('miyoo_i18n.c',)
+            if region == 'pal': kit_files += ('miyoo_i18n.c', 'pm_guide_images.c')
         for fn in kit_files:
             out = f'{obj_root}/hhkit/{fn[:-2]}.o'
             lines.append(f'build {out}: cc_host {C_ROOT}/kit/platform/{fn}')
             port_objs.append(out)
+        if plat == 'miyoo' and region == 'pal':
+            for fn in ('miyoo_guide.c', 'guide/guide.c', 'guide/list_model.c', 'guide/text_layout.c'):
+                obj = f'{obj_root}/hhkit/shared_{fn.replace("/", "_")[:-2]}.o'
+                lines.append(f'build {obj}: cc_host /kit-guide/{fn}')
+                port_objs.append(obj)
         port_objs.append(f'{game_root}/port/port_effects.o')
         if plat not in MAC_CC and not shared_game:
             lines.append(f'build {obj_root}/port/port_effects.o: cc_game_port {paths.container}/port_effects.c')
+        if plat == 'miyoo' and region == 'pal':
+            lines += ['rule guide_converter',
+                      f'  command = mkdir -p $$(dirname $out) && {cc} -std=c99 -O2 -Wall -Wextra -Werror -ffp-contract=off $in -lm -o $out',
+                      '  description = build $out',
+                      f'build {obj_root}/guide/tools/paper-mario-pal-image-converter: guide_converter {C_ROOT}/tools/guide-converter/converter.c', '']
         # the link's build stamp (tools/port/miyoo.sh writes a random one per build; recipes.bin and the cache carry it)
         stamp_c = os.path.join(paths.local, plat, 'build_stamp.c')
         if not os.path.exists(stamp_c):
@@ -1154,10 +1170,12 @@ def generate(plat, region='us'):
         # The asset region: PROGBITS on the desktop proxy; on the handheld the shipped link has it NOLOAD and a second,
         # identical link keeps its bytes and relocations (-q) for tools/assets/make_assets.py.
         asset_ld = f'{paths.container}/assets_' + ('progbits' if plat == 'pc' else 'noload') + '.ld'
+        if plat == 'miyoo' and region == 'pal':
+            ldflags += ' -Wl,--wrap=fio_save_game'
         ldflags += f' -Wl,-T,{paths.container}/dontsave.ld'
         lines += ['rule link', f'  command = {cc} {ldflags} -Wl,-T,{asset_ld} -o $out @$out.rsp {paths.container}/rom_syms.ld {libs}',
                   '  rspfile = $out.rsp', '  rspfile_content = $in', '  description = link $out', '',
-                  f'build {obj_root}/pm64: link ' + ' '.join(game_objs + port_objs), '']
+                  f'build {obj_root}/pm64: link ' + ' '.join(game_objs + port_objs) + (f' || {obj_root}/guide/tools/paper-mario-pal-image-converter' if plat == 'miyoo' and region == 'pal' else ''), '']
         if plat != 'pc':
             lines += ['rule link_assets',
                       f'  command = {cc} {ldflags} -Wl,-q -Wl,-T,{paths.container}/assets_progbits.ld -o $out @$out.rsp '

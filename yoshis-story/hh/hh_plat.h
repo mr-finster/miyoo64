@@ -28,7 +28,11 @@ const char *hh_miyoo_home(void);
 #elif defined(DRM)
 #define HH_DEFAULT_SAVE_DIR "drm_save"
 #else /* Q64 */
+#ifdef YS_PAL
+#define HH_DEFAULT_SAVE_DIR "ys_pal_save"
+#else
 #define HH_DEFAULT_SAVE_DIR "ys_save"
+#endif
 #endif
 #endif
 

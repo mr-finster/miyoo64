@@ -15,6 +15,11 @@
 #include <time.h>
 #endif
 #include "hh_os.h"
+#include "mp3_text.h"
+#ifdef MP3_PAL
+#include "../../kit-i18n/miyoo_language.h"
+#include "../../kit-i18n/miyoo_glyph.inc"
+#endif
 #include "hh_hw.h"
 #include "hh_plat.h"
 #include "hh_xram.h"
@@ -24,7 +29,7 @@
 /* ------------------------------------------------------------------------------------ */
 /* system                                                                               */
 
-s32 osTvType = OS_TV_NTSC;
+s32 osTvType = MP3_TV;
 s32 osResetType = 0; /* cold reset */
 u32 osMemSize = 0x400000;
 u64 osClockRate = 62500000ull;
@@ -312,6 +317,17 @@ s32 osPfsInit(OSMesgQueue *mq, OSPfs *pfs, int channel)
 #define HH_EEP_BLOCKS 64
 #endif
 static u8 g_eeprom[HH_EEP_BLOCKS * EEPROM_BLOCK_SIZE] SAVESTATE_EXCLUDE; /* the save file: never rolled back by a state */
+#ifdef MP3_PAL
+/* Overlay 0x6a commits the flag choice to the message language and the EEPROM
+ * mirror. Before IPL3 runs (the resume prompt), use the loaded cartridge save. */
+int mp3_language(void)
+{
+    static const int columns[] = { MIYOO_MENU_EN, MIYOO_MENU_FR, MIYOO_MENU_DE, MIYOO_MENU_ES };
+    unsigned lang = hh_rd8(0x800CBF49u);
+    if (lang < 2 || lang > 5) lang = g_eeprom[10];
+    return lang >= 2 && lang <= 5 ? columns[lang - 2] : MIYOO_MENU_EN;
+}
+#endif
 static char g_eeprom_path[512] SAVESTATE_EXCLUDE;
 int hh_eeprom_write_failed SAVESTATE_EXCLUDE; /* the platform shows a warning while set */
 /* eeprom.bin was there at the start but could not be opened or read (a card read error): the image in
@@ -453,7 +469,7 @@ static s32 hh_eeprom_flush_buf(const u8 *img)
         if (stage[0] != 0)
             fprintf(stderr, "[hh_hw] saving %s failed at %s: %s; eeprom.bin kept\n", g_eeprom_path, stage,
                     strerror(err != 0 ? err : EIO));
-        handheld_menu_notify("GAME SAVE FAILED");
+        handheld_menu_notify(MP3_TR(GAME_SAVE_FAILED, "GAME SAVE FAILED"));
         hh_eeprom_write_failed = 1;
         return CONT_NO_RESPONSE_ERROR;
     }
@@ -617,7 +633,6 @@ void hh_game_save_reapply(void) {}
 /* ------------------------------------------------------------------------------------ */
 /* audio interface: a 2-deep DMA FIFO playing at the DAC rate, in game time               */
 
-#define HH_VI_NTSC_CLOCK 48681812u
 static u32 g_ai_dacrate = 2208;
 /* The N64's FIFO is 2 deep; here up to HH_AI_FIFO (round 19). Game time moves in event steps,
  * so after a 35-45 ms frame the audio thread mixes its 2-3 waiting frames at one instant and the
@@ -644,7 +659,7 @@ u64 hh_ai_samples SAVESTATE_EXCLUDE; /* stereo samples accepted, running total (
 static u64 hh_ai_duration(u32 len)
 {
     /* len/4 stereo samples, each dacrate VI-clock ticks, in 46.875 MHz counts */
-    return (u64)(len / 4) * g_ai_dacrate * HH_COUNT_HZ / HH_VI_NTSC_CLOCK;
+    return (u64)(len / 4) * g_ai_dacrate * HH_COUNT_HZ / MP3_CLOCK;
 }
 
 static void hh_ai_update(u64 now)
@@ -660,14 +675,26 @@ static void hh_ai_update(u64 now)
     }
 }
 
+#ifdef MP3_PAL
+/* The PAL mixer checks AI_STATUS before mixing the next frame. Expose the
+ * N64's two DMA slots here, not the extra host capacity for bursty clients.
+ * Reporting "ready" while both slots are occupied advances the mixer even
+ * when osAiSetNextBuffer will reject its output. */
+u32 hh_mp3_ai_status(void)
+{
+    hh_ai_update(hh_os_now());
+    return (g_ai_n > 0 ? 0x40000000u : 0) | (g_ai_n >= 2 ? 0x80000000u : 0);
+}
+#endif
+
 s32 osAiSetFrequency(u32 frequency)
 {
-    f32 f = HH_VI_NTSC_CLOCK / (f32)frequency + .5f;
+    f32 f = MP3_CLOCK / (f32)frequency + .5f;
     u32 dacRate = (u32)f;
     if (dacRate < AI_MIN_DAC_RATE)
         return -1;
     g_ai_dacrate = dacRate;
-    return HH_VI_NTSC_CLOCK / (s32)dacRate;
+    return MP3_CLOCK / (s32)dacRate;
 }
 
 u32 osAiGetLength(void)
@@ -676,7 +703,7 @@ u32 osAiGetLength(void)
     hh_ai_update(now);
     if (g_ai_n == 0 || now < g_ai[0].start)
         return g_ai_n ? g_ai[0].len : 0;
-    played = (now - g_ai[0].start) * HH_VI_NTSC_CLOCK / ((u64)g_ai_dacrate * HH_COUNT_HZ) * 4;
+    played = (now - g_ai[0].start) * MP3_CLOCK / ((u64)g_ai_dacrate * HH_COUNT_HZ) * 4;
     played &= ~7ull; /* the AI DMA moves 8-byte units */
     return played >= g_ai[0].len ? 0 : g_ai[0].len - (u32)played;
 }
@@ -711,7 +738,7 @@ s32 osAiSetNextBuffer(void *buf, u32 len)
         u32 i, n = len / 4 > 0x2000 ? 0x2000 : len / 4;
         for (i = 0; i < n; i++)
             out[i] = in[i] << 16 | in[i] >> 16;
-        hh_plat_audio_out(out, n * 4, HH_VI_NTSC_CLOCK / g_ai_dacrate);
+        hh_plat_audio_out(out, n * 4, MP3_CLOCK / g_ai_dacrate);
     }
     return 0;
 }
@@ -788,17 +815,17 @@ static void hh_ovltime(u32 vicount, int new_frame)
     if (!on) return;
     clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts);
     const uint64_t cpu = (uint64_t)ts.tv_sec * 1000000u + (uint64_t)ts.tv_nsec / 1000u;
-    const u32 cur = hh_rd32(0x800CE200);
+    const u32 cur = hh_rd32(MP3_OVERLAY);
     n += new_frame != 0;
     wn += new_frame != 0;
-    if (vicount - w0 >= 60) {
+    if (vicount - w0 >= MP3_HZ) {
         if (wn > 0 && (double)(cpu - wc0) / wn > worst) worst = (double)(cpu - wc0) / wn;
         w0 = vicount; wc0 = cpu; wn = 0;
     }
     if (cur != ovl) {
         if (ovl != 0xFFFFFFFF && n > 0 && vicount > v0)
             printf("OVLTIME ovl %02X vi %u-%u: %u frames (%.1f fps), cpu %.2f ms/frame (worst second %.2f), render %.2f ms/frame\n",
-                   (unsigned)ovl, (unsigned)v0, (unsigned)vicount, n, 60.0 * n / (vicount - v0), (double)(cpu - c0) / 1000.0 / n,
+                   (unsigned)ovl, (unsigned)v0, (unsigned)vicount, n, (double)MP3_HZ * n / (vicount - v0), (double)(cpu - c0) / 1000.0 / n,
                    worst / 1000.0, (double)(hh_render_us_total - r0) / 1000.0 / n);
         ovl = cur; v0 = vicount; n = 0; c0 = cpu; r0 = hh_render_us_total; worst = 0; w0 = vicount; wc0 = cpu; wn = 0;
     }
